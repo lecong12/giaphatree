@@ -98,6 +98,20 @@ export const ApprovalQueueModal: React.FC<ApprovalQueueModalProps> = ({
   const [tenHo, setTenHo] = useState(settings.ten_ho ?? '');
   const [cauDoiTrai, setCauDoiTrai] = useState(settings.cau_doi_trai ?? '');
   const [cauDoiPhai, setCauDoiPhai] = useState(settings.cau_doi_phai ?? '');
+  // Hộp này luôn gắn sẵn cho Admin, còn settings tải từ Supabase sau đó.
+  // Mỗi lần mở phải nạp lại giá trị đã lưu, tránh hiện chữ mặc định cũ rồi
+  // vô tình ghi đè tên họ/câu đối người dùng đã đặt.
+  useEffect(() => {
+    if (!open) return;
+    setReminderEmail(settings.reminder_email ?? '');
+    setReminderDays(settings.reminder_days_before ?? 3);
+    setTenHo(settings.ten_ho ?? '');
+    setCauDoiTrai(settings.cau_doi_trai ?? '');
+    setCauDoiPhai(settings.cau_doi_phai ?? '');
+    setReminderMsg('');
+    // Chỉ đồng bộ lúc mở hộp, không ghi đè chữ đang gõ khi settings đổi.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
 

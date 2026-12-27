@@ -20,12 +20,19 @@ function check(name: string, cond: boolean, extra = '') {
 
 function fakeCtx() {
   const texts: string[] = [];
+  const fills: Array<[number, number, number, number]> = [];
   const ctx = {
     font: '', textAlign: '', textBaseline: '', fillStyle: '',
     measureText: (t: string) => ({ width: t.length * 5 }),
     fillText: (t: string) => { texts.push(t); },
+    fillRect: (x: number, y: number, w: number, h: number) => { fills.push([x, y, w, h]); },
+    beginPath: () => undefined,
+    moveTo: () => undefined,
+    lineTo: () => undefined,
+    closePath: () => undefined,
+    fill: () => { fills.push([0, 0, 0, 0]); },
   };
-  return { ctx, texts };
+  return { ctx, texts, fills };
 }
 const members = [{ id: 'D1', ho_ten: 'Nguyễn Văn A', doi: 1 } as unknown as Member];
 
@@ -36,8 +43,36 @@ check('mặc định vẫn vẽ "HỌ NGUYỄN"', a.texts.includes('HỌ NGUYỄ
 check('mặc định vẫn vẽ câu đối', a.texts.length > 10, `số chữ ${a.texts.length}`);
 
 const b = fakeCtx();
-drawPosterTitle(b.ctx, members, { ten_ho: 'Nguyễn', khungCoSanChu: true });
-check('khung có sẵn chữ: không vẽ chữ nào đè', b.texts.length === 0, `số chữ ${b.texts.length}`);
+drawPosterTitle(b.ctx, members, {
+  ten_ho: 'MẪU',
+  cau_doi_trai: 'Phúc Đức Tổ Tiên Gieo Trồng Từ Kiếp Trước',
+  cau_doi_phai: 'Nhân Tâm Con Cháu Bồi Đắp Mãi Về Sau',
+  khungCoSanChu: true,
+});
+check('khung có sẵn chữ + cài đặt mặc định: giữ nguyên chữ gốc', b.texts.length === 0 && b.fills.length === 0,
+  `số chữ ${b.texts.length}, số mảng phủ ${b.fills.length}`);
+
+const c = fakeCtx();
+drawPosterTitle(c.ctx, members, {
+  ten_ho: 'Lê Công',
+  cau_doi_trai: 'Tổ tiên tích đức ngàn năm thịnh',
+  cau_doi_phai: 'Con cháu thảo hiền vạn đại vinh',
+  khungCoSanChu: true,
+});
+check('khung có sẵn chữ + tên họ riêng: vẽ HỌ LÊ CÔNG', c.texts.includes('HỌ LÊ CÔNG'), c.texts.join(' | '));
+check('khung có sẵn chữ + câu đối riêng: vẽ cả hai câu mới',
+  ['TỔ', 'THỊNH', 'CON', 'VINH'].every((w) => c.texts.includes(w)), c.texts.join(' | '));
+check('chữ tùy biến có mảng phủ chữ in sẵn', c.fills.length > 50, `số mảng phủ ${c.fills.length}`);
+
+const d = fakeCtx();
+drawPosterTitle(d.ctx, members, {
+  ten_ho: 'MẪU',
+  cau_doi_trai: 'Câu trái riêng',
+  cau_doi_phai: 'Nhân Tâm Con Cháu Bồi Đắp Mãi Về Sau',
+  khungCoSanChu: true,
+});
+check('chỉ đổi một câu đối: chỉ vẽ câu trái, giữ thư pháp câu phải',
+  d.texts.join(' ') === 'CÂU TRÁI RIÊNG', d.texts.join(' | '));
 
 // Khung Gemini: nhãn Đời ở tầm chữ câu đối in sẵn dời sang phải chữ (kiểm
 // đầy đủ bằng VITE_KHUNG_IN_CO_SAN_CHU=1 node scripts/kiem-*.mjs).

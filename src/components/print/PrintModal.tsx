@@ -16,7 +16,9 @@ import {
   hardPrintPlanInfo,
   posterPlanInfo,
   renderHardPrintCanvas,
+  renderHardPrintPdfVector,
   renderPosterCanvas,
+  renderPosterPdfVector,
   renderPrintCanvas,
   type PrintScope,
   type PrintScopeKind,
@@ -24,7 +26,7 @@ import {
 import { hiddenPrintRows } from '../../utils/printVisibility';
 import { CacKieuInMoi } from '../../features/in-moi/CacKieuInMoi';
 import { POSTER_SIZES, posterSizeById, type PosterSizeId } from '../../utils/posterLayout';
-import { ghiChuTiLePdf, ghiPdfAnh, keHoachTrangPdf } from '../../utils/posterPdf';
+import { ghiChuTiLePdf } from '../../utils/posterPdf';
 
 interface Props {
   open: boolean;
@@ -257,30 +259,39 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
         );
         return;
       }
-      const enc = await renderAndEncode(
-        printChoice === 'hard' ? renderHardPrintCanvas : renderPosterCanvas,
-        scopeMembers,
-        // PDF vẽ rộng hơn JPEG một nấc cho nét khi in khổ lớn; máy yếu tự lùi.
-        dinhDang === 'pdf' ? [12800, PRINT_EXPORT_WIDTH, PRINT_EXPORT_FALLBACK_WIDTH] : undefined,
-      );
-      let blob = enc.blob;
-      let ghiChu = '';
+      const tuyChonIn = {
+        calligraphyLeft,
+        calligraphyRight,
+        ...posterOpts,
+        ten_ho: settings?.ten_ho,
+        cau_doi_trai: settings?.cau_doi_trai,
+        cau_doi_phai: settings?.cau_doi_phai,
+      };
+      let blob: Blob;
+      let label: string;
+      let moTa: string;
       if (dinhDang === 'pdf') {
-        const ke = keHoachTrangPdf(posterSize.wMm, posterSize.hMm);
-        const pdf = ghiPdfAnh(
-          new Uint8Array(await enc.blob.arrayBuffer()),
-          enc.width,
-          enc.height,
-          ke.trangWmm,
-          ke.trangHmm,
-          choiceInfo.title,
+        // PDF vector: chữ/ô/line là nét vector nên phóng to không vỡ như
+        // bản PDF nhúng ảnh JPEG trước đây.
+        const r = printChoice === 'hard'
+          ? await renderHardPrintPdfVector(scopeMembers, tuyChonIn)
+          : await renderPosterPdfVector(scopeMembers, tuyChonIn);
+        blob = new Blob([r.pdf as BlobPart], { type: 'application/pdf' });
+        label = r.label;
+        moTa = `PDF vector, chữ và line nét ở mọi cỡ phóng, ${formatMb(blob.size)}, ${scopeMembers.length} người.` +
+          (r.ke.tiLe < 1 ? ` ${ghiChuTiLePdf(posterSize.wMm, posterSize.hMm)}` : ' Trang PDF đúng kích thước khổ thật, in 100%.');
+      } else {
+        const enc = await renderAndEncode(
+          printChoice === 'hard' ? renderHardPrintCanvas : renderPosterCanvas,
+          scopeMembers,
         );
-        blob = new Blob([pdf.buffer as ArrayBuffer], { type: 'application/pdf' });
-        ghiChu = ke.tiLe < 1 ? ` ${ghiChuTiLePdf(posterSize.wMm, posterSize.hMm)}` : ' Trang PDF đúng kích thước khổ thật, in 100%.';
+        blob = enc.blob;
+        label = enc.label;
+        moTa = `${enc.width}×${enc.height}px, ${formatMb(blob.size)}, ${scopeMembers.length} người.`;
       }
-      const res = { ...enc, blob, fileName: choiceInfo.fileName.replace('120x240', posterSize.id).replace(/\.jpg$/, `.${dinhDang}`), peopleCount: scopeMembers.length };
+      const res = { blob, label, fileName: choiceInfo.fileName.replace('120x240', posterSize.id).replace(/\.jpg$/, `.${dinhDang}`), peopleCount: scopeMembers.length };
       downloadBlob(res.blob, res.fileName);
-      setDownloadMsg(`Đã tải ${dinhDang === 'pdf' ? 'file PDF' : 'ảnh'} ${res.fileName} (${res.width}×${res.height}px, ${formatMb(res.blob.size)}, ${res.peopleCount} người).${ghiChu}`);
+      setDownloadMsg(`Đã tải ${dinhDang === 'pdf' ? 'file PDF' : 'ảnh'} ${res.fileName} (${moTa})`);
       if (supabase) {
         const { error } = await supabase.from('print_editions').insert({
           scope_kind: scope.kind,

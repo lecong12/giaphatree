@@ -46,3 +46,34 @@ assert.ok(mb);
 assert.ok(Number(mb[1]) <= 14400 && Number(mb[2]) <= 14400);
 
 console.log('test-pdf-ban-in: đạt');
+
+// PDF vector: khổ 360×720 thu tỉ lệ vẫn ghi chữ vector (không nhúng ảnh
+// toàn trang), MediaBox hợp lệ và nội dung có lệnh vẽ chữ.
+import { readFileSync } from 'node:fs';
+import { PdfCtx, docTtf, ghiPdf } from '../src/features/in-moi/ban-in-vr6/pdfVector';
+import { drawPosterTitle } from '../src/utils/posterDraw';
+import { posterGeom } from '../src/utils/posterLayout';
+import type { Member } from '../src/types/genealogy';
+
+const semi = docTtf(new Uint8Array(readFileSync('public/fonts/BarlowSemiCondensed-SemiBold.ttf')), 'BarlowSemiCondensed-SemiBold');
+const ctxVector = new PdfCtx(7200, 3600, { 'Barlow Semi Condensed': semi }, 'Barlow Semi Condensed', k720.tiLe);
+drawPosterTitle(
+  ctxVector,
+  [{ id: 'D1', ho_ten: 'LÊ CÔNG TỔ', doi: 1 } as unknown as Member],
+  {
+    ten_ho: 'Lê Công',
+    cau_doi_trai: 'Tổ tiên tích đức ngàn năm thịnh',
+    cau_doi_phai: 'Con cháu thảo hiền vạn đại vinh',
+    khungCoSanChu: true,
+  },
+  posterGeom({ posterWmm: 7200, posterHmm: 3600 }),
+);
+const pdfVector = await ghiPdf(ctxVector, async (b) => b, 'Pha do vector 360x720');
+const textVector = new TextDecoder('latin1').decode(pdfVector);
+const mbVector = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(textVector);
+assert.ok(mbVector, 'PDF vector có MediaBox');
+assert.ok(Number(mbVector[1]) <= 14400 && Number(mbVector[2]) <= 14400, 'MediaBox PDF vector hợp lệ');
+assert.ok(textVector.includes('/Type0'), 'PDF vector nhúng font chữ');
+assert.ok(textVector.includes(' Tj'), 'PDF vector có lệnh vẽ chữ, không phải ảnh toàn trang');
+assert.ok(!textVector.includes('/Width 12800'), 'PDF vector không nhúng ảnh 12800px toàn trang');
+console.log(`PDF vector 360×720: ${pdfVector.length} byte, MediaBox ${mbVector[1]}×${mbVector[2]}pt`);

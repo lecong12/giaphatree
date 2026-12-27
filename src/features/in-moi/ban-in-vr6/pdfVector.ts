@@ -123,14 +123,17 @@ export class PdfCtx {
   readonly images: AnhJpeg[] = [];
   readonly wMm: number;
   readonly hMm: number;
+  /** Tỉ lệ trang PDF so với khổ thật; khổ dài hơn 508cm phải thu để hợp lệ. */
+  readonly tiLe: number;
   private fontByFamily: Record<string, TtfFont>;
   private fallbackFamily: string;
-  constructor(wMm: number, hMm: number, fontByFamily: Record<string, TtfFont>, fallbackFamily: string) {
+  constructor(wMm: number, hMm: number, fontByFamily: Record<string, TtfFont>, fallbackFamily: string, tiLe = 1) {
     this.wMm = wMm;
     this.hMm = hMm;
+    this.tiLe = tiLe;
     this.fontByFamily = fontByFamily;
     this.fallbackFamily = fallbackFamily;
-    this.out.push(`${num(MM_PT)} 0 0 ${num(-MM_PT)} 0 ${num(hMm * MM_PT)} cm`);
+    this.out.push(`${num(MM_PT * tiLe)} 0 0 ${num(-MM_PT * tiLe)} 0 ${num(hMm * MM_PT * tiLe)} cm`);
   }
   save() { this.stack.push({ f: this.fillStyle, s: this.strokeStyle, w: this.lineWidth, font: this.font, a: this.textAlign, b: this.textBaseline, d: this.dash }); }
   restore() {
@@ -288,7 +291,7 @@ export async function ghiPdf(ctx: PdfCtx, nen: NenFn = nenTrinhDuyet, tieuDe = '
     const id = add(streamObj(`/Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`, im.jpeg));
     imgRes.push(`/Im${i + 1} ${id} 0 R`);
   });
-  const wPt = num(ctx.wMm * MM_PT), hPt = num(ctx.hMm * MM_PT);
+  const wPt = num(ctx.wMm * ctx.tiLe * MM_PT), hPt = num(ctx.hMm * ctx.tiLe * MM_PT);
   const pagesId = objs.length + 2;
   const pageId = add(plainObj(
     `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${wPt} ${hPt}] /Contents ${contentId} 0 R ` +

@@ -13,6 +13,7 @@ import { POSTER_FONTS } from '../../../utils/posterFonts';
 import { xepBanInVr6, VR6 } from './kieuVr6';
 import { veBanInVr6 } from './veVr6';
 import { PdfCtx, docTtf, ghiPdf, type AnhJpeg } from './pdfVector';
+import { ghiChuTiLePdf, keHoachTrangPdf } from '../../../utils/posterPdf';
 
 interface Props {
   members: Member[];
@@ -50,7 +51,7 @@ async function khungJpeg(img: HTMLImageElement): Promise<AnhJpeg> {
   c.width = img.naturalWidth;
   c.height = img.naturalHeight;
   c.getContext('2d')!.drawImage(img, 0, 0);
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.92));
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.98));
   const out = { jpeg: new Uint8Array(await blob!.arrayBuffer()), width: c.width, height: c.height };
   c.width = 0; c.height = 0;
   return out;
@@ -105,7 +106,8 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
         'Barlow Semi Condensed': docTtf(semi, 'BarlowSemiCondensed-SemiBold'),
       };
       const khung = await taiKhung();
-      const ctx = new PdfCtx(geom.w, geom.h, fonts, VR6.uiFamily);
+      const ke = keHoachTrangPdf(geom.w, geom.h);
+      const ctx = new PdfCtx(geom.w, geom.h, fonts, VR6.uiFamily, ke.tiLe);
       veBanInVr6(ctx, layout, m, khung ? await khungJpeg(khung.img) : null, text);
       const pdf = await ghiPdf(ctx, undefined, `Gia pha ${khoLabel.replace('×', 'x')}`);
       const blob = new Blob([pdf as BlobPart], { type: 'application/pdf' });
@@ -113,6 +115,7 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
       downloadBlob(blob, ten);
       setMsg(
         `Đã tải ${ten} (${mb(blob.size)}). Chữ, ô và line là nét vector nên phóng to vẫn sắc.` +
+          (ke.tiLe < 1 ? ` ${ghiChuTiLePdf(geom.w, geom.h)}` : '') +
           (khung?.net ? '' : ' Ảnh khung hiện là bản thường nên rồng và viền hoa văn chưa nét bằng chữ.') +
           (layout.font === 'bevn' ? ' Font Be Vietnam Pro được thay bằng Barlow trong PDF.' : ''),
       );

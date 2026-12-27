@@ -35,15 +35,146 @@ type Ctx = any;
 // "GIA PHẢ DÒNG TỘC HỌ <họ của Cụ Tổ>" để bản chia sẻ không trống tên họ.
 export interface PosterTextSettings {
   ten_ho?: string; cau_doi_trai?: string; cau_doi_phai?: string;
-  /** Lệnh 032: khung in đã có sẵn chữ cuộn thư + câu đối (khung Gemini của -Ocach) thì không vẽ chữ đè. */
+  /** Khung in có sẵn chữ mặc định; chỉ phủ và vẽ lại phần người dùng tùy biến. */
   khungCoSanChu?: boolean;
 }
 export const DEFAULT_COUPLET_LEFT = 'Phúc Đức Tổ Tiên Gieo Trồng Từ Kiếp Trước';
 export const DEFAULT_COUPLET_RIGHT = 'Nhân Tâm Con Cháu Bồi Đắp Mãi Về Sau';
+
+const chuanHoaChuIn = (s?: string) => (s ?? '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('vi-VN');
+/** Tên họ người dùng tự đặt; "MẪU" là giá trị mặc định của bản chia sẻ. */
+function tenHoTuyChinh(text?: PosterTextSettings): string {
+  const ten = chuanHoaChuIn(text?.ten_ho).replace(/^HỌ\s+/, '');
+  return ten && ten !== 'MẪU' ? ten : '';
+}
+function cauDoiTuyChinh(giaTri: string | undefined, macDinh: string): string | null {
+  if (giaTri === undefined) return null;
+  return chuanHoaChuIn(giaTri) === chuanHoaChuIn(macDinh) ? null : giaTri.trim();
+}
+function tronMau(a: [number, number, number], b: [number, number, number], t: number): string {
+  const c = a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+/**
+ * Phủ một mảng màu chuyển sắc ngang lên chữ in sẵn của khung. Vẽ bằng nhiều
+ * dải màu đặc (không dùng gradient/alpha) để canvas JPEG và PdfCtx vector
+ * cho kết quả giống nhau.
+ */
+function phuVungChuInSan(
+  ctx: Ctx,
+  x: number, y: number, w: number, h: number,
+  mauTrai: [number, number, number], mauGiua: [number, number, number], mauPhai: [number, number, number],
+  cong = 0,
+) {
+  const dai = 28;
+  for (let i = 0; i < dai; i += 1) {
+    const t = (i + 0.5) / dai;
+    ctx.fillStyle = t < 0.5 ? tronMau(mauTrai, mauGiua, t * 2) : tronMau(mauGiua, mauPhai, (t - 0.5) * 2);
+    const x0 = x + (w * i) / dai;
+    // Chồng mép 0,15mm để không hở đường trắng giữa các dải khi phóng lớn.
+    const x1 = x0 + w / dai + 0.15;
+    if (!cong) {
+      ctx.fillRect(x0, y, x1 - x0, h);
+    } else {
+      // Mảng phủ cuốn thư bo theo mặt giấy cong: mép trên/dưới lùi vào
+      // ở hai đầu, không trùm lên trục cuộn và hoa văn đỏ.
+      const lech = (xx: number) => cong * Math.pow((2 * (xx - x)) / w - 1, 2);
+      ctx.beginPath();
+      ctx.moveTo(x0, y + lech(x0));
+      ctx.lineTo(x1, y + lech(x1));
+      ctx.lineTo(x1, y + h - lech(x1));
+      ctx.lineTo(x0, y + h - lech(x0));
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+
+/**
+ * Khung print-frame.webp đã in sẵn "GIA PHẢ DÒNG TỘC" và câu đối mặc định.
+ * Chưa tùy biến thì giữ nguyên thư pháp gốc. Người dùng đã đặt tên họ/câu đối
+ * riêng thì phủ đúng vùng chữ cũ rồi viết chữ mới lên, để cài đặt ở
+ * Admin › Đổi mật khẩu › Chữ trên bản in có tác dụng thật.
+ */
+function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom: PosterGeom) {
+  const tenHo = tenHoTuyChinh(text);
+  const cauTrai = cauDoiTuyChinh(text.cau_doi_trai, DEFAULT_COUPLET_LEFT);
+  const cauPhai = cauDoiTuyChinh(text.cau_doi_phai, DEFAULT_COUPLET_RIGHT);
+  if (!tenHo && cauTrai === null && cauPhai === null) return;
+
+  const { kx, ky } = geom;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (tenHo) {
+    // Mặt giấy cuộn thư của khung gốc (khổ chuẩn 2400×1200mm) nằm giữa hai
+    // trục khoảng x 1018–1352. Phủ đúng mặt giấy này, bo theo độ cong,
+    // không trùm lên trục cuộn, rồng và dải hoa văn đỏ.
+    phuVungChuInSan(
+      ctx, 1018 * kx, 120 * ky, 334 * kx, 68 * ky,
+      [232, 189, 99], [249, 226, 143], [229, 183, 91],
+      8 * ky,
+    );
+    const dong1 = 'GIA PHẢ DÒNG TỘC';
+    const dong2 = `HỌ ${tenHo}`;
+    const datFont = (s: number) => {
+      ctx.font = `600 ${s}px "Barlow Semi Condensed", "Be Vietnam Pro", sans-serif`;
+    };
+    const vuaDong = (t: string) => {
+      let s = 28 * kx;
+      datFont(s);
+      while (s > 12 * kx && ctx.measureText(t).width > 305 * kx) {
+        s -= 1;
+        datFont(s);
+      }
+      return s;
+    };
+    datFont(Math.min(vuaDong(dong1), vuaDong(dong2)));
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillText(dong1, 1185 * kx, 139 * ky);
+    ctx.fillText(dong2, 1185 * kx, 170 * ky);
+  }
+
+  const veCauDoi = (cau: string, cxMm: number, xMm: number) => {
+    // Thư pháp gốc và hai triện chiếm khoảng y 94–386mm; phủ trọn cột này
+    // để không sót nét chữ cũ ở hai đầu, vẫn chừa viền hoa văn hai bên.
+    phuVungChuInSan(
+      ctx, xMm * kx, 86 * ky, 90 * kx, 306 * ky,
+      [245, 226, 184], [251, 239, 207], [247, 232, 195],
+    );
+    const tu = cau.trim().split(/\s+/).filter(Boolean);
+    if (!tu.length) return;
+    const buoc = Math.min(32 * ky, (252 * ky) / tu.length);
+    let co = Math.min(25 * kx, buoc * 0.82);
+    const datFont = (s: number) => {
+      ctx.font = `600 ${s}px "Barlow Semi Condensed", "Be Vietnam Pro", sans-serif`;
+    };
+    datFont(co);
+    while (
+      co > 10 * kx &&
+      Math.max(...tu.map((w) => ctx.measureText(w.toLocaleUpperCase('vi-VN')).width)) > 66 * kx
+    ) {
+      co -= 1;
+      datFont(co);
+    }
+    ctx.fillStyle = '#991b1b';
+    const y0 = 240 * ky - ((tu.length - 1) * buoc) / 2;
+    tu.forEach((w, i) => ctx.fillText(w.toLocaleUpperCase('vi-VN'), cxMm * kx, y0 + i * buoc));
+  };
+  if (cauTrai !== null) veCauDoi(cauTrai, 95, 50);
+  if (cauPhai !== null) veCauDoi(cauPhai, 2305, 2260);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+}
+
 // Ảnh nền trống chữ (017): app tự viết cuộn thư + câu đối đúng vị trí cuộn thư và cột câu đối.
 export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSettings, geom: PosterGeom = posterGeom()) {
   const POSTER_TITLE_ZONE = geom.titleZone, POSTER_COUPLET_ZONE = geom.coupletZone;
-  if (text?.khungCoSanChu) return;
+  if (text?.khungCoSanChu) {
+    veChuTuyChinhTrenKhungCoSanChu(ctx, text, geom);
+    return;
+  }
   const root = [...members].sort((a, b) => a.doi - b.doi)[0];
   const surname = (text?.ten_ho?.trim() || (root?.ho_ten ?? '').trim().split(/\s+/)[0] || '').toUpperCase();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#7f1d1d';

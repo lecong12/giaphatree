@@ -4,6 +4,7 @@ import { POSTER_FONTS } from './posterFonts';
 import { drawPoster } from './posterDraw';
 import { measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
 import { membersForPrint } from './printVisibility';
+import { keHoachTrangPdf } from './posterPdf';
 import {
   AVATAR_PRIMARY_PX,
   AVATAR_WIFE_PX,
@@ -1177,4 +1178,88 @@ export function hardPrintPlanInfo(allMembers: Member[], opts?: PosterOptions): s
 export async function renderHardPrintCanvas(allMembers: Member[], opts?: PosterOptions) {
   const { veAnhBanInGiaPha } = await import('../features/in-moi/ban-in-vr6/xuatAnhVr6');
   return veAnhBanInGiaPha(allMembers, opts);
+}
+
+// --- PDF vector cho hai bản in chính ---------------------------------------
+// Trước đây PDF nhúng một ảnh JPEG duy nhất trải trên trang hàng mét nên
+// phóng to là nhòe/vỡ, thua cả JPG. Nay chữ, ô và line ghi thẳng thành nét
+// vector (phóng bao nhiêu cũng sắc), chỉ ảnh khung rồng/cuốn thư là ảnh
+// JPEG chất lượng 0,98 ở độ phân giải gốc của khung.
+async function chuanBiPdfVector(geom: { w: number; h: number }) {
+  const { PdfCtx, docTtf, ghiPdf } = await import('../features/in-moi/ban-in-vr6/pdfVector');
+  const [cond, semi] = await Promise.all(
+    ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf'].map(async (u) => {
+      const r = await fetch(u);
+      if (!r.ok) throw new Error('Chưa tải được font in, thử lại');
+      return new Uint8Array(await r.arrayBuffer());
+    }),
+  );
+  const fonts = {
+    'Barlow Condensed': docTtf(cond, 'BarlowCondensed-SemiBold'),
+    'Barlow Semi Condensed': docTtf(semi, 'BarlowSemiCondensed-SemiBold'),
+  };
+  let khung: { jpeg: Uint8Array; width: number; height: number } | null = null;
+  for (const src of ['/images/print-frame-hd.jpg', '/images/print-frame.webp']) {
+    const img = await new Promise<HTMLImageElement | null>((resolve) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => resolve(null);
+      i.src = src;
+    });
+    if (!img) continue;
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    c.getContext('2d')!.drawImage(img, 0, 0);
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', PRINT_JPEG_QUALITY));
+    c.width = 0;
+    c.height = 0;
+    if (blob) {
+      khung = { jpeg: new Uint8Array(await blob.arrayBuffer()), width: img.naturalWidth, height: img.naturalHeight };
+      break;
+    }
+  }
+  const ke = keHoachTrangPdf(geom.w, geom.h);
+  const ctx = new PdfCtx(geom.w, geom.h, fonts, 'Barlow Semi Condensed', ke.tiLe);
+  return { ctx, khung, ghiPdf, ke };
+}
+
+/** PDF vector của phả đồ trực quan (xếp theo cành). */
+export async function renderPosterPdfVector(allMembers: Member[], opts?: PosterOptions) {
+  const members = membersForPrint(allMembers);
+  const geom = posterGeom(sizeOf(opts));
+  const layout = layoutPoster(members, choosePosterOptions(members, opts));
+  const { ctx, khung, ghiPdf, ke } = await chuanBiPdfVector(geom);
+  drawPoster(ctx, layout, members, khung, new Date().toLocaleDateString('vi-VN'), {
+    ...opts,
+    khungCoSanChu: khungInCoSanChu(),
+  });
+  const pdf = await ghiPdf(ctx, undefined, `Pha do truc quan ${sizeLabelOf(opts).replace('×', 'x')}`);
+  return { pdf, label: `Phả đồ trực quan khổ ${sizeLabelOf(opts)} (PDF vector)`, ke };
+}
+
+/** PDF vector của bản in gia phả (hàng ngang, kiểu Vr6). */
+export async function renderHardPrintPdfVector(allMembers: Member[], opts?: PosterOptions) {
+  const members = membersForPrint(allMembers);
+  const geom = posterGeom(sizeOf(opts));
+  const [{ xepCoNho }, { veBanInVr6 }] = await Promise.all([
+    import('../features/in-moi/ban-in-vr6/xuatAnhVr6'),
+    import('../features/in-moi/ban-in-vr6/veVr6'),
+  ]);
+  const layout = xepCoNho(members, opts);
+  const { ctx, khung, ghiPdf, ke } = await chuanBiPdfVector(geom);
+  const docTen = (key: string) => {
+    try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
+  };
+  veBanInVr6(ctx, layout, members, khung, {
+    khungCoSanChu: KHUNG_IN_CO_SAN_CHU,
+    ten_ho: opts?.ten_ho,
+    cau_doi_trai: opts?.cau_doi_trai || opts?.calligraphyLeft,
+    cau_doi_phai: opts?.cau_doi_phai || opts?.calligraphyRight,
+    nguoiLap: docTen('gia_pha_vr6_nguoi_lap'),
+    nguoiThuThap: docTen('gia_pha_vr6_nguoi_thu_thap'),
+    ngay: new Date(),
+  });
+  const pdf = await ghiPdf(ctx, undefined, `Ban in gia pha ${sizeLabelOf(opts).replace('×', 'x')}`);
+  return { pdf, label: `Bản in gia phả khổ ${sizeLabelOf(opts)} (PDF vector)`, ke };
 }
