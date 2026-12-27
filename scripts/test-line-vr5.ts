@@ -46,7 +46,7 @@ check('khe anh em đời 5+ chung khung 0mm, mỗi người một ô 3mm',
   rowSiblingGapMm(5) === 0 && rowSiblingGapMm(7) === 0 && rowSiblingGapMm(9) === 0
   && rowSiblingGapMm(5, true) === 3 && rowSiblingGapMm(9, true) === 3);
 check('line một màu nâu nhạt, không đỏ/xanh',
-  Object.values(ROW_LINE_COLORS).flat().every((c) => c === '#8a6d5c'));
+  Object.values(ROW_LINE_COLORS).flat().every((c) => c === '#44403c'));
 
 const members = loadCsv('data/gia-pha-mau.csv');
 const measure = measureRowPoster(members);

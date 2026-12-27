@@ -21,7 +21,7 @@ import { solarToLunar } from '../../../utils/lunar';
 /** Màu và nét của kiểu Vr6 (đơn vị mm). Màu chữ theo vai trò giữ như app. */
 export const VR6 = {
   lineWidth: 0.55, // nét nối mảnh một màu nâu nhạt
-  lineColor: '#8a6d5c',
+  lineColor: '#44403c',
   boxFill: '#ffffff',
   boxStroke: '#c62828',
   boxStrokeEarly: 0.8, // đời 1–4

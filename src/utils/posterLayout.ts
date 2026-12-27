@@ -915,22 +915,25 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   const spouseSegments: PosterLayout['spouseSegments'] = [];
   if (motO) {
     const byIdBox = new Map(boxes.map((b) => [b.id, b]));
+    const prevOf = new Map<string, PosterBox>();
     for (const b of boxes) {
       if (!b.spouseOf) continue;
-      const h = byIdBox.get(b.spouseOf)!;
-      const y = b.y + Math.min(h.h, b.h) / 2;
-      spouseSegments.push({ x1: h.x + h.w / 2, y1: y, x2: b.x + b.w / 2, y2: y });
+      const prev = prevOf.get(b.spouseOf) ?? byIdBox.get(b.spouseOf)!;
+      const y = b.y + Math.min(prev.h, b.h) / 2;
+      spouseSegments.push({ x1: prev.x + prev.w / 2, y1: y, x2: b.x + b.w / 2, y2: y });
+      prevOf.set(b.spouseOf, b);
     }
   }
-  // Line thẳng: đáy cha mẹ → trung điểm thanh ngang nối con → đỉnh từng con.
-  // Mỗi người một ô: thả dọc từ điểm giữa cặp vợ chồng (theo mẹ của con).
+  // Line thẳng: điểm giữa đoạn ngang nối vợ chồng (theo mẹ của con) →
+  // trung điểm thanh ngang nối con → đỉnh từng con. Không có vợ thì thả
+  // từ đáy ô cha/mẹ như cũ.
   const lines: PosterLine[] = [];
   for (const { node } of placed) {
     if (!node.children.length) continue;
     const pBox = boxByNode.get(node)!;
     const kidBoxesAll = node.children.map((c) => boxByNode.get(c)!);
     const wifeBoxes = motO ? boxes.filter((b) => b.spouseOf === pBox.id) : [];
-    const groups: { kidBoxes: PosterBox[]; parentCx: number }[] = [];
+    const groups: { kidBoxes: PosterBox[]; parentCx: number; parentY: number }[] = [];
     if (motO && wifeBoxes.length) {
       const byMother = new Map<string, PosterBox[]>();
       node.children.forEach((c, i) => {
@@ -939,12 +942,21 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
         const a = byMother.get(key) ?? []; a.push(kidBoxesAll[i]); byMother.set(key, a);
       });
       for (const [me, kidBoxes] of byMother) {
-        const w = wifeBoxes.find((x) => x.id === me)!;
-        groups.push({ kidBoxes, parentCx: (pBox.x + pBox.w / 2 + w.x + w.w / 2) / 2 });
+        const wi = wifeBoxes.findIndex((x) => x.id === me);
+        const w = wifeBoxes[wi];
+        // Điểm giữa đoạn ngang nối vợ chồng của đúng người mẹ: vợ 1 nối
+        // với chồng, vợ 2 nối tiếp sau vợ 1 (đoạn kề), tránh thả line
+        // từ giữa ô vợ trước. Đường con bắt đầu ngay trên đoạn ngang này.
+        const prev = wi === 0 ? pBox : wifeBoxes[wi - 1];
+        groups.push({
+          kidBoxes,
+          parentCx: (prev.x + prev.w / 2 + w.x + w.w / 2) / 2,
+          parentY: w.y + Math.min(prev.h, w.h) / 2,
+        });
       }
-    } else groups.push({ kidBoxes: kidBoxesAll, parentCx: pBox.x + pBox.w / 2 });
-    for (const { kidBoxes, parentCx } of groups) {
-    const parentBottom = pBox.y + pBox.h;
+    } else groups.push({ kidBoxes: kidBoxesAll, parentCx: pBox.x + pBox.w / 2, parentY: pBox.y + pBox.h });
+    for (const { kidBoxes, parentCx, parentY } of groups) {
+    const parentBottom = parentY;
     // Bus nằm giữa khe ngay trên dải con đầu tiên (con gấp hàng 2: bus vẫn
     // trên hàng 1, đường dọc xuyên hàng 1 qua cột đã dự trữ).
     const firstKidSlot = slots[slotIndex(kidBoxes[0].doi, 0)];

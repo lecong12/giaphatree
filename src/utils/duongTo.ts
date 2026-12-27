@@ -57,8 +57,16 @@ export function duongToLines(
   for (let i = 0; i + 1 < ids.length; i++) {
     const p = ids[i];
     const c = ids[i + 1];
-    const drop = connectorById.get(`pdrop-${p}`);
     const childDrop = connectorById.get(`cdrop-${p}-${c}`);
+    // Mỗi mẹ một đường thả riêng (pdrop-<cha>, pdrop-<cha>-1, -2...):
+    // chọn đường của nhóm con chứa người con này (trung điểm thanh ngang
+    // gần ô con nhất).
+    const drops = [...connectorById.values()].filter(
+      (l) => l.id === `pdrop-${p}` || l.id.startsWith(`pdrop-${p}-`),
+    );
+    const drop = childDrop && drops.length
+      ? drops.reduce((best, l) => (Math.abs(l.x2 - childDrop.x1) < Math.abs(best.x2 - childDrop.x1) ? l : best))
+      : drops[0];
     if (!drop || !childDrop) continue;
     out.push({ ...drop, id: `dt-p-${p}` });
     if (Math.abs(childDrop.x1 - drop.x1) > 0.5) {

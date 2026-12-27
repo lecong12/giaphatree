@@ -46,11 +46,11 @@ const spouse = layout.connectors.filter((l) => l.kind === 'spouse');
 check('có đường ngang vợ chồng', spouse.length === 5 && spouse.every((l) => l.y1 === l.y2 && l.x2 > l.x1),
   `có ${spouse.length}`);
 // Đường dọc từ giữa cặp vợ chồng xuống con + bus ngang + drop vào từng con.
-const drop = layout.connectors.find((l) => l.id === 'pdrop-B1');
-check('đường dọc từ giữa vợ chồng B1', Boolean(drop) && Math.abs(drop!.x1 - (cx('B1') + cx('B1W2')) / 2) < 1,
+const drop = layout.connectors.find((l) => l.id === 'pdrop-B1-1');
+check('đường dọc từ giữa vợ chồng B1', Boolean(drop) && Math.abs(drop!.x1 - (cx('B1') + cx('B1W1')) / 2) < 1,
   drop ? `x=${drop.x1}` : 'thiếu');
 check('có bus ngang và drop xuống từng con',
-  layout.connectors.some((l) => l.id === 'bus-B1') &&
+  layout.connectors.some((l) => l.id === 'bus-B1-1') &&
   layout.connectors.some((l) => l.id === 'cdrop-B1-C1A') &&
   layout.connectors.some((l) => l.id === 'cdrop-B1-C1B'));
 

@@ -295,13 +295,13 @@ export function drawPoster(
       ctx.lineTo(seg.x2, seg.y2);
     }
     ctx.lineWidth = 0.55;
-    ctx.strokeStyle = '#8a6d5c';
+    ctx.strokeStyle = '#44403c';
     ctx.setLineDash(line.motherLink ? [4, 3] : []);
     ctx.stroke();
   }
   ctx.setLineDash([]);
   // Đường ngang nối vợ chồng (mỗi người một ô), vẽ trước ô.
-  ctx.strokeStyle = '#8a6d5c'; ctx.lineWidth = 0.55; ctx.beginPath();
+  ctx.strokeStyle = '#44403c'; ctx.lineWidth = 0.55; ctx.beginPath();
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke();
 

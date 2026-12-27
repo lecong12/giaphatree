@@ -722,53 +722,60 @@ export function buildOrgTreeLayout(
     // Con gái gộp chung ô: tra cứu/tìm kiếm vẫn nhảy tới đúng ô.
     for (const d of node.mergedDaughters ?? []) cardById.set(d.id, primaryCard);
 
-    // Orthogonal connector from bottom center of RED father card straight down to children
+    // Đường xuống con: mỗi người một ô thì tách con theo mẹ, bắt đầu tại
+    // điểm giữa đoạn ngang nối vợ chồng của đúng người mẹ (vợ 1 nối với
+    // chồng, vợ 2 nối tiếp sau vợ 1), thẳng tới trung điểm thanh ngang
+    // nối các con của cặp đó. Con chưa rõ mẹ theo vợ đầu; không có vợ
+    // thì thả từ đáy ô cha như cũ.
     if (node.children.length > 0) {
       const parentBottomY = y + node.cardHeight;
       const childTopY = levelY[node.depth + 1];
       const busY = parentBottomY + (childTopY - parentBottomY) / 2;
-
       const childAbsCenters = node.children.map((c) => absCx + c.relCx);
-      const busMinX = Math.min(...childAbsCenters);
-      const busMaxX = Math.max(...childAbsCenters);
-      // Straight line from parents to exact midpoint of children bar.
-      connectors.push({
-        id: `pdrop-${node.primary.id}`,
-        kind: 'parent-drop',
-        x1: absCx,
-        y1: parentBottomY,
-        x2: (busMinX + busMaxX) / 2,
-        y2: busY,
+      const personCx = (idx: number) => idx === 0
+        ? primaryX + node.cardWidth / 2
+        : primaryX + node.cardWidth + idx * (SPOUSE_GAP + CARD_WIDTH) - CARD_WIDTH / 2;
+      const byMother = new Map<number, number[]>();
+      node.children.forEach((child, idx) => {
+        let mi = 0;
+        if (moiNguoiMotO && node.wives.length) {
+          const found = node.wives.findIndex((w) => w.id === (child.primary.id_me || ''));
+          mi = found >= 0 ? found + 1 : 1;
+        }
+        const a = byMother.get(mi) ?? []; a.push(idx); byMother.set(mi, a);
       });
-
-      // 2. Horizontal orthogonal bus bar
-      if (busMaxX - busMinX > 0.5) {
+      for (const [mi, idxs] of byMother) {
+        const centers = idxs.map((i) => childAbsCenters[i]);
+        const busMinX = Math.min(...centers);
+        const busMaxX = Math.max(...centers);
+        const fromSpouse = moiNguoiMotO && mi > 0;
         connectors.push({
-          id: `bus-${node.primary.id}`,
-          kind: 'bus-bar',
-          x1: busMinX,
-          y1: busY,
-          x2: busMaxX,
+          id: mi === 0 ? `pdrop-${node.primary.id}` : `pdrop-${node.primary.id}-${mi}`,
+          kind: 'parent-drop',
+          x1: fromSpouse ? (personCx(mi - 1) + personCx(mi)) / 2 : absCx,
+          y1: fromSpouse ? y + node.cardHeight / 2 : parentBottomY,
+          x2: (busMinX + busMaxX) / 2,
           y2: busY,
         });
+        if (busMaxX - busMinX > 0.5) {
+          connectors.push({
+            id: mi === 0 ? `bus-${node.primary.id}` : `bus-${node.primary.id}-${mi}`,
+            kind: 'bus-bar',
+            x1: busMinX, y1: busY, x2: busMaxX, y2: busY,
+          });
+        }
+        for (const idx of idxs) {
+          const child = node.children[idx];
+          const childCx = childAbsCenters[idx];
+          connectors.push({
+            id: `cdrop-${node.primary.id}-${child.primary.id}`,
+            kind: 'child-drop',
+            x1: childCx, y1: busY, x2: childCx, y2: childTopY,
+            isMismatch: child.primary.doi !== node.primary.doi + 1,
+          });
+        }
       }
-
-      // 3. Vertical drops into each child card (orange dashed if generation mismatch!)
-      node.children.forEach((child, idx) => {
-        const childCx = childAbsCenters[idx];
-        const childMismatch = child.primary.doi !== node.primary.doi + 1;
-        connectors.push({
-          id: `cdrop-${node.primary.id}-${child.primary.id}`,
-          kind: 'child-drop',
-          x1: childCx,
-          y1: busY,
-          x2: childCx,
-          y2: childTopY,
-          isMismatch: childMismatch,
-        });
-
-        emitNode(child, childCx, node.primary);
-      });
+      node.children.forEach((child, idx) => emitNode(child, childAbsCenters[idx], node.primary));
     }
   };
 

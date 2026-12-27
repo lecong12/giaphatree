@@ -64,9 +64,9 @@ export const ROW_GAPS = {
 export const rowSiblingGapMm = (doi: number, moiNguoiMotO = false) =>
   (doi >= 5 ? (moiNguoiMotO ? 3 : 0) : ROW_GAPS.sibling);
 
-// Đường nối một màu nâu nhạt trung tính, không tô đỏ/xanh (yêu cầu
+// Đường nối một màu xám đen trung tính, không tô đỏ/xanh (yêu cầu
 // 27/12/2026); nối theo mẹ vẫn phân biệt bằng nét đứt.
-export const POSTER_LINE_COLOR = '#8a6d5c';
+export const POSTER_LINE_COLOR = '#44403c';
 export const ROW_LINE_COLORS = {
   red: [POSTER_LINE_COLOR, POSTER_LINE_COLOR],
   green: [POSTER_LINE_COLOR, POSTER_LINE_COLOR],
@@ -506,7 +506,8 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   // Line từng khe: cấp tầng bằng tô màu khoảng, màu đỏ/xanh xen kẽ.
   interface House {
     parent: Unit; parentMember: Member; childUnits: Unit[];
-    parentDropX: number; childDropXs: number[];
+    parentDropX: number; naturalParentDropX: number; fromSpouse: boolean;
+    childDropXs: number[];
     busX0: number; busX1: number; tier: number; index: number;
     motherLink: boolean;
   }
@@ -524,20 +525,40 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       if (!g.parentId) continue;
       const parent = unitByPerson.get(g.parentId)!;
       const parentMember = parent.persons.find((p) => p.member.id === g.parentId)!.member;
-      const childCenter = g.cx;
-      // Nhà của Cụ Tổ: thả line từ đúng tâm ô đã căn giữa (không kẹp về
-      // phía nhóm con lệch phải như các nhà thường).
-      const parentDropX = doi === dois[0]
-        ? parent.x + parent.w / 2
-        : clampDrop(parent, childCenter);
-      const childDropXs = g.units.map((u) => clampDrop(u, parentDropX));
-      houses.push({
-        parent, parentMember, childUnits: g.units, parentDropX, childDropXs,
-        busX0: Math.min(parentDropX, ...childDropXs),
-        busX1: Math.max(parentDropX, ...childDropXs),
-        tier: 0, index: houses.length,
-        motherLink: parentMember.vai_tro === 'con_gai',
-      });
+      // Mỗi người một ô: tách con theo mẹ, đường xuống con bắt đầu tại
+      // điểm giữa đoạn ngang nối vợ chồng của đúng người mẹ (vợ 1 nối
+      // với chồng, vợ 2 nối tiếp sau vợ 1). Con chưa rõ mẹ thì theo vợ
+      // đầu; không có vợ thì thả từ tâm ô cha như cũ.
+      const personCx = (idx: number) => {
+        let x = parent.x;
+        for (let i = 0; i < idx; i++) x += personW.get(parent.persons[i].member.id)! + SPOUSE_GAP_MM;
+        return x + personW.get(parent.persons[idx].member.id)! / 2;
+      };
+      const byMother = new Map<number, Unit[]>();
+      for (const u of g.units) {
+        let mi = 0;
+        if (motO && parent.persons.length > 1) {
+          const me = u.persons[0].member.id_me || '';
+          const found = parent.persons.findIndex((pp) => pp.member.id === me);
+          mi = found > 0 ? found : 1;
+        }
+        const a = byMother.get(mi) ?? []; a.push(u); byMother.set(mi, a);
+      }
+      for (const [mi, childUnits] of byMother) {
+        const fromSpouse = motO && mi > 0;
+        const parentDropX = fromSpouse
+          ? (personCx(mi - 1) + personCx(mi)) / 2
+          : parent.x + parent.w / 2;
+        const childDropXs = childUnits.map((u) => clampDrop(u, parentDropX));
+        houses.push({
+          parent, parentMember, childUnits,
+          parentDropX, naturalParentDropX: parentDropX, fromSpouse, childDropXs,
+          busX0: Math.min(parentDropX, ...childDropXs),
+          busX1: Math.max(parentDropX, ...childDropXs),
+          tier: 0, index: houses.length,
+          motherLink: parentMember.vai_tro === 'con_gai',
+        });
+      }
     }
     // Tầng cũ (tô màu khoảng) chỉ để ghi số cắt "trước" cho báo cáo.
     const assignTiersInterval = () => {
@@ -606,7 +627,11 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
     // Điểm thả: dời được trong phạm vi mép ô, cách mép ≥3mm (bước 4.3).
     interface Drop { house: House; kind: 'parent' | 'child'; idx: number; lo: number; hi: number }
     const dropsOf = (h: House): Drop[] => [
-      { house: h, kind: 'parent', idx: -1, lo: h.parent.x + ROW_GAPS.dropEdge, hi: h.parent.x + h.parent.w - ROW_GAPS.dropEdge },
+      // Điểm thả từ đoạn ngang vợ chồng cố định đúng trung điểm, không
+      // dời để tránh cắt; các điểm thả khác dời được trong mép ô.
+      h.fromSpouse
+        ? { house: h, kind: 'parent' as const, idx: -1, lo: h.parentDropX, hi: h.parentDropX }
+        : { house: h, kind: 'parent' as const, idx: -1, lo: h.parent.x + ROW_GAPS.dropEdge, hi: h.parent.x + h.parent.w - ROW_GAPS.dropEdge },
       ...h.childUnits.map((u, idx) => ({
         house: h, kind: 'child' as const, idx,
         lo: u.x + ROW_GAPS.dropEdge, hi: u.x + u.w - ROW_GAPS.dropEdge,
@@ -746,7 +771,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
     // nếu giữ nguyên (vd khe 4→5 nhà D4_013/D4_014 sát 0,77mm).
     for (const h of houses) {
       // Tâm ô cha/con (đúng span CL tính ở mục 1), không kẹp về phía nhau.
-      h.parentDropX = h.parent.x + h.parent.w / 2;
+      h.parentDropX = h.naturalParentDropX;
       h.childDropXs = h.childUnits.map((u) => u.x + u.w / 2);
       h.busX0 = Math.min(h.parentDropX, ...h.childDropXs);
       h.busX1 = Math.max(h.parentDropX, ...h.childDropXs);
@@ -860,8 +885,9 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
         parentId: h.parentMember.id,
         childIds: h.childUnits.map((u) => u.persons[0].member.id),
         segments: [
-          // Thẳng một mạch tới đúng trung điểm thanh ngang nối các con.
-          { x1: h.parentDropX, y1: top, x2: (childBusX0 + childBusX1) / 2, y2: busY },
+          // Bắt đầu tại điểm giữa đoạn ngang nối vợ chồng (giữa chiều
+          // cao hàng cha mẹ), thẳng tới trung điểm thanh ngang nối con.
+          { x1: h.parentDropX, y1: h.fromSpouse ? top - rowH.get(doi)! / 2 : top, x2: (childBusX0 + childBusX1) / 2, y2: busY },
           { x1: childBusX0, y1: busY, x2: childBusX1, y2: busY },
           ...h.childDropXs.map((x) => ({ x1: x, y1: busY, x2: x, y2: childTop })),
         ],
@@ -897,7 +923,14 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
           });
           if (u.persons.length > 1) {
             const y = bandY.get(doi)! + rowH.get(doi)! / 2;
-            spouseSegments.push({ x1: u.x + personW.get(u.persons[0].member.id)! / 2, y1: y, x2: u.x + u.w - personW.get(u.persons[u.persons.length - 1].member.id)! / 2, y2: y });
+            let cxPrev = u.x + personW.get(u.persons[0].member.id)! / 2;
+            let edge = u.x + personW.get(u.persons[0].member.id)!;
+            for (let i = 1; i < u.persons.length; i++) {
+              const w = personW.get(u.persons[i].member.id)!;
+              const cx = edge + SPOUSE_GAP_MM + w / 2;
+              spouseSegments.push({ x1: cxPrev, y1: y, x2: cx, y2: y });
+              cxPrev = cx; edge += SPOUSE_GAP_MM + w;
+            }
           }
           continue;
         }

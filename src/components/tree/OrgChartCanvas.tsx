@@ -908,8 +908,8 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                     y1={line.y1}
                     x2={line.x2}
                     y2={line.y2}
-                    stroke="#ea580c"
-                    strokeWidth={2.6}
+                    stroke="#44403c"
+                    strokeWidth={1.6}
                     strokeDasharray="6 4"
                   />
                 );
@@ -923,7 +923,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                     x2={line.x2}
                     y2={line.y2}
                     stroke="#44403c"
-                    strokeWidth={2.2}
+                    strokeWidth={1.4}
                     strokeDasharray="3 2"
                   />
                 );
@@ -935,9 +935,8 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                   y1={line.y1}
                   x2={line.x2}
                   y2={line.y2}
-                  stroke="#991b1b"
-                  strokeOpacity={0.72}
-                  strokeWidth={2}
+                  stroke="#44403c"
+                  strokeWidth={1.4}
                   strokeLinecap="square"
                 />
               );

@@ -61,7 +61,7 @@ const COLORS = {
   muted: '#57534e',
   gold: '#b45309',
   titleRed: '#7f1d1d',
-  connector: '#8a6d5c',
+  connector: '#44403c',
   spouseLine: '#44403c',
   mismatch: '#ea580c',
   headerText: '#fef2f2',
