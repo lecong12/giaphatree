@@ -41,9 +41,10 @@ function loadCsv(path: string): Member[] {
   });
 }
 
-check('khe anh em đời 1–4 giữ 3mm', rowSiblingGapMm(1) === 3 && rowSiblingGapMm(4) === 3);
-check('khe anh em đời 5+ chung khung 0mm',
-  rowSiblingGapMm(5) === 0 && rowSiblingGapMm(7) === 0 && rowSiblingGapMm(9) === 0);
+check('khe anh em đời 1–4 là 4mm', rowSiblingGapMm(1) === 4 && rowSiblingGapMm(4) === 4);
+check('khe anh em đời 5+ chung khung 0mm, mỗi người một ô 3mm',
+  rowSiblingGapMm(5) === 0 && rowSiblingGapMm(7) === 0 && rowSiblingGapMm(9) === 0
+  && rowSiblingGapMm(5, true) === 3 && rowSiblingGapMm(9, true) === 3);
 check('line đỏ/xanh lá thuần như Vr5',
   ROW_LINE_COLORS.red[0] === '#e60000' && ROW_LINE_COLORS.green[0] === '#009444');
 
@@ -101,7 +102,7 @@ for (const line of layout.lines) {
 check('điểm thả line trong ô, bus phủ đúng điểm thả', badDrop === 0, `${badDrop} chỗ lệch`);
 
 // Anh Hán 16/12 17:24 + 17:39 + 17:54: bus gom phía dưới khe như Vr5
-// nhưng thoáng — tầng thấp nhất cách nóc ô con 5mm, mỗi tầng trên +7mm.
+// nhưng thoáng — tầng thấp nhất cách nóc ô con 7mm, mỗi tầng trên +8mm.
 let badChildDrop = 0;
 let maxChildDrop = 0;
 let minChildDrop = Infinity;
@@ -109,12 +110,12 @@ for (const line of layout.lines) {
   const childTop = layout.bands.find((b) => b.doi === line.gapDoi + 1)!.y;
   const drop = childTop - line.busY;
   const tiers = layout.tiersByGap[line.gapDoi];
-  const expected = 5 + Math.max(0, tiers - 1 - line.tier) * 7;
+  const expected = 7 + Math.max(0, tiers - 1 - line.tier) * 8;
   if (Math.abs(drop - expected) > 0.01) badChildDrop++;
   maxChildDrop = Math.max(maxChildDrop, drop);
   minChildDrop = Math.min(minChildDrop, drop);
 }
-check('bus gom dưới khe, bước tầng thoáng 7mm như Vr5', badChildDrop === 0,
+check('bus gom dưới khe, bước tầng thoáng 8mm', badChildDrop === 0,
   `${badChildDrop} nhà lệch, phía con ${minChildDrop.toFixed(1)}–${maxChildDrop.toFixed(1)}mm`);
 
 console.log(`test-line-vr5: ${passed} đạt, ${failed} không đạt`);

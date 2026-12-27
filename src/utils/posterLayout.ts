@@ -161,7 +161,7 @@ export interface PosterLayoutOptions {
   moiNguoiMotO?: boolean;
 }
 /** Khe ngang giữa ô chồng và ô vợ (mm) khi mỗi người một ô. */
-export const SPOUSE_GAP_MM = 3;
+export const SPOUSE_GAP_MM = 4; // ô vợ cách ô chồng một chút, không dính sát
 
 // Giữ chiều cao chữ hoa như Be Vietnam Pro: cỡ em nhân capHeight(BeVN)/capHeight(font).
 // Barlow cap 0,70em, BeVN 0,74em -> nhân 0,74/0,70 (tên đời 5+: 5,6 -> 5,92mm; phụ 4,2 -> 4,44mm).
@@ -191,12 +191,12 @@ export const FONT_MM = {
   main: (doi: number) => fontMainMm(doi),
   sub: (doi: number) => fontSubMm(doi),
 } as const;
-export const MIN_GAP_MM = 4; // khoảng cách tối thiểu giữa hai ô (lần 3 mục 4: 5 -> 4mm)
+export const MIN_GAP_MM = 6; // khoảng cách tối thiểu giữa hai ô kề nhau, cách nhau một chút cho dễ phân biệt
 export const PAD_MM = 1.5; // đệm trong ô mỗi bên (lần 3 mục 4: 2 -> 1,5mm)
-export const MIN_LINE_GAP_MM = 25; // khe line giữa hai đời
+export const MIN_LINE_GAP_MM = 30; // khe line giữa hai đời, đủ xa để phân biệt hàng đời
 // Trần khe dọc khi dãn kín khổ: khổ lớn không dồn hết chiều cao dư vào
-// khe đời (đời cách nhau quá xa), phần dư để căn cây giữa vùng cây.
-export const MAX_LINE_GAP_MM = 40;
+// khe đời (đời cách nhau quá xa), phần dư để dồn khối cây lên phía trên.
+export const MAX_LINE_GAP_MM = 54;
 const FOLD_ROW_GAP_MM = 12; // khe giữa 2 hàng khi gấp một đời (phương án B)
 const LINE_HALF_RESERVE_MM = 2.5; // cột dự trữ cho đường dọc xuyên dải khi gấp
 
@@ -812,9 +812,10 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   const fits = needW <= zone.w && needH <= zone.h;
   // Căn giữa ngang trong vùng cây khi vừa; không vừa thì sát mép trái vùng.
   const ox = zone.x - minX + (needW <= zone.w ? (zone.w - needW) / 2 : 0);
-  // Căn giữa dọc khi dãn khổ: khe đời đã có trần nên chiều cao dư chia
-  // đều trên/dưới, cây cân đối trong khung thay vì dính nóc, trống đáy.
-  const oy = zone.y + (o.stretch && fits ? Math.max(0, (zone.h - 30 - needH) / 2) : 0);
+  // Dồn khối cây lên phía trên một chút: chỉ để khoảng trống phía trên
+  // bằng ~22% phần dư (không căn giữa hẳn gây trống nóc), phần dư còn
+  // lại nằm phía dưới; vẫn cách cuốn thư một khoảng rõ.
+  const oy = zone.y + (o.stretch && fits ? Math.max(0, (zone.h - 30 - needH) * 0.22) : 0);
   // Chỉ căn ô Cụ Tổ (gốc duy nhất) vào giữa vùng cây,
   // không dịch đời 2–3 hay phần dưới đang đúng. Line nối xuống đời 2
   // tự chỉnh theo vì vẽ từ tâm ô cha; huy hiệu số đời suy từ khung.
@@ -1069,7 +1070,7 @@ export function layoutPoster(members: Member[], o: PosterLayoutOptions = {}): Po
         const band = cur.bands.find((b) => b.doi === d && b.foldRow === 0)!;
         const excess = Math.max(0, ...cur.boxes.filter((b) => b.doi === d)
           .map((b) => b.y + b.h - (band.y + band.h)));
-        required.set(d, Math.max(20, excess + 12));
+        required.set(d, Math.max(30, excess + 12));
       }
       const reqTotal = [...required.values()].reduce((a, b) => a + b, 0);
       if (reqTotal <= budget + 0.01) {
@@ -1129,8 +1130,8 @@ export function measurePoster(members: Member[], o: PosterLayoutOptions = {}): P
   for (const m of members)
     if (m.vai_tro === 'vo_dau' && m.id_chong) wivesByDoi[m.doi] = (wivesByDoi[m.doi] ?? 0) + 1;
   const layout = layoutPoster(members, o);
-  // Bảng 5 phương án (lần 3 mục 5.3): nới mục 4 đã là mặc định (khe 4mm,
-  // đệm 1,5mm, làn nhãn 20mm); B gấp đời chặn nhiều nhất + khe line 20mm.
+  // Bảng 5 phương án (lần 3 mục 5.3): nới mục 4 đã là mặc định (khe ô 6mm,
+  // đệm 1,5mm, làn nhãn 20mm); B gấp đời chặn nhiều nhất + khe line 26mm.
   const alternatives: PosterMeasure['alternatives'] = [];
   const rowDefs: { key: string; label: string; font: PosterFontKey; fold: boolean }[] = [
     { key: 'bevn', label: 'Be Vietnam Pro + nới mục 4', font: 'bevn', fold: false },
@@ -1149,7 +1150,7 @@ export function measurePoster(members: Member[], o: PosterLayoutOptions = {}): P
     } else {
       const base = baseByFont.get(d.font) ?? layoutPoster(members, { ...o, font: d.font, foldDoi: null });
       foldDoi = base.blocking[0]?.doi ?? null;
-      l = layoutPoster(members, { ...o, font: d.font, foldDoi, lineGapMm: 20 });
+      l = layoutPoster(members, { ...o, font: d.font, foldDoi, lineGapMm: 26 });
     }
     alternatives.push({
       key: d.key, label: d.label, font: d.font, foldDoi,
@@ -1215,7 +1216,7 @@ export function posterChosenOptions(members: Member[], size: PosterLayoutOptions
   const row = m.alternatives.find((a) => a.key === m.chosenKey);
   if (!row) return null;
   const base: PosterLayoutOptions = {
-    ...size, font: row.font, foldDoi: row.foldDoi, lineGapMm: row.foldDoi ? 20 : undefined,
+    ...size, font: row.font, foldDoi: row.foldDoi, lineGapMm: row.foldDoi ? 26 : undefined,
   };
   for (const v of ['all', 'early'] as const) {
     if (layoutPoster(members, { ...base, oneLineNames: v }).fits)

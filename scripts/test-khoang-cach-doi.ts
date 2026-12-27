@@ -1,5 +1,6 @@
 // Khe dọc giữa các đời trên bản in có trần: khổ lớn không dồn hết chiều
-// cao dư vào khe đời, cây căn giữa vùng cây.
+// cao dư vào khe đời. Ô kề nhau cách nhau một chút, hàng đời cách xa hơn
+// để phân biệt, khối cây dồn lên phía trên thay vì căn giữa gây trống nóc.
 import type { Member } from '../src/types/genealogy';
 import { MAX_LINE_GAP_MM, layoutPoster, posterChosenOptions } from '../src/utils/posterLayout';
 import { layoutRowPoster, measureRowPoster } from '../src/utils/posterRowLayout';
@@ -43,15 +44,27 @@ for (const size of [{ posterWmm: 4800, posterHmm: 2400 }, { posterWmm: 7200, pos
   if (rowMeasure.chosen) {
     const l = layoutRowPoster(members, rowMeasure.chosen);
     const gaps = Object.values(l.gapHeights);
-    check('khe hàng ngang không phình theo khổ', Math.max(...gaps) <= 60);
-    check('cây hàng ngang căn giữa dọc', l.bands[0].y > l.zone.y + 100);
+    check('khe hàng ngang không phình theo khổ', Math.max(...gaps) <= 90);
+    check('hàng đời cách xa để phân biệt', Math.min(...gaps) >= 40);
+    const minBoxGap = Math.min(...Array.from({ length: 13 }, (_, i) => i + 1).flatMap((d) => {
+      const bs = l.boxes.filter((b) => b.doi === d).sort((a, b) => a.x - b.x);
+      return bs.slice(1).map((b, i) => b.x - (bs[i].x + bs[i].w));
+    }));
+    check('ô kề nhau cách nhau ít nhất 3mm', minBoxGap >= 3 - 0.01);
+    check('khối cây dồn lên phía trên, không trống nóc',
+      l.bands[0].y > l.zone.y + 50
+      && l.bands[0].y - l.zone.y < (l.zone.y + l.zone.h - 30 - (l.bands.at(-1)!.y + l.bands.at(-1)!.h)) / 2);
   }
   const posterOpts = posterChosenOptions(members, o);
   check(`phả đồ vừa khổ ${size.posterHmm / 10}x${size.posterWmm / 10}`, !!posterOpts);
   if (posterOpts) {
     const l = layoutPoster(members, posterOpts);
     check('khe phả đồ không vượt trần', Math.max(...Object.values(l.lineGapByDoi)) <= MAX_LINE_GAP_MM + 0.01);
-    check('cây phả đồ căn giữa dọc', l.bands[0].y > l.zone.y + 100);
+    check('khối cây phả đồ dồn lên phía trên, không trống nóc',
+      l.bands[0].y > l.zone.y + 50
+      && l.bands[0].y - l.zone.y < (l.zone.h - 30 - l.needH) / 2);
+    check('khe đời phả đồ đủ xa để phân biệt',
+      Math.min(...Object.values(l.lineGapByDoi)) >= 50);
   }
 }
 console.log(`test-khoang-cach-doi: ${failed ? failed + ' không đạt' : 'đạt'}`);

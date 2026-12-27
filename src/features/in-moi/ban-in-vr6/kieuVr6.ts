@@ -12,7 +12,7 @@
 //  5. Xuất PDF vector khổ thật (pdfVector.ts) + ảnh xem trước nhỏ.
 // File không phụ thuộc trình duyệt để test chạy thẳng bằng Node.
 import type { Member } from '../../../types/genealogy';
-import { layoutRowPoster, type RowLayout, type RowLayoutOptions } from '../../../utils/posterRowLayout';
+import { layoutRowPoster, maxRowTiers, type RowLayout, type RowLayoutOptions } from '../../../utils/posterRowLayout';
 import { posterSizeLabel } from '../../../utils/posterLayout';
 import { chooseRowOptions } from '../../../utils/printExport';
 import { computeDataStats } from '../../../utils/dataRules.mjs';
@@ -64,9 +64,10 @@ export function chonTuyChonVr6(members: Member[], size: RowLayoutOptions = {}): 
   // dòng tên chạm dấu dòng dưới. Vr6 hạ còn ×1,15 (dòng thoáng hơn); phần
   // phóng chung textScale bên dưới bù lại cỡ chữ.
   if ((o.earlyTextScale ?? 1) > 1.15) o.earlyTextScale = 1.15;
+  const tierCap = Math.max(12, maxRowTiers(layoutRowPoster(members, base)) + 2);
   const ok = (t: number) => {
     const l = layoutRowPoster(members, { ...o, textScale: t });
-    return l.fits && !boxesOverlap(l);
+    return l.fits && !boxesOverlap(l) && maxRowTiers(l) <= tierCap;
   };
   // Họ ít người bản cũ đã tự phóng (textScale); chỉ phóng thêm, không thu lại.
   const t0 = (o.textScale ?? 1) * 1.02;
