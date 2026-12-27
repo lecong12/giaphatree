@@ -62,6 +62,8 @@ export const POSTER_SIZES = [
   { id: '240x480', label: '240×480 cm', wMm: 4800, hMm: 2400 },
   { id: '300x600', label: '300×600 cm', wMm: 6000, hMm: 3000 },
   { id: '360x720', label: '360×720 cm', wMm: 7200, hMm: 3600 },
+  { id: '420x840', label: '420×840 cm', wMm: 8400, hMm: 4200 },
+  { id: '480x960', label: '480×960 cm', wMm: 9600, hMm: 4800 },
 ] as const;
 export type PosterSizeId = typeof POSTER_SIZES[number]['id'];
 export const posterSizeById = (id?: string) => POSTER_SIZES.find((x) => x.id === id) ?? POSTER_SIZES[0];
@@ -154,7 +156,12 @@ export interface PosterLayoutOptions {
   /** Khổ in (mm). Mặc định 2400×1200 (120×240cm). */
   posterWmm?: number;
   posterHmm?: number;
+  /** Mỗi người một ô: vợ là ô riêng bên phải chồng (vợ 1 trước vợ 2),
+   *  nối đường ngang; không gom anh em không con thành khối dọc. */
+  moiNguoiMotO?: boolean;
 }
+/** Khe ngang giữa ô chồng và ô vợ (mm) khi mỗi người một ô. */
+export const SPOUSE_GAP_MM = 3;
 
 // Giữ chiều cao chữ hoa như Be Vietnam Pro: cỡ em nhân capHeight(BeVN)/capHeight(font).
 // Barlow cap 0,70em, BeVN 0,74em -> nhân 0,74/0,70 (tên đời 5+: 5,6 -> 5,92mm; phụ 4,2 -> 4,44mm).
@@ -287,8 +294,9 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     wrapWords(m.ho_ten.toUpperCase(), fs, innerW, o).forEach((t, i) =>
       lines.push({ text: t, fontMm: fs, kind: 'wife', memberId: m.id, gapBeforeMm: i === 0 ? 1 : 0 }));
   } else {
+    const kind = o?.moiNguoiMotO && m.vai_tro === 'vo_dau' ? 'wife' : 'main';
     for (const t of wrapWords(m.ho_ten.toUpperCase(), fm, innerW, o))
-      lines.push({ text: t, fontMm: fm, kind: 'main', memberId: m.id, gapBeforeMm: 0 });
+      lines.push({ text: t, fontMm: fm, kind, memberId: m.id, gapBeforeMm: 0 });
   }
   // Ngày tháng: một dòng nếu vừa ô, không thì xuống dòng sau dấu "–".
   const pushLife = (p: Member) => {
@@ -435,6 +443,8 @@ export interface PosterBox {
   /** Hàng khi gấp đời (0/1); 0 nếu không gấp. */
   foldRow: number;
   parentId: string | null;
+  /** Ô vợ: id của chồng (mỗi người một ô). */
+  spouseOf?: string;
   textLines: PosterTextLine[];
   /** Y bắt đầu của từng người trong khối (mm, tuyệt đối trên khổ). */
   personTops: number[];
@@ -488,6 +498,8 @@ export interface PosterBadge { boxId: string; doi: number; cx: number; cy: numbe
 export interface PosterLayout {
   boxes: PosterBox[];
   lines: PosterLine[];
+  /** Đường ngang nối vợ chồng (mỗi người một ô). */
+  spouseSegments: { x1: number; y1: number; x2: number; y2: number }[];
   bands: PosterBand[];
   labels: PosterLabel[];
   badges: PosterBadge[];
@@ -531,6 +543,8 @@ export interface PosterLayout {
 
 interface Node {
   persons: { member: Member; wives: Member[] }[];
+  /** Ô từng người trong đơn vị (chồng + vợ khi mỗi người một ô; khối dọc: chồng chéo dọc). */
+  unit: { member: Member; wives: Member[]; w: number; h: number; dx: number; spouseOf?: string }[];
   kind: 'box' | 'block';
   doi: number;
   foldRow: number;
@@ -557,10 +571,23 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   const maxDoi = Math.max(...main.map((m) => m.doi));
   const minDoi = Math.min(...main.map((m) => m.doi));
 
+  const motO = Boolean(o.moiNguoiMotO);
   const personBox = (m: Member) => {
-    const wives = wivesOf.get(m.id) ?? [];
+    const wives = motO ? [] : wivesOf.get(m.id) ?? [];
     const w = boxWidthMm(m, wives, stdW, o);
-    return { member: m, wives, w, h: boxHeightMm(m, wives, w, o) };
+    const h = boxHeightMm(m, wives, w, o);
+    if (!motO) return { member: m, wives, w, h };
+    // Đơn vị vợ chồng: chồng trái, vợ 1, vợ 2... phải, mỗi người một ô.
+    const unit: { member: Member; wives: Member[]; w: number; h: number; dx: number; spouseOf?: string }[] = [{ member: m, wives: [], w, h, dx: 0 }];
+    let dx = w;
+    for (const wife of wivesOf.get(m.id) ?? []) {
+      const ww = boxWidthMm(wife, [], stdW, o);
+      const wh = boxHeightMm(wife, [], ww, o);
+      dx += SPOUSE_GAP_MM;
+      unit.push({ member: wife, wives: [], w: ww, h: wh, dx, spouseOf: m.id });
+      dx += ww;
+    }
+    return { member: m, wives, w: dx, h: Math.max(...unit.map((u) => u.h)), unit };
   };
   const cache = new Map<string, ReturnType<typeof personBox>>();
   const pb = (m: Member) => {
@@ -581,7 +608,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     let i = 0;
     while (i < kids.length) {
       // Suất đinh đời 1–4 ô riêng; đời 5+ gom như cũ.
-      if ((kids[i].vai_tro === 'con_gai' || (kids[i].doi >= 5 && !isStandaloneDau(kids[i]))) && !hasKids(kids[i])) {
+      if (!motO && (kids[i].vai_tro === 'con_gai' || (kids[i].doi >= 5 && !isStandaloneDau(kids[i]))) && !hasKids(kids[i])) {
         let j = i;
         while (j < kids.length && (kids[j].vai_tro === 'con_gai' || (kids[j].doi >= 5 && !isStandaloneDau(kids[j]))) && !hasKids(kids[j])) j++;
         groups.push(kids.slice(i, j));
@@ -650,7 +677,10 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     const w = blockWidth(group);
     const h = kind === 'block' ? blockHeight(group) : pb(head).h;
     const node: Node = {
-      persons: group.map((m) => ({ member: m, wives: wivesOf.get(m.id) ?? [] })),
+      persons: group.map((m) => ({ member: m, wives: motO ? [] : wivesOf.get(m.id) ?? [] })),
+      unit: motO && group.length === 1
+        ? (pb(head).unit ?? [{ member: head, wives: [], w: pb(head).w, h: pb(head).h, dx: 0 }])
+        : group.map((m) => ({ member: m, wives: wivesOf.get(m.id) ?? [], w: pb(m).w, h: pb(m).h, dx: 0 })),
       kind, doi: head.doi, foldRow, w, h,
       children: [], parent, relCx: 0,
       left: new Array(slots.length).fill(null),
@@ -788,9 +818,27 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     if (rootPlaced) rootPlaced.cx = zone.x + zone.w / 2 - ox;
   }
 
-  const boxes: PosterBox[] = placed.map(({ node, cx }) => {
-    const x = cx - node.w / 2 + ox;
+  const boxes: PosterBox[] = [];
+  const headBoxOf = new Map<Node, PosterBox>();
+  for (const { node, cx } of placed) {
+    const x0 = cx - node.w / 2 + ox;
     const y = slots[slotIndex(node.doi, node.foldRow)].y + oy;
+    if (motO) {
+      // Mỗi người một ô: chồng trái, vợ phải, cùng hàng đời.
+      node.unit.forEach((u, i) => {
+        const lines = personTextLines(u.member, [], u.w - 2 * (o.padMm ?? PAD_MM), o);
+        const box: PosterBox = {
+          id: u.member.id, member: u.member, wives: [],
+          persons: [{ member: u.member, wives: [] }],
+          kind: 'box', x: x0 + u.dx, y, w: u.w, h: u.h, doi: node.doi, foldRow: node.foldRow,
+          parentId: i === 0 && node.parent ? node.parent.persons[0].member.id : null,
+          spouseOf: u.spouseOf, textLines: lines, personTops: [y],
+        };
+        boxes.push(box);
+        if (i === 0) headBoxOf.set(node, box);
+      });
+      continue;
+    }
     const textLines: PosterTextLine[] = [];
     const personTops: number[] = [];
     let cursor = y;
@@ -801,17 +849,19 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
       textLines.push(...lines);
       cursor += linesHeightMm(lines);
     });
-    return {
+    const box: PosterBox = {
       id: node.persons[0].member.id,
       member: node.persons[0].member,
       wives: node.persons[0].wives,
       persons: node.persons,
       kind: node.kind,
-      x, y, w: node.w, h: node.h, doi: node.doi, foldRow: node.foldRow,
+      x: x0, y, w: node.w, h: node.h, doi: node.doi, foldRow: node.foldRow,
       parentId: node.parent ? node.parent.persons[0].member.id : null,
       textLines, personTops,
     };
-  });
+    boxes.push(box);
+    headBoxOf.set(node, box);
+  }
   // Cân tâm từng hàng đời về giữa vùng cây —
   // dịch cứng cả hàng theo đời (giữ thứ tự/khoảng cách trong hàng),
   // kẹp trong vùng cây; Cụ Tổ đã căn giữa hẳn ở trên nên hàng đời 1
@@ -827,16 +877,41 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     const dx = Math.max(zone.x - lo, Math.min(zone.x + zone.w - hi, zone.x + zone.w / 2 - (lo + hi) / 2));
     for (const b of row) b.x += dx;
   }
-  const boxByNode = new Map<Node, PosterBox>();
-  placed.forEach(({ node }, i) => boxByNode.set(node, boxes[i]));
+  const boxByNode = headBoxOf;
 
+  // Đường ngang nối vợ chồng (mỗi người một ô).
+  const spouseSegments: PosterLayout['spouseSegments'] = [];
+  if (motO) {
+    const byIdBox = new Map(boxes.map((b) => [b.id, b]));
+    for (const b of boxes) {
+      if (!b.spouseOf) continue;
+      const h = byIdBox.get(b.spouseOf)!;
+      const y = b.y + Math.min(h.h, b.h) / 2;
+      spouseSegments.push({ x1: h.x + h.w / 2, y1: y, x2: b.x + b.w / 2, y2: y });
+    }
+  }
   // Line gấp khúc: đáy cha → giữa khe → ngang qua các con → đỉnh từng con.
+  // Mỗi người một ô: thả dọc từ điểm giữa cặp vợ chồng (theo mẹ của con).
   const lines: PosterLine[] = [];
   for (const { node } of placed) {
     if (!node.children.length) continue;
     const pBox = boxByNode.get(node)!;
-    const kidBoxes = node.children.map((c) => boxByNode.get(c)!);
-    const parentCx = pBox.x + pBox.w / 2;
+    const kidBoxesAll = node.children.map((c) => boxByNode.get(c)!);
+    const wifeBoxes = motO ? boxes.filter((b) => b.spouseOf === pBox.id) : [];
+    const groups: { kidBoxes: PosterBox[]; parentCx: number }[] = [];
+    if (motO && wifeBoxes.length) {
+      const byMother = new Map<string, PosterBox[]>();
+      node.children.forEach((c, i) => {
+        const me = c.persons[0].member.id_me || '';
+        const key = wifeBoxes.some((w) => w.id === me) ? me : wifeBoxes[0].id;
+        const a = byMother.get(key) ?? []; a.push(kidBoxesAll[i]); byMother.set(key, a);
+      });
+      for (const [me, kidBoxes] of byMother) {
+        const w = wifeBoxes.find((x) => x.id === me)!;
+        groups.push({ kidBoxes, parentCx: (pBox.x + pBox.w / 2 + w.x + w.w / 2) / 2 });
+      }
+    } else groups.push({ kidBoxes: kidBoxesAll, parentCx: pBox.x + pBox.w / 2 });
+    for (const { kidBoxes, parentCx } of groups) {
     const parentBottom = pBox.y + pBox.h;
     // Bus nằm giữa khe ngay trên dải con đầu tiên (con gấp hàng 2: bus vẫn
     // trên hàng 1, đường dọc xuyên hàng 1 qua cột đã dự trữ).
@@ -866,6 +941,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
       segments, busY, busX0, busX1,
       motherLink: pBox.member.vai_tro === 'con_gai',
     });
+    }
   }
 
   const colsByDoi: Record<number, number> = {};
@@ -923,7 +999,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   }));
 
   return {
-    boxes, lines, labels, badges,
+    boxes, lines, spouseSegments, labels, badges,
     bands: slots.map((s) => ({ doi: s.doi, foldRow: s.foldRow, y: s.y + oy, h: s.h })),
     zone, geom, stdBoxW5: stdW,
     needW, haveW: zone.w, needH, haveH: zone.h, fits,

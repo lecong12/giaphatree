@@ -32,7 +32,7 @@ const KEY_THU = 'gia_pha_vr6_nguoi_thu_thap';
 let nho: { khoa: string; layout: RowLayout } | null = null;
 export function xepCoNho(members: Member[], size: { posterWmm?: number; posterHmm?: number } = {}): RowLayout {
   const khoa = JSON.stringify(members) + `|${size.posterWmm ?? ''}x${size.posterHmm ?? ''}`;
-  if (nho?.khoa !== khoa) nho = { khoa, layout: xepBanInVr6(members, size).layout };
+  if (nho?.khoa !== khoa) nho = { khoa, layout: xepBanInVr6(members, { ...size, moiNguoiMotO: true }).layout };
   return nho.layout;
 }
 

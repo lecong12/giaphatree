@@ -43,6 +43,10 @@ export function drawRowPoster(
     ctx.stroke();
   }
   ctx.setLineDash([]);
+  // Đường ngang nối vợ chồng (mỗi người một ô), vẽ trước ô.
+  ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = ROW_GAPS.lineWidth; ctx.beginPath();
+  for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
+  ctx.stroke();
 
   // Ô: nền trắng ngà đặc, viền đỏ; chồng đỏ, vợ đen, con gái xanh dương.
   // Ô cùng hàng cao bằng nhau (layout đã cho h = chiều cao hàng).

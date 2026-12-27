@@ -74,7 +74,7 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
     const loi = checkStatsConsistency(members, { total: countScopeMembers(members, scope), alive: st.alive, dead: st.dead }, scopeMembers);
     if (loi.length > 0) throw new Error(`${loi.map((i) => i.message).join(' ')} Hãy tải lại trang để lấy dữ liệu mới nhất.`);
     const m = membersForPrint(scopeMembers);
-    const { layout } = xepBanInVr6(m, { posterWmm: posterSize?.wMm, posterHmm: posterSize?.hMm });
+    const { layout } = xepBanInVr6(m, { posterWmm: posterSize?.wMm, posterHmm: posterSize?.hMm, moiNguoiMotO: true });
     const text = {
       khungCoSanChu: KHUNG_IN_CO_SAN_CHU,
       ten_ho: settings?.ten_ho,

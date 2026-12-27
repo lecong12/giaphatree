@@ -12,7 +12,7 @@ import type { Member } from '../types/genealogy';
 import {
   POSTER_ZONES, POSTER_TITLE_ZONE, POSTER_COUPLET_ZONE, PAD_MM, boxHeightMm, boxWidthMm, buildPosterTree,
   fontMainMm, fontSubMm, isStandaloneDau, personTextLines, posterLifeText, stdBoxWidth5,
-  textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText,
+  textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText, SPOUSE_GAP_MM,
   type PosterGeom,
   type PosterBox, type PosterLabel, type PosterLayoutOptions, type PosterTextLine,
 } from './posterLayout';
@@ -92,6 +92,8 @@ export interface RowLine {
 export interface RowLayout {
   boxes: PosterBox[];
   lines: RowLine[];
+  /** Đường ngang nối vợ chồng (mỗi người một ô). */
+  spouseSegments: { x1: number; y1: number; x2: number; y2: number }[];
   bands: { doi: number; foldRow: number; y: number; h: number }[];
   labels: PosterLabel[];
   zone: ReturnType<typeof treeZone>;
@@ -198,13 +200,19 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   const stdW = stdBoxWidth5(members, o);
   const dois = [...new Set(main.map((m) => m.doi))].sort((a, b) => a - b);
   const hasKids = (m: Member) => (childrenOf.get(m.id)?.length ?? 0) > 0;
+  const motO = Boolean(o.moiNguoiMotO);
   const personW = new Map<string, number>();
   const personH = new Map<string, number>();
   for (const m of main) {
-    const wives = wivesOf.get(m.id) ?? [];
+    const wives = motO ? [] : wivesOf.get(m.id) ?? [];
     const w = o.wideIds?.has(m.id) && m.doi >= 5 ? wideBoxWidthMm(m, wives, stdW, o) : boxWidthMm(m, wives, stdW, o);
     personW.set(m.id, w);
     personH.set(m.id, boxHeightMm(m, wives, w, o));
+    if (motO) for (const wife of wivesOf.get(m.id) ?? []) {
+      const ww = boxWidthMm(wife, [], stdW, o);
+      personW.set(wife.id, ww);
+      personH.set(wife.id, boxHeightMm(wife, [], ww, o));
+    }
   }
 
   // Bước 1: thứ tự hàng = duyệt cây: con của người thứ nhất hàng trên, rồi
@@ -229,15 +237,29 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
     orderByDoi.set(doi, row);
   }
 
-  const makeUnit = (persons: Member[]): Unit => ({
-    persons: persons.map((m) => ({ member: m, wives: wivesOf.get(m.id) ?? [] })),
-    kind: persons.length > 1 ? 'block' : 'box',
-    doi: persons[0].doi,
-    w: Math.max(...persons.map((m) => personW.get(m.id)!)),
-    h: persons.reduce((s, m) => s + personH.get(m.id)!, 0) + (persons.length - 1) * 2,
-    parentId: persons[0].id_bo && main.some((x) => x.id === persons[0].id_bo) ? persons[0].id_bo : null,
-    x: 0,
-  });
+  const makeUnit = (persons: Member[]): Unit => {
+    if (motO && persons.length === 1) {
+      const m = persons[0];
+      const all = [m, ...(wivesOf.get(m.id) ?? [])];
+      return {
+        persons: all.map((x) => ({ member: x, wives: [] })),
+        kind: 'box', doi: m.doi,
+        w: all.reduce((t, x) => t + personW.get(x.id)!, 0) + (all.length - 1) * SPOUSE_GAP_MM,
+        h: Math.max(...all.map((x) => personH.get(x.id)!)),
+        parentId: m.id_bo && main.some((x) => x.id === m.id_bo) ? m.id_bo : null,
+        x: 0,
+      };
+    }
+    return {
+      persons: persons.map((m) => ({ member: m, wives: wivesOf.get(m.id) ?? [] })),
+      kind: persons.length > 1 ? 'block' : 'box',
+      doi: persons[0].doi,
+      w: Math.max(...persons.map((m) => personW.get(m.id)!)),
+      h: persons.reduce((s, m) => s + personH.get(m.id)!, 0) + (persons.length - 1) * 2,
+      parentId: persons[0].id_bo && main.some((x) => x.id === persons[0].id_bo) ? persons[0].id_bo : null,
+      x: 0,
+    };
+  };
 
   // Nhóm con theo cha, giữ thứ tự hàng; gom khối dọc chỉ khi phương án 4 và
   // hàng đó không vừa nếu mỗi người một ô. Chỉ gom anh em KHÔNG có con.
@@ -260,7 +282,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       else rawGroups.push([m]);
     }
     let unitGroups = rawGroups.map((g) => g.map((m) => makeUnit([m])));
-    if (o.groupLeafRows && widthOf(unitGroups) > zone.w) {
+    if (!motO && o.groupLeafRows && widthOf(unitGroups) > zone.w) {
       groupedRows.push(doi);
       // Khối cột dọc quá dài thì chia thành nhiều cột cạnh nhau như 011
       // (splitGroup): mỗi cột cao không quá 2 lần ô đơn cao nhất của hàng,
@@ -421,7 +443,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       }
       for (const u of g.units) {
         const cg = childGroupOf.get(u.persons[0].member.id);
-        if (cg && u.persons.length === 1) {
+        if (cg && (u.persons.length === 1 || motO)) {
           const ucx = u.x + u.w / 2;
           anchors.push({
             x: cg.cx - (ucx - g.cx),
@@ -845,9 +867,31 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
 
   // Ô vẽ: cao bằng hàng, chữ từ trên xuống như 011.
   const boxes: PosterBox[] = [];
+  const spouseSegments: RowLayout['spouseSegments'] = [];
   for (const doi of dois) {
     for (const g of groupsByDoi.get(doi)!) {
       for (const u of g.units) {
+        if (motO) {
+          let bx = u.x;
+          u.persons.forEach((p, i) => {
+            const w = personW.get(p.member.id)!;
+            const ls = personTextLines(p.member, [], w - 2 * PAD_MM, o);
+            boxes.push({
+              id: p.member.id, member: p.member, wives: [],
+              persons: [{ member: p.member, wives: [] }],
+              kind: 'box', x: bx, y: bandY.get(doi)!, w, h: rowH.get(doi)!, doi, foldRow: 0,
+              parentId: i === 0 ? u.parentId : null,
+              spouseOf: i === 0 ? undefined : u.persons[0].member.id,
+              textLines: ls, personTops: [bandY.get(doi)!],
+            });
+            bx += w + SPOUSE_GAP_MM;
+          });
+          if (u.persons.length > 1) {
+            const y = bandY.get(doi)! + rowH.get(doi)! / 2;
+            spouseSegments.push({ x1: u.x + personW.get(u.persons[0].member.id)! / 2, y1: y, x2: u.x + u.w - personW.get(u.persons[u.persons.length - 1].member.id)! / 2, y2: y });
+          }
+          continue;
+        }
         const textLines: PosterTextLine[] = [];
         const personTops: number[] = [];
         let cursor = bandY.get(doi)!;
@@ -905,7 +949,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   for (const doi of dois) rowCounts[doi] = orderByDoi.get(doi)!.length;
 
   return {
-    boxes, lines, bands, labels, zone, geom, stdBoxW5: stdW,
+    boxes, lines, spouseSegments, bands, labels, zone, geom, stdBoxW5: stdW,
     needW, haveW: zone.w, needH, haveH: zone.h,
     fits: needW <= zone.w + 0.01 && needH <= zone.h + 0.01,
     rowWidths, rowCounts, deviation, tiersByGap, crossings, crossingsByGap,
@@ -1003,9 +1047,9 @@ function measureRowPosterBase(members: Member[], size: RowLayoutOptions = {}): R
     rows.push(toRow('cond-ha-chu', 'Barlow Condensed, hạ chữ tới sàn cap tên 3,4 / phụ 2,8mm, mỗi người một ô', at(1), floorLayout));
   }
   // Phương án 4: Condensed chữ cao như 011, gom cột dọc ở hàng không vừa.
-  const o4: RowLayoutOptions = { ...size, font: 'cond', groupLeafRows: true };
+  const o4: RowLayoutOptions = { ...size, font: 'cond', groupLeafRows: !size.moiNguoiMotO };
   const l4 = layoutRowPoster(members, o4);
-  rows.push(toRow('cond-gom', 'Barlow Condensed, chữ cao như 011, gom anh em không con thành cột dọc ở hàng không vừa', o4, l4));
+  rows.push(toRow('cond-gom', size.moiNguoiMotO ? 'Barlow Condensed, chữ cao như 011, mỗi người một ô' : 'Barlow Condensed, chữ cao như 011, gom anh em không con thành cột dọc ở hàng không vừa', o4, l4));
   // Anh Hán 16/12 (Vr5): chung khung chia cột làm hàng hẹp lại, hạ chữ
   // cũng vừa — nhưng không đánh đổi cỡ chữ lấy line gọn. Phương án nào
   // chữ tên đời 5+ to hơn thì chọn; bằng nhau giữ mỗi người một ô.

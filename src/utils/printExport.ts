@@ -1053,7 +1053,7 @@ export interface PosterOptions {
   posterWmm?: number;
   posterHmm?: number;
 }
-const sizeOf = (o?: PosterOptions): PosterLayoutOptions => ({ posterWmm: o?.posterWmm, posterHmm: o?.posterHmm });
+const sizeOf = (o?: PosterOptions): PosterLayoutOptions => ({ posterWmm: o?.posterWmm, posterHmm: o?.posterHmm, moiNguoiMotO: true });
 const sizeLabelOf = (o?: PosterOptions) => posterSizeLabel(o?.posterWmm ?? POSTER_MM.w, o?.posterHmm ?? POSTER_MM.h);
 /** Gợi ý khổ lớn hơn kế tiếp khi cây không vừa khổ đang chọn. */
 function biggerSizeHint(o?: PosterOptions): string {

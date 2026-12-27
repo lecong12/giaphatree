@@ -1,4 +1,4 @@
-// Khổ in lớn cho họ đông: dữ liệu giả lập ~1.000 người / 13 đời phải vừa
+// Khổ in lớn, bố cục mỗi người một ô: dữ liệu giả lập ~1.000 người / 13 đời phải vừa
 // một khổ trong POSTER_SIZES ở cả bản in hàng ngang lẫn phả đồ trực quan,
 // cỡ chữ tên không dưới sàn 3,4mm. Khổ 120×240 gốc giữ nguyên hình học cũ.
 import type { Member } from '../src/types/genealogy';
@@ -46,7 +46,7 @@ if (g2.treeZone.w <= z0.w || g2.treeZone.h <= z0.h) throw new Error('khổ 240×
 
 let rowFit = '', posterFit = '';
 for (const size of POSTER_SIZES) {
-  const o = { posterWmm: size.wMm, posterHmm: size.hMm };
+  const o = { posterWmm: size.wMm, posterHmm: size.hMm, moiNguoiMotO: true };
   const row = measureRowPoster(members, o);
   const poster = measurePoster(members, o);
   console.log(`${size.label}: hàng ngang ${row.chosenKey ?? 'không vừa'}, phả đồ ${poster.chosenKey ?? 'không vừa'}`);

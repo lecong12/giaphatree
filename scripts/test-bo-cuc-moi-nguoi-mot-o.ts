@@ -1,6 +1,8 @@
 // Bố cục mỗi người một ô: chồng trái, vợ phải (vợ 1 trước vợ 2), anh chị
 // trước em, con bác trước con chú, đường ngang vợ chồng + đường dọc xuống con.
 import { buildOrgTreeLayout } from '../src/utils/treeLayout';
+import { layoutPoster } from '../src/utils/posterLayout';
+import { layoutRowPoster } from '../src/utils/posterRowLayout';
 import type { Member } from '../src/types/genealogy';
 
 let failed = 0, passed = 0;
@@ -62,9 +64,29 @@ for (let i = 0; i < layout.cards.length && !overlap; i++)
   }
 check('không chồng chéo ô', !overlap, overlap);
 
-// Mặc định tắt: bản in giữ ô gia đình cũ.
+// Mặc định tắt: cây online giữ ô gia đình cũ khi không bật cờ.
 const old = buildOrgTreeLayout(members, new Set(), null, false);
-check('mặc định vẫn ô gia đình (bản in không đổi)', old.cards.length < 13 && old.connectors.every((l) => l.kind !== 'spouse'));
+check('mặc định vẫn ô gia đình', old.cards.length < 13 && old.connectors.every((l) => l.kind !== 'spouse'));
+
+// Bản in gia phả (hàng ngang) + phả đồ trực quan (theo cành): mỗi người một ô.
+for (const [ten, lay] of [
+  ['phả đồ trực quan', layoutPoster(members, { moiNguoiMotO: true, font: 'cond' })],
+  ['bản in hàng ngang', layoutRowPoster(members, { moiNguoiMotO: true, font: 'cond' })],
+] as const) {
+  const bx = (id: string) => lay.boxes.find((b) => b.id === id)!;
+  const bcx = (id: string) => bx(id).x + bx(id).w / 2;
+  check(`${ten}: mỗi người một ô (13 ô)`, lay.boxes.length === 13, `có ${lay.boxes.length}`);
+  check(`${ten}: chồng trái, vợ 1 trước vợ 2`, bcx('B1') < bcx('B1W1') && bcx('B1W1') < bcx('B1W2') && bcx('A') < bcx('AW1') && bcx('AW1') < bcx('AW2'));
+  check(`${ten}: anh trước em, con bác trước con chú`, bcx('B1') < bcx('B2') && bcx('C1A') < bcx('C1B') && bcx('C1B') < bcx('C2A'));
+  check(`${ten}: có đường ngang vợ chồng`, lay.spouseSegments.length >= 3 && lay.spouseSegments.every((x) => x.y1 === x.y2 && x.x2 > x.x1));
+  let ov = '';
+  for (let i = 0; i < lay.boxes.length && !ov; i++)
+    for (let j = i + 1; j < lay.boxes.length; j++) {
+      const a = lay.boxes[i], b = lay.boxes[j];
+      if (a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01) ov = `${a.id}×${b.id}`;
+    }
+  check(`${ten}: không chồng chéo ô`, !ov, ov);
+}
 
 console.log(`test-bo-cuc-moi-nguoi-mot-o: ${passed} đạt, ${failed} không đạt`);
 if (failed) process.exit(1);
