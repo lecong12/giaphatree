@@ -12,13 +12,15 @@ import type { Member } from '../types/genealogy';
 import {
   POSTER_ZONES, POSTER_TITLE_ZONE, POSTER_COUPLET_ZONE, PAD_MM, boxHeightMm, boxWidthMm, buildPosterTree,
   fontMainMm, fontSubMm, isStandaloneDau, personTextLines, posterLifeText, stdBoxWidth5,
-  textWidthMm, treeZone, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText,
+  textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText,
+  type PosterGeom,
   type PosterBox, type PosterLabel, type PosterLayoutOptions, type PosterTextLine,
 } from './posterLayout';
 import { POSTER_FONTS, type PosterFontKey } from './posterFonts';
 import { siblingComparator } from './genealogyRules';
 
-export { textWidthMm, POSTER_ZONES, POSTER_TITLE_ZONE, POSTER_COUPLET_ZONE, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, genLabelHits, genLabelCx, growText };
+export { textWidthMm, POSTER_ZONES, POSTER_TITLE_ZONE, POSTER_COUPLET_ZONE, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, genLabelHits, genLabelCx, growText, posterGeom };
+export type { PosterGeom };
 
 export interface RowLayoutOptions extends PosterLayoutOptions {
   /** Phương án 4 bước 5: gom anh em liền nhau không con ở hàng không vừa. */
@@ -93,6 +95,7 @@ export interface RowLayout {
   bands: { doi: number; foldRow: number; y: number; h: number }[];
   labels: PosterLabel[];
   zone: ReturnType<typeof treeZone>;
+  geom: PosterGeom;
   stdBoxW5: number;
   /** Bề ngang hàng rộng nhất (mm) và chiều cao cần (mm). */
   needW: number;
@@ -189,7 +192,8 @@ function wideBoxWidthMm(m: Member, wives: Member[], stdW: number, o: RowLayoutOp
 }
 
 function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
-  const zone = treeZone();
+  const geom = posterGeom(o);
+  const zone = geom.treeZone;
   const { main, wivesOf, childrenOf, roots } = buildPosterTree(members);
   const stdW = stdBoxWidth5(members, o);
   const dois = [...new Set(main.map((m) => m.doi))].sort((a, b) => a - b);
@@ -876,10 +880,10 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   };
   const labels: PosterLabel[] = bands.map((b) => {
     let cy = b.y + b.h / 2;
-    let cx = genLabelCx(cy);
+    let cx = genLabelCx(cy, geom);
     if (!labelFree(cx, cy)) {
-      for (let y = b.y - GEN_LABEL.h / 2 - 1; y >= Math.max(POSTER_ZONES.titleH - GEN_LABEL.h / 2 - 2, b.y - 60); y -= 1)
-        if (labelFree(genLabelCx(y), y)) { cy = y; cx = genLabelCx(y); break; }
+      for (let y = b.y - GEN_LABEL.h / 2 - 1; y >= Math.max(geom.titleH - GEN_LABEL.h / 2 - 2, b.y - 60); y -= 1)
+        if (labelFree(genLabelCx(y, geom), y)) { cy = y; cx = genLabelCx(y, geom); break; }
     }
     return { doi: b.doi, cx, cy, r: GEN_LABEL.w / 2, w: GEN_LABEL.w, h: GEN_LABEL.h };
   });
@@ -901,7 +905,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   for (const doi of dois) rowCounts[doi] = orderByDoi.get(doi)!.length;
 
   return {
-    boxes, lines, bands, labels, zone, stdBoxW5: stdW,
+    boxes, lines, bands, labels, zone, geom, stdBoxW5: stdW,
     needW, haveW: zone.w, needH, haveH: zone.h,
     fits: needW <= zone.w + 0.01 && needH <= zone.h + 0.01,
     rowWidths, rowCounts, deviation, tiersByGap, crossings, crossingsByGap,
@@ -960,7 +964,7 @@ const FLOOR_MAIN5 = (3.4 / 0.7) * (0.7 / 0.74);
 const FLOOR_SUB5 = (2.8 / 0.7) * (0.7 / 0.74);
 
 /** Bảng bước 5 lệnh 012: thử theo thứ tự, dừng ở dòng VỪA đầu tiên. */
-function measureRowPosterBase(members: Member[]): RowMeasure {
+function measureRowPosterBase(members: Member[], size: RowLayoutOptions = {}): RowMeasure {
   const rows: RowMeasureRow[] = [];
   const toRow = (key: string, label: string, o: RowLayoutOptions, l: RowLayout): RowMeasureRow => ({
     key, label, font: o.font ?? 'bevn', mainFont5: o.mainFont5, subFont5: o.subFont5,
@@ -970,8 +974,8 @@ function measureRowPosterBase(members: Member[]): RowMeasure {
     crossings: l.crossings,
   });
   const defs: { key: string; label: string; o: RowLayoutOptions }[] = [
-    { key: 'semi', label: 'Barlow Semi Condensed, chữ cao như 011, mỗi người một ô', o: { font: 'semi' } },
-    { key: 'cond', label: 'Barlow Condensed, chữ cao như 011, mỗi người một ô', o: { font: 'cond' } },
+    { key: 'semi', label: 'Barlow Semi Condensed, chữ cao như 011, mỗi người một ô', o: { ...size, font: 'semi' } },
+    { key: 'cond', label: 'Barlow Condensed, chữ cao như 011, mỗi người một ô', o: { ...size, font: 'cond' } },
   ];
   for (const d of defs) {
     const l = layoutRowPoster(members, d.o);
@@ -981,7 +985,7 @@ function measureRowPosterBase(members: Member[]): RowMeasure {
   // Phương án 3: hạ dần chữ đời 5+ tới sàn, lấy cỡ lớn nhất còn vừa.
   let lo = 0, hi = 1, best: { o: RowLayoutOptions; l: RowLayout } | null = null;
   const at = (t: number): RowLayoutOptions => ({
-    font: 'cond',
+    ...size, font: 'cond',
     mainFont5: 5.6 + (FLOOR_MAIN5 - 5.6) * t,
     subFont5: 4.2 + (FLOOR_SUB5 - 4.2) * t,
   });
@@ -999,7 +1003,7 @@ function measureRowPosterBase(members: Member[]): RowMeasure {
     rows.push(toRow('cond-ha-chu', 'Barlow Condensed, hạ chữ tới sàn cap tên 3,4 / phụ 2,8mm, mỗi người một ô', at(1), floorLayout));
   }
   // Phương án 4: Condensed chữ cao như 011, gom cột dọc ở hàng không vừa.
-  const o4: RowLayoutOptions = { font: 'cond', groupLeafRows: true };
+  const o4: RowLayoutOptions = { ...size, font: 'cond', groupLeafRows: true };
   const l4 = layoutRowPoster(members, o4);
   rows.push(toRow('cond-gom', 'Barlow Condensed, chữ cao như 011, gom anh em không con thành cột dọc ở hàng không vừa', o4, l4));
   // Anh Hán 16/12 (Vr5): chung khung chia cột làm hàng hẹp lại, hạ chữ
@@ -1014,8 +1018,8 @@ function measureRowPosterBase(members: Member[]): RowMeasure {
 /** Lệnh 023 "ô dọc sang ô ngang": sau khi chọn phương án như cũ, thử tên
  *  một dòng (ô ngang) mọi đời, rồi đời 1–4; vẫn vừa khổ thì dùng, không thì
  *  giữ ô cũ. Họ đông (vd 381 người) thường chỉ đời 1–4 được ô ngang. */
-export function measureRowPoster(members: Member[]): RowMeasure {
-  const base = measureRowPosterBase(members);
+export function measureRowPoster(members: Member[], size: RowLayoutOptions = {}): RowMeasure {
+  const base = measureRowPosterBase(members, size);
   if (!base.chosen) return base;
   const rows = [...base.rows];
   const { stretch: _s, ...o } = base.chosen;

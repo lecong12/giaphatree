@@ -1,5 +1,5 @@
 import { Member } from '../types/genealogy';
-import { layoutPoster, measurePoster, posterChosenOptions, POSTER_MM, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
+import { layoutPoster, measurePoster, posterChosenOptions, posterGeom, posterSizeLabel, POSTER_MM, POSTER_SIZES, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
 import { drawPoster } from './posterDraw';
 import { measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
@@ -1047,30 +1047,41 @@ export interface PosterOptions {
   calligraphyRight?: string;
   targetWidth?: number;
   ten_ho?: string; cau_doi_trai?: string; cau_doi_phai?: string;
+  /** Khổ in (mm), mặc định 2400×1200. Họ đông chọn khổ lớn hơn trong POSTER_SIZES. */
+  posterWmm?: number;
+  posterHmm?: number;
+}
+const sizeOf = (o?: PosterOptions): PosterLayoutOptions => ({ posterWmm: o?.posterWmm, posterHmm: o?.posterHmm });
+const sizeLabelOf = (o?: PosterOptions) => posterSizeLabel(o?.posterWmm ?? POSTER_MM.w, o?.posterHmm ?? POSTER_MM.h);
+/** Gợi ý khổ lớn hơn kế tiếp khi cây không vừa khổ đang chọn. */
+function biggerSizeHint(o?: PosterOptions): string {
+  const w = o?.posterWmm ?? POSTER_MM.w;
+  const next = POSTER_SIZES.find((x) => x.wMm > w);
+  return next ? ` Hãy chọn khổ lớn hơn (vd ${next.label}) ở mục Khổ in.` : '';
 }
 
 /** Chọn phương án xếp: ô ngang, chữ đời 1–4 to lên (posterChosenOptions). */
-export function choosePosterOptions(allMembers: Member[]): PosterLayoutOptions {
+export function choosePosterOptions(allMembers: Member[], opts?: PosterOptions): PosterLayoutOptions {
   const members = membersForPrint(allMembers);
-  const chosen = posterChosenOptions(members);
+  const chosen = posterChosenOptions(members, sizeOf(opts));
   if (!chosen) {
-    const m = measurePoster(members);
+    const m = measurePoster(members, sizeOf(opts));
     const detail = m.alternatives
       .map((a) => `${a.label}: cần ${a.needWcm.toFixed(1)}cm/${a.haveWcm.toFixed(1)}cm`)
       .join('; ');
-    throw new Error(`Phả đồ không vừa khổ 120×240 ở cỡ chữ tối thiểu (${detail}).`);
+    throw new Error(`Phả đồ không vừa khổ ${sizeLabelOf(opts)} ở cỡ chữ tối thiểu (${detail}).${biggerSizeHint(opts)}`);
   }
   return chosen;
 }
 
 /** Dòng thông tin phương án in cho hộp thoại (không in lên tranh, CL lần 3 mục 3). */
-export function posterPlanInfo(allMembers: Member[]): string {
+export function posterPlanInfo(allMembers: Member[], opts?: PosterOptions): string {
   const members = membersForPrint(allMembers);
-  const m = measurePoster(members);
+  const m = measurePoster(members, sizeOf(opts));
   const row = m.alternatives.find((a) => a.key === m.chosenKey);
   const cm = (v: number) => v.toFixed(1).replace('.', ',');
-  if (!row) return 'Xuất phả đồ trực quan • Chữ: không có phương án vừa khổ 120×240 ở cỡ chữ tối thiểu';
-  const chosen = posterChosenOptions(members);
+  if (!row) return `Xuất phả đồ trực quan • Chữ: không có phương án vừa khổ ${sizeLabelOf(opts)} ở cỡ chữ tối thiểu.${biggerSizeHint(opts)}`;
+  const chosen = posterChosenOptions(members, sizeOf(opts));
   const family = POSTER_FONTS[chosen?.font ?? row.font].family;
   const early = chosen?.earlyTextScale && chosen.earlyTextScale > 1
     ? ` • ô ngang, chữ đời 1–4 ×${String(chosen.earlyTextScale).replace('.', ',')}` : '';
@@ -1089,10 +1100,11 @@ function khungInCoSanChu(): boolean {
 export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOptions) {
   const members = membersForPrint(allMembers);
   const PX = POSTER_MM.pxPerMm; // 4px/mm
-  const W = POSTER_MM.w * PX; // 9600
-  const H = POSTER_MM.h * PX; // 4800
+  const geom = posterGeom(sizeOf(opts));
+  const W = geom.w * PX;
+  const H = geom.h * PX;
   const scale = opts?.targetWidth ? opts.targetWidth / W : 1;
-  const layoutOpts = choosePosterOptions(members);
+  const layoutOpts = choosePosterOptions(members, opts);
   const layout = layoutPoster(members, layoutOpts);
   const fontSpec = POSTER_FONTS[layout.font];
   // Nạp đúng font sẽ vẽ trước khi vẽ (đo chữ đã dùng bảng advance của font này).
@@ -1119,7 +1131,7 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
   const ctx = canvas.getContext('2d')!;
   ctx.scale(scale * PX, scale * PX); // từ đây vẽ theo mm
   ctx.fillStyle = COLORS.parchment;
-  ctx.fillRect(0, 0, POSTER_MM.w, POSTER_MM.h);
+  ctx.fillRect(0, 0, geom.w, geom.h);
   // Khung nền mẫu (viền + rồng + chiếu thư + câu đối).
   const frameImg = await new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
@@ -1127,35 +1139,35 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
     img.onerror = () => resolve(null);
     img.src = '/images/print-frame.webp';
   });
-  if (frameImg) ctx.drawImage(frameImg, 0, 0, POSTER_MM.w, POSTER_MM.h);
+  if (frameImg) ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
 
   drawPoster(ctx, layout, members, frameImg, new Date().toLocaleDateString('vi-VN'), { ...opts, khungCoSanChu: khungInCoSanChu() });
-  return { canvas, label: 'Khổ lớn 120×240 (xếp theo cành, lệnh 011)' };
+  return { canvas, label: `Khổ lớn ${sizeLabelOf(opts)} (xếp theo cành, lệnh 011)` };
 }
 
 // --- "Xuất bản in gia phả" hàng ngang nhà thờ họ (lệnh CL 012) -------------
 // Mỗi đời một hàng ngang trải khổ, line mỗi nhà một tầng riêng đỏ/xanh xen
 // kẽ, không chồng/đè ô/chữ. Phương án cỡ chữ chọn theo bảng bước 5 lệnh 012.
 
-export function chooseRowOptions(allMembers: Member[]): RowLayoutOptions {
+export function chooseRowOptions(allMembers: Member[], opts?: PosterOptions): RowLayoutOptions {
   const members = membersForPrint(allMembers);
-  const m = measureRowPoster(members);
+  const m = measureRowPoster(members, sizeOf(opts));
   if (!m.chosen) {
     const detail = m.rows
       .map((r) => `${r.label}: ngang ${r.needWcm.toFixed(1)}/${r.haveWcm.toFixed(1)}cm, cao ${r.needHcm.toFixed(1)}/${r.haveHcm.toFixed(1)}cm`)
       .join('; ');
-    throw new Error(`Xuất bản in gia phả không vừa khổ 120×240 (${detail}).`);
+    throw new Error(`Xuất bản in gia phả không vừa khổ ${sizeLabelOf(opts)} (${detail}).${biggerSizeHint(opts)}`);
   }
   return m.chosen;
 }
 
 /** Dòng thông tin trong hộp thoại in (không in lên tranh, lệnh 012 bước 6). */
-export function hardPrintPlanInfo(allMembers: Member[]): string {
+export function hardPrintPlanInfo(allMembers: Member[], opts?: PosterOptions): string {
   const members = membersForPrint(allMembers);
-  const m = measureRowPoster(members);
+  const m = measureRowPoster(members, sizeOf(opts));
   const row = m.rows.find((r) => r.key === m.chosenKey);
   const cm = (v: number) => v.toFixed(1).replace('.', ',');
-  if (!row) return 'Xuất bản in gia phả • không có phương án vừa khổ 120×240';
+  if (!row) return `Xuất bản in gia phả • không có phương án vừa khổ ${sizeLabelOf(opts)}.${biggerSizeHint(opts)}`;
   const family = POSTER_FONTS[row.font].family;
   return `Xuất bản in gia phả • Chữ: ${family} • chữ nhỏ nhất: tên cao ${cm(row.minMainCap)}mm, dòng phụ cao ${cm(row.minSubCap)}mm • ${row.crossings} chỗ cắt line (khác màu)`;
 }

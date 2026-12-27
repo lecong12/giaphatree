@@ -53,20 +53,70 @@ export const POSTER_KHUNG_GEMINI_CAM = [
   { x0: 67, x1: 129, y0: 0, y1: 373 },
   { x0: 2271, x1: 2333, y0: 0, y1: 373 },
 ] as const;
+/** Khổ in chọn được (cao×rộng cm, giữ tỉ lệ khung 2:1). Mặc định 120×240;
+ *  họ đông (vd 1.000 người) chọn khổ lớn hơn, cỡ chữ mm thật giữ nguyên. */
+export const POSTER_SIZES = [
+  { id: '120x240', label: '120×240 cm', wMm: 2400, hMm: 1200 },
+  { id: '150x300', label: '150×300 cm', wMm: 3000, hMm: 1500 },
+  { id: '180x360', label: '180×360 cm', wMm: 3600, hMm: 1800 },
+  { id: '240x480', label: '240×480 cm', wMm: 4800, hMm: 2400 },
+  { id: '300x600', label: '300×600 cm', wMm: 6000, hMm: 3000 },
+  { id: '360x720', label: '360×720 cm', wMm: 7200, hMm: 3600 },
+] as const;
+export type PosterSizeId = typeof POSTER_SIZES[number]['id'];
+export const posterSizeById = (id?: string) => POSTER_SIZES.find((x) => x.id === id) ?? POSTER_SIZES[0];
+export const posterSizeLabel = (wMm: number, hMm: number) => `${Math.round(hMm / 10)}×${Math.round(wMm / 10)}`;
+
+/** Hình học khổ in: lề/khung co giãn theo tỉ lệ khổ so với 2400×1200 gốc
+ *  (ảnh khung kéo giãn cùng tỉ lệ), chữ/ô giữ mm thật. */
+export interface PosterGeom {
+  w: number; h: number; kx: number; ky: number;
+  border: number; coupletLeft: number; coupletRight: number; labelLane: number;
+  titleH: number; footerH: number;
+  titleZone: { [K in keyof typeof POSTER_TITLE_ZONE]: number };
+  coupletZone: { [K in keyof typeof POSTER_COUPLET_ZONE]: number };
+  geminiCam: { x0: number; x1: number; y0: number; y1: number }[];
+  treeZone: { x: number; y: number; w: number; h: number };
+}
+export function posterGeom(o?: { posterWmm?: number; posterHmm?: number }): PosterGeom {
+  const w = o?.posterWmm ?? POSTER_MM.w, h = o?.posterHmm ?? POSTER_MM.h;
+  const kx = w / POSTER_MM.w, ky = h / POSTER_MM.h;
+  const coupletLeft = POSTER_ZONES.coupletLeft * kx, coupletRight = POSTER_ZONES.coupletRight * kx;
+  const labelLane = POSTER_ZONES.labelLane * kx, titleH = POSTER_ZONES.titleH * ky;
+  const footerH = POSTER_ZONES.footerH * ky, border = POSTER_ZONES.border * ky;
+  return {
+    w, h, kx, ky, border, coupletLeft, coupletRight, labelLane, titleH, footerH,
+    titleZone: {
+      x0: POSTER_TITLE_ZONE.x0 * kx, x1: POSTER_TITLE_ZONE.x1 * kx,
+      y0: POSTER_TITLE_ZONE.y0 * ky, y1: POSTER_TITLE_ZONE.y1 * ky,
+      maxTextW: POSTER_TITLE_ZONE.maxTextW * kx,
+      line1Y: POSTER_TITLE_ZONE.line1Y * ky, line2Y: POSTER_TITLE_ZONE.line2Y * ky,
+    },
+    coupletZone: {
+      leftCx: POSTER_COUPLET_ZONE.leftCx * kx, rightCx: w - 74 * kx,
+      maxTextW: POSTER_COUPLET_ZONE.maxTextW * kx,
+      leftTextX0: POSTER_COUPLET_ZONE.leftTextX0 * kx, leftTextX1: POSTER_COUPLET_ZONE.leftTextX1 * kx,
+      rightTextX0: w - 106 * kx, rightTextX1: w - 42 * kx,
+    },
+    geminiCam: POSTER_KHUNG_GEMINI_CAM.map((c, i) => i === 0
+      ? { x0: c.x0 * kx, x1: c.x1 * kx, y0: 0, y1: c.y1 * ky }
+      : { x0: w - (POSTER_MM.w - c.x0) * kx, x1: w - (POSTER_MM.w - c.x1) * kx, y0: 0, y1: c.y1 * ky }),
+    treeZone: {
+      x: coupletLeft + labelLane, y: titleH,
+      w: w - coupletLeft - labelLane - coupletRight,
+      h: h - titleH - footerH - border,
+    },
+  };
+}
 /** Tâm x nhãn Đời: thường ở giữa làn trái; khung Gemini mà nhãn còn ở tầm chữ
  *  câu đối in sẵn thì dời sang ngay phải chữ (lệnh 032). */
-export function genLabelCx(cy: number): number {
-  const lane = POSTER_ZONES.coupletLeft + POSTER_ZONES.labelLane / 2;
+export function genLabelCx(cy: number, g: PosterGeom = posterGeom()): number {
+  const lane = g.coupletLeft + g.labelLane / 2;
   if (!KHUNG_IN_CO_SAN_CHU) return lane;
-  const cam = POSTER_KHUNG_GEMINI_CAM[0];
+  const cam = g.geminiCam[0];
   return cy - GEN_LABEL.h / 2 < cam.y1 ? cam.x1 + GEN_LABEL.w / 2 : lane;
 }
-export const treeZone = () => ({
-  x: POSTER_ZONES.coupletLeft + POSTER_ZONES.labelLane,
-  y: POSTER_ZONES.titleH,
-  w: POSTER_MM.w - POSTER_ZONES.coupletLeft - POSTER_ZONES.labelLane - POSTER_ZONES.coupletRight,
-  h: POSTER_MM.h - POSTER_ZONES.titleH - POSTER_ZONES.footerH - POSTER_ZONES.border,
-});
+export const treeZone = (o?: { posterWmm?: number; posterHmm?: number }) => posterGeom(o).treeZone;
 
 export interface PosterLayoutOptions {
   /** Font chữ trong ô. Mặc định 'bevn'. 'semi'/'cond' = Barlow hẹp (font hẹp, giấy phép OFL). */
@@ -101,6 +151,9 @@ export interface PosterLayoutOptions {
    *  4 đời đầu (≥1). Khoảng cách dòng giữ nguyên (lineHeightMm) nên
    *  chiều cao ô không đổi so với ô ngang cỡ chữ thường. */
   earlyTextScale?: number;
+  /** Khổ in (mm). Mặc định 2400×1200 (120×240cm). */
+  posterWmm?: number;
+  posterHmm?: number;
 }
 
 // Giữ chiều cao chữ hoa như Be Vietnam Pro: cỡ em nhân capHeight(BeVN)/capHeight(font).
@@ -439,6 +492,7 @@ export interface PosterLayout {
   labels: PosterLabel[];
   badges: PosterBadge[];
   zone: ReturnType<typeof treeZone>;
+  geom: PosterGeom;
   stdBoxW5: number;
   /** Bề ngang thật của cây sau xếp: maxX − minX của mọi ô/khối (mm). */
   needW: number;
@@ -496,7 +550,8 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   const lineGap = o.lineGapMm ?? MIN_LINE_GAP_MM;
   const lineGapFor = (doi: number) => o.lineGapByDoi?.[doi] ?? lineGap;
   const foldDoi = o.foldDoi ?? null;
-  const zone = treeZone();
+  const geom = posterGeom(o);
+  const zone = geom.treeZone;
   const { main, wivesOf, childrenOf, roots } = buildPosterTree(members);
   const stdW = stdBoxWidth5(members, o);
   const maxDoi = Math.max(...main.map((m) => m.doi));
@@ -845,11 +900,11 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     .map((s) => {
       const bandY = s.y + oy;
       let cy = bandY + Math.min(s.h, 44) / 2;
-      let cx = genLabelCx(cy);
+      let cx = genLabelCx(cy, geom);
       if (!labelFree(cx, cy)) {
-        const floor = Math.max(POSTER_ZONES.titleH - GEN_LABEL.h / 2 - 2, bandY - 60);
+        const floor = Math.max(geom.titleH - GEN_LABEL.h / 2 - 2, bandY - 60);
         for (let y = bandY - GEN_LABEL.h / 2 - 1; y >= floor; y -= 1) {
-          if (labelFree(genLabelCx(y), y)) { cy = y; cx = genLabelCx(y); break; }
+          if (labelFree(genLabelCx(y, geom), y)) { cy = y; cx = genLabelCx(y, geom); break; }
         }
       }
       return { doi: s.doi, cx, cy, r: GEN_LABEL.w / 2, w: GEN_LABEL.w, h: GEN_LABEL.h };
@@ -870,7 +925,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   return {
     boxes, lines, labels, badges,
     bands: slots.map((s) => ({ doi: s.doi, foldRow: s.foldRow, y: s.y + oy, h: s.h })),
-    zone, stdBoxW5: stdW,
+    zone, geom, stdBoxW5: stdW,
     needW, haveW: zone.w, needH, haveH: zone.h, fits,
     minX: minX + ox, maxX: maxX + ox,
     colsByDoi, occupiedByDoi, spanByDoi,
@@ -1073,12 +1128,12 @@ const boxesOverlap = (boxes: PosterBox[]) => {
  *  ô ngang đời 1–4 + phóng chữ 4 đời đầu (earlyTextScale, chiều cao ô
  *  giữ nguyên), thử font hẹp dần tới khi vừa khổ. Không vừa thì giữ
  *  phương án cũ đầu tiên vừa (mục 5.3). Null nếu không phương án nào vừa. */
-export function posterChosenOptions(members: Member[]): PosterLayoutOptions | null {
-  const m = measurePoster(members);
+export function posterChosenOptions(members: Member[], size: PosterLayoutOptions = {}): PosterLayoutOptions | null {
+  const m = measurePoster(members, size);
   const row = m.alternatives.find((a) => a.key === m.chosenKey);
   if (!row) return null;
   const base: PosterLayoutOptions = {
-    font: row.font, foldDoi: row.foldDoi, lineGapMm: row.foldDoi ? 20 : undefined,
+    ...size, font: row.font, foldDoi: row.foldDoi, lineGapMm: row.foldDoi ? 20 : undefined,
   };
   for (const v of ['all', 'early'] as const) {
     if (layoutPoster(members, { ...base, oneLineNames: v }).fits)
@@ -1087,7 +1142,7 @@ export function posterChosenOptions(members: Member[]): PosterLayoutOptions | nu
   // Anh Hán 16/12: ô ngang đời 1–4, chữ 4 đời đầu to lên, cao ô không đổi.
   for (const font of ['cond', 'semi'] as const) {
     for (const earlyTextScale of [1.35, 1.3, 1.25, 1.2, 1.15, 1.1, 1]) {
-      const o: PosterLayoutOptions = { font, oneLineNames: 'early', earlyTextScale };
+      const o: PosterLayoutOptions = { ...size, font, oneLineNames: 'early', earlyTextScale };
       const l = layoutPoster(members, o);
       if (l.fits && !boxesOverlap(l.boxes)) return { ...o, stretch: true };
     }

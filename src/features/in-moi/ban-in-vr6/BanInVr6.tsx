@@ -8,7 +8,7 @@ import type { AppSettings, Member } from '../../../types/genealogy';
 import { checkStatsConsistency, computeDataStats } from '../../../utils/dataRules.mjs';
 import { countScopeMembers, downloadBlob, filterMembersForScope, type PrintScope } from '../../../utils/printExport';
 import { membersForPrint } from '../../../utils/printVisibility';
-import { KHUNG_IN_CO_SAN_CHU, POSTER_MM } from '../../../utils/posterLayout';
+import { KHUNG_IN_CO_SAN_CHU, posterGeom, posterSizeLabel, type PosterSizeId } from '../../../utils/posterLayout';
 import { POSTER_FONTS } from '../../../utils/posterFonts';
 import { xepBanInVr6, VR6 } from './kieuVr6';
 import { veBanInVr6 } from './veVr6';
@@ -20,6 +20,7 @@ interface Props {
   scope: PrintScope;
   calligraphyLeft?: string;
   calligraphyRight?: string;
+  posterSize?: { wMm: number; hMm: number; id: PosterSizeId };
 }
 
 const KEY_LAP = 'gia_pha_vr6_nguoi_lap';
@@ -55,7 +56,9 @@ async function khungJpeg(img: HTMLImageElement): Promise<AnhJpeg> {
   return out;
 }
 
-export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraphyRight }: Props) {
+export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraphyRight, posterSize }: Props) {
+  const geom = posterGeom({ posterWmm: posterSize?.wMm, posterHmm: posterSize?.hMm });
+  const khoLabel = posterSizeLabel(geom.w, geom.h);
   const [nguoiLap, setNguoiLap] = useState(() => localStorage.getItem(KEY_LAP) ?? '');
   const [nguoiThu, setNguoiThu] = useState(() => localStorage.getItem(KEY_THU) ?? '');
   const [busy, setBusy] = useState(false);
@@ -67,7 +70,7 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
     const loi = checkStatsConsistency(members, { total: countScopeMembers(members, scope), alive: st.alive, dead: st.dead }, scopeMembers);
     if (loi.length > 0) throw new Error(`${loi.map((i) => i.message).join(' ')} Hãy tải lại trang để lấy dữ liệu mới nhất.`);
     const m = membersForPrint(scopeMembers);
-    const { layout } = xepBanInVr6(m);
+    const { layout } = xepBanInVr6(m, { posterWmm: posterSize?.wMm, posterHmm: posterSize?.hMm });
     const text = {
       khungCoSanChu: KHUNG_IN_CO_SAN_CHU,
       ten_ho: settings?.ten_ho,
@@ -102,11 +105,11 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
         'Barlow Semi Condensed': docTtf(semi, 'BarlowSemiCondensed-SemiBold'),
       };
       const khung = await taiKhung();
-      const ctx = new PdfCtx(POSTER_MM.w, POSTER_MM.h, fonts, VR6.uiFamily);
+      const ctx = new PdfCtx(geom.w, geom.h, fonts, VR6.uiFamily);
       veBanInVr6(ctx, layout, m, khung ? await khungJpeg(khung.img) : null, text);
-      const pdf = await ghiPdf(ctx, undefined, 'Gia pha 120x240');
+      const pdf = await ghiPdf(ctx, undefined, `Gia pha ${khoLabel.replace('×', 'x')}`);
       const blob = new Blob([pdf as BlobPart], { type: 'application/pdf' });
-      const ten = 'ban-in-120x240-moi.pdf';
+      const ten = `ban-in-${khoLabel.replace('×', 'x')}-moi.pdf`;
       downloadBlob(blob, ten);
       setMsg(
         `Đã tải ${ten} (${mb(blob.size)}). Chữ, ô và line là nét vector nên phóng to vẫn sắc.` +
@@ -131,16 +134,16 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
       await document.fonts.load(`${spec.weight} 40px "${spec.family}"`);
       await document.fonts.load(`600 40px "${VR6.uiFamily}"`);
       const khung = await taiKhung();
-      const PX = 2; // 4800×2400: vừa giới hạn canvas của iPhone
+      const PX = Math.min(2, 4800 / geom.w); // bề ngang tối đa 4800px: vừa giới hạn canvas của iPhone
       canvas = document.createElement('canvas');
-      canvas.width = POSTER_MM.w * PX;
-      canvas.height = POSTER_MM.h * PX;
+      canvas.width = Math.ceil(geom.w * PX);
+      canvas.height = Math.ceil(geom.h * PX);
       const ctx = canvas.getContext('2d')!;
       ctx.scale(PX, PX);
       veBanInVr6(ctx, layout, m, khung?.img ?? null, text);
       const blob = await new Promise<Blob | null>((r) => canvas!.toBlob(r, 'image/jpeg', 0.9));
       if (!blob || blob.size === 0) throw new Error('Trình duyệt không tạo được ảnh, hãy thử lại.');
-      const ten = 'ban-in-120x240-moi-xem-truoc.jpg';
+      const ten = `ban-in-${khoLabel.replace('×', 'x')}-moi-xem-truoc.jpg`;
       downloadBlob(blob, ten);
       setMsg(`Đã tải ${ten} (${mb(blob.size)}) để gửi xem trước. Mang ra tiệm in thì dùng file PDF.`);
     } catch (err: unknown) {
@@ -153,7 +156,7 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
 
   return (
     <div className="rounded-xl border border-stone-200 bg-white p-3 flex flex-col sm:col-span-2">
-      <div className="font-bold text-sm text-stone-800">Bản in 120×240 mới (file PDF nét)</div>
+      <div className="font-bold text-sm text-stone-800">Bản in {khoLabel} mới (file PDF nét)</div>
       <p className="text-xs text-stone-600 mt-1">
         Cùng cách xếp hàng ngang như Bản in gia phả, nhưng chữ to hơn khi còn chỗ, nhãn đời tròn to, line dày hơn và có ô
         chú thích (ngày in dương và âm, người lập, số người theo màu chữ). File PDF giữ chữ và line nét ở mọi cỡ, mang
@@ -176,7 +179,7 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
           disabled={busy}
           className="px-4 py-2 rounded-xl bg-red-800 hover:bg-red-900 disabled:opacity-50 text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
         >
-          <Download className="w-4 h-4" /> Tải PDF in 120×240
+          <Download className="w-4 h-4" /> Tải PDF in {khoLabel}
         </button>
         <button
           type="button"

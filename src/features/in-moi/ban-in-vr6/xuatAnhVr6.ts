@@ -5,7 +5,7 @@
 // chỉ gọi sang đây.
 import type { Member } from '../../../types/genealogy';
 import { membersForPrint } from '../../../utils/printVisibility';
-import { KHUNG_IN_CO_SAN_CHU, POSTER_MM } from '../../../utils/posterLayout';
+import { KHUNG_IN_CO_SAN_CHU, POSTER_MM, posterGeom, posterSizeLabel } from '../../../utils/posterLayout';
 import { POSTER_FONTS } from '../../../utils/posterFonts';
 import type { RowLayout } from '../../../utils/posterRowLayout';
 import { xepBanInVr6, VR6 } from './kieuVr6';
@@ -16,6 +16,7 @@ export interface TuyChonAnhVr6 {
   calligraphyRight?: string;
   targetWidth?: number;
   ten_ho?: string; cau_doi_trai?: string; cau_doi_phai?: string;
+  posterWmm?: number; posterHmm?: number;
 }
 
 /** Ảnh khung nét (anh cung cấp sau, ≥9600px); chưa có thì dùng khung thường. */
@@ -26,9 +27,9 @@ const KEY_THU = 'gia_pha_vr6_nguoi_thu_thap';
 // Xếp chỗ mất vài giây; ảnh xem trước nhỏ và file đầy đủ dùng chung kết quả
 // khi dữ liệu không đổi.
 let nho: { khoa: string; layout: RowLayout } | null = null;
-export function xepCoNho(members: Member[]): RowLayout {
-  const khoa = JSON.stringify(members);
-  if (nho?.khoa !== khoa) nho = { khoa, layout: xepBanInVr6(members).layout };
+export function xepCoNho(members: Member[], size: { posterWmm?: number; posterHmm?: number } = {}): RowLayout {
+  const khoa = JSON.stringify(members) + `|${size.posterWmm ?? ''}x${size.posterHmm ?? ''}`;
+  if (nho?.khoa !== khoa) nho = { khoa, layout: xepBanInVr6(members, size).layout };
   return nho.layout;
 }
 
@@ -48,10 +49,11 @@ function docTen(key: string): string {
 export async function veAnhBanInGiaPha(allMembers: Member[], opts?: TuyChonAnhVr6) {
   const members = membersForPrint(allMembers);
   const PX = POSTER_MM.pxPerMm; // 4px/mm
-  const W = POSTER_MM.w * PX; // 9600
-  const H = POSTER_MM.h * PX; // 4800
+  const geom = posterGeom(opts);
+  const W = geom.w * PX;
+  const H = geom.h * PX;
   const scale = opts?.targetWidth ? opts.targetWidth / W : 1;
-  const layout = xepCoNho(members);
+  const layout = xepCoNho(members, opts);
   const spec = POSTER_FONTS[layout.font];
   // Font chưa tải được thì báo lỗi, không vẽ font dự phòng (lệnh 012 bước 6).
   try {
@@ -80,5 +82,5 @@ export async function veAnhBanInGiaPha(allMembers: Member[], opts?: TuyChonAnhVr
     nguoiThuThap: docTen(KEY_THU),
     ngay: new Date(),
   });
-  return { canvas, label: 'Xuất bản in gia phả (hàng ngang, khổ 120×240)' };
+  return { canvas, label: `Xuất bản in gia phả (hàng ngang, khổ ${posterSizeLabel(geom.w, geom.h)})` };
 }

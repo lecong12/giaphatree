@@ -25,6 +25,7 @@ import { PhaKyBook } from './PhaKyBook';
 import { KHO_GIAY_MM, TI_LE_IN, keHoachChiaTo, taoPdfChiaTo, type KhoGiay, type TiLeIn } from './pdfChiaTo';
 import { KHO_VE_THU, canvasCoNet, giaiPhongCanvas } from './veAnToan';
 import { BanInVr6 } from './ban-in-vr6/BanInVr6';
+import type { PosterSizeId } from '../../utils/posterLayout';
 
 type BanCat = 'hard' | 'poster';
 const BAN_CAT: { id: BanCat; ten: string; tenFile: string }[] = [
@@ -38,11 +39,12 @@ interface Props {
   scope: PrintScope;
   calligraphyLeft?: string;
   calligraphyRight?: string;
+  posterSize?: { wMm: number; hMm: number; id: PosterSizeId };
 }
 
 const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1).replace('.', ',')}MB`;
 
-export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, calligraphyRight }: Props) {
+export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, calligraphyRight, posterSize }: Props) {
   const [phaKyOpen, setPhaKyOpen] = useState(false);
   const [banCat, setBanCat] = useState<BanCat>('hard');
   const [khoGiay, setKhoGiay] = useState<KhoGiay>('A4');
@@ -198,7 +200,7 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
           </button>
           {msg && <div className="text-sm text-stone-700 mt-2">{msg}</div>}
         </div>
-        <BanInVr6 members={members} settings={settings} scope={scope} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} />
+        <BanInVr6 members={members} settings={settings} scope={scope} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} posterSize={posterSize} />
       </div>
     </section>
   );

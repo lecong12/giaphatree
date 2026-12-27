@@ -2,7 +2,7 @@
 // duyệt (printExport.renderPosterCanvas) và script xuất PNG bằng Node
 // (@napi-rs/canvas) để hai đường vẽ giống hệt nhau. Lệnh CL 011 lần 3.
 import type { Member } from '../types/genealogy';
-import { POSTER_MM, POSTER_TITLE_ZONE, POSTER_COUPLET_ZONE, GEN_LABEL, type PosterLabel, type PosterLayout } from './posterLayout';
+import { posterGeom, posterSizeLabel, GEN_LABEL, type PosterGeom, type PosterLabel, type PosterLayout } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
 
 /** Nhãn đời ô ngang "ĐỜI N" một dòng, chữ trắng căn giữa nền đỏ (lệnh 023). */
@@ -41,7 +41,8 @@ export interface PosterTextSettings {
 export const DEFAULT_COUPLET_LEFT = 'Phúc Đức Tổ Tiên Gieo Trồng Từ Kiếp Trước';
 export const DEFAULT_COUPLET_RIGHT = 'Nhân Tâm Con Cháu Bồi Đắp Mãi Về Sau';
 // Ảnh nền trống chữ (017): app tự viết cuộn thư + câu đối đúng vị trí cuộn thư và cột câu đối.
-export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSettings) {
+export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSettings, geom: PosterGeom = posterGeom()) {
+  const POSTER_TITLE_ZONE = geom.titleZone, POSTER_COUPLET_ZONE = geom.coupletZone;
   if (text?.khungCoSanChu) return;
   const root = [...members].sort((a, b) => a.doi - b.doi)[0];
   const surname = (text?.ten_ho?.trim() || (root?.ho_ten ?? '').trim().split(/\s+/)[0] || '').toUpperCase();
@@ -50,9 +51,9 @@ export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSe
   // x 1110-1310, y 125-195mm): Barlow Semi Condensed hẹp nên cỡ ~22mm vẫn
   // vừa bề rộng tối đa 190mm; họ dài thì tự co thêm, hai dòng cùng cỡ.
   const titleFont = (s: number) => { ctx.font = `600 ${s}px "Barlow Semi Condensed", "Be Vietnam Pro", sans-serif`; };
-  const fitTitle = (t: string) => { let s = 28; titleFont(s); while (s > 10 && ctx.measureText(t).width > POSTER_TITLE_ZONE.maxTextW) { s -= 1; titleFont(s); } return s; };
+  const fitTitle = (t: string) => { let s = 28 * geom.kx; titleFont(s); while (s > 10 * geom.kx && ctx.measureText(t).width > POSTER_TITLE_ZONE.maxTextW) { s -= 1; titleFont(s); } return s; };
   const line2 = surname ? `HỌ ${surname}` : '';
-  const titleSize = Math.min(fitTitle('GIA PHẢ DÒNG TỘC'), line2 ? fitTitle(line2) : 28);
+  const titleSize = Math.min(fitTitle('GIA PHẢ DÒNG TỘC'), line2 ? fitTitle(line2) : 28 * geom.kx);
   titleFont(titleSize);
   const titleCx = (POSTER_TITLE_ZONE.x0 + POSTER_TITLE_ZONE.x1) / 2; // tâm ô giấy, lệch tâm khổ 10mm
   ctx.fillText('GIA PHẢ DÒNG TỘC', titleCx, POSTER_TITLE_ZONE.line1Y);
@@ -61,10 +62,10 @@ export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSe
   ctx.fillStyle = '#b91c1c';
   const coupletWords = (t: string) => t.trim().split(/\s+/).filter(Boolean);
   const coupletSize = (words: string[]) => {
-    if (!words.length) return 40;
-    const step = Math.min(72, 600 / words.length);
-    let size = Math.min(40, step * 0.72);
-    do { ctx.font = `600 ${size}px "Barlow Semi Condensed", "Be Vietnam Pro", sans-serif`; if (Math.max(...words.map((w) => ctx.measureText(w.toUpperCase()).width)) <= POSTER_COUPLET_ZONE.maxTextW) break; size -= 2; } while (size > 18);
+    if (!words.length) return 40 * geom.kx;
+    const step = Math.min(72 * geom.ky, 600 * geom.ky / words.length);
+    let size = Math.min(40 * geom.kx, step * 0.72);
+    do { ctx.font = `600 ${size}px "Barlow Semi Condensed", "Be Vietnam Pro", sans-serif`; if (Math.max(...words.map((w) => ctx.measureText(w.toUpperCase()).width)) <= POSTER_COUPLET_ZONE.maxTextW) break; size -= 2; } while (size > 18 * geom.kx);
     return size;
   };
   const leftWords = coupletWords(text?.cau_doi_trai?.trim() || DEFAULT_COUPLET_LEFT);
@@ -72,7 +73,7 @@ export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSe
   const sharedSize = Math.min(coupletSize(leftWords), coupletSize(rightWords));
   const couplet = (words: string[], cx: number) => {
     if (!words.length) return;
-    const top = 300, bottom = 900, step = Math.min(72, (bottom - top) / words.length);
+    const top = 300 * geom.ky, bottom = 900 * geom.ky, step = Math.min(72 * geom.ky, (bottom - top) / words.length);
     ctx.font = `600 ${sharedSize}px "Barlow Semi Condensed", "Be Vietnam Pro", sans-serif`;
     const y0 = (top + bottom) / 2 - ((words.length - 1) * step) / 2;
     words.forEach((w, i) => ctx.fillText(w.toUpperCase(), cx, y0 + i * step));
@@ -105,9 +106,10 @@ export function drawPoster(
 ) {
   const fontSpec = POSTER_FONTS[layout.font];
   ctx.fillStyle = '#f7ead0';
-  ctx.fillRect(0, 0, POSTER_MM.w, POSTER_MM.h);
-  if (frameImg) ctx.drawImage(frameImg, 0, 0, POSTER_MM.w, POSTER_MM.h);
-  drawPosterTitle(ctx, members, text);
+  const geom = layout.geom;
+  ctx.fillRect(0, 0, geom.w, geom.h);
+  if (frameImg) ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
+  drawPosterTitle(ctx, members, text, geom);
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };
@@ -212,9 +214,9 @@ export function drawPoster(
   ctx.fillStyle = '#57534e';
   ctx.textAlign = 'center';
   ctx.fillText(
-    `Khổ 120×240 cm • ${members.length} người • In ngày ${dateStr}`,
-    POSTER_MM.w / 2,
-    POSTER_MM.h - 38, // trên viền hoa văn, dưới vùng cây
+    `Khổ ${posterSizeLabel(geom.w, geom.h)} cm • ${members.length} người • In ngày ${dateStr}`,
+    geom.w / 2,
+    geom.h - 38 * geom.ky, // trên viền hoa văn, dưới vùng cây
   );
   ctx.textAlign = 'left';
 }

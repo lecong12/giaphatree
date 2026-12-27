@@ -13,7 +13,7 @@
 // File không phụ thuộc trình duyệt để test chạy thẳng bằng Node.
 import type { Member } from '../../../types/genealogy';
 import { layoutRowPoster, type RowLayout, type RowLayoutOptions } from '../../../utils/posterRowLayout';
-import { POSTER_MM, POSTER_ZONES, POSTER_COUPLET_ZONE, POSTER_KHUNG_GEMINI_CAM } from '../../../utils/posterLayout';
+import { posterSizeLabel } from '../../../utils/posterLayout';
 import { chooseRowOptions } from '../../../utils/printExport';
 import { computeDataStats } from '../../../utils/dataRules.mjs';
 import { solarToLunar } from '../../../utils/lunar';
@@ -57,8 +57,8 @@ const boxesOverlap = (l: RowLayout) => {
  * rồi phóng chữ (textScale) lớn nhất còn vừa khổ, không chồng ô. Không
  * phóng được thì giữ như bản cũ.
  */
-export function chonTuyChonVr6(members: Member[]): RowLayoutOptions {
-  const base = chooseRowOptions(members);
+export function chonTuyChonVr6(members: Member[], size: RowLayoutOptions = {}): RowLayoutOptions {
+  const base = chooseRowOptions(members, size);
   const { stretch: _s, ...o } = base;
   // Bản cũ phóng chữ đời 1–4 tới ×1,35 nhưng giữ khoảng dòng, nên dấu nặng
   // dòng tên chạm dấu dòng dưới. Vr6 hạ còn ×1,15 (dòng thoáng hơn); phần
@@ -86,11 +86,12 @@ export function vungDaDung(layout: RowLayout, khungCoSanChu: boolean): Rect[] {
   for (const line of layout.lines)
     for (const s of line.segments)
       out.push({ x: Math.min(s.x1, s.x2) - 2, y: Math.min(s.y1, s.y2) - 2, w: Math.abs(s.x2 - s.x1) + 4, h: Math.abs(s.y2 - s.y1) + 4 });
-  if (khungCoSanChu) for (const c of POSTER_KHUNG_GEMINI_CAM) out.push({ x: c.x0, y: c.y0, w: c.x1 - c.x0, h: c.y1 - c.y0 });
+  const g = layout.geom;
+  if (khungCoSanChu) for (const c of g.geminiCam) out.push({ x: c.x0, y: c.y0, w: c.x1 - c.x0, h: c.y1 - c.y0 });
   else {
-    // Câu đối app tự vẽ: cột trái/phải, y 270–930mm (posterDraw).
-    out.push({ x: POSTER_COUPLET_ZONE.leftTextX0 - 3, y: 270, w: POSTER_COUPLET_ZONE.leftTextX1 - POSTER_COUPLET_ZONE.leftTextX0 + 6, h: 660 });
-    out.push({ x: POSTER_COUPLET_ZONE.rightTextX0 - 3, y: 270, w: POSTER_COUPLET_ZONE.rightTextX1 - POSTER_COUPLET_ZONE.rightTextX0 + 6, h: 660 });
+    // Câu đối app tự vẽ: cột trái/phải, y 270–930mm ở khổ gốc (posterDraw).
+    out.push({ x: g.coupletZone.leftTextX0 - 3, y: 270 * g.ky, w: g.coupletZone.leftTextX1 - g.coupletZone.leftTextX0 + 6, h: 660 * g.ky });
+    out.push({ x: g.coupletZone.rightTextX0 - 3, y: 270 * g.ky, w: g.coupletZone.rightTextX1 - g.coupletZone.rightTextX0 + 6, h: 660 * g.ky });
   }
   return out;
 }
@@ -107,21 +108,21 @@ export interface HuyHieuDoi { doi: number; cx: number; cy: number; r: number }
  */
 export function xepHuyHieu(layout: RowLayout, khungCoSanChu: boolean): (HuyHieuDoi | null)[] {
   const dung = vungDaDung(layout, khungCoSanChu);
-  const left0 = VIEN_HOA_VAN_MM + 3;
+  const left0 = VIEN_HOA_VAN_MM * layout.geom.kx + 3;
   // Cột cố định ngay trong viền hoa văn trái (viền ảnh khung đo được x 19–43mm):
   // mọi huy hiệu thẳng một cột như bản mẫu. Dải nào vướng cột chữ câu đối
   // in sẵn trên khung thì đặt sát bên phải cột chữ; vẫn vướng thì tìm chỗ
   // trống gần nhãn cũ.
   const r0 = VR6.badgeMaxR;
-  const cot = [VIEN_HOA_VAN_MM + 3 + r0, ...(khungCoSanChu ? POSTER_KHUNG_GEMINI_CAM.slice(0, 1).map((c) => c.x1 + 3 + r0) : [])];
+  const cot = [VIEN_HOA_VAN_MM * layout.geom.kx + 3 + r0, ...(khungCoSanChu ? layout.geom.geminiCam.slice(0, 1).map((c) => c.x1 + 3 + r0) : [])];
   return layout.labels.map((lb) => {
     for (const cx of cot) {
       const o = { x: cx - r0 - 2, y: lb.cy - r0 - 2, w: 2 * r0 + 4, h: 2 * r0 + 4 };
       if (!dung.some((z) => cat(o, z))) return { doi: lb.doi, cx, cy: lb.cy, r: r0 };
     }
-    const band = { x: 0, y: lb.cy - r0 - 2, w: POSTER_MM.w / 2, h: 2 * r0 + 4 };
+    const band = { x: 0, y: lb.cy - r0 - 2, w: layout.geom.w / 2, h: 2 * r0 + 4 };
     let left = left0;
-    let right = POSTER_MM.w / 2;
+    let right = layout.geom.w / 2;
     for (const z of dung) {
       if (!cat(band, z)) continue;
       // Vật cản nằm bên trái tâm nhãn cũ thì đẩy biên trái, bên phải thì kéo biên phải.
@@ -181,9 +182,10 @@ export const chieuCaoChuThich = (lines: DongChuThich[], s: number) =>
 export function timChoChuThich(layout: RowLayout, lines: DongChuThich[], khungCoSanChu: boolean, cam: Rect[] = []): ChoChuThich | null {
   const dung = [...vungDaDung(layout, khungCoSanChu), ...cam].map((z) => ({ x: z.x - 6, y: z.y - 6, w: z.w + 12, h: z.h + 12 }));
   // Trong mép viền hoa văn (ảnh khung) 6mm; đáy chừa thêm cho dòng chân trang giữa khổ.
-  const x0 = VIEN_HOA_VAN_MM + 6, x1 = POSTER_MM.w - VIEN_HOA_VAN_MM - 6;
-  const yMax = POSTER_MM.h - VIEN_HOA_VAN_MM - 6;
-  const yMin = POSTER_ZONES.titleH;
+  const g = layout.geom;
+  const x0 = VIEN_HOA_VAN_MM * g.kx + 6, x1 = g.w - VIEN_HOA_VAN_MM * g.kx - 6;
+  const yMax = g.h - VIEN_HOA_VAN_MM * g.ky - 6;
+  const yMin = g.titleH;
   // Ưu tiên nửa dưới khổ (như bản mẫu: góc dưới phải), thu nhỏ dần trước khi
   // chịu đặt lên cao; nửa dưới không có chỗ mới quét cả khổ.
   const thu = (s: number, yTop: number, phai: boolean, tuTren = false): ChoChuThich | null => {
@@ -193,12 +195,12 @@ export function timChoChuThich(layout: RowLayout, lines: DongChuThich[], khungCo
     if (tuTren) ys.reverse();
     for (const y of ys) {
       if (phai) {
-        for (let x = x1 - w; x >= POSTER_MM.w / 2; x -= 10) {
+        for (let x = x1 - w; x >= g.w / 2; x -= 10) {
           const r = { x, y, w, h };
           if (!dung.some((z) => cat(r, z))) return { ...r, scale: s };
         }
       } else {
-        for (let x = x0; x + w <= POSTER_MM.w / 2; x += 10) {
+        for (let x = x0; x + w <= g.w / 2; x += 10) {
           const r = { x, y, w, h };
           if (!dung.some((z) => cat(r, z))) return { ...r, scale: s };
         }
@@ -207,7 +209,7 @@ export function timChoChuThich(layout: RowLayout, lines: DongChuThich[], khungCo
     return null;
   };
   // Nửa dưới không có chỗ thì quét từ trên xuống (góc trên phải, dưới rồng).
-  for (const [yTop, tuTren] of [[POSTER_MM.h * 0.6, false], [yMin, true]] as const)
+  for (const [yTop, tuTren] of [[g.h * 0.6, false], [yMin, true]] as const)
     for (const s of [1, 0.85, 0.7])
       for (const phai of [true, false]) {
         const r = thu(s, yTop, phai, tuTren);
@@ -312,13 +314,13 @@ export function chonONgang(members: Member[], o: RowLayoutOptions): Set<string> 
 }
 
 /** Xếp chỗ đầy đủ cho kiểu in mới (members đã qua membersForPrint). */
-export function xepBanInVr6(members: Member[]): { layout: RowLayout; daMat: Map<string, KieuDaMat>; oNgang: Set<string> } {
+export function xepBanInVr6(members: Member[], size: RowLayoutOptions = {}): { layout: RowLayout; daMat: Map<string, KieuDaMat>; oNgang: Set<string> } {
   const daMat = nguoiDaMatChuaCoNam(members);
   const mx = thanhVienDeXep(members, daMat);
-  const oMax = chonTuyChonVr6(mx);
+  const oMax = chonTuyChonVr6(mx, size);
   // Ô ngang cần thêm chỗ, nên hạ bớt phần phóng chữ, nhưng chữ nhỏ nhất
   // không nhỏ hơn bản in hàng ngang cũ (cỡ chữ tỉ lệ thuận với textScale).
-  const capCu = layoutRowPoster(mx, chooseRowOptions(mx)).minMainCap;
+  const capCu = layoutRowPoster(mx, chooseRowOptions(mx, size)).minMainCap;
   const capMax = layoutRowPoster(mx, { ...oMax, stretch: false }).minMainCap;
   const tMax = oMax.textScale ?? 1;
   const tGiu = Math.max(1, Math.ceil(tMax * (capCu / capMax) * 100 + 1) / 100);

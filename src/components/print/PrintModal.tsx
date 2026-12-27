@@ -23,6 +23,7 @@ import {
 } from '../../utils/printExport';
 import { hiddenPrintRows } from '../../utils/printVisibility';
 import { CacKieuInMoi } from '../../features/in-moi/CacKieuInMoi';
+import { POSTER_SIZES, posterSizeById, type PosterSizeId } from '../../utils/posterLayout';
 
 interface Props {
   open: boolean;
@@ -55,13 +56,13 @@ const PRINT_CHOICES: { id: PrintChoice; title: string; desc: string; fileName: s
   {
     id: 'hard',
     title: 'Xuất bản in gia phả',
-    desc: 'Hàng ngang mỗi đời một hàng, line đỏ/xanh không chồng — in cứng treo nhà thờ họ, khổ 120×240',
+    desc: 'Hàng ngang mỗi đời một hàng, line đỏ/xanh không chồng — in cứng treo nhà thờ họ',
     fileName: 'ban-in-gia-pha-120x240.jpg',
   },
   {
     id: 'poster',
     title: 'Xuất phả đồ trực quan',
-    desc: 'Xếp theo cành, cha nằm giữa trên các con — xem trực quan, khổ 120×240',
+    desc: 'Xếp theo cành, cha nằm giữa trên các con — xem trực quan',
     fileName: 'pha-do-truc-quan-120x240.jpg',
   },
 ];
@@ -83,6 +84,11 @@ function formatMb(bytes: number): string {
 export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdmin, editorName = '', onEditorNameChange, onLogFinalExport, onOpenMember }: Props) {
   const [scopeKind] = useState<PrintScopeKind>('poster');
   const [printChoice, setPrintChoice] = useState<PrintChoice>('hard');
+  const [posterSizeId, setPosterSizeId] = useState<PosterSizeId>(
+    () => posterSizeById(localStorage.getItem('gia_pha_kho_in') ?? undefined).id,
+  );
+  const posterSize = posterSizeById(posterSizeId);
+  const posterOpts = { posterWmm: posterSize.wMm, posterHmm: posterSize.hMm };
   const [branchRootId, setBranchRootId] = useState<string>('');
   const [oneGenDoi, setOneGenDoi] = useState<number>(6);
   const [calligraphyLeft, setCalligraphyLeft] = useState(
@@ -134,8 +140,9 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     [open, members, scope],
   );
   const planInfo = useMemo(
-    () => (open ? (printChoice === 'hard' ? hardPrintPlanInfo(members) : posterPlanInfo(members)) : ''),
-    [open, printChoice, members],
+    () => (open ? (printChoice === 'hard' ? hardPrintPlanInfo(members, posterOpts) : posterPlanInfo(members, posterOpts)) : ''),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [open, printChoice, members, posterSizeId],
   );
   const choiceInfo = PRINT_CHOICES.find((c) => c.id === printChoice)!;
 
@@ -170,7 +177,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     let cancelled = false;
     (printChoice === 'hard' ? renderHardPrintCanvas : renderPosterCanvas)(
       filterMembersForScope(members, scope),
-      { targetWidth: 1200, calligraphyLeft, calligraphyRight , ten_ho: settings?.ten_ho, cau_doi_trai: settings?.cau_doi_trai, cau_doi_phai: settings?.cau_doi_phai },
+      { targetWidth: 1200, calligraphyLeft, calligraphyRight, ...posterOpts, ten_ho: settings?.ten_ho, cau_doi_trai: settings?.cau_doi_trai, cau_doi_phai: settings?.cau_doi_phai },
     ).then((r) => ({
       canvas: r.canvas,
       width: r.canvas.width,
@@ -198,7 +205,8 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     return () => {
       cancelled = true;
     };
-  }, [open, scope, scopeKind, branchRootId, members, avatarUrls, calligraphyLeft, calligraphyRight, printChoice]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, scope, scopeKind, branchRootId, members, avatarUrls, calligraphyLeft, calligraphyRight, printChoice, posterSizeId]);
 
 
   // Anh Hán 16/12/2026: điện thoại và máy tính đều xuất khổ đầy đủ
@@ -215,6 +223,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           targetWidth,
           calligraphyLeft,
           calligraphyRight,
+          ...posterOpts,
           ten_ho: settings?.ten_ho,
           cau_doi_trai: settings?.cau_doi_trai,
           cau_doi_phai: settings?.cau_doi_phai,
@@ -250,7 +259,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
         printChoice === 'hard' ? renderHardPrintCanvas : renderPosterCanvas,
         scopeMembers,
       );
-      const res = { ...enc, fileName: choiceInfo.fileName, peopleCount: scopeMembers.length };
+      const res = { ...enc, fileName: choiceInfo.fileName.replace('120x240', posterSize.id), peopleCount: scopeMembers.length };
       downloadBlob(res.blob, res.fileName);
       setDownloadMsg(`Đã tải ảnh ${res.fileName} (${res.width}×${res.height}px, ${formatMb(res.blob.size)}, ${res.peopleCount} người).`);
       if (supabase) {
@@ -348,10 +357,10 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           {/* B1 — Chọn phạm vi + xem trước + tải ảnh */}
           <section>
             <h3 className="font-bold text-stone-800 mb-2 flex items-center gap-2">
-              <ImageIcon className="w-4 h-4 text-red-800" /> 1. Xuất ảnh JPEG khổ 120×240 nét cao (~10MB)
+              <ImageIcon className="w-4 h-4 text-red-800" /> 1. Xuất ảnh JPEG khổ lớn nét cao
             </h3>
             <p className="text-sm text-stone-600 mb-3">
-              Ảnh khổ 120×240 đủ đời, nền rồng + chiếu thư, chồng đỏ, vợ đen,
+              Ảnh đủ đời, nền rồng + chiếu thư, chồng đỏ, vợ đen,
               con gái xanh. Chọn một trong hai bản dưới đây để mang ra tiệm in khổ lớn.
             </p>
             {onMobile && (
@@ -380,8 +389,27 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                 </button>
               ))}
             </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm mb-2">
+              <label className="inline-flex items-center gap-2 font-semibold text-stone-800">
+                Khổ in
+                <select
+                  value={posterSizeId}
+                  onChange={(e) => {
+                    const id = e.target.value as PosterSizeId;
+                    setPosterSizeId(id);
+                    try { localStorage.setItem('gia_pha_kho_in', id); } catch { /* bỏ qua */ }
+                  }}
+                  className="rounded-lg border border-stone-300 px-2 py-1.5 bg-white"
+                >
+                  {POSTER_SIZES.map((x) => (
+                    <option key={x.id} value={x.id}>{x.label}</option>
+                  ))}
+                </select>
+              </label>
+              <span className="text-xs text-stone-500">Họ đông cây không vừa 120×240 thì chọn khổ lớn hơn, cỡ chữ giữ nguyên.</span>
+            </div>
             <div className="text-sm text-stone-700 mb-2">
-              Đang chọn: <b>{choiceInfo.title}</b> — khổ 120×240 đủ đời — <b>{scopeCount} người</b>
+              Đang chọn: <b>{choiceInfo.title}</b> — khổ {posterSize.label} đủ đời — <b>{scopeCount} người</b>
             </div>
             <div className="text-xs text-stone-500 mb-2">{planInfo}</div>
             <div className="rounded-xl border border-stone-200 bg-[#f7ead0] overflow-auto max-h-[46vh]">
@@ -394,7 +422,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                 <div className="p-6 text-center">
                   {/* 028: ô này là chỗ xem trước; cây không vừa khổ thì không vẽ được ảnh */}
                   <div className="text-sm font-semibold text-red-800">
-                    Chưa xem trước được: {previewState.message.includes('không vừa') ? 'cây chưa vừa khổ 120×240.' : 'vẽ ảnh bị lỗi.'}
+                    Chưa xem trước được: {previewState.message.includes('không vừa') ? `cây chưa vừa khổ ${posterSize.label}. Hãy chọn khổ lớn hơn ở mục Khổ in.` : 'vẽ ảnh bị lỗi.'}
                   </div>
                   <div className="text-xs text-red-700 mt-2">{previewState.message}</div>
                 </div>
@@ -417,7 +445,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
               className="mt-3 px-4 py-2 rounded-xl bg-red-800 hover:bg-red-900 disabled:opacity-50 text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              {downloading ? 'Đang vẽ ảnh…' : `Tải ảnh JPEG — ${choiceInfo.fileName}`}
+              {downloading ? 'Đang vẽ ảnh…' : `Tải ảnh JPEG — ${choiceInfo.fileName.replace('120x240', posterSize.id)}`}
             </button>
             {downloadMsg && (
               <div className="text-sm text-stone-700 mt-2">{downloadMsg}</div>
@@ -579,7 +607,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           </section>
 
           {/* Lệnh 046: kiểu in mới, lựa chọn thêm (module riêng) */}
-          <CacKieuInMoi members={members} settings={settings} scope={scope} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} />
+          <CacKieuInMoi members={members} settings={settings} scope={scope} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} posterSize={posterSize} />
         </div>
       </div>
     </div>
