@@ -30,7 +30,7 @@ export function veBanInVr6(
   const geom = layout.geom;
   ctx.fillRect(0, 0, geom.w, geom.h);
   if (frameImg) ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
-  drawPosterTitle(ctx, members, text, geom);
+  drawPosterTitle(ctx, members, text, geom, frameImg);
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };

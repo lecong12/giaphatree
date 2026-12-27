@@ -1,7 +1,7 @@
 import { Member } from '../types/genealogy';
 import { layoutPoster, measurePoster, posterChosenOptions, posterGeom, posterSizeLabel, POSTER_MM, POSTER_SIZES, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
-import { drawPoster, duongKhungIn, KHUNG_TRONG_CHU, type PosterTextSettings } from './posterDraw';
+import { drawPoster, duongKhungIn, type PosterTextSettings } from './posterDraw';
 import { FONT_THUPHAP_B64, FONT_PLAYFAIR_B64, giaiMaB64, napFontChuIn } from './printAssets';
 import { measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
 import { membersForPrint } from './printVisibility';
@@ -1140,8 +1140,7 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = duongKhungIn(opts, khungInCoSanChu())[0] === KHUNG_TRONG_CHU
-      ? KHUNG_TRONG_CHU : '/images/print-frame.webp';
+    img.src = '/images/print-frame.webp'; // khung gốc nguyên vẹn, giữ hoa văn cuốn thư
   });
   if (frameImg) ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
 

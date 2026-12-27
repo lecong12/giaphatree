@@ -1,31 +1,20 @@
-// Test chữ in tùy biến: khung trống 4096px, subset font đủ dấu tiếng Việt
-// (kể cả dấu chồng), tiêu đề Playfair 800 hai dòng cân đối, câu đối thư
-// pháp hai vế dùng chung cỡ/bước và đúng tâm cột gốc, PDF vector nhúng
-// đúng hai font mới (không còn Dancing Script).
+// Test chữ in tùy biến: khung gốc nguyên vẹn (không inpaint), subset font
+// đủ dấu tiếng Việt, dòng tên họ dưới tiêu đề gốc, câu đối thư pháp đúng
+// tâm cột gốc, PDF vector nhúng đúng hai font (không còn Dancing Script).
 import assert from 'node:assert';
-import { drawPosterTitle } from '../src/utils/posterDraw';
+import { drawPosterTitle, duongKhungIn } from '../src/utils/posterDraw';
 import { posterGeom } from '../src/utils/posterLayout';
-import { FONT_PLAYFAIR_B64, FONT_THUPHAP_B64, KHUNG_TRONG_CHU_B64, giaiMaB64 } from '../src/utils/printAssets';
+import { FONT_PLAYFAIR_B64, FONT_THUPHAP_B64, giaiMaB64 } from '../src/utils/printAssets';
 import { PdfCtx, docTtf, ghiPdf } from '../src/features/in-moi/ban-in-vr6/pdfVector';
 import type { Member } from '../src/types/genealogy';
 
-// Khung trống: WebP 4096×2048 (đọc header VP8X/VP8L/VP8).
-const khung = giaiMaB64(KHUNG_TRONG_CHU_B64);
-assert.equal(new TextDecoder().decode(khung.slice(0, 4)), 'RIFF');
-assert.equal(new TextDecoder().decode(khung.slice(8, 12)), 'WEBP');
-const chunk = new TextDecoder().decode(khung.slice(12, 16));
-let khungW = 0; let khungH = 0;
-if (chunk === 'VP8X') {
-  khungW = 1 + (khung[24] | (khung[25] << 8) | (khung[26] << 16));
-  khungH = 1 + (khung[27] | (khung[28] << 8) | (khung[29] << 16));
-} else if (chunk === 'VP8L') {
-  const b = khung[21] | (khung[22] << 8) | (khung[23] << 16) | (khung[24] << 24);
-  khungW = 1 + (b & 0x3fff); khungH = 1 + ((b >> 14) & 0x3fff);
-} else {
-  khungW = khung[26] | ((khung[27] & 0x3f) << 8);
-  khungH = khung[28] | ((khung[29] & 0x3f) << 8);
-}
-assert.deepEqual([khungW, khungH], [4096, 2048], `khung trống ${khungW}×${khungH}`);
+// Khung gốc nguyên vẹn: mọi đường xuất in nạp print-frame gốc, không
+// khung trống inpaint, kể cả khi đã tùy biến chữ (giữ hoa văn cuốn thư).
+assert.deepEqual(
+  duongKhungIn({ ten_ho: 'Lê Công', cau_doi_trai: 'Câu mới' }, true),
+  ['/images/print-frame-hd.jpg', '/images/print-frame.webp'],
+  'luôn nạp khung gốc nguyên vẹn',
+);
 
 // Subset font: đủ chữ mẫu + dấu chồng, advance dương (không phải .notdef).
 const mau = 'GIA PHẢ DÒNG TỘC HỌ LÊ CÔNG Phúc Đức Tổ Tiên Gieo Trồng Từ Kiếp Trước '
@@ -40,14 +29,16 @@ for (const [ten, b64] of [['Playfair', FONT_PLAYFAIR_B64], ['HL Thu Phap', FONT_
   }
 }
 
-// Vẽ thử bằng ctx ghi lại: hai vế câu đối khác số từ vẫn chung cỡ/bước,
-// tâm cột đúng x98/2302; tiêu đề dòng chính 34mm, dòng họ 0,70× dòng chính.
+// Vẽ thử bằng ctx ghi lại: chỉ dòng tên họ dưới tiêu đề gốc; câu đối đã
+// đổi vẽ đúng tâm cột x98/2302, bước 29,5mm như gốc.
 interface LanVe { text: string; x: number; y: number; font: string }
 const lanVe: LanVe[] = [];
 let dichX = 0; let dichY = 0;
 const ctxGhi = {
   font: '', fillStyle: '', textAlign: '', textBaseline: '',
   save() { /* ghi nhận không cần */ }, restore() { dichX = 0; dichY = 0; },
+  fillRect() { /* không được phủ mảng khi có ảnh khung */ },
+  drawImage() { /* sao chép vệt nền giấy thật */ },
   translate(x: number, y: number) { dichX = x; dichY = y; },
   rotate() { /* cong chữ */ },
   measureText(t: string) {
@@ -68,18 +59,20 @@ drawPosterTitle(
     khungCoSanChu: true,
   },
   posterGeom(),
+  { naturalWidth: 4096, naturalHeight: 2048 },
 );
 const coFont = (v: LanVe) => parseFloat(/([\d.]+)px/.exec(v.font)![1]);
 const tieuDe = lanVe.filter((v) => v.font.includes('Playfair Display'));
 const cauDoi = lanVe.filter((v) => v.font.includes('HL Thu Phap'));
-assert.ok(tieuDe.length > 10, 'tiêu đề có vẽ');
-assert.ok(Math.abs(Math.max(...tieuDe.map(coFont)) - 34) < 0.01, 'dòng chính cỡ gốc 34mm');
-assert.ok(
-  Math.abs(Math.min(...tieuDe.map(coFont)) - 34 * 0.7) < 0.01,
-  'dòng họ phụ cỡ 0,70 dòng chính',
-);
+assert.ok(tieuDe.length > 5, 'dòng tên họ có vẽ');
+assert.equal(tieuDe.map((v) => v.text).join(''), 'HỌLÊCÔNG', 'chỉ vẽ dòng tên họ, không vẽ lại tiêu đề gốc');
+assert.ok(tieuDe.every((v) => Math.abs(coFont(v) - 15) < 0.01), 'dòng tên họ cỡ 15mm');
+assert.ok(tieuDe.every((v) => v.y > 160 && v.y < 177), 'dòng tên họ ở giấy trống dưới tiêu đề gốc, trên dải đỏ đáy cuốn thư');
 assert.equal(cauDoi.length, 14, 'câu đối 7+7 từ');
-assert.equal(new Set(cauDoi.map(coFont)).size, 1, 'hai vế câu đối chung cỡ chữ');
+for (const x of [98, 2302]) {
+  assert.equal(new Set(cauDoi.filter((v) => Math.round(v.x) === x).map(coFont)).size, 1,
+    `câu đối x${x} chung một cỡ chữ`);
+}
 assert.deepEqual([...new Set(cauDoi.map((v) => Math.round(v.x)))].sort((a, b) => a - b), [98, 2302],
   'tâm cột câu đối đúng gốc x98/2302');
 const yTrai = cauDoi.filter((v) => Math.round(v.x) === 98).map((v) => v.y);
@@ -95,7 +88,7 @@ const ctxPdf = new PdfCtx(2400, 1200, fonts, 'Playfair Display');
 drawPosterTitle(
   ctxPdf,
   [{ id: 'D1', ho_ten: 'LÊ CÔNG TỔ', doi: 1 } as unknown as Member],
-  { ten_ho: 'Lê Công', khungCoSanChu: true },
+  { ten_ho: 'Lê Công', cau_doi_trai: 'Tổ tiên tích đức ngàn năm thịnh', khungCoSanChu: true },
   posterGeom(),
 );
 const pdf = await ghiPdf(ctxPdf, async (b) => b, 'Chu in test');

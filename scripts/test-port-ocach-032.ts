@@ -4,7 +4,8 @@
 // - Bảng "Tiến độ xác nhận" có nút cho Admin.
 // Mặc định (không đặt biến) app chạy y như trước 032.
 import { readFileSync } from 'node:fs';
-import { drawPosterTitle } from '../src/utils/posterDraw';
+import { drawPosterTitle, duongKhungIn } from '../src/utils/posterDraw';
+import { posterGeom } from '../src/utils/posterLayout';
 import { genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM } from '../src/utils/posterLayout';
 import type { Member } from '../src/types/genealogy';
 
@@ -35,6 +36,7 @@ function fakeCtx() {
     restore: () => undefined,
     translate: () => undefined,
     rotate: () => undefined,
+    drawImage: () => undefined,
   };
   return { ctx, texts, fills };
 }
@@ -62,7 +64,7 @@ drawPosterTitle(c.ctx, members, {
   cau_doi_trai: 'Tổ tiên tích đức ngàn năm thịnh',
   cau_doi_phai: 'Con cháu thảo hiền vạn đại vinh',
   khungCoSanChu: true,
-});
+}, posterGeom(), { naturalWidth: 4096, naturalHeight: 2048 });
 check('khung có sẵn chữ + tên họ riêng: vẽ HỌ LÊ CÔNG', c.texts.join('').includes('HỌLÊCÔNG'), c.texts.join(' | '));
 check('khung có sẵn chữ + câu đối riêng: vẽ cả hai câu mới',
   ['Tổ', 'Thịnh', 'Con', 'Vinh'].every((w) => c.texts.includes(w)), c.texts.join(' | '));
@@ -74,10 +76,12 @@ drawPosterTitle(d.ctx, members, {
   cau_doi_trai: 'Câu trái riêng',
   cau_doi_phai: 'Nhân Tâm Con Cháu Bồi Đắp Mãi Về Sau',
   khungCoSanChu: true,
-});
-check('chỉ đổi một câu đối: vẽ lại cả tiêu đề và hai câu trên khung trống chữ',
-  d.texts.join('').includes('GIAPHẢDÒNGTỘC') && d.texts.includes('Riêng') && d.texts.includes('Nhân') && d.fills.length === 0,
+}, posterGeom(), { naturalWidth: 4096, naturalHeight: 2048 });
+check('chỉ đổi một câu đối: chỉ thay bên trái, giữ nguyên tiêu đề và câu phải gốc trong khung',
+  !d.texts.join('').includes('GIAPHẢ') && d.texts.includes('Riêng') && !d.texts.includes('Nhân') && d.fills.length === 0,
   d.texts.join(' | '));
+check('luôn nạp khung gốc nguyên vẹn, không khung trống inpaint',
+  duongKhungIn({ ten_ho: 'Lê Công' }, true).every((u) => u.startsWith('/images/print-frame')));
 
 // Khung Gemini: nhãn Đời ở tầm chữ câu đối in sẵn dời sang phải chữ (kiểm
 // đầy đủ bằng VITE_KHUNG_IN_CO_SAN_CHU=1 node scripts/kiem-*.mjs).

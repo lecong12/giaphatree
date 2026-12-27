@@ -184,12 +184,26 @@ export class PdfCtx {
     this.out.push(`${num(r)} ${num(g)} ${num(b)} RG ${num(this.lineWidth)} w ${cap} J ${this.dash}`, ...this.path, 'S');
   }
   fillRect(x: number, y: number, w: number, h: number) { this.beginPath(); this.rect(x, y, w, h); this.fill(); this.path = []; }
-  /** img phải là AnhJpeg (đã đổi ảnh khung sang JPEG trước khi vẽ). */
-  drawImage(img: unknown, x: number, y: number, w: number, h: number) {
+  /** img phải là AnhJpeg (đã đổi ảnh khung sang JPEG trước khi vẽ).
+   *  Dạng 9 tham số như canvas: cắt vùng nguồn (sx,sy,sw,sh) vẽ vào
+   *  (dx,dy,dw,dh) bằng clip — dùng sao chép vệt nền giấy thật đè chữ
+   *  câu đối cũ, giữ nguyên triện và hoa văn xung quanh. */
+  drawImage(img: unknown, ...a9: number[]) {
     const a = img as AnhJpeg;
     if (!a || !(a.jpeg instanceof Uint8Array)) return;
     let i = this.images.indexOf(a);
     if (i < 0) { this.images.push(a); i = this.images.length - 1; }
+    if (a9.length === 8) {
+      const [sx, sy, sw, sh, dx, dy, dw, dh] = a9;
+      const kx = dw / sw, ky = dh / sh;
+      const W = a.width * kx, H = a.height * ky;
+      this.out.push(
+        `q ${num(dx)} ${num(dy)} ${num(dw)} ${num(dh)} re W n`
+        + ` ${num(W)} 0 0 ${num(-H)} ${num(dx - sx * kx)} ${num(dy - sy * ky + H)} cm /Im${i + 1} Do Q`,
+      );
+      return;
+    }
+    const [x, y, w, h] = a9;
     this.out.push(`q ${num(w)} 0 0 ${num(-h)} ${num(x)} ${num(y + h)} cm /Im${i + 1} Do Q`);
   }
   private chonFont(): { f: FontDung; size: number } {

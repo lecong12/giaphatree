@@ -4,7 +4,7 @@
 import type { Member } from '../types/genealogy';
 import { posterGeom, posterSizeLabel, GEN_LABEL, type PosterGeom, type PosterLabel, type PosterLayout } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
-import { KHUNG_TRONG_CHU_B64 } from './printAssets';
+import { anhCotCauDoi, COT_CAU_DOI_TRAI_B64, COT_CAU_DOI_PHAI_B64, giaiMaB64 } from './printAssets';
 
 /** Nhãn đời ô ngang "ĐỜI N" một dòng, chữ trắng căn giữa nền đỏ (lệnh 023). */
 export function drawGenLabel(ctx: CanvasRenderingContext2D, label: PosterLabel) {
@@ -102,105 +102,96 @@ const dangThuPhap = (cau: string) =>
 // đã thử (Kolker/Comforter Brush OFL mỏng và nghiêng hơn hẳn).
 const FONT_CAU_DOI = '"HL Thu Phap", "Kolker Brush", cursive';
 const FONT_TIEU_DE = '"Playfair Display", Georgia, serif';
-/**
- * Khung print-frame.webp đã in sẵn "GIA PHẢ DÒNG TỘC" và câu đối mặc định.
- * Chưa tùy biến thì giữ nguyên thư pháp gốc. Đã tùy biến thì đường xuất in
- * nạp khung trống chữ (print-frame-blank.webp, xóa chữ bằng inpaint giữ
- * hoa văn) và hàm này vẽ lại tiêu đề + câu đối lên mặt giấy nguyên vẹn.
- */
 export function coChuTuyChinh(text?: PosterTextSettings): boolean {
   if (!text) return false;
   return !!tenHoTuyChinh(text)
     || cauDoiTuyChinh(text.cau_doi_trai || text.calligraphyLeft, DEFAULT_COUPLET_LEFT) !== null
     || cauDoiTuyChinh(text.cau_doi_phai || text.calligraphyRight, DEFAULT_COUPLET_RIGHT) !== null;
 }
-/** Khung đã xóa chữ in sẵn (inpaint chỉ trên nét chữ, giữ hoa văn/gradient
- *  gốc) để vẽ chữ tùy biến lên mặt giấy nguyên vẹn, không phủ mảng phẳng. */
-export const KHUNG_TRONG_CHU = `data:image/webp;base64,${KHUNG_TRONG_CHU_B64}`;
-export function duongKhungIn(text: PosterTextSettings | undefined, khungCoSanChu: boolean): string[] {
-  if (khungCoSanChu && coChuTuyChinh(text)) return [KHUNG_TRONG_CHU];
+/**
+ * Khung print-frame.webp gốc in sẵn "GIA PHẢ DÒNG TỘC" và câu đối mặc
+ * định, hoa văn cuốn thư nguyên vẹn. Người dùng yêu cầu giữ nguyên nét
+ * hoa văn như bản gốc đầu tiên: MỌI đường xuất in đều nạp khung gốc
+ * 100%, không inpaint, không phủ mảng, không vẽ lại hoa văn. Tên họ tùy
+ * biến chỉ thêm một dòng ở phần giấy trống ngay dưới tiêu đề gốc; câu
+ * đối chỉ thay ở cột của bên được đổi (xóa chữ cũ bằng vệt nền giấy
+ * thật sao chép từ vùng trống kề bên, giữ nguyên triện son).
+ */
+export function duongKhungIn(_text?: PosterTextSettings, _khungCoSanChu?: boolean): string[] {
   return ['/images/print-frame-hd.jpg', '/images/print-frame.webp'];
 }
 
-function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom: PosterGeom) {
+function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom: PosterGeom, frameImg?: unknown | null) {
   if (!coChuTuyChinh(text)) return;
   const tenHo = tenHoTuyChinh(text);
-  const cauTrai = cauDoiTuyChinh(text.cau_doi_trai || text.calligraphyLeft, DEFAULT_COUPLET_LEFT) ?? DEFAULT_COUPLET_LEFT;
-  const cauPhai = cauDoiTuyChinh(text.cau_doi_phai || text.calligraphyRight, DEFAULT_COUPLET_RIGHT) ?? DEFAULT_COUPLET_RIGHT;
+  const cauTraiMoi = cauDoiTuyChinh(text.cau_doi_trai || text.calligraphyLeft, DEFAULT_COUPLET_LEFT);
+  const cauPhaiMoi = cauDoiTuyChinh(text.cau_doi_phai || text.calligraphyRight, DEFAULT_COUPLET_RIGHT);
   const { kx, ky } = geom;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#6d1414';
 
-  // Tiêu đề Playfair Display 800 đỏ nâu như chữ gốc: dòng chính cỡ như
-  // gốc một dòng (34mm, rộng ~336mm), dòng họ phụ cỡ 0,70 dòng chính và
-  // giãn chữ tới ~58% bề ngang dòng chính cho cân đối (trước đây hai dòng
-  // cùng cỡ bị chặn 27mm, dòng họ chỉ rộng 51% mà vẫn trông rời rạc).
-  const datFontTieuDe = (sMm: number) => { ctx.font = `800 ${sMm * kx}px ${FONT_TIEU_DE}`; };
-  const rongMm = (t: string, sMm: number) => {
-    datFontTieuDe(sMm);
-    return ctx.measureText(t).width / kx;
-  };
-  const coVuaDong = (t: string, toiDaMm: number, batDauMm: number) => {
-    let s = batDauMm;
-    while (s > 11 && rongMm(t, s) > toiDaMm) s -= 0.5;
-    return s;
-  };
-  const coChinh = coVuaDong('GIA PHẢ DÒNG TỘC', 338, 34);
+  // Dòng tên họ ở phần giấy vàng trống ngay dưới "GIA PHẢ DÒNG TỘC" in
+  // sẵn (đo trên khung gốc: chữ tiêu đề y135–155, dải đỏ đáy cuốn thư
+  // bắt đầu y~180): tâm y168, cỡ 15mm, giãn chữ tới ~170mm, cong nhẹ
+  // cùng mặt giấy. Không chạm tiêu đề, hoa văn hay hai trục cuốn thư.
   if (tenHo) {
-    const dong2 = `HỌ ${tenHo}`;
-    datFontTieuDe(coChinh);
-    veDongChuUonCong(ctx, 'GIA PHẢ DÒNG TỘC', 1200 * kx, 141 * ky, geom);
-    const dichMm = 0.58 * rongMm('GIA PHẢ DÒNG TỘC', coChinh);
-    let coHo = coChinh * 0.7;
+    const dong = `HỌ ${tenHo}`;
+    const datFont = (sMm: number) => { ctx.font = `800 ${sMm * kx}px ${FONT_TIEU_DE}`; };
+    const rongMm = (sMm: number) => { datFont(sMm); return ctx.measureText(dong).width / kx; };
+    let co = 15;
+    while (co > 9 && rongMm(co) > 300) co -= 0.5;
     let gianMm = 0;
-    if (rongMm(dong2, coHo) > dichMm) {
-      coHo = coVuaDong(dong2, dichMm, coHo);
-    } else if (dong2.length > 1) {
-      gianMm = Math.min((dichMm - rongMm(dong2, coHo)) / (dong2.length - 1), 0.24 * coHo);
+    if (dong.length > 1 && rongMm(co) < 170) {
+      gianMm = Math.min((170 - rongMm(co)) / (dong.length - 1), 0.3 * co);
     }
-    datFontTieuDe(coHo);
-    veDongChuUonCong(ctx, dong2, 1200 * kx, 176 * ky, geom, gianMm);
-  } else {
-    datFontTieuDe(coChinh);
-    veDongChuUonCong(ctx, 'GIA PHẢ DÒNG TỘC', 1200 * kx, 158 * ky, geom);
+    datFont(co);
+    ctx.fillStyle = '#6d1414';
+    veDongChuUonCong(ctx, dong, 1200 * kx, 168 * ky, geom, gianMm);
   }
 
-  // Câu đối thư pháp bút lông, dọc từng từ giữa hai triện gốc. Hai vế dùng
-  // CHUNG cỡ chữ và bước dọc (trước đây tính độc lập nên hai bên lệch cỡ);
-  // tâm cột x98/2302 và bề rộng tối đa 58mm nằm trong cột gốc x67–129,
-  // bước 29,5mm như chữ gốc (9 từ, tâm y234).
-  const tuTrai = dangThuPhap(cauTrai).split(' ').filter(Boolean);
-  const tuPhai = dangThuPhap(cauPhai).split(' ').filter(Boolean);
-  const soTu = Math.max(tuTrai.length, tuPhai.length, 1);
-  const buocMm = soTu > 1 ? Math.min(29.5, 236 / (soTu - 1)) : 29.5;
-  const datFontCauDoi = (sMm: number) => { ctx.font = `400 ${sMm * kx}px ${FONT_CAU_DOI}`; };
-  let coCauDoi = Math.min(30, buocMm * 1.1);
-  datFontCauDoi(coCauDoi);
-  const rongNhatMm = () => Math.max(
-    ...[...tuTrai, ...tuPhai].map((w) => ctx.measureText(w).width / kx), 0,
-  );
-  while (coCauDoi > 10 && rongNhatMm() > 58) {
-    coCauDoi -= 0.5;
-    datFontCauDoi(coCauDoi);
-  }
-  ctx.fillStyle = '#7f1d1d';
-  const veCauDoi = (tu: string[], cxMm: number) => {
+  // Câu đối: bên chưa đổi giữ nguyên thư pháp gốc trong khung. Bên đã
+  // đổi: phủ dải cột trống chữ (giữ triện) rồi vẽ câu mới bằng HL Thu
+  // phap đúng tâm cột và bước dọc như gốc.
+  const veCauDoiMoi = (cau: string, ben: 'trai' | 'phai') => {
+    const cxMm = ben === 'trai' ? 98 : 2302;
+    const x0Mm = ben === 'trai' ? 50 : 2255;
+    // Chỉ phủ dải cột câu đối trống chữ (giữ triện) lên đúng cột này;
+    // cuốn thư và phần khung còn lại nguyên vẹn ảnh gốc.
+    const laPdf = !!(frameImg as { jpeg?: unknown } | null)?.jpeg;
+    if (laPdf) {
+      ctx.drawImage(
+        { jpeg: giaiMaB64(ben === 'trai' ? COT_CAU_DOI_TRAI_B64 : COT_CAU_DOI_PHAI_B64), width: 162, height: 512 },
+        x0Mm * kx, 90 * ky, 95 * kx, 300 * ky,
+      );
+    } else {
+      const strip = anhCotCauDoi(ben);
+      if (strip) ctx.drawImage(strip, x0Mm * kx, 90 * ky, 95 * kx, 300 * ky);
+    }
+    const tu = dangThuPhap(cau).split(' ').filter(Boolean);
+    const buocMm = tu.length > 1 ? Math.min(29.5, 236 / (tu.length - 1)) : 29.5;
+    const datFont = (sMm: number) => { ctx.font = `400 ${sMm * kx}px ${FONT_CAU_DOI}`; };
+    let co = Math.min(26, buocMm * 0.95);
+    datFont(co);
+    while (co > 10 && Math.max(...tu.map((w) => ctx.measureText(w).width / kx), 0) > 58) {
+      co -= 0.5;
+      datFont(co);
+    }
+    ctx.fillStyle = '#7f1d1d';
     const y0 = 234 - ((tu.length - 1) * buocMm) / 2;
     tu.forEach((w, i) => ctx.fillText(w, cxMm * kx, (y0 + i * buocMm) * ky));
   };
-  veCauDoi(tuTrai, 98);
-  veCauDoi(tuPhai, 2302);
+  if (cauTraiMoi !== null) veCauDoiMoi(cauTraiMoi, 'trai');
+  if (cauPhaiMoi !== null) veCauDoiMoi(cauPhaiMoi, 'phai');
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 }
 
 // Ảnh nền trống chữ (017): app tự viết cuộn thư + câu đối đúng vị trí cuộn thư và cột câu đối.
-export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSettings, geom: PosterGeom = posterGeom()) {
+export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSettings, geom: PosterGeom = posterGeom(), frameImg?: unknown | null) {
   const POSTER_TITLE_ZONE = geom.titleZone, POSTER_COUPLET_ZONE = geom.coupletZone;
   if (text?.khungCoSanChu) {
-    veChuTuyChinhTrenKhungCoSanChu(ctx, text, geom);
+    veChuTuyChinhTrenKhungCoSanChu(ctx, text, geom, frameImg);
     return;
   }
   const root = [...members].sort((a, b) => a.doi - b.doi)[0];
