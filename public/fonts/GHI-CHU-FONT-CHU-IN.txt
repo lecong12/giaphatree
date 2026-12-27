@@ -1,0 +1,22 @@
+Font chữ in (tiêu đề cuốn thư + câu đối) — nguồn và giấy phép
+============================================================
+
+Chữ in tùy biến được vẽ bằng hai font nhúng dạng subset tối thiểu
+(đủ tiếng Việt) trong src/utils/printAssets.ts:
+
+1. Playfair Display 800 — tiêu đề "GIA PHẢ DÒNG TỘC / HỌ ..."
+   Nguồn: google/fonts (github.com/google/fonts, thư mục ofl/playfairdisplay),
+   bản variable instantiate ở wght=800 rồi subset.
+   Giấy phép: SIL Open Font License 1.1 (xem OFL-PlayfairDisplay.txt).
+
+2. HL Thu phap — câu đối thư pháp dọc hai bên.
+   Font do chủ dự án cung cấp (bộ font thư pháp Việt), chưa rõ giấy phép
+   phân phối lại. Repo này KHÔNG chứa nguyên file font gốc; chỉ nhúng
+   subset tối thiểu cần để vẽ chữ in. Trước khi phát hành/phân phối rộng,
+   chủ dự án cần xác nhận quyền sử dụng font này, hoặc thay bằng font
+   thư pháp OFL (đã thử Kolker Brush / Comforter Brush — nét mỏng và
+   nghiêng hơn chữ gốc trên khung).
+
+Khung trống chữ (KHUNG_TRONG_CHU_B64, 4096px) được dựng lại từ
+public/images/print-frame.webp: mặt giấy cuốn thư fit theo gradient gốc,
+cột câu đối nội suy màu giấy, giữ triện son và hoa văn ngoài vùng chữ.

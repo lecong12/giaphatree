@@ -15,7 +15,7 @@ import { veBanInVr6 } from './veVr6';
 import { PdfCtx, docTtf, ghiPdf, type AnhJpeg } from './pdfVector';
 import { ghiChuTiLePdf, keHoachTrangPdf } from '../../../utils/posterPdf';
 import { duongKhungIn, type PosterTextSettings } from '../../../utils/posterDraw';
-import { FONT_DANCING_B64, FONT_PLAYFAIR_B64, giaiMaB64, napFontChuIn } from '../../../utils/printAssets';
+import { FONT_THUPHAP_B64, FONT_PLAYFAIR_B64, giaiMaB64, napFontChuIn } from '../../../utils/printAssets';
 
 interface Props {
   members: Member[];
@@ -107,8 +107,8 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
       const fonts = {
         'Barlow Condensed': docTtf(cond, 'BarlowCondensed-SemiBold'),
         'Barlow Semi Condensed': docTtf(semi, 'BarlowSemiCondensed-SemiBold'),
-        'Playfair Display': docTtf(giaiMaB64(FONT_PLAYFAIR_B64), 'PlayfairDisplay-Bold'),
-        'Dancing Script': docTtf(giaiMaB64(FONT_DANCING_B64), 'DancingScript-Bold'),
+        'Playfair Display': docTtf(giaiMaB64(FONT_PLAYFAIR_B64), 'PlayfairDisplay-ExtraBold'),
+        'HL Thu Phap': docTtf(giaiMaB64(FONT_THUPHAP_B64), 'HLThuPhap'),
       };
       const khung = await taiKhung(text);
       const ke = keHoachTrangPdf(geom.w, geom.h);
