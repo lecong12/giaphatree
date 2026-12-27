@@ -94,8 +94,8 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
     try {
       luuTen();
       const { m, layout, text } = chuanBi();
-      const [cond, semi] = await Promise.all(
-        ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf'].map(async (u) => {
+      const [cond, semi, sriracha] = await Promise.all(
+        ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf', '/fonts/Sriracha-Regular.ttf'].map(async (u) => {
           const r = await fetch(u);
           if (!r.ok) throw new Error('Chưa tải được font in, thử lại');
           return new Uint8Array(await r.arrayBuffer());
@@ -104,6 +104,7 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
       const fonts = {
         'Barlow Condensed': docTtf(cond, 'BarlowCondensed-SemiBold'),
         'Barlow Semi Condensed': docTtf(semi, 'BarlowSemiCondensed-SemiBold'),
+        Sriracha: docTtf(sriracha, 'Sriracha-Regular'),
       };
       const khung = await taiKhung();
       const ke = keHoachTrangPdf(geom.w, geom.h);
@@ -136,6 +137,7 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
       const spec = POSTER_FONTS[layout.font];
       await document.fonts.load(`${spec.weight} 40px "${spec.family}"`);
       await document.fonts.load(`600 40px "${VR6.uiFamily}"`);
+      await document.fonts.load(`400 40px "Sriracha"`);
       const khung = await taiKhung();
       const PX = Math.min(2, 4800 / geom.w); // bề ngang tối đa 4800px: vừa giới hạn canvas của iPhone
       canvas = document.createElement('canvas');

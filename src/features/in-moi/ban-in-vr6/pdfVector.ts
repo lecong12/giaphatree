@@ -135,14 +135,25 @@ export class PdfCtx {
     this.fallbackFamily = fallbackFamily;
     this.out.push(`${num(MM_PT * tiLe)} 0 0 ${num(-MM_PT * tiLe)} 0 ${num(hMm * MM_PT * tiLe)} cm`);
   }
-  save() { this.stack.push({ f: this.fillStyle, s: this.strokeStyle, w: this.lineWidth, font: this.font, a: this.textAlign, b: this.textBaseline, d: this.dash }); }
+  save() {
+    this.stack.push({ f: this.fillStyle, s: this.strokeStyle, w: this.lineWidth, font: this.font, a: this.textAlign, b: this.textBaseline, d: this.dash });
+    this.out.push('q');
+  }
   restore() {
     const t = this.stack.pop(); if (!t) return;
     this.fillStyle = t.f as string; this.strokeStyle = t.s as string; this.lineWidth = t.w as number;
     this.font = t.font as string; this.textAlign = t.a as string; this.textBaseline = t.b as string; this.dash = t.d as string;
+    this.out.push('Q');
   }
   scale() { /* đã vẽ theo mm */ }
-  translate() { /* không dùng */ }
+  translate(x: number, y: number) { this.out.push(`1 0 0 1 ${num(x)} ${num(y)} cm`); }
+  rotate(goc: number) {
+    // Trục y đã lật ở đầu trang (y hướng xuống như canvas) nên ma trận
+    // xoay phải đảo dấu sin so với PDF thường để góc dương quay theo
+    // chiều kim đồng hồ trên mặt giấy, giống canvas.rotate.
+    const c = Math.cos(goc), s = Math.sin(goc);
+    this.out.push(`${num(c)} ${num(-s)} ${num(s)} ${num(c)} 0 0 cm`);
+  }
   setLineDash(d: number[]) { this.dash = `[${d.map(num).join(' ')}] 0 d`; }
   beginPath() { this.path = []; }
   moveTo(x: number, y: number) { this.path.push(`${num(x)} ${num(y)} m`); }

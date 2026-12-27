@@ -1116,6 +1116,8 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
     const loadedBe = await document.fonts.load(`700 40px "Be Vietnam Pro"`);
     // Tiêu đề cuộn thư vẽ Barlow Semi Condensed (posterDraw) nên nạp luôn.
     const loadedTitle = await document.fonts.load(`600 40px "Barlow Semi Condensed"`);
+    // Câu đối tùy biến vẽ font thư pháp Sriracha (posterDraw).
+    await document.fonts.load(`400 40px "Sriracha"`);
     if (
       loaded.length === 0 || loadedBe.length === 0 || loadedTitle.length === 0 ||
       !document.fonts.check(`${fontSpec.weight} 40px "${fontSpec.family}"`) ||
@@ -1187,8 +1189,8 @@ export async function renderHardPrintCanvas(allMembers: Member[], opts?: PosterO
 // JPEG chất lượng 0,98 ở độ phân giải gốc của khung.
 async function chuanBiPdfVector(geom: { w: number; h: number }) {
   const { PdfCtx, docTtf, ghiPdf } = await import('../features/in-moi/ban-in-vr6/pdfVector');
-  const [cond, semi] = await Promise.all(
-    ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf'].map(async (u) => {
+  const [cond, semi, sriracha] = await Promise.all(
+    ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf', '/fonts/Sriracha-Regular.ttf'].map(async (u) => {
       const r = await fetch(u);
       if (!r.ok) throw new Error('Chưa tải được font in, thử lại');
       return new Uint8Array(await r.arrayBuffer());
@@ -1197,6 +1199,7 @@ async function chuanBiPdfVector(geom: { w: number; h: number }) {
   const fonts = {
     'Barlow Condensed': docTtf(cond, 'BarlowCondensed-SemiBold'),
     'Barlow Semi Condensed': docTtf(semi, 'BarlowSemiCondensed-SemiBold'),
+    Sriracha: docTtf(sriracha, 'Sriracha-Regular'),
   };
   let khung: { jpeg: Uint8Array; width: number; height: number } | null = null;
   for (const src of ['/images/print-frame-hd.jpg', '/images/print-frame.webp']) {

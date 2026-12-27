@@ -31,6 +31,10 @@ function fakeCtx() {
     lineTo: () => undefined,
     closePath: () => undefined,
     fill: () => { fills.push([0, 0, 0, 0]); },
+    save: () => undefined,
+    restore: () => undefined,
+    translate: () => undefined,
+    rotate: () => undefined,
   };
   return { ctx, texts, fills };
 }
@@ -38,8 +42,8 @@ const members = [{ id: 'D1', ho_ten: 'Nguyễn Văn A', doi: 1 } as unknown as M
 
 const a = fakeCtx();
 drawPosterTitle(a.ctx, members, { ten_ho: 'Nguyễn' });
-check('mặc định vẫn vẽ tiêu đề cuộn thư', a.texts.includes('GIA PHẢ DÒNG TỘC'));
-check('mặc định vẫn vẽ "HỌ NGUYỄN"', a.texts.includes('HỌ NGUYỄN'));
+check('mặc định vẫn vẽ tiêu đề cuộn thư', a.texts.join('').includes('GIAPHẢDÒNGTỘC'));
+check('mặc định vẫn vẽ "HỌ NGUYỄN"', a.texts.join('').includes('HỌNGUYỄN'));
 check('mặc định vẫn vẽ câu đối', a.texts.length > 10, `số chữ ${a.texts.length}`);
 
 const b = fakeCtx();
@@ -59,9 +63,9 @@ drawPosterTitle(c.ctx, members, {
   cau_doi_phai: 'Con cháu thảo hiền vạn đại vinh',
   khungCoSanChu: true,
 });
-check('khung có sẵn chữ + tên họ riêng: vẽ HỌ LÊ CÔNG', c.texts.includes('HỌ LÊ CÔNG'), c.texts.join(' | '));
+check('khung có sẵn chữ + tên họ riêng: vẽ HỌ LÊ CÔNG', c.texts.join('').includes('HỌLÊCÔNG'), c.texts.join(' | '));
 check('khung có sẵn chữ + câu đối riêng: vẽ cả hai câu mới',
-  ['TỔ', 'THỊNH', 'CON', 'VINH'].every((w) => c.texts.includes(w)), c.texts.join(' | '));
+  ['Tổ', 'Thịnh', 'Con', 'Vinh'].every((w) => c.texts.includes(w)), c.texts.join(' | '));
 check('chữ tùy biến có mảng phủ chữ in sẵn', c.fills.length > 50, `số mảng phủ ${c.fills.length}`);
 
 const d = fakeCtx();
@@ -72,7 +76,7 @@ drawPosterTitle(d.ctx, members, {
   khungCoSanChu: true,
 });
 check('chỉ đổi một câu đối: chỉ vẽ câu trái, giữ thư pháp câu phải',
-  d.texts.join(' ') === 'CÂU TRÁI RIÊNG', d.texts.join(' | '));
+  d.texts.join(' ') === 'Câu Trái Riêng', d.texts.join(' | '));
 
 // Khung Gemini: nhãn Đời ở tầm chữ câu đối in sẵn dời sang phải chữ (kiểm
 // đầy đủ bằng VITE_KHUNG_IN_CO_SAN_CHU=1 node scripts/kiem-*.mjs).
