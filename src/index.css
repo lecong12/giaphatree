@@ -144,16 +144,15 @@
   font-weight: 400;
   font-display: swap;
 }
-/* Cover châm ngôn đạo hiếu — anh Hán 19/12/2026: đỏ tươi ánh vàng kim,
-   câu châm ngôn thư pháp đen, chữ nút vàng kim. */
+/* Cover châm ngôn đạo hiếu: đỏ tươi ánh vàng kim, tiêu đề serif cổ điển
+   Playfair Display, câu châm ngôn viết tay Dancing Script (fontManBia nạp). */
 .font-thu-phap {
-  font-family: 'Sriracha', 'Segoe Script', cursive;
-}
-/* Chữ tiêu đề như trên chiếu thư: Barlow Semi Condensed SemiBold,
-   cùng font vẽ tiêu đề cuộn thư bản in (posterDraw). */
-.font-chieu-thu {
-  font-family: 'Barlow Semi Condensed', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Dancing Script', 'Sriracha', 'Segoe Script', cursive;
   font-weight: 600;
+}
+.font-chieu-thu {
+  font-family: 'Playfair Display', 'Be Vietnam Pro', serif;
+  font-weight: 800;
   /* Viền đen quanh chữ vàng kim cho đỡ lóa trên nền đỏ (anh Hán 19/12/2026).
      Dùng drop-shadow quanh nét chữ: -webkit-text-stroke và text-shadow đều
      phủ/hiện xuyên qua chữ trong suốt làm mất lớp vàng kim (chữ thành đen). */

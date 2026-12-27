@@ -459,14 +459,14 @@ export function App() {
         </div>
         <div className="cover-do-vang-kim mt-6 max-w-md w-full rounded-3xl p-7 sm:p-8 text-center">
           <h1 className="chu-vang-kim font-chieu-thu uppercase leading-none">
-            <span className="block text-[2rem] sm:text-4xl tracking-[0.06em]">GIA PHẢ DÒNG TỘC</span>
+            <span className="block text-[1.65rem] sm:text-[2rem] tracking-[0.04em] leading-tight">GIA PHẢ DÒNG TỘC</span>
             {store.settings.ten_ho?.trim() ? (
-              <span className="mt-1.5 block text-4xl sm:text-5xl tracking-[0.1em]">
+              <span className="mt-2 block text-[2.1rem] sm:text-[2.6rem] tracking-[0.08em] leading-tight">
                 HỌ {store.settings.ten_ho.trim().toLocaleUpperCase('vi-VN')}
               </span>
             ) : null}
           </h1>
-          <p className="font-thu-phap mt-4 text-[2rem] sm:text-4xl font-bold leading-snug text-black [text-shadow:0_1px_0_rgba(255,220,140,0.45)]">
+          <p className="font-thu-phap mt-5 text-[2.35rem] sm:text-[2.7rem] leading-[1.25] text-[#2a0a04] [text-shadow:0_1px_0_rgba(255,220,140,0.45)]">
             “{cauDaoHieu}”
           </p>
           <button
@@ -474,7 +474,7 @@ export function App() {
             onClick={() => { danhDauDaXemChao(); setLoginModalOpen(true); }}
             className="nut-vao-gia-pha mt-7 w-full min-h-[52px] rounded-2xl px-6 py-3 cursor-pointer transition"
           >
-            <span className="chu-vang-kim text-lg font-extrabold tracking-wide">Vào xem gia phả</span>
+            <span className="chu-vang-kim text-lg font-semibold tracking-[0.04em]">Vào xem gia phả</span>
           </button>
           <p className="mt-4 text-xs sm:text-[13px] font-medium text-amber-100/95">
             Đăng nhập bằng mật khẩu Thành Viên hoặc Admin
