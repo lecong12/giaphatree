@@ -340,7 +340,8 @@ export function useGenealogyStore() {
         // fallback to bundled CSV
       }
     }
-    return bundledMembers;
+    // Đã nối Supabase thì bắt đầu rỗng chờ tải, không hiện họ Mẫu.
+    return isSupabaseConfigured ? [] : bundledMembers;
   });
 
   const [requests, setRequests] = useState<PendingRequest[]>(() => {
@@ -518,7 +519,7 @@ export function useGenealogyStore() {
           console.error('Supabase members fetch error:', membersRes.error);
           setRealtimeStatus('error');
           showToast(
-            `Lỗi tải bảng members trên Supabase: ${membersRes.error.message}. Đang hiển thị dữ liệu CSV gốc.`,
+            `Lỗi tải bảng members trên Supabase: ${membersRes.error.message}. Chưa hiển thị được dữ liệu, hãy thử lại.`,
             'error'
           );
         } else if (membersRes.data && membersRes.data.length > 0) {

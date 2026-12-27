@@ -60,6 +60,7 @@ import { encodeWifeOrder, WIFE_ORDER_CHANGE_FIELD, WIFE_ORDER_REQUEST_TYPE, wive
 import { daysLeftLabel, upcomingAnniversaries } from './utils/lunar';
 import { isPrintVisible, membersForTree } from './utils/printVisibility';
 import { useXemCay } from './features/xem-cay/useXemCay';
+import { ManChoDuLieu, canChoDuLieu } from './features/tai-du-lieu/ManChoDuLieu';
 
 export function App() {
   const store = useGenealogyStore();
@@ -489,6 +490,8 @@ export function App() {
       </div>
     );
   }
+
+  if (canChoDuLieu(store)) return <ManChoDuLieu loi={store.realtimeStatus === 'error'} />;
 
   // Trang xác nhận theo chi (đã qua cổng mật khẩu ở trên).
   if (confirmationRootId) {
