@@ -12,7 +12,7 @@ import type { Member } from '../types/genealogy';
 import {
   POSTER_ZONES, POSTER_TITLE_ZONE, POSTER_COUPLET_ZONE, PAD_MM, boxHeightMm, boxWidthMm, buildPosterTree,
   fontMainMm, fontSubMm, isStandaloneDau, personTextLines, posterLifeText, stdBoxWidth5,
-  textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText, SPOUSE_GAP_MM,
+  textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText, SPOUSE_GAP_MM, duongVuongGoc,
   type PosterGeom,
   type PosterBox, type PosterLabel, type PosterLayoutOptions, type PosterTextLine,
 } from './posterLayout';
@@ -805,8 +805,10 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   const gapsNeedTotal = gapDois.reduce((sum, d) => sum + gapNeed(d), 0);
   // Trần phần dãn mỗi khe: khổ lớn không dồn hết chiều cao dư vào khe
   // đời (đời cách nhau quá xa); phần dư còn lại căn cây giữa vùng cây.
+  // Trần dãn co giãn theo khổ (ky): khổ lớn khe đời dãn tỉ lệ thuận
+  // thì cây mới lấp đầy chiều cao, không trống nửa trang như 480×960.
   const surplusPerGap = o.stretch && gapDois.length
-    ? Math.min(30, Math.max(0, zone.h - 30 - rowsTotalH - gapsNeedTotal) / gapDois.length) : 0; // chừa 30mm đáy
+    ? Math.min(45 * geom.ky, Math.max(0, zone.h - 30 - rowsTotalH - gapsNeedTotal) / gapDois.length) : 0; // chừa 30mm đáy
   const gapHeights: Record<number, number> = {};
   for (const d of gapDois) gapHeights[d] = gapNeed(d) + surplusPerGap;
   const gapH = (doi: number) => gapHeights[doi] ?? gapNeed(doi);
@@ -885,9 +887,16 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
         parentId: h.parentMember.id,
         childIds: h.childUnits.map((u) => u.persons[0].member.id),
         segments: [
-          // Bắt đầu tại điểm giữa đoạn ngang nối vợ chồng (giữa chiều
-          // cao hàng cha mẹ), thẳng tới trung điểm thanh ngang nối con.
-          { x1: h.parentDropX, y1: h.fromSpouse ? top - rowH.get(doi)! / 2 : top, x2: (childBusX0 + childBusX1) / 2, y2: busY },
+          // Vuông góc: từ điểm giữa đoạn ngang vợ chồng thả dọc xuống
+          // mức chung giữa khe đời, đi ngang tới trên trung điểm thanh
+          // ngang các con, rồi dọc xuống chạm trung điểm. Không chéo.
+          ...duongVuongGoc(
+            h.parentDropX,
+            h.fromSpouse ? top - rowH.get(doi)! / 2 : top,
+            (childBusX0 + childBusX1) / 2,
+            busY,
+            top + (busY - top) / 2,
+          ),
           { x1: childBusX0, y1: busY, x2: childBusX1, y2: busY },
           ...h.childDropXs.map((x) => ({ x1: x, y1: busY, x2: x, y2: childTop })),
         ],

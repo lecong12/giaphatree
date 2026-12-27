@@ -749,14 +749,23 @@ export function buildOrgTreeLayout(
         const busMinX = Math.min(...centers);
         const busMaxX = Math.max(...centers);
         const fromSpouse = moiNguoiMotO && mi > 0;
-        connectors.push({
-          id: mi === 0 ? `pdrop-${node.primary.id}` : `pdrop-${node.primary.id}-${mi}`,
-          kind: 'parent-drop',
-          x1: fromSpouse ? (personCx(mi - 1) + personCx(mi)) / 2 : absCx,
-          y1: fromSpouse ? y + node.cardHeight / 2 : parentBottomY,
-          x2: (busMinX + busMaxX) / 2,
-          y2: busY,
-        });
+        // Vuông góc: dọc từ điểm giữa đoạn vợ chồng xuống mức chung
+        // giữa khe đời, ngang tới trên trung điểm thanh con, dọc xuống
+        // chạm trung điểm. Không đường chéo.
+        const px = fromSpouse ? (personCx(mi - 1) + personCx(mi)) / 2 : absCx;
+        const py = fromSpouse ? y + node.cardHeight / 2 : parentBottomY;
+        const busMidX = (busMinX + busMaxX) / 2;
+        const elbowY = parentBottomY + (busY - parentBottomY) / 2;
+        const baseId = mi === 0 ? `pdrop-${node.primary.id}` : `pdrop-${node.primary.id}-${mi}`;
+        if (Math.abs(px - busMidX) < 0.01) {
+          connectors.push({ id: baseId, kind: 'parent-drop', x1: px, y1: py, x2: busMidX, y2: busY });
+        } else {
+          connectors.push(
+            { id: baseId, kind: 'parent-drop', x1: px, y1: py, x2: px, y2: elbowY },
+            { id: `${baseId}-ngang`, kind: 'parent-drop', x1: px, y1: elbowY, x2: busMidX, y2: elbowY },
+            { id: `${baseId}-xuong`, kind: 'parent-drop', x1: busMidX, y1: elbowY, x2: busMidX, y2: busY },
+          );
+        }
         if (busMaxX - busMinX > 0.5) {
           connectors.push({
             id: mi === 0 ? `bus-${node.primary.id}` : `bus-${node.primary.id}-${mi}`,

@@ -163,6 +163,22 @@ export interface PosterLayoutOptions {
 /** Khe ngang giữa ô chồng và ô vợ (mm) khi mỗi người một ô. */
 export const SPOUSE_GAP_MM = 4; // ô vợ cách ô chồng một chút, không dính sát
 
+/** Đường cha mẹ → con vuông góc chuẩn phả đồ (27/12/2026): từ điểm giữa
+ *  đoạn ngang vợ chồng thả dọc xuống một mức chung (elbowY), đi ngang tới
+ *  trên trung điểm thanh ngang các con, rồi dọc xuống chạm trung điểm.
+ *  Tuyệt đối không đường chéo xiên khắp trang. */
+export function duongVuongGoc(
+  px: number, py: number, busMidX: number, busY: number, elbowY: number,
+): { x1: number; y1: number; x2: number; y2: number }[] {
+  const ey = Math.max(py, Math.min(busY, elbowY));
+  if (Math.abs(px - busMidX) < 0.01) return [{ x1: px, y1: py, x2: busMidX, y2: busY }];
+  return [
+    { x1: px, y1: py, x2: px, y2: ey },
+    { x1: px, y1: ey, x2: busMidX, y2: ey },
+    { x1: busMidX, y1: ey, x2: busMidX, y2: busY },
+  ];
+}
+
 // Giữ chiều cao chữ hoa như Be Vietnam Pro: cỡ em nhân capHeight(BeVN)/capHeight(font).
 // Barlow cap 0,70em, BeVN 0,74em -> nhân 0,74/0,70 (tên đời 5+: 5,6 -> 5,92mm; phụ 4,2 -> 4,44mm).
 export const fontScale = (o?: PosterLayoutOptions) =>
@@ -975,8 +991,12 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
       if (Math.min(b.x + b.w, busX1) - Math.max(b.x, busX0) <= 0.01) continue;
       if (b.y + b.h > busY - 6) busY = Math.max(busY, b.y + b.h + 6);
     }
+    const parentRowBottom = pBox.y + pBox.h;
+    const elbowY = busY > parentRowBottom
+      ? parentRowBottom + (busY - parentRowBottom) / 2
+      : (parentBottom + busY) / 2;
     const segments: PosterLine['segments'] = [
-      { x1: parentCx, y1: parentBottom, x2: busMidX, y2: busY },
+      ...duongVuongGoc(parentCx, parentBottom, busMidX, busY, elbowY),
       { x1: busX0, y1: busY, x2: busX1, y2: busY },
       ...kidBoxes.map((b, i) => ({ x1: kidCxs[i], y1: busY, x2: kidCxs[i], y2: b.y })),
     ];
@@ -1091,7 +1111,10 @@ export function layoutPoster(members: Member[], o: PosterLayoutOptions = {}): Po
         dg = Math.min(dg, slack / bandIdx);
       }
     }
-    dg = Math.min(dg, MAX_LINE_GAP_MM - base.lineGapMm);
+    // Trần khe dọc co giãn theo khổ: khổ 480×960 (ky=4) khe đời được
+    // dãn gấp 4 khổ gốc thì cây mới lấp đầy chiều cao, không trống nửa
+    // trang; tỉ lệ khe/chiều cao khổ giữ như khổ gốc nên không xa quá.
+    dg = Math.min(dg, MAX_LINE_GAP_MM * base.geom.ky - base.lineGapMm);
     if (dg > 0.1) lineGap += dg;
   }
   let cur = layoutOnce(members, { ...o, lineGapMm: lineGap });

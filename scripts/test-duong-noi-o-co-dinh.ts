@@ -63,14 +63,17 @@ for (const [ten, ls] of [
   ['bản in hàng ngang', layoutRowPoster(fam, { moiNguoiMotO: true }).lines],
 ] as const) {
   const l = ls[0];
-  const bus = l.segments[1];
-  check(`${ten}: thẳng chạm trung điểm thanh ngang con`,
-    Math.abs(l.segments[0].x2 - (bus.x1 + bus.x2) / 2) < 0.01
-    && Math.abs(l.segments[0].y2 - bus.y1) < 0.01);
+  const bus = l.segments[l.segments.length - 1 - l.childIds.length];
+  const cham = l.segments[l.segments.length - 2 - l.childIds.length];
+  check(`${ten}: vuông góc chạm trung điểm thanh ngang con, không chéo`,
+    Math.abs(cham.x2 - (bus.x1 + bus.x2) / 2) < 0.01
+    && Math.abs(cham.y2 - bus.y1) < 0.01
+    && l.segments.every((g) => Math.abs(g.x1 - g.x2) < 0.01 || Math.abs(g.y1 - g.y2) < 0.01));
 }
 const vr6 = diLaiLine(layoutRowPoster(fam, { moiNguoiMotO: true }))[0];
-check('bản in mới: thẳng tới trung điểm, không gấp khúc',
-  vr6.length === 5 && Math.abs(vr6[0].x2 - (vr6[1].x1 + vr6[1].x2) / 2) < 0.01);
+check('bản in mới: vuông góc chạm trung điểm, không chéo',
+  vr6.every((g) => Math.abs(g.x1 - g.x2) < 0.01 || Math.abs(g.y1 - g.y2) < 0.01)
+  && vr6.some((g) => Math.abs(g.x2 - (vr6[vr6.length - 4].x1 + vr6[vr6.length - 4].x2) / 2) < 0.01));
 
 console.log(`test-duong-noi-o-co-dinh: ${passed} đạt, ${failed} không đạt`);
 if (failed) process.exit(1);

@@ -44,22 +44,21 @@ for (const size of [{ posterWmm: 4800, posterHmm: 2400 }, { posterWmm: 7200, pos
   if (rowMeasure.chosen) {
     const l = layoutRowPoster(members, rowMeasure.chosen);
     const gaps = Object.values(l.gapHeights);
-    check('khe hàng ngang không phình theo khổ', Math.max(...gaps) <= 90);
+    check('khe hàng ngang dãn theo khổ để lấp đầy, không phình vô hạn', Math.max(...gaps) <= 90 * (size.posterHmm / 1200) + 60);
     check('hàng đời cách xa để phân biệt', Math.min(...gaps) >= 40);
     const minBoxGap = Math.min(...Array.from({ length: 13 }, (_, i) => i + 1).flatMap((d) => {
       const bs = l.boxes.filter((b) => b.doi === d).sort((a, b) => a.x - b.x);
       return bs.slice(1).map((b, i) => b.x - (bs[i].x + bs[i].w));
     }));
     check('ô kề nhau cách nhau ít nhất 3mm', minBoxGap >= 3 - 0.01);
-    check('khối cây dồn lên phía trên, không trống nóc',
-      l.bands[0].y > l.zone.y + 50
-      && l.bands[0].y - l.zone.y < (l.zone.y + l.zone.h - 30 - (l.bands.at(-1)!.y + l.bands.at(-1)!.h)) / 2);
+    check('khối cây lấp đầy chiều cao, không trống nửa trang',
+      l.needH >= l.haveH * 0.8);
   }
   const posterOpts = posterChosenOptions(members, o);
   check(`phả đồ vừa khổ ${size.posterHmm / 10}x${size.posterWmm / 10}`, !!posterOpts);
   if (posterOpts) {
     const l = layoutPoster(members, posterOpts);
-    check('khe phả đồ không vượt trần', Math.max(...Object.values(l.lineGapByDoi)) <= MAX_LINE_GAP_MM + 0.01);
+    check('khe phả đồ không vượt trần co giãn theo khổ', Math.max(...Object.values(l.lineGapByDoi)) <= MAX_LINE_GAP_MM * (size.posterHmm / 1200) + 0.01);
     check('khối cây phả đồ dồn lên phía trên, không trống nóc',
       l.bands[0].y > l.zone.y + 50
       && l.bands[0].y - l.zone.y < (l.zone.h - 30 - l.needH) / 2);

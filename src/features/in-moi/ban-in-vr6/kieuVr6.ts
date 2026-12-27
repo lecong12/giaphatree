@@ -13,7 +13,7 @@
 // File không phụ thuộc trình duyệt để test chạy thẳng bằng Node.
 import type { Member } from '../../../types/genealogy';
 import { layoutRowPoster, maxRowTiers, type RowLayout, type RowLayoutOptions } from '../../../utils/posterRowLayout';
-import { posterSizeLabel } from '../../../utils/posterLayout';
+import { posterSizeLabel, duongVuongGoc } from '../../../utils/posterLayout';
 import { chooseRowOptions } from '../../../utils/printExport';
 import { computeDataStats } from '../../../utils/dataRules.mjs';
 import { solarToLunar } from '../../../utils/lunar';
@@ -362,8 +362,9 @@ export interface DoanLine { x1: number; y1: number; x2: number; y2: number }
 export const LUOC = { cachNocCon: 2.5, toiThieuTuLan: 3.5, doiLanToiDa: 4, canhDayCha: 6 } as const;
 
 export function diLaiLine(layout: RowLayout): DoanLine[][] {
-  // Đường thẳng một mạch từ cha mẹ tới đúng trung điểm thanh ngang nối
-  // các con (yêu cầu 27/12/2026), không gấp khúc lệch tầng.
+  // Vuông góc chuẩn phả đồ: từ điểm giữa đoạn vợ chồng thả dọc xuống
+  // mức chung, đi ngang tới trên trung điểm thanh con, dọc xuống chạm
+  // trung điểm. Tuyệt đối không đường chéo.
   return layout.lines.map((l) => {
     if (!l.segments.length || !l.childDropXs.length) return l.segments;
     const top = l.segments[0].y1;
@@ -371,7 +372,7 @@ export function diLaiLine(layout: RowLayout): DoanLine[][] {
     const luocY = Math.max(top + 3, childTop - LUOC.cachNocCon);
     const x0 = Math.min(...l.childDropXs), x1 = Math.max(...l.childDropXs);
     const out: DoanLine[] = [
-      { x1: l.parentDropX, y1: top, x2: (x0 + x1) / 2, y2: luocY },
+      ...duongVuongGoc(l.parentDropX, top, (x0 + x1) / 2, luocY, top + (luocY - top) / 2),
     ];
     if (x1 - x0 > 0.01) out.push({ x1: x0, y1: luocY, x2: x1, y2: luocY });
     for (const x of l.childDropXs) out.push({ x1: x, y1: luocY, x2: x, y2: childTop });

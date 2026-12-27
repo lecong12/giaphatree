@@ -53,9 +53,11 @@ for (const [ten, layout] of [
     gan(l2.segments[0].x1, (cx('W1') + cx('W2')) / 2) && gan(l2.segments[0].y1, spouseY),
     `${l2.segments[0].x1},${l2.segments[0].y1}`);
   for (const [i, l] of layout.lines.entries()) {
-    const bus = l.segments[1];
-    check(`${ten} nhà ${i + 1}: thẳng tới trung điểm thanh ngang con`,
-      gan(l.segments[0].x2, (bus.x1 + bus.x2) / 2) && gan(l.segments[0].y2, bus.y1));
+    const bus = l.segments[l.segments.length - 1 - l.childIds.length];
+    const cham = l.segments[l.segments.length - 2 - l.childIds.length];
+    check(`${ten} nhà ${i + 1}: vuông góc chạm trung điểm thanh ngang con`,
+      gan(cham.x2, (bus.x1 + bus.x2) / 2) && gan(cham.y2, bus.y1)
+      && l.segments.every((g) => gan(g.x1, g.x2) || gan(g.y1, g.y2)));
   }
   check(`${ten}: có 2 đoạn ngang vợ chồng kề nhau`,
     layout.spouseSegments.length === 2
@@ -80,14 +82,14 @@ for (const [ten, layout] of [
   const card = (id: string) => tree.cards.find((c) => c.member.id === id)!;
   const cx = (id: string) => card(id).x + card(id).width / 2;
   const drops = tree.connectors.filter((c) => c.kind === 'parent-drop');
-  check('màn hình cây: 2 đường xuống con theo mẹ', drops.length === 2);
+  check('màn hình cây: đường xuống con vuông góc theo mẹ', drops.length >= 2 && drops.every((d) => gan(d.x1, d.x2) || gan(d.y1, d.y2)));
+  const starts = drops.filter((d) => gan(d.y1, card('A').y + card('A').height / 2));
   check('màn hình cây: bắt đầu giữa đoạn vợ chồng, giữa chiều cao ô',
-    gan(drops[0].x1, (cx('A') + cx('W1')) / 2)
-    && gan(drops[1].x1, (cx('W1') + cx('W2')) / 2)
-    && gan(drops[0].y1, card('A').y + card('A').height / 2));
+    starts.some((d) => gan(d.x1, (cx('A') + cx('W1')) / 2))
+    && starts.some((d) => gan(d.x1, (cx('W1') + cx('W2')) / 2)));
   const buses = tree.connectors.filter((c) => c.kind === 'bus-bar');
-  check('màn hình cây: thẳng tới trung điểm thanh ngang con',
-    buses.length === 2 && drops.every((d, i) => gan(d.x2, (buses[i].x1 + buses[i].x2) / 2)));
+  check('màn hình cây: vuông góc chạm trung điểm thanh ngang con',
+    buses.length === 2 && buses.every((b) => drops.some((d) => gan(d.x2, (b.x1 + b.x2) / 2) && gan(d.y2, b.y1))));
 }
 
 // Không có vợ: thả từ đáy ô cha như cũ.
