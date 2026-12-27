@@ -777,14 +777,17 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   const gapDois = dois.slice(0, -1);
   const rowsTotalH = dois.reduce((sum, d) => sum + rowH.get(d)!, 0);
   const gapsNeedTotal = gapDois.reduce((sum, d) => sum + gapNeed(d), 0);
+  // Trần phần dãn mỗi khe: khổ lớn không dồn hết chiều cao dư vào khe
+  // đời (đời cách nhau quá xa); phần dư còn lại căn cây giữa vùng cây.
   const surplusPerGap = o.stretch && gapDois.length
-    ? Math.max(0, zone.h - 30 - rowsTotalH - gapsNeedTotal) / gapDois.length : 0; // chừa 30mm đáy, hàng cuối không đè viền/chân trang
+    ? Math.min(15, Math.max(0, zone.h - 30 - rowsTotalH - gapsNeedTotal) / gapDois.length) : 0; // chừa 30mm đáy
   const gapHeights: Record<number, number> = {};
   for (const d of gapDois) gapHeights[d] = gapNeed(d) + surplusPerGap;
   const gapH = (doi: number) => gapHeights[doi] ?? gapNeed(doi);
   const bands: RowLayout['bands'] = [];
   {
-    let y = zone.y;
+    const totalH = rowsTotalH + gapDois.reduce((sum, d) => sum + gapH(d), 0);
+    let y = zone.y + (o.stretch && totalH <= zone.h - 30 ? (zone.h - 30 - totalH) / 2 : 0);
     dois.forEach((doi, i) => {
       bands.push({ doi, foldRow: 0, y, h: rowH.get(doi)! });
       y += rowH.get(doi)!;

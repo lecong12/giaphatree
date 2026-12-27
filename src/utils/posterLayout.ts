@@ -194,6 +194,9 @@ export const FONT_MM = {
 export const MIN_GAP_MM = 4; // khoảng cách tối thiểu giữa hai ô (lần 3 mục 4: 5 -> 4mm)
 export const PAD_MM = 1.5; // đệm trong ô mỗi bên (lần 3 mục 4: 2 -> 1,5mm)
 export const MIN_LINE_GAP_MM = 25; // khe line giữa hai đời
+// Trần khe dọc khi dãn kín khổ: khổ lớn không dồn hết chiều cao dư vào
+// khe đời (đời cách nhau quá xa), phần dư để căn cây giữa vùng cây.
+export const MAX_LINE_GAP_MM = 40;
 const FOLD_ROW_GAP_MM = 12; // khe giữa 2 hàng khi gấp một đời (phương án B)
 const LINE_HALF_RESERVE_MM = 2.5; // cột dự trữ cho đường dọc xuyên dải khi gấp
 
@@ -809,7 +812,9 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   const fits = needW <= zone.w && needH <= zone.h;
   // Căn giữa ngang trong vùng cây khi vừa; không vừa thì sát mép trái vùng.
   const ox = zone.x - minX + (needW <= zone.w ? (zone.w - needW) / 2 : 0);
-  const oy = zone.y;
+  // Căn giữa dọc khi dãn khổ: khe đời đã có trần nên chiều cao dư chia
+  // đều trên/dưới, cây cân đối trong khung thay vì dính nóc, trống đáy.
+  const oy = zone.y + (o.stretch && fits ? Math.max(0, (zone.h - 30 - needH) / 2) : 0);
   // Chỉ căn ô Cụ Tổ (gốc duy nhất) vào giữa vùng cây,
   // không dịch đời 2–3 hay phần dưới đang đúng. Line nối xuống đời 2
   // tự chỉnh theo vì vẽ từ tâm ô cha; huy hiệu số đời suy từ khung.
@@ -1046,6 +1051,7 @@ export function layoutPoster(members: Member[], o: PosterLayoutOptions = {}): Po
         dg = Math.min(dg, slack / bandIdx);
       }
     }
+    dg = Math.min(dg, MAX_LINE_GAP_MM - base.lineGapMm);
     if (dg > 0.1) lineGap += dg;
   }
   let cur = layoutOnce(members, { ...o, lineGapMm: lineGap });
