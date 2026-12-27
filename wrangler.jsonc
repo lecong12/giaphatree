@@ -1,0 +1,29 @@
+{
+  // Cấu hình Cloudflare Workers cho gia-pha-tree.
+  // Build trên Workers Builds: build command "npm run build",
+  // deploy command "npx wrangler deploy".
+  // KHÔNG ghi khóa/mật khẩu vào file này: đặt biến trên Cloudflare
+  // dashboard (Settings -> Variables and Secrets; biến VITE_* đặt ở
+  // Build variables để Vite nhúng vào trang tĩnh lúc build).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "giaphatree",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-17",
+  // nodejs_compat: handler trong api/ đọc process.env kiểu Node/Vercel.
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    // SPA fallback thay cho public/_redirects (file đó gây vòng lặp
+    // chuyển hướng trên Workers nên đã xóa; Vercel dùng rewrites
+    // trong vercel.json nên không ảnh hưởng).
+    "not_found_handling": "single-page-application"
+  },
+  "triggers": {
+    // Giờ UTC, khớp crons trong vercel.json. Chỉ chạy trên bản chính thức.
+    "crons": ["0 0 * * *", "0 1 * * *"]
+  }
+}
