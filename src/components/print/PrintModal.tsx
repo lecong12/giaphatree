@@ -24,6 +24,7 @@ import {
 import { hiddenPrintRows } from '../../utils/printVisibility';
 import { CacKieuInMoi } from '../../features/in-moi/CacKieuInMoi';
 import { POSTER_SIZES, posterSizeById, type PosterSizeId } from '../../utils/posterLayout';
+import { ghiChuTiLePdf, ghiPdfAnh, keHoachTrangPdf } from '../../utils/posterPdf';
 
 interface Props {
   open: boolean;
@@ -215,9 +216,10 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
   const renderAndEncode = async (
     render: typeof renderPosterCanvas,
     scopeMembers: Member[],
+    widths: number[] = [PRINT_EXPORT_WIDTH, PRINT_EXPORT_FALLBACK_WIDTH],
   ) => {
     let lastErr: unknown;
-    for (const targetWidth of [PRINT_EXPORT_WIDTH, PRINT_EXPORT_FALLBACK_WIDTH]) {
+    for (const targetWidth of widths) {
       try {
         const r = await render(scopeMembers, {
           targetWidth,
@@ -237,7 +239,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     throw lastErr instanceof Error ? lastErr : new Error('Không vẽ được ảnh in.');
   };
 
-  const handleDownload = async () => {
+  const handleDownload = async (dinhDang: 'jpg' | 'pdf' = 'jpg') => {
     setDownloading(true);
     setDownloadMsg('');
     try {
@@ -258,10 +260,27 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
       const enc = await renderAndEncode(
         printChoice === 'hard' ? renderHardPrintCanvas : renderPosterCanvas,
         scopeMembers,
+        // PDF vẽ rộng hơn JPEG một nấc cho nét khi in khổ lớn; máy yếu tự lùi.
+        dinhDang === 'pdf' ? [12800, PRINT_EXPORT_WIDTH, PRINT_EXPORT_FALLBACK_WIDTH] : undefined,
       );
-      const res = { ...enc, fileName: choiceInfo.fileName.replace('120x240', posterSize.id), peopleCount: scopeMembers.length };
+      let blob = enc.blob;
+      let ghiChu = '';
+      if (dinhDang === 'pdf') {
+        const ke = keHoachTrangPdf(posterSize.wMm, posterSize.hMm);
+        const pdf = ghiPdfAnh(
+          new Uint8Array(await enc.blob.arrayBuffer()),
+          enc.width,
+          enc.height,
+          ke.trangWmm,
+          ke.trangHmm,
+          choiceInfo.title,
+        );
+        blob = new Blob([pdf.buffer as ArrayBuffer], { type: 'application/pdf' });
+        ghiChu = ke.tiLe < 1 ? ` ${ghiChuTiLePdf(posterSize.wMm, posterSize.hMm)}` : ' Trang PDF đúng kích thước khổ thật, in 100%.';
+      }
+      const res = { ...enc, blob, fileName: choiceInfo.fileName.replace('120x240', posterSize.id).replace(/\.jpg$/, `.${dinhDang}`), peopleCount: scopeMembers.length };
       downloadBlob(res.blob, res.fileName);
-      setDownloadMsg(`Đã tải ảnh ${res.fileName} (${res.width}×${res.height}px, ${formatMb(res.blob.size)}, ${res.peopleCount} người).`);
+      setDownloadMsg(`Đã tải ${dinhDang === 'pdf' ? 'file PDF' : 'ảnh'} ${res.fileName} (${res.width}×${res.height}px, ${formatMb(res.blob.size)}, ${res.peopleCount} người).${ghiChu}`);
       if (supabase) {
         const { error } = await supabase.from('print_editions').insert({
           scope_kind: scope.kind,
@@ -279,7 +298,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
       }
     } catch (err: unknown) {
       setDownloadMsg(
-        `Không tải được ảnh: ${err instanceof Error ? err.message : 'lỗi không rõ.'}`,
+        `Không tải được file: ${err instanceof Error ? err.message : 'lỗi không rõ.'}`,
       );
     } finally {
       setDownloading(false);
@@ -357,7 +376,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           {/* B1 — Chọn phạm vi + xem trước + tải ảnh */}
           <section>
             <h3 className="font-bold text-stone-800 mb-2 flex items-center gap-2">
-              <ImageIcon className="w-4 h-4 text-red-800" /> 1. Xuất ảnh JPEG khổ lớn nét cao
+              <ImageIcon className="w-4 h-4 text-red-800" /> 1. Xuất ảnh JPEG / file PDF khổ lớn nét cao
             </h3>
             <p className="text-sm text-stone-600 mb-3">
               Ảnh đủ đời, nền rồng + chiếu thư, chồng đỏ, vợ đen,
@@ -440,13 +459,25 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
             )}
             <button
               type="button"
-              onClick={handleDownload}
+              onClick={() => handleDownload('jpg')}
               disabled={downloading || previewState.kind === 'loading'}
               className="mt-3 px-4 py-2 rounded-xl bg-red-800 hover:bg-red-900 disabled:opacity-50 text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              {downloading ? 'Đang vẽ ảnh…' : `Tải ảnh JPEG — ${choiceInfo.fileName.replace('120x240', posterSize.id)}`}
+              {downloading ? 'Đang vẽ…' : `Tải ảnh JPEG — ${choiceInfo.fileName.replace('120x240', posterSize.id)}`}
             </button>
+            <button
+              type="button"
+              onClick={() => handleDownload('pdf')}
+              disabled={downloading || previewState.kind === 'loading'}
+              className="mt-3 ml-2 px-4 py-2 rounded-xl bg-white border-2 border-red-800 hover:bg-red-50 disabled:opacity-50 text-red-900 text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              {downloading ? 'Đang vẽ…' : `Tải file PDF — ${choiceInfo.fileName.replace('120x240', posterSize.id).replace(/\.jpg$/, '.pdf')}`}
+            </button>
+            {ghiChuTiLePdf(posterSize.wMm, posterSize.hMm) && (
+              <div className="text-xs text-amber-700 mt-2">{ghiChuTiLePdf(posterSize.wMm, posterSize.hMm)}</div>
+            )}
             {downloadMsg && (
               <div className="text-sm text-stone-700 mt-2">{downloadMsg}</div>
             )}
