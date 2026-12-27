@@ -11,6 +11,7 @@ import type { RowLayout } from '../../../utils/posterRowLayout';
 import { xepBanInVr6, VR6 } from './kieuVr6';
 import { veBanInVr6 } from './veVr6';
 import { duongKhungIn } from '../../../utils/posterDraw';
+import { napFontChuIn } from '../../../utils/printAssets';
 
 export interface TuyChonAnhVr6 {
   calligraphyLeft?: string;
@@ -63,8 +64,7 @@ export async function veAnhBanInGiaPha(allMembers: Member[], opts?: TuyChonAnhVr
       document.fonts.load(`${spec.weight} 40px "${spec.family}"`),
       document.fonts.load(`600 40px "${VR6.uiFamily}"`),
       document.fonts.load(`700 40px "Be Vietnam Pro"`),
-      document.fonts.load(`700 40px "Dancing Script"`),
-      document.fonts.load(`700 40px "Playfair Display"`),
+      napFontChuIn().then(() => document.fonts.load(`700 40px "Dancing Script"`)),
     ]);
     if (nap.some((f) => f.length === 0) || !document.fonts.check(`${spec.weight} 40px "${spec.family}"`)) throw new Error();
   } catch {

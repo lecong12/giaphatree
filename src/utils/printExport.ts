@@ -1,7 +1,8 @@
 import { Member } from '../types/genealogy';
 import { layoutPoster, measurePoster, posterChosenOptions, posterGeom, posterSizeLabel, POSTER_MM, POSTER_SIZES, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
-import { drawPoster, duongKhungIn, type PosterTextSettings } from './posterDraw';
+import { drawPoster, duongKhungIn, KHUNG_TRONG_CHU, type PosterTextSettings } from './posterDraw';
+import { FONT_DANCING_B64, FONT_PLAYFAIR_B64, giaiMaB64, napFontChuIn } from './printAssets';
 import { measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
 import { membersForPrint } from './printVisibility';
 import { keHoachTrangPdf } from './posterPdf';
@@ -1115,8 +1116,8 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
     const loaded = await document.fonts.load(`${fontSpec.weight} 40px "${fontSpec.family}"`);
     const loadedBe = await document.fonts.load(`700 40px "Be Vietnam Pro"`);
     // Tiêu đề cuốn thư serif Playfair Display, câu đối Dancing Script.
+    await napFontChuIn();
     const loadedTitle = await document.fonts.load(`700 40px "Playfair Display"`);
-    await document.fonts.load(`700 40px "Dancing Script"`);
     if (
       loaded.length === 0 || loadedBe.length === 0 || loadedTitle.length === 0 ||
       !document.fonts.check(`${fontSpec.weight} 40px "${fontSpec.family}"`) ||
@@ -1139,8 +1140,8 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = duongKhungIn(opts, khungInCoSanChu())[0] === '/images/print-frame-blank.webp'
-      ? '/images/print-frame-blank.webp' : '/images/print-frame.webp';
+    img.src = duongKhungIn(opts, khungInCoSanChu())[0] === KHUNG_TRONG_CHU
+      ? KHUNG_TRONG_CHU : '/images/print-frame.webp';
   });
   if (frameImg) ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
 
@@ -1189,8 +1190,8 @@ export async function renderHardPrintCanvas(allMembers: Member[], opts?: PosterO
 // JPEG chất lượng 0,98 ở độ phân giải gốc của khung.
 async function chuanBiPdfVector(geom: { w: number; h: number }, text?: PosterTextSettings) {
   const { PdfCtx, docTtf, ghiPdf } = await import('../features/in-moi/ban-in-vr6/pdfVector');
-  const [cond, semi, playfair, dancing] = await Promise.all(
-    ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf', '/fonts/PlayfairDisplay-Bold.ttf', '/fonts/DancingScript-Bold.ttf'].map(async (u) => {
+  const [cond, semi] = await Promise.all(
+    ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf'].map(async (u) => {
       const r = await fetch(u);
       if (!r.ok) throw new Error('Chưa tải được font in, thử lại');
       return new Uint8Array(await r.arrayBuffer());
@@ -1199,8 +1200,8 @@ async function chuanBiPdfVector(geom: { w: number; h: number }, text?: PosterTex
   const fonts = {
     'Barlow Condensed': docTtf(cond, 'BarlowCondensed-SemiBold'),
     'Barlow Semi Condensed': docTtf(semi, 'BarlowSemiCondensed-SemiBold'),
-    'Playfair Display': docTtf(playfair, 'PlayfairDisplay-Bold'),
-    'Dancing Script': docTtf(dancing, 'DancingScript-Bold'),
+    'Playfair Display': docTtf(giaiMaB64(FONT_PLAYFAIR_B64), 'PlayfairDisplay-Bold'),
+    'Dancing Script': docTtf(giaiMaB64(FONT_DANCING_B64), 'DancingScript-Bold'),
   };
   let khung: { jpeg: Uint8Array; width: number; height: number } | null = null;
   for (const src of duongKhungIn(text, KHUNG_IN_CO_SAN_CHU)) {

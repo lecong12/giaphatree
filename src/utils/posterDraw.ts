@@ -4,6 +4,7 @@
 import type { Member } from '../types/genealogy';
 import { posterGeom, posterSizeLabel, GEN_LABEL, type PosterGeom, type PosterLabel, type PosterLayout } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
+import { KHUNG_TRONG_CHU_B64 } from './printAssets';
 
 /** Nhãn đời ô ngang "ĐỜI N" một dòng, chữ trắng căn giữa nền đỏ (lệnh 023). */
 export function drawGenLabel(ctx: CanvasRenderingContext2D, label: PosterLabel) {
@@ -102,7 +103,7 @@ export function coChuTuyChinh(text?: PosterTextSettings): boolean {
 }
 /** Khung đã xóa chữ in sẵn (inpaint chỉ trên nét chữ, giữ hoa văn/gradient
  *  gốc) để vẽ chữ tùy biến lên mặt giấy nguyên vẹn, không phủ mảng phẳng. */
-export const KHUNG_TRONG_CHU = '/images/print-frame-blank.webp';
+export const KHUNG_TRONG_CHU = `data:image/webp;base64,${KHUNG_TRONG_CHU_B64}`;
 export function duongKhungIn(text: PosterTextSettings | undefined, khungCoSanChu: boolean): string[] {
   if (khungCoSanChu && coChuTuyChinh(text)) return [KHUNG_TRONG_CHU];
   return ['/images/print-frame-hd.jpg', '/images/print-frame.webp'];
