@@ -1,7 +1,7 @@
 import { Member } from '../types/genealogy';
 import { layoutPoster, measurePoster, posterChosenOptions, posterGeom, posterSizeLabel, POSTER_MM, POSTER_SIZES, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
-import { drawPoster } from './posterDraw';
+import { drawPoster, duongKhungIn, type PosterTextSettings } from './posterDraw';
 import { measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
 import { membersForPrint } from './printVisibility';
 import { keHoachTrangPdf } from './posterPdf';
@@ -1114,10 +1114,9 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
   try {
     const loaded = await document.fonts.load(`${fontSpec.weight} 40px "${fontSpec.family}"`);
     const loadedBe = await document.fonts.load(`700 40px "Be Vietnam Pro"`);
-    // Tiêu đề cuộn thư vẽ Barlow Semi Condensed (posterDraw) nên nạp luôn.
-    const loadedTitle = await document.fonts.load(`600 40px "Barlow Semi Condensed"`);
-    // Câu đối tùy biến vẽ font thư pháp Sriracha (posterDraw).
-    await document.fonts.load(`400 40px "Sriracha"`);
+    // Tiêu đề cuốn thư serif Playfair Display, câu đối Dancing Script.
+    const loadedTitle = await document.fonts.load(`700 40px "Playfair Display"`);
+    await document.fonts.load(`700 40px "Dancing Script"`);
     if (
       loaded.length === 0 || loadedBe.length === 0 || loadedTitle.length === 0 ||
       !document.fonts.check(`${fontSpec.weight} 40px "${fontSpec.family}"`) ||
@@ -1140,7 +1139,8 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = '/images/print-frame.webp';
+    img.src = duongKhungIn(opts, khungInCoSanChu())[0] === '/images/print-frame-blank.webp'
+      ? '/images/print-frame-blank.webp' : '/images/print-frame.webp';
   });
   if (frameImg) ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
 
@@ -1187,10 +1187,10 @@ export async function renderHardPrintCanvas(allMembers: Member[], opts?: PosterO
 // phóng to là nhòe/vỡ, thua cả JPG. Nay chữ, ô và line ghi thẳng thành nét
 // vector (phóng bao nhiêu cũng sắc), chỉ ảnh khung rồng/cuốn thư là ảnh
 // JPEG chất lượng 0,98 ở độ phân giải gốc của khung.
-async function chuanBiPdfVector(geom: { w: number; h: number }) {
+async function chuanBiPdfVector(geom: { w: number; h: number }, text?: PosterTextSettings) {
   const { PdfCtx, docTtf, ghiPdf } = await import('../features/in-moi/ban-in-vr6/pdfVector');
-  const [cond, semi, sriracha] = await Promise.all(
-    ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf', '/fonts/Sriracha-Regular.ttf'].map(async (u) => {
+  const [cond, semi, playfair, dancing] = await Promise.all(
+    ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf', '/fonts/PlayfairDisplay-Bold.ttf', '/fonts/DancingScript-Bold.ttf'].map(async (u) => {
       const r = await fetch(u);
       if (!r.ok) throw new Error('Chưa tải được font in, thử lại');
       return new Uint8Array(await r.arrayBuffer());
@@ -1199,10 +1199,11 @@ async function chuanBiPdfVector(geom: { w: number; h: number }) {
   const fonts = {
     'Barlow Condensed': docTtf(cond, 'BarlowCondensed-SemiBold'),
     'Barlow Semi Condensed': docTtf(semi, 'BarlowSemiCondensed-SemiBold'),
-    Sriracha: docTtf(sriracha, 'Sriracha-Regular'),
+    'Playfair Display': docTtf(playfair, 'PlayfairDisplay-Bold'),
+    'Dancing Script': docTtf(dancing, 'DancingScript-Bold'),
   };
   let khung: { jpeg: Uint8Array; width: number; height: number } | null = null;
-  for (const src of ['/images/print-frame-hd.jpg', '/images/print-frame.webp']) {
+  for (const src of duongKhungIn(text, KHUNG_IN_CO_SAN_CHU)) {
     const img = await new Promise<HTMLImageElement | null>((resolve) => {
       const i = new Image();
       i.onload = () => resolve(i);
@@ -1232,7 +1233,7 @@ export async function renderPosterPdfVector(allMembers: Member[], opts?: PosterO
   const members = membersForPrint(allMembers);
   const geom = posterGeom(sizeOf(opts));
   const layout = layoutPoster(members, choosePosterOptions(members, opts));
-  const { ctx, khung, ghiPdf, ke } = await chuanBiPdfVector(geom);
+  const { ctx, khung, ghiPdf, ke } = await chuanBiPdfVector(geom, opts);
   drawPoster(ctx, layout, members, khung, new Date().toLocaleDateString('vi-VN'), {
     ...opts,
     khungCoSanChu: khungInCoSanChu(),
@@ -1250,7 +1251,7 @@ export async function renderHardPrintPdfVector(allMembers: Member[], opts?: Post
     import('../features/in-moi/ban-in-vr6/veVr6'),
   ]);
   const layout = xepCoNho(members, opts);
-  const { ctx, khung, ghiPdf, ke } = await chuanBiPdfVector(geom);
+  const { ctx, khung, ghiPdf, ke } = await chuanBiPdfVector(geom, opts);
   const docTen = (key: string) => {
     try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
   };

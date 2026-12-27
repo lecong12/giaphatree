@@ -66,7 +66,7 @@ drawPosterTitle(c.ctx, members, {
 check('khung có sẵn chữ + tên họ riêng: vẽ HỌ LÊ CÔNG', c.texts.join('').includes('HỌLÊCÔNG'), c.texts.join(' | '));
 check('khung có sẵn chữ + câu đối riêng: vẽ cả hai câu mới',
   ['Tổ', 'Thịnh', 'Con', 'Vinh'].every((w) => c.texts.includes(w)), c.texts.join(' | '));
-check('chữ tùy biến có mảng phủ chữ in sẵn', c.fills.length > 50, `số mảng phủ ${c.fills.length}`);
+check('chữ tùy biến không phủ mảng phẳng che hoa văn', c.fills.length === 0, `số mảng phủ ${c.fills.length}`);
 
 const d = fakeCtx();
 drawPosterTitle(d.ctx, members, {
@@ -75,8 +75,9 @@ drawPosterTitle(d.ctx, members, {
   cau_doi_phai: 'Nhân Tâm Con Cháu Bồi Đắp Mãi Về Sau',
   khungCoSanChu: true,
 });
-check('chỉ đổi một câu đối: chỉ vẽ câu trái, giữ thư pháp câu phải',
-  d.texts.join(' ') === 'Câu Trái Riêng', d.texts.join(' | '));
+check('chỉ đổi một câu đối: vẽ lại cả tiêu đề và hai câu trên khung trống chữ',
+  d.texts.join('').includes('GIAPHẢDÒNGTỘC') && d.texts.includes('Riêng') && d.texts.includes('Nhân') && d.fills.length === 0,
+  d.texts.join(' | '));
 
 // Khung Gemini: nhãn Đời ở tầm chữ câu đối in sẵn dời sang phải chữ (kiểm
 // đầy đủ bằng VITE_KHUNG_IN_CO_SAN_CHU=1 node scripts/kiem-*.mjs).

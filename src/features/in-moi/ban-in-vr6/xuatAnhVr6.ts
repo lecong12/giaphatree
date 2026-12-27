@@ -10,6 +10,7 @@ import { POSTER_FONTS } from '../../../utils/posterFonts';
 import type { RowLayout } from '../../../utils/posterRowLayout';
 import { xepBanInVr6, VR6 } from './kieuVr6';
 import { veBanInVr6 } from './veVr6';
+import { duongKhungIn } from '../../../utils/posterDraw';
 
 export interface TuyChonAnhVr6 {
   calligraphyLeft?: string;
@@ -21,6 +22,7 @@ export interface TuyChonAnhVr6 {
 
 /** Ảnh khung nét (anh cung cấp sau, ≥9600px); chưa có thì dùng khung thường. */
 const KHUNG = ['/images/print-frame-hd.jpg', '/images/print-frame.webp'];
+void KHUNG;
 const KEY_LAP = 'gia_pha_vr6_nguoi_lap';
 const KEY_THU = 'gia_pha_vr6_nguoi_thu_thap';
 
@@ -61,14 +63,15 @@ export async function veAnhBanInGiaPha(allMembers: Member[], opts?: TuyChonAnhVr
       document.fonts.load(`${spec.weight} 40px "${spec.family}"`),
       document.fonts.load(`600 40px "${VR6.uiFamily}"`),
       document.fonts.load(`700 40px "Be Vietnam Pro"`),
-      document.fonts.load(`400 40px "Sriracha"`),
+      document.fonts.load(`700 40px "Dancing Script"`),
+      document.fonts.load(`700 40px "Playfair Display"`),
     ]);
     if (nap.some((f) => f.length === 0) || !document.fonts.check(`${spec.weight} 40px "${spec.family}"`)) throw new Error();
   } catch {
     throw new Error('Chưa tải được font in, thử lại');
   }
   let khung: HTMLImageElement | null = null;
-  for (const src of KHUNG) { khung = await taiAnh(src); if (khung) break; }
+  for (const src of duongKhungIn(opts, KHUNG_IN_CO_SAN_CHU)) { khung = await taiAnh(src); if (khung) break; }
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(W * scale);
   canvas.height = Math.ceil(H * scale);

@@ -35,6 +35,7 @@ type Ctx = any;
 // "GIA PHẢ DÒNG TỘC HỌ <họ của Cụ Tổ>" để bản chia sẻ không trống tên họ.
 export interface PosterTextSettings {
   ten_ho?: string; cau_doi_trai?: string; cau_doi_phai?: string;
+  calligraphyLeft?: string; calligraphyRight?: string;
   /** Khung in có sẵn chữ mặc định; chỉ phủ và vẽ lại phần người dùng tùy biến. */
   khungCoSanChu?: boolean;
 }
@@ -85,123 +86,74 @@ const dangThuPhap = (cau: string) =>
   cau.trim().split(/\s+/).filter(Boolean)
     .map((w) => w.charAt(0).toLocaleUpperCase('vi-VN') + w.slice(1).toLocaleLowerCase('vi-VN'))
     .join(' ');
-const FONT_CAU_DOI = '"Sriracha", "Segoe Script", cursive';
-function tronMau(a: [number, number, number], b: [number, number, number], t: number): string {
-  const c = a.map((v, i) => Math.round(v + (b[i] - v) * t));
-  return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-}
-/**
- * Phủ một mảng màu chuyển sắc ngang lên chữ in sẵn của khung. Vẽ bằng nhiều
- * dải màu đặc (không dùng gradient/alpha) để canvas JPEG và PdfCtx vector
- * cho kết quả giống nhau.
- */
-function phuVungChuInSan(
-  ctx: Ctx,
-  x: number, y: number, w: number, h: number,
-  mauTrai: [number, number, number], mauGiua: [number, number, number], mauPhai: [number, number, number],
-  cong = 0,
-) {
-  const dai = 28;
-  for (let i = 0; i < dai; i += 1) {
-    const t = (i + 0.5) / dai;
-    ctx.fillStyle = t < 0.5 ? tronMau(mauTrai, mauGiua, t * 2) : tronMau(mauGiua, mauPhai, (t - 0.5) * 2);
-    const x0 = x + (w * i) / dai;
-    // Chồng mép 0,15mm để không hở đường trắng giữa các dải khi phóng lớn.
-    const x1 = x0 + w / dai + 0.15;
-    if (!cong) {
-      ctx.fillRect(x0, y, x1 - x0, h);
-    } else {
-      // Mảng phủ cuốn thư bo theo mặt giấy cong: mép trên/dưới lùi vào
-      // ở hai đầu, không trùm lên trục cuộn và hoa văn đỏ.
-      const lech = (xx: number) => cong * Math.pow((2 * (xx - x)) / w - 1, 2);
-      ctx.beginPath();
-      ctx.moveTo(x0, y + lech(x0));
-      ctx.lineTo(x1, y + lech(x1));
-      ctx.lineTo(x1, y + h - lech(x1));
-      ctx.lineTo(x0, y + h - lech(x0));
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-}
-
+const FONT_CAU_DOI = '"Dancing Script", "Segoe Script", cursive';
+const FONT_TIEU_DE = '"Playfair Display", Georgia, serif';
 /**
  * Khung print-frame.webp đã in sẵn "GIA PHẢ DÒNG TỘC" và câu đối mặc định.
- * Chưa tùy biến thì giữ nguyên thư pháp gốc. Người dùng đã đặt tên họ/câu đối
- * riêng thì phủ đúng vùng chữ cũ rồi viết chữ mới lên, để cài đặt ở
- * Admin › Đổi mật khẩu › Chữ trên bản in có tác dụng thật.
+ * Chưa tùy biến thì giữ nguyên thư pháp gốc. Đã tùy biến thì đường xuất in
+ * nạp khung trống chữ (print-frame-blank.webp, xóa chữ bằng inpaint giữ
+ * hoa văn) và hàm này vẽ lại tiêu đề + câu đối lên mặt giấy nguyên vẹn.
  */
-function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom: PosterGeom) {
-  const tenHo = tenHoTuyChinh(text);
-  const cauTrai = cauDoiTuyChinh(text.cau_doi_trai, DEFAULT_COUPLET_LEFT);
-  const cauPhai = cauDoiTuyChinh(text.cau_doi_phai, DEFAULT_COUPLET_RIGHT);
-  if (!tenHo && cauTrai === null && cauPhai === null) return;
+export function coChuTuyChinh(text?: PosterTextSettings): boolean {
+  if (!text) return false;
+  return !!tenHoTuyChinh(text)
+    || cauDoiTuyChinh(text.cau_doi_trai || text.calligraphyLeft, DEFAULT_COUPLET_LEFT) !== null
+    || cauDoiTuyChinh(text.cau_doi_phai || text.calligraphyRight, DEFAULT_COUPLET_RIGHT) !== null;
+}
+/** Khung đã xóa chữ in sẵn (inpaint chỉ trên nét chữ, giữ hoa văn/gradient
+ *  gốc) để vẽ chữ tùy biến lên mặt giấy nguyên vẹn, không phủ mảng phẳng. */
+export const KHUNG_TRONG_CHU = '/images/print-frame-blank.webp';
+export function duongKhungIn(text: PosterTextSettings | undefined, khungCoSanChu: boolean): string[] {
+  if (khungCoSanChu && coChuTuyChinh(text)) return [KHUNG_TRONG_CHU];
+  return ['/images/print-frame-hd.jpg', '/images/print-frame.webp'];
+}
 
+function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom: PosterGeom) {
+  if (!coChuTuyChinh(text)) return;
+  const tenHo = tenHoTuyChinh(text);
+  const cauTrai = cauDoiTuyChinh(text.cau_doi_trai || text.calligraphyLeft, DEFAULT_COUPLET_LEFT) ?? DEFAULT_COUPLET_LEFT;
+  const cauPhai = cauDoiTuyChinh(text.cau_doi_phai || text.calligraphyRight, DEFAULT_COUPLET_RIGHT) ?? DEFAULT_COUPLET_RIGHT;
   const { kx, ky } = geom;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#6d1414';
 
+  // Tiêu đề serif đỏ nâu uốn cong theo mặt cuốn thư như chữ gốc; có tên họ
+  // thì hai dòng cân đối trong mặt giấy, không che hoa văn hai đầu trục.
+  const datFontTieuDe = (s: number) => { ctx.font = `700 ${s}px ${FONT_TIEU_DE}`; };
+  const vuaDong = (t: string, toiDa: number, batDau: number) => {
+    let s = batDau * kx;
+    datFontTieuDe(s);
+    while (s > 11 * kx && ctx.measureText(t).width > toiDa * kx) { s -= 0.5; datFontTieuDe(s); }
+    return s;
+  };
   if (tenHo) {
-    // Mặt giấy cuộn thư của khung gốc (khổ chuẩn 2400×1200mm) nằm giữa hai
-    // trục khoảng x 1018–1352. Phủ đúng mặt giấy này, bo theo độ cong,
-    // không trùm lên trục cuộn, rồng và dải hoa văn đỏ.
-    phuVungChuInSan(
-      ctx, 1018 * kx, 120 * ky, 334 * kx, 68 * ky,
-      [232, 189, 99], [249, 226, 143], [229, 183, 91],
-      8 * ky,
-    );
-    const dong1 = 'GIA PHẢ DÒNG TỘC';
     const dong2 = `HỌ ${tenHo}`;
-    const datFont = (s: number) => {
-      ctx.font = `600 ${s}px "Barlow Semi Condensed", "Be Vietnam Pro", sans-serif`;
-    };
-    const vuaDong = (t: string) => {
-      let s = 28 * kx;
-      datFont(s);
-      while (s > 12 * kx && ctx.measureText(t).width > 305 * kx) {
-        s -= 1;
-        datFont(s);
-      }
-      return s;
-    };
-    datFont(Math.min(vuaDong(dong1), vuaDong(dong2)));
-    ctx.fillStyle = '#7f1d1d';
-    // Hai dòng uốn cong theo mặt giấy cuốn thư (giữa cao hơn hai đầu
-    // khoảng 7mm ở khổ chuẩn), không còn thẳng đơ cắt ngang độ cong.
-    veDongChuUonCong(ctx, dong1, 1185 * kx, 142 * ky, 7 * ky);
-    veDongChuUonCong(ctx, dong2, 1185 * kx, 173 * ky, 7 * ky);
+    datFontTieuDe(Math.min(vuaDong('GIA PHẢ DÒNG TỘC', 315, 27), vuaDong(dong2, 315, 27)));
+    veDongChuUonCong(ctx, 'GIA PHẢ DÒNG TỘC', 1200 * kx, 143 * ky, 5 * ky);
+    veDongChuUonCong(ctx, dong2, 1200 * kx, 177 * ky, 5 * ky);
+  } else {
+    datFontTieuDe(vuaDong('GIA PHẢ DÒNG TỘC', 330, 34));
+    veDongChuUonCong(ctx, 'GIA PHẢ DÒNG TỘC', 1200 * kx, 160 * ky, 6 * ky);
   }
 
-  const veCauDoi = (cau: string, cxMm: number, xMm: number) => {
-    // Thư pháp gốc và hai triện chiếm khoảng y 94–386mm; phủ trọn cột này
-    // để không sót nét chữ cũ ở hai đầu, vẫn chừa viền hoa văn hai bên.
-    phuVungChuInSan(
-      ctx, xMm * kx, 86 * ky, 90 * kx, 306 * ky,
-      [245, 226, 184], [251, 239, 207], [247, 232, 195],
-    );
+  // Câu đối thư pháp mềm (Dancing Script), dọc từng từ giữa hai triện gốc.
+  const veCauDoi = (cau: string, cxMm: number) => {
     const tu = dangThuPhap(cau).split(' ').filter(Boolean);
     if (!tu.length) return;
-    const buoc = Math.min(34 * ky, (264 * ky) / tu.length);
-    // Font thư pháp Sriracha (có sẵn trong app, đủ dấu tiếng Việt) thay
-    // chữ thường; viết hoa đầu từ, màu nâu đỏ như thư pháp gốc.
-    let co = Math.min(30 * kx, buoc * 0.92);
-    const datFont = (s: number) => {
-      ctx.font = `400 ${s}px ${FONT_CAU_DOI}`;
-    };
+    const buoc = Math.min(30 * ky, (238 * ky) / tu.length);
+    let co = Math.min(34 * kx, buoc * 1.18);
+    const datFont = (s: number) => { ctx.font = `700 ${s}px ${FONT_CAU_DOI}`; };
     datFont(co);
-    while (
-      co > 10 * kx &&
-      Math.max(...tu.map((w) => ctx.measureText(w).width)) > 80 * kx
-    ) {
-      co -= 1;
-      datFont(co);
+    while (co > 10 * kx && Math.max(...tu.map((w) => ctx.measureText(w).width)) > 66 * kx) {
+      co -= 0.5; datFont(co);
     }
-    ctx.fillStyle = '#8f1d1d';
-    const y0 = 240 * ky - ((tu.length - 1) * buoc) / 2;
+    ctx.fillStyle = '#7f1d1d';
+    const y0 = 234 * ky - ((tu.length - 1) * buoc) / 2;
     tu.forEach((w, i) => ctx.fillText(w, cxMm * kx, y0 + i * buoc));
   };
-  if (cauTrai !== null) veCauDoi(cauTrai, 95, 50);
-  if (cauPhai !== null) veCauDoi(cauPhai, 2305, 2260);
+  veCauDoi(cauTrai, 111);
+  veCauDoi(cauPhai, 2289);
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -220,7 +172,7 @@ export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSe
   // Chữ chỉ trong phần giấy trơn giữa hai trục cuộn thư (POSTER_TITLE_ZONE,
   // x 1110-1310, y 125-195mm): Barlow Semi Condensed hẹp nên cỡ ~22mm vẫn
   // vừa bề rộng tối đa 190mm; họ dài thì tự co thêm, hai dòng cùng cỡ.
-  const titleFont = (s: number) => { ctx.font = `600 ${s}px "Barlow Semi Condensed", "Be Vietnam Pro", sans-serif`; };
+  const titleFont = (s: number) => { ctx.font = `700 ${s}px ${FONT_TIEU_DE}`; };
   const fitTitle = (t: string) => { let s = 28 * geom.kx; titleFont(s); while (s > 10 * geom.kx && ctx.measureText(t).width > POSTER_TITLE_ZONE.maxTextW) { s -= 1; titleFont(s); } return s; };
   const line2 = surname ? `HỌ ${surname}` : '';
   const titleSize = Math.min(fitTitle('GIA PHẢ DÒNG TỘC'), line2 ? fitTitle(line2) : 28 * geom.kx);
@@ -235,7 +187,7 @@ export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSe
     if (!words.length) return 40 * geom.kx;
     const step = Math.min(72 * geom.ky, 600 * geom.ky / words.length);
     let size = Math.min(44 * geom.kx, step * 0.8);
-    do { ctx.font = `400 ${size}px ${FONT_CAU_DOI}`; if (Math.max(...words.map((w) => ctx.measureText(w).width)) <= POSTER_COUPLET_ZONE.maxTextW) break; size -= 2; } while (size > 18 * geom.kx);
+    do { ctx.font = `700 ${size}px ${FONT_CAU_DOI}`; if (Math.max(...words.map((w) => ctx.measureText(w).width)) <= POSTER_COUPLET_ZONE.maxTextW) break; size -= 2; } while (size > 18 * geom.kx);
     return size;
   };
   const leftWords = coupletWords(text?.cau_doi_trai?.trim() || DEFAULT_COUPLET_LEFT);
@@ -244,7 +196,7 @@ export function drawPosterTitle(ctx: Ctx, members: Member[], text?: PosterTextSe
   const couplet = (words: string[], cx: number) => {
     if (!words.length) return;
     const top = 300 * geom.ky, bottom = 900 * geom.ky, step = Math.min(72 * geom.ky, (bottom - top) / words.length);
-    ctx.font = `400 ${sharedSize}px ${FONT_CAU_DOI}`;
+    ctx.font = `700 ${sharedSize}px ${FONT_CAU_DOI}`;
     const y0 = (top + bottom) / 2 - ((words.length - 1) * step) / 2;
     words.forEach((w, i) => ctx.fillText(w, cx, y0 + i * step));
   };

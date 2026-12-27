@@ -14,6 +14,7 @@ import { xepBanInVr6, VR6 } from './kieuVr6';
 import { veBanInVr6 } from './veVr6';
 import { PdfCtx, docTtf, ghiPdf, type AnhJpeg } from './pdfVector';
 import { ghiChuTiLePdf, keHoachTrangPdf } from '../../../utils/posterPdf';
+import { duongKhungIn, type PosterTextSettings } from '../../../utils/posterDraw';
 
 interface Props {
   members: Member[];
@@ -38,8 +39,9 @@ function taiAnh(src: string): Promise<HTMLImageElement | null> {
     img.src = src;
   });
 }
-async function taiKhung(): Promise<{ img: HTMLImageElement; net: boolean } | null> {
-  for (const [i, src] of KHUNG_NET.entries()) {
+async function taiKhung(text?: PosterTextSettings): Promise<{ img: HTMLImageElement; net: boolean } | null> {
+  const duong = duongKhungIn(text, KHUNG_IN_CO_SAN_CHU);
+  for (const [i, src] of (duong.length > 1 ? KHUNG_NET : duong).entries()) {
     const img = await taiAnh(src);
     if (img) return { img, net: i === 0 };
   }
@@ -94,8 +96,8 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
     try {
       luuTen();
       const { m, layout, text } = chuanBi();
-      const [cond, semi, sriracha] = await Promise.all(
-        ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf', '/fonts/Sriracha-Regular.ttf'].map(async (u) => {
+      const [cond, semi, playfair, dancing] = await Promise.all(
+        ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf', '/fonts/PlayfairDisplay-Bold.ttf', '/fonts/DancingScript-Bold.ttf'].map(async (u) => {
           const r = await fetch(u);
           if (!r.ok) throw new Error('Chưa tải được font in, thử lại');
           return new Uint8Array(await r.arrayBuffer());
@@ -104,9 +106,10 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
       const fonts = {
         'Barlow Condensed': docTtf(cond, 'BarlowCondensed-SemiBold'),
         'Barlow Semi Condensed': docTtf(semi, 'BarlowSemiCondensed-SemiBold'),
-        Sriracha: docTtf(sriracha, 'Sriracha-Regular'),
+        'Playfair Display': docTtf(playfair, 'PlayfairDisplay-Bold'),
+        'Dancing Script': docTtf(dancing, 'DancingScript-Bold'),
       };
-      const khung = await taiKhung();
+      const khung = await taiKhung(text);
       const ke = keHoachTrangPdf(geom.w, geom.h);
       const ctx = new PdfCtx(geom.w, geom.h, fonts, VR6.uiFamily, ke.tiLe);
       veBanInVr6(ctx, layout, m, khung ? await khungJpeg(khung.img) : null, text);
@@ -137,8 +140,9 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
       const spec = POSTER_FONTS[layout.font];
       await document.fonts.load(`${spec.weight} 40px "${spec.family}"`);
       await document.fonts.load(`600 40px "${VR6.uiFamily}"`);
-      await document.fonts.load(`400 40px "Sriracha"`);
-      const khung = await taiKhung();
+      await document.fonts.load(`700 40px "Dancing Script"`);
+      await document.fonts.load(`700 40px "Playfair Display"`);
+      const khung = await taiKhung(text);
       const PX = Math.min(2, 4800 / geom.w); // bề ngang tối đa 4800px: vừa giới hạn canvas của iPhone
       canvas = document.createElement('canvas');
       canvas.width = Math.ceil(geom.w * PX);
