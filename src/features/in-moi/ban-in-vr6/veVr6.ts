@@ -35,7 +35,7 @@ export function veBanInVr6(
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };
 
-  // Line: gấp khúc vuông góc như bản cũ, nét dày hơn để nhìn xa vẫn rõ.
+  // Line: thẳng tới trung điểm thanh ngang con, nét mảnh nâu nhạt.
   ctx.lineCap = 'square';
   const duongMoi = diLaiLine(layout);
   for (const [li, line] of layout.lines.entries()) {
@@ -51,7 +51,7 @@ export function veBanInVr6(
   }
   ctx.setLineDash([]);
   // Đường ngang nối vợ chồng (mỗi người một ô), vẽ trước ô.
-  ctx.strokeStyle = VR6.boxStroke; ctx.lineWidth = VR6.lineWidth; ctx.beginPath();
+  ctx.strokeStyle = VR6.lineColor; ctx.lineWidth = VR6.lineWidth; ctx.beginPath();
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke();
 

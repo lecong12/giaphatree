@@ -728,19 +728,18 @@ export function buildOrgTreeLayout(
       const childTopY = levelY[node.depth + 1];
       const busY = parentBottomY + (childTopY - parentBottomY) / 2;
 
-      // 1. Vertical drop straight from bottom of Father's RED card (`absCx`)
+      const childAbsCenters = node.children.map((c) => absCx + c.relCx);
+      const busMinX = Math.min(...childAbsCenters);
+      const busMaxX = Math.max(...childAbsCenters);
+      // Straight line from parents to exact midpoint of children bar.
       connectors.push({
         id: `pdrop-${node.primary.id}`,
         kind: 'parent-drop',
         x1: absCx,
         y1: parentBottomY,
-        x2: absCx,
+        x2: (busMinX + busMaxX) / 2,
         y2: busY,
       });
-
-      const childAbsCenters = node.children.map((c) => absCx + c.relCx);
-      const busMinX = Math.min(absCx, ...childAbsCenters);
-      const busMaxX = Math.max(absCx, ...childAbsCenters);
 
       // 2. Horizontal orthogonal bus bar
       if (busMaxX - busMinX > 0.5) {

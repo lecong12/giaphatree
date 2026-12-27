@@ -61,7 +61,7 @@ const COLORS = {
   muted: '#57534e',
   gold: '#b45309',
   titleRed: '#7f1d1d',
-  connector: '#991b1b',
+  connector: '#8a6d5c',
   spouseLine: '#44403c',
   mismatch: '#ea580c',
   headerText: '#fef2f2',
@@ -949,16 +949,16 @@ export async function renderPrintCanvas(
     ctx.lineTo(line.x2, line.y2);
     if (line.isMismatch) {
       ctx.strokeStyle = COLORS.mismatch;
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 1.4;
       ctx.setLineDash([6, 4]);
     } else if (line.kind === 'spouse') {
       ctx.strokeStyle = COLORS.spouseLine;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 1.2;
       ctx.setLineDash([3, 2]);
     } else {
       ctx.strokeStyle = COLORS.connector;
       ctx.globalAlpha = 0.72;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.1;
       ctx.setLineDash([]);
     }
     ctx.stroke();
@@ -1172,7 +1172,7 @@ export function hardPrintPlanInfo(allMembers: Member[], opts?: PosterOptions): s
   const cm = (v: number) => v.toFixed(1).replace('.', ',');
   if (!row) return `Xuất bản in gia phả • không có phương án vừa khổ ${sizeLabelOf(opts)}.${biggerSizeHint(opts)}`;
   const family = POSTER_FONTS[row.font].family;
-  return `Xuất bản in gia phả • Chữ: ${family} • chữ nhỏ nhất: tên cao ${cm(row.minMainCap)}mm, dòng phụ cao ${cm(row.minSubCap)}mm • ${row.crossings} chỗ cắt line (khác màu)`;
+  return `Xuất bản in gia phả • Chữ: ${family} • chữ nhỏ nhất: tên cao ${cm(row.minMainCap)}mm, dòng phụ cao ${cm(row.minSubCap)}mm • ${row.crossings} chỗ cắt line`;
 }
 
 // Anh Hán 25/12 "Sửa thẳng thẻ cũ", "bản cũ xấu. làm như bản mới em": thẻ này

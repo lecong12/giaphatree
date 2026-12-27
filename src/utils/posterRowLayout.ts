@@ -54,7 +54,7 @@ export const ROW_GAPS = {
   // cách đoạn dọc / đầu đường ngang cùng tầng lấy 3,2mm (lệnh 012 gốc ≥2).
   verticalSep: 3.2, // hai đoạn dọc chồng khoảng cao
   dropEdge: 3, // điểm thả cách mép ô
-  lineWidth: 0.9,
+  lineWidth: 0.45, // nét nối mảnh, không lấn chữ/ô
 } as const;
 
 /** Khe giữa anh em cùng nhà theo đời: đời 5+ chung khung chia cột (Vr5)
@@ -64,14 +64,13 @@ export const ROW_GAPS = {
 export const rowSiblingGapMm = (doi: number, moiNguoiMotO = false) =>
   (doi >= 5 ? (moiNguoiMotO ? 3 : 0) : ROW_GAPS.sibling);
 
-// Đỏ/xanh lá xen kẽ giữa hai nhà kề, sắc thuần như Vr5 (anh Hán 16/12).
-// Hai sắc trong mỗi họ màu để chỗ cắt của hai nhà cùng họ màu (cách nhau
-// 2 nhà) vẫn khác màu khi dữ liệu khác có cắt không tránh được; sắc thứ
-// hai vẫn gần họ màu chính để line nhìn gọn, không loè.
+// Đường nối một màu nâu nhạt trung tính, không tô đỏ/xanh (yêu cầu
+// 27/12/2026); nối theo mẹ vẫn phân biệt bằng nét đứt.
+export const POSTER_LINE_COLOR = '#8a6d5c';
 export const ROW_LINE_COLORS = {
-  red: ['#e60000', '#c2185b'],
-  green: ['#009444', '#00838f'],
-  mother: ['#ea580c', '#795548'],
+  red: [POSTER_LINE_COLOR, POSTER_LINE_COLOR],
+  green: [POSTER_LINE_COLOR, POSTER_LINE_COLOR],
+  mother: [POSTER_LINE_COLOR, POSTER_LINE_COLOR],
 } as const;
 
 export interface RowLine {
@@ -855,12 +854,15 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       // nằm ở đoạn dọc phía bố mẹ. Thứ tự tầng giữ nguyên nên 0 chỗ cắt.
       const busY = childTop - ROW_GAPS.tierMarginBottom
         - Math.max(0, tiers - 1 - h.tier) * ROW_GAPS.tierStep;
+      const childBusX0 = Math.min(...h.childDropXs);
+      const childBusX1 = Math.max(...h.childDropXs);
       lines.push({
         parentId: h.parentMember.id,
         childIds: h.childUnits.map((u) => u.persons[0].member.id),
         segments: [
-          { x1: h.parentDropX, y1: top, x2: h.parentDropX, y2: busY },
-          { x1: h.busX0, y1: busY, x2: h.busX1, y2: busY },
+          // Thẳng một mạch tới đúng trung điểm thanh ngang nối các con.
+          { x1: h.parentDropX, y1: top, x2: (childBusX0 + childBusX1) / 2, y2: busY },
+          { x1: childBusX0, y1: busY, x2: childBusX1, y2: busY },
           ...h.childDropXs.map((x) => ({ x1: x, y1: busY, x2: x, y2: childTop })),
         ],
         busY, busX0: h.busX0, busX1: h.busX1,

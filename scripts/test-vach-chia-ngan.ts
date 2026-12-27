@@ -65,11 +65,11 @@ for (const box of blocks) {
     if (y - extents[i - 1].end < 2.5) badDivider++;
     if (extents[i].start - y < 2.5) badDivider++;
   }
-  // Đáy khối: chữ người cuối cách đáy đúng đệm 2mm, không thừa trống.
-  if (Math.abs(box.y + box.h - extents[extents.length - 1].end - 2) > 0.01) badTail++;
+  // Đáy khối: chữ cách đáy ít nhất đệm 2mm (ô cao cố định, chữ co lại).
+  if (box.y + box.h - extents[extents.length - 1].end < 2 - 0.01) badTail++;
 }
 check('mọi vạch nằm giữa hai người, không cắt chữ', badDivider === 0, `${badDivider} chỗ lệch`);
-check('đáy khối ghép không thừa trống', badTail === 0, `${badTail} khối`);
+check('đáy khối ghép không tràn chữ', badTail === 0, `${badTail} khối`);
 
 // Khối ghép nhiều người nhất cũng phải đủ vạch từng người.
 const caAnh = [...blocks].sort((a,b)=>b.persons.length-a.persons.length)[0];

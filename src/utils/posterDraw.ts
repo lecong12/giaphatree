@@ -286,7 +286,7 @@ export function drawPoster(
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };
 
-  // Line gấp khúc vuông góc, vẽ trước ô. Nét 1,2mm đỏ đậm; nối theo mẹ đứt nét cam.
+  // Line thẳng, vẽ trước ô. Nét mảnh 0,55mm nâu nhạt; nối theo mẹ đứt nét.
   ctx.lineCap = 'square';
   for (const line of layout.lines) {
     ctx.beginPath();
@@ -294,19 +294,14 @@ export function drawPoster(
       ctx.moveTo(seg.x1, seg.y1);
       ctx.lineTo(seg.x2, seg.y2);
     }
-    ctx.lineWidth = 1.2;
-    if (line.motherLink) {
-      ctx.strokeStyle = '#ea580c';
-      ctx.setLineDash([4, 3]);
-    } else {
-      ctx.strokeStyle = '#b91c1c';
-      ctx.setLineDash([]);
-    }
+    ctx.lineWidth = 0.55;
+    ctx.strokeStyle = '#8a6d5c';
+    ctx.setLineDash(line.motherLink ? [4, 3] : []);
     ctx.stroke();
   }
   ctx.setLineDash([]);
   // Đường ngang nối vợ chồng (mỗi người một ô), vẽ trước ô.
-  ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 1.2; ctx.beginPath();
+  ctx.strokeStyle = '#8a6d5c'; ctx.lineWidth = 0.55; ctx.beginPath();
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke();
 

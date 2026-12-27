@@ -1,0 +1,76 @@
+// Đường nối bản in mảnh một màu nâu nhạt, thẳng tới trung điểm thanh
+// ngang nối con; ô chiều cao cố định, chữ nhiều tự co (27/12/2026).
+import { readFileSync } from 'node:fs';
+import {
+  boxHeightChuanMm, boxHeightMm, fontMainMm, layoutPoster, personTextLines, textWidthMm,
+} from '../src/utils/posterLayout';
+import { POSTER_LINE_COLOR, ROW_GAPS, ROW_LINE_COLORS, layoutRowPoster } from '../src/utils/posterRowLayout';
+import { VR6, diLaiLine } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
+import type { Member } from '../src/types/genealogy';
+
+let failed = 0;
+let passed = 0;
+function check(name: string, cond: boolean, extra = '') {
+  if (cond) passed += 1;
+  else { failed += 1; console.error(`KHÔNG ĐẠT: ${name} ${extra}`); }
+}
+
+check('nét nối hàng ngang mảnh 0,45mm', ROW_GAPS.lineWidth === 0.45);
+check('nét nối bản in mới mảnh 0,55mm', VR6.lineWidth === 0.55);
+check('một màu nâu nhạt, không đỏ/xanh',
+  POSTER_LINE_COLOR === '#8a6d5c'
+  && Object.values(ROW_LINE_COLORS).flat().every((c) => c === POSTER_LINE_COLOR)
+  && VR6.lineColor === POSTER_LINE_COLOR);
+const draw = readFileSync('src/utils/posterDraw.ts', 'utf8');
+check('phả đồ trực quan nét mảnh nâu nhạt',
+  draw.includes('ctx.lineWidth = 0.55') && draw.includes("ctx.strokeStyle = '#8a6d5c'"));
+
+const nguoi = (p: Partial<Member>): Member =>
+  ({
+    id: 'X', ho_ten: 'LÊ CÔNG KIẾM', doi: 8, thu_tu: 1, vai_tro: 'con_trai', gioi_tinh: 'nam',
+    id_bo: 'B', id_me: '', id_chong: '', nam_sinh: '', ngay_mat: '', ngay_gio_am: '',
+    trang_thai: 'da_mat', ghi_chu: '', thong_tin_chong: '', ...p,
+  }) as unknown as Member;
+
+const innerW = 24;
+const ngan = nguoi({});
+const dai = nguoi({
+  ho_ten: 'HOÀNG THỊ ÁNH NGUYỆT MINH CHÂU', vai_tro: 'vo_dau', gioi_tinh: 'nu',
+  nam_sinh: '1940', ngay_mat: '1968',
+});
+check('chiều cao ô cố định không theo nội dung',
+  boxHeightMm(ngan, [], innerW + 3) === boxHeightMm(dai, [], innerW + 3)
+  && boxHeightMm(dai, [], innerW + 3) === boxHeightChuanMm(dai, []));
+const lines = personTextLines(dai, [], innerW, { moiNguoiMotO: true });
+const totalH = 4 + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0);
+check('chữ nhiều co vừa chiều cao ô chuẩn', totalH <= boxHeightChuanMm(dai, []) + 0.01,
+  `${totalH.toFixed(2)} > ${boxHeightChuanMm(dai, []).toFixed(2)}`);
+check('cỡ chữ đã co nhỏ hơn chuẩn', Math.max(...lines.map((l) => l.fontMm)) < fontMainMm(8));
+check('không dòng nào tràn bề ngang ô',
+  lines.every((l) => textWidthMm(l.text, l.fontMm) <= innerW + 0.01));
+check('không cắt chữ', lines.map((l) => l.text).join(' ').includes('HOÀNG')
+  && lines.some((l) => l.kind === 'life'));
+
+const fam: Member[] = [
+  nguoi({ id: 'A', ho_ten: 'LÊ CÔNG A', doi: 5, id_bo: '' }),
+  nguoi({ id: 'W', ho_ten: 'NGUYỄN THỊ B', doi: 5, vai_tro: 'vo_dau', gioi_tinh: 'nu', id_bo: '', id_chong: 'A' }),
+  nguoi({ id: 'C1', ho_ten: 'LÊ CÔNG C1', doi: 6, id_bo: 'A', id_me: 'W' }),
+  nguoi({ id: 'C2', ho_ten: 'LÊ CÔNG C2', doi: 6, thu_tu: 2, id_bo: 'A', id_me: 'W' }),
+  nguoi({ id: 'C3', ho_ten: 'LÊ CÔNG C3', doi: 6, thu_tu: 3, id_bo: 'A', id_me: 'W' }),
+];
+for (const [ten, ls] of [
+  ['phả đồ', layoutPoster(fam, { moiNguoiMotO: true }).lines],
+  ['bản in hàng ngang', layoutRowPoster(fam, { moiNguoiMotO: true }).lines],
+] as const) {
+  const l = ls[0];
+  const bus = l.segments[1];
+  check(`${ten}: thẳng chạm trung điểm thanh ngang con`,
+    Math.abs(l.segments[0].x2 - (bus.x1 + bus.x2) / 2) < 0.01
+    && Math.abs(l.segments[0].y2 - bus.y1) < 0.01);
+}
+const vr6 = diLaiLine(layoutRowPoster(fam, { moiNguoiMotO: true }))[0];
+check('bản in mới: thẳng tới trung điểm, không gấp khúc',
+  vr6.length === 5 && Math.abs(vr6[0].x2 - (vr6[1].x1 + vr6[1].x2) / 2) < 0.01);
+
+console.log(`test-duong-noi-o-co-dinh: ${passed} đạt, ${failed} không đạt`);
+if (failed) process.exit(1);

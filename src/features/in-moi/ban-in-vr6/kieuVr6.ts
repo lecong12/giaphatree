@@ -20,7 +20,8 @@ import { solarToLunar } from '../../../utils/lunar';
 
 /** Màu và nét của kiểu Vr6 (đơn vị mm). Màu chữ theo vai trò giữ như app. */
 export const VR6 = {
-  lineWidth: 1.3,
+  lineWidth: 0.55, // nét nối mảnh một màu nâu nhạt
+  lineColor: '#8a6d5c',
   boxFill: '#ffffff',
   boxStroke: '#c62828',
   boxStrokeEarly: 0.8, // đời 1–4
@@ -361,28 +362,17 @@ export interface DoanLine { x1: number; y1: number; x2: number; y2: number }
 export const LUOC = { cachNocCon: 2.5, toiThieuTuLan: 3.5, doiLanToiDa: 4, canhDayCha: 6 } as const;
 
 export function diLaiLine(layout: RowLayout): DoanLine[][] {
-  const doiLan = new Map<number, number>();
-  for (const l of layout.lines) {
-    const top = l.segments[0]?.y1 ?? l.busY;
-    const du = l.busY - (top + LUOC.canhDayCha);
-    doiLan.set(l.gapDoi, Math.min(doiLan.get(l.gapDoi) ?? LUOC.doiLanToiDa, Math.max(0, du)));
-  }
+  // Đường thẳng một mạch từ cha mẹ tới đúng trung điểm thanh ngang nối
+  // các con (yêu cầu 27/12/2026), không gấp khúc lệch tầng.
   return layout.lines.map((l) => {
     if (!l.segments.length || !l.childDropXs.length) return l.segments;
     const top = l.segments[0].y1;
     const childTop = Math.max(...l.segments.map((s) => Math.max(s.y1, s.y2)));
-    const lan = l.busY - (doiLan.get(l.gapDoi) ?? 0);
-    const luocY = Math.min(childTop - 1.2, Math.max(childTop - LUOC.cachNocCon, lan + LUOC.toiThieuTuLan));
-    if (luocY - lan < 1.5) return l.segments; // khe quá chật: giữ cách đi cũ cho nhà này
+    const luocY = Math.max(top + 3, childTop - LUOC.cachNocCon);
     const x0 = Math.min(...l.childDropXs), x1 = Math.max(...l.childDropXs);
-    const px = l.parentDropX;
-    const out: DoanLine[] = [];
-    if (px >= x0 - 0.01 && px <= x1 + 0.01) {
-      out.push({ x1: px, y1: top, x2: px, y2: luocY });
-    } else {
-      const xt = (x0 + x1) / 2;
-      out.push({ x1: px, y1: top, x2: px, y2: lan }, { x1: px, y1: lan, x2: xt, y2: lan }, { x1: xt, y1: lan, x2: xt, y2: luocY });
-    }
+    const out: DoanLine[] = [
+      { x1: l.parentDropX, y1: top, x2: (x0 + x1) / 2, y2: luocY },
+    ];
     if (x1 - x0 > 0.01) out.push({ x1: x0, y1: luocY, x2: x1, y2: luocY });
     for (const x of l.childDropXs) out.push({ x1: x, y1: luocY, x2: x, y2: childTop });
     return out;

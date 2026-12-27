@@ -1,7 +1,7 @@
 // Vẽ "Xuất bản in gia phả" hàng ngang (lệnh CL 012) theo posterRowLayout,
 // đơn vị mm. Dùng chung trình duyệt + script xuất PNG Node để giống hệt.
 // Cách vẽ ô/nhãn/chân trang như bản theo cành 011 (posterDraw), chỉ khác
-// line: nét 0,9mm, đỏ/xanh xen kẽ theo nhà, nối theo mẹ đứt nét cam.
+// line: nét mảnh 0,45mm một màu nâu nhạt, nối theo mẹ đứt nét.
 import type { Member } from '../types/genealogy';
 import { posterSizeLabel } from './posterLayout';
 import { ROW_GAPS, type RowLayout } from './posterRowLayout';
@@ -44,7 +44,7 @@ export function drawRowPoster(
   }
   ctx.setLineDash([]);
   // Đường ngang nối vợ chồng (mỗi người một ô), vẽ trước ô.
-  ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = ROW_GAPS.lineWidth; ctx.beginPath();
+  ctx.strokeStyle = '#8a6d5c'; ctx.lineWidth = ROW_GAPS.lineWidth; ctx.beginPath();
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke();
 
