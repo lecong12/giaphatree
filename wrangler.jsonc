@@ -20,7 +20,19 @@
     // SPA fallback thay cho public/_redirects (file đó gây vòng lặp
     // chuyển hướng trên Workers nên đã xóa; Vercel dùng rewrites
     // trong vercel.json nên không ảnh hưởng).
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    // /api/* phải vào Worker trước, nếu không assets trả index.html
+    // (SPA fallback) thay cho JSON của handler trong api/.
+    "run_worker_first": ["/api/*"]
+  },
+  // Biến KHÔNG bí mật, đặt sẵn tại đây. Khóa Supabase (VITE_SUPABASE_URL,
+  // VITE_SUPABASE_ANON_KEY ở Build variables; SUPABASE_URL,
+  // SUPABASE_SERVICE_ROLE_KEY ở Variables and Secrets) phải tự dán trên
+  // Cloudflare dashboard, tuyệt đối không ghi vào repo.
+  "vars": {
+    "VITE_ADMIN_EMAIL": "admin@giapha.local",
+    "VITE_MEMBER_EMAIL": "thanhvien@giapha.local",
+    "VITE_KHUNG_IN_CO_SAN_CHU": "1"
   },
   "triggers": {
     // Giờ UTC, khớp crons trong vercel.json. Chỉ chạy trên bản chính thức.
