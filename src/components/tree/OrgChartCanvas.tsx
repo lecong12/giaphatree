@@ -161,7 +161,8 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
         undefined,
         avatarIds,
         singleDoi,
-        CON_GAI_MOT_O_ONLINE,
+        1, // mỗi người một ô: không gộp chị em gái
+        true, // mỗi người một ô: chồng trái, vợ phải, nối đường ngang
       ),
     [members, collapsedIds, focusedRootId, editableMode, avatarIds, singleDoi]
   );
@@ -1141,7 +1142,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
     // Con dâu chưa rõ chồng: vẫn ô gia đình kiểu con trai — khung/thanh đỏ,
     // dòng trên đỏ "- CHƯA RÕ CHỒNG" (không phải người thật, không bấm được),
     // con dâu chữ đen ở dưới như dòng vợ.
-    const standaloneDaughterInLaw = isStandaloneDaughterInLaw(member);
+    const standaloneDaughterInLaw = isStandaloneDaughterInLaw(member) && !card.moiNguoiMotO;
     const displayWives = standaloneDaughterInLaw ? [member, ...card.wives] : card.wives;
 
     // Màu vai trò lấy từ một nguồn chung (roleColors) để thẻ phả đồ và

@@ -243,6 +243,8 @@ export interface PositionedCard {
   isFounder: boolean; // true for the Đời 1 founder card (2x size + dragon strip)
   /** Lệnh 030: id người chính của ô cha (dùng sáng "đường về cụ tổ"). */
   parentCardId?: string;
+  /** Bố cục mỗi người một ô: vợ là ô riêng bên phải chồng, nối đường ngang. */
+  moiNguoiMotO?: boolean;
 }
 
 export interface OrthogonalConnector {
@@ -305,6 +307,9 @@ export function buildOrgTreeLayout(
   onlyDoi?: number | null,
   /** Lệnh 047: số con gái liên tiếp tối đa trong 1 ô (bản in 3; phả đồ online Infinity). */
   toiDaConGaiMotO = 3,
+  /** Mỗi người một ô: chồng trái, vợ phải (vợ 1 trước vợ 2), nối đường ngang;
+   * đường dọc xuống con từ điểm giữa cặp vợ chồng. Mặc định tắt để bản in giữ cũ. */
+  moiNguoiMotO = false,
 ): OrgTreeLayoutResult {
   if (members.length === 0) {
     return {
@@ -478,13 +483,24 @@ export function buildOrgTreeLayout(
       iconChars,
       primary.trang_thai === 'da_mat' && primary.ngay_gio_am ? 9 : 0,
     );
-    const cardHeight = isFounder
-      ? (familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds) + ROOT_DRAGON_H) * ROOT_SCALE
-      : mergedDaughters?.length
-        ? mergedDaughtersCardHeight(editableMode, avatarIds, [primary, ...mergedDaughters])
-        : familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds);
-    const selfLeft = -cardWidth / 2;
-    const selfRight = cardWidth / 2;
+    const cardHeight = moiNguoiMotO
+      ? Math.max(
+          isFounder
+            ? (familyCardHeight(primary, [], editableMode, badgeChars, avatarIds) + ROOT_DRAGON_H) * ROOT_SCALE
+            : familyCardHeight(primary, [], editableMode, badgeChars, avatarIds),
+          ...wives.map((w) => familyCardHeight(w, [], editableMode, 0, avatarIds)),
+        )
+      : isFounder
+        ? (familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds) + ROOT_DRAGON_H) * ROOT_SCALE
+        : mergedDaughters?.length
+          ? mergedDaughtersCardHeight(editableMode, avatarIds, [primary, ...mergedDaughters])
+          : familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds);
+    // Bề rộng cả đơn vị vợ chồng khi mỗi người một ô (chồng + các vợ nối ngang).
+    const unitWidth = moiNguoiMotO
+      ? cardWidth + wives.length * (SPOUSE_GAP + CARD_WIDTH)
+      : cardWidth;
+    const selfLeft = -unitWidth / 2;
+    const selfRight = unitWidth / 2;
 
     if (visibleChildNodes.length === 0) {
       return {
@@ -647,7 +663,10 @@ export function buildOrgTreeLayout(
   // Emit absolute coordinates and orthogonal SVG lines
   const emitNode = (node: InternalTreeNode, absCx: number, parentMember?: Member) => {
     const y = levelY[node.depth];
-    const primaryX = absCx - node.cardWidth / 2;
+    const unitWidth = moiNguoiMotO
+      ? node.cardWidth + node.wives.length * (SPOUSE_GAP + CARD_WIDTH)
+      : node.cardWidth;
+    const primaryX = absCx - unitWidth / 2;
 
     const hasMismatchWithParent = Boolean(
       parentMember && node.primary.doi !== parentMember.doi + 1
@@ -668,15 +687,37 @@ export function buildOrgTreeLayout(
       hasMismatchWithParent,
       isFounder: node.isFounder,
       parentCardId: parentMember?.id,
+      moiNguoiMotO,
     };
     cards.push(primaryCard);
     cardById.set(node.primary.id, primaryCard);
     updateBounds(primaryX, y, node.cardWidth, node.cardHeight);
 
-    // Wives render INSIDE the family card (no separate cards, no spouse connectors).
-    // Map each wife's id to the family card so search/focus on a wife centers her family box.
-    for (const wife of node.wives) {
-      cardById.set(wife.id, primaryCard);
+    if (moiNguoiMotO) {
+      // Mỗi vợ một ô riêng bên phải chồng, vợ 1 trước vợ 2, nối đường ngang.
+      let prevRight = primaryX + node.cardWidth;
+      node.wives.forEach((wife, wi) => {
+        const wx = prevRight + SPOUSE_GAP;
+        const wifeCard: PositionedCard = {
+          member: wife, x: wx, y, width: CARD_WIDTH, height: familyCardHeight(wife, [], editableMode, 0, avatarIds),
+          isPrimary: false, wives: [], childrenCount: 0, descendantCount: 0,
+          isCollapsed: false, hasMismatchWithParent: false, isFounder: false,
+          parentCardId: node.primary.id, moiNguoiMotO,
+        };
+        cards.push(wifeCard);
+        cardById.set(wife.id, wifeCard);
+        updateBounds(wx, y, CARD_WIDTH, wifeCard.height);
+        connectors.push({
+          id: `spouse-${node.primary.id}-${wife.id}`, kind: 'spouse',
+          x1: prevRight, y1: y + wifeCard.height / 2,
+          x2: wx, y2: y + wifeCard.height / 2,
+        });
+        prevRight = wx + CARD_WIDTH;
+        void wi;
+      });
+    } else {
+      // Wives render INSIDE the family card (no separate cards, no spouse connectors).
+      for (const wife of node.wives) cardById.set(wife.id, primaryCard);
     }
     // Con gái gộp chung ô: tra cứu/tìm kiếm vẫn nhảy tới đúng ô.
     for (const d of node.mergedDaughters ?? []) cardById.set(d.id, primaryCard);

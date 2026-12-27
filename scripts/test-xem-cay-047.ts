@@ -166,7 +166,7 @@ check('App cắm vào cây, bảng thông tin, hộp xưng hô', ['pathPair={xem
 check('Bảng thông tin chỉ có chỗ gắn', drawer.includes('phanThem?.(member).giua') && drawer.includes('phanThem?.(member).nut') && !drawer.includes('Đây là tôi'));
 check('Hộp xưng hô chỉ có chỗ gắn', kin.includes('phanThem?.(memberA, memberB)') && !kin.includes('Xem đường nối'));
 check('Cây gọi module đường nối', canvas.includes('duongNoiChoCay(layout.cardById, connectorById, pathPair)') && canvas.includes('useMoNhanhChoDuongNoi(pathPair'));
-check('Cây online gộp hết con gái, bản in không truyền tham số (giữ 3)', canvas.includes('CON_GAI_MOT_O_ONLINE,') && !readFileSync('src/utils/printExport.ts', 'utf8').includes('CON_GAI_MOT_O_ONLINE'));
+check('Cây online mỗi người một ô, bản in giữ ô gia đình cũ', canvas.includes('mỗi người một ô') && !readFileSync('src/utils/printExport.ts', 'utf8').includes('CON_GAI_MOT_O_ONLINE'));
 check('Cây làm mờ ô ngoài đường nối', canvas.includes('duongTo.noi && !duongTo.ids.has(card.member.id)'));
 const xem = docF('src/features/xem-cay/XemTheoNguoi.tsx');
 check('Xem theo nhánh: có độ sâu 2/3/4 đời, mặc định 4', xem.includes('([2, 3, 4] as const)') && xem.includes('DO_SAU_TOI_DA = 4') && xem.includes('useState<2 | 3 | 4>(DO_SAU_TOI_DA)'));

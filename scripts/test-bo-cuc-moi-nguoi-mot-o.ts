@@ -1,0 +1,70 @@
+// Bố cục mỗi người một ô: chồng trái, vợ phải (vợ 1 trước vợ 2), anh chị
+// trước em, con bác trước con chú, đường ngang vợ chồng + đường dọc xuống con.
+import { buildOrgTreeLayout } from '../src/utils/treeLayout';
+import type { Member } from '../src/types/genealogy';
+
+let failed = 0, passed = 0;
+const check = (n: string, c: boolean, extra = '') => {
+  if (c) passed++; else { failed++; console.error(`KHÔNG ĐẠT: ${n} ${extra}`); }
+};
+
+const base = {
+  gioi_tinh: 'Nam', id_chong: '', id_me: '', trang_thai: 'con_song',
+  nam_sinh: null, ngay_mat: null, ngay_gio_am: '', xac_nhan: '', ghi_chu: '',
+} as unknown as Member;
+const p = (id: string, doi: number, id_bo: string, thu_tu: number, extra: Partial<Member> = {}): Member =>
+  ({ ...base, id, ho_ten: `NGƯỜI ${id}`, doi, id_bo, thu_tu, vai_tro: 'xuat_dinh', ...extra } as Member);
+const wife = (id: string, doi: number, id_chong: string, thu_tu: number): Member =>
+  p(id, doi, '', thu_tu, { vai_tro: 'vo_dau', gioi_tinh: 'Nữ', id_chong });
+
+// Cụ tổ 2 vợ; anh cả B1 (2 vợ, con C1A/C1B), em B2 (1 vợ, con C2A), em gái G1.
+const members: Member[] = [
+  p('A', 1, '', 1), wife('AW2', 1, 'A', 2), wife('AW1', 1, 'A', 1),
+  p('B2', 2, 'A', 2, { id_me: 'AW1' }), p('B1', 2, 'A', 1, { id_me: 'AW1' }),
+  p('G1', 2, 'A', 3, { vai_tro: 'con_gai', gioi_tinh: 'Nữ', id_me: 'AW2' }),
+  wife('B1W2', 2, 'B1', 2), wife('B1W1', 2, 'B1', 1), wife('B2W1', 2, 'B2', 1),
+  p('C2A', 3, 'B2', 1, { id_me: 'B2W1' }),
+  p('C1B', 3, 'B1', 2, { id_me: 'B1W1' }), p('C1A', 3, 'B1', 1, { id_me: 'B1W1' }),
+  // Con dâu chưa rõ chồng, nối theo bố B2.
+  p('D1', 3, 'B2', 2, { vai_tro: 'vo_dau', gioi_tinh: 'Nữ' }),
+];
+const layout = buildOrgTreeLayout(members, new Set(), null, false, undefined, undefined, null, 1, true);
+const card = (id: string) => layout.cards.find((c) => c.member.id === id);
+const cx = (id: string) => { const c = card(id)!; return c.x + c.width / 2; };
+
+check('mỗi người một ô (13 người = 13 ô)', layout.cards.length === 13, `có ${layout.cards.length}`);
+check('chồng trái vợ phải', cx('A') < cx('AW1') && cx('B1') < cx('B1W1'));
+check('vợ 1 trước vợ 2', cx('AW1') < cx('AW2') && cx('B1W1') < cx('B1W2'));
+check('anh trước em, em gái sau', cx('B1') < cx('B2') && cx('B2') < cx('G1'));
+check('con bác trước con chú', cx('C1A') < cx('C1B') && cx('C1B') < cx('C2A'));
+check('con dâu chưa rõ chồng có ô riêng', Boolean(card('D1')));
+
+// Đường ngang nối vợ chồng.
+const spouse = layout.connectors.filter((l) => l.kind === 'spouse');
+check('có đường ngang vợ chồng', spouse.length === 5 && spouse.every((l) => l.y1 === l.y2 && l.x2 > l.x1),
+  `có ${spouse.length}`);
+// Đường dọc từ giữa cặp vợ chồng xuống con + bus ngang + drop vào từng con.
+const drop = layout.connectors.find((l) => l.id === 'pdrop-B1');
+check('đường dọc từ giữa vợ chồng B1', Boolean(drop) && Math.abs(drop!.x1 - (cx('B1') + cx('B1W2')) / 2) < 1,
+  drop ? `x=${drop.x1}` : 'thiếu');
+check('có bus ngang và drop xuống từng con',
+  layout.connectors.some((l) => l.id === 'bus-B1') &&
+  layout.connectors.some((l) => l.id === 'cdrop-B1-C1A') &&
+  layout.connectors.some((l) => l.id === 'cdrop-B1-C1B'));
+
+// Không ô nào chồng chéo.
+let overlap = '';
+for (let i = 0; i < layout.cards.length && !overlap; i++)
+  for (let j = i + 1; j < layout.cards.length; j++) {
+    const a = layout.cards[i], b = layout.cards[j];
+    if (a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height)
+      overlap = `${a.member.id}×${b.member.id}`;
+  }
+check('không chồng chéo ô', !overlap, overlap);
+
+// Mặc định tắt: bản in giữ ô gia đình cũ.
+const old = buildOrgTreeLayout(members, new Set(), null, false);
+check('mặc định vẫn ô gia đình (bản in không đổi)', old.cards.length < 13 && old.connectors.every((l) => l.kind !== 'spouse'));
+
+console.log(`test-bo-cuc-moi-nguoi-mot-o: ${passed} đạt, ${failed} không đạt`);
+if (failed) process.exit(1);
