@@ -115,6 +115,7 @@ export class PdfCtx {
   font = '10px sans-serif';
   textAlign = 'start';
   textBaseline = 'alphabetic';
+  letterSpacing = '0px';
   private out: string[] = [];
   private path: string[] = [];
   private dash = '[] 0 d';
@@ -161,7 +162,17 @@ export class PdfCtx {
   arcTo(x1: number, y1: number) { this.path.push(`${num(x1)} ${num(y1)} l`); }
   closePath() { this.path.push('h'); }
   rect(x: number, y: number, w: number, h: number) { this.path.push(`${num(x)} ${num(y)} ${num(w)} ${num(h)} re`); }
-  arc(cx: number, cy: number, r: number) {
+  arc(cx: number, cy: number, r: number, a0 = 0, a1 = Math.PI * 2) {
+    if (a1 - a0 < Math.PI * 2 - 0.001) {
+      // Cung một phần (hoa văn nền): xấp xỉ bằng đoạn thẳng ngắn.
+      const n = Math.max(4, Math.ceil(Math.abs(a1 - a0) / 0.35));
+      for (let i = 0; i <= n; i++) {
+        const a = a0 + ((a1 - a0) * i) / n;
+        const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+        this.path.push(`${num(x)} ${num(y)} ${i === 0 ? 'm' : 'l'}`);
+      }
+      return;
+    }
     const k = 0.5523 * r;
     this.path.push(
       `${num(cx + r)} ${num(cy)} m`,
@@ -230,7 +241,8 @@ export class PdfCtx {
     const ids = this.glyphs(f, text);
     ids.forEach((g) => f.dung.add(g));
     const upm = f.font.unitsPerEm;
-    const w = (ids.reduce((s, g) => s + f.font.advances[g], 0) / upm) * size;
+    const gian = parseFloat(this.letterSpacing) || 0;
+    const w = (ids.reduce((s, g) => s + f.font.advances[g], 0) / upm) * size + gian * Math.max(0, ids.length - 1);
     const dx = this.textAlign === 'center' ? -w / 2 : this.textAlign === 'right' || this.textAlign === 'end' ? -w : 0;
     const { ascender: a, descender: d } = f.font;
     const dy = this.textBaseline === 'middle' ? (((a + d) / 2) / upm) * size
@@ -238,7 +250,7 @@ export class PdfCtx {
       : this.textBaseline === 'bottom' || this.textBaseline === 'ideographic' ? (d / upm) * size : 0;
     const [r, g, b] = mau(this.fillStyle);
     const hex = ids.map((i) => i.toString(16).padStart(4, '0')).join('');
-    this.out.push(`BT ${num(r)} ${num(g)} ${num(b)} rg /${f.key} ${num(size)} Tf 1 0 0 -1 ${num(x + dx)} ${num(y + dy)} Tm <${hex}> Tj ET`);
+    this.out.push(`BT ${num(r)} ${num(g)} ${num(b)} rg /${f.key} ${num(size)} Tf ${num(gian)} Tc 1 0 0 -1 ${num(x + dx)} ${num(y + dy)} Tm <${hex}> Tj ET`);
   }
   noiDung(): string { return this.out.join('\n'); }
   fontDung(): FontDung[] { return [...this.fonts.values()]; }

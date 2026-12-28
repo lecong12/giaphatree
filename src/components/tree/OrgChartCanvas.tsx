@@ -34,7 +34,6 @@ import {
   fitNameFontSize,
   XAC_NHAN_BADGE_PX,
   getDefaultCollapsedIds,
-  moNhanhCon,
   PositionedCard,
   ROOT_SCALE,
   wifeRowHeight,
@@ -536,12 +535,17 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
     }
   };
 
-  // Huy hiệu "+N con": bấm là xổ con ra (mở thêm một đời), không thu
-  // lại làm trống cây như dấu trừ trước đây (28/12/2026).
+  // Nút "+N con" như app gốc: đang thu thì bấm xổ con ra, đang mở thì
+  // bấm thu gọn lại (28/12/2026 khôi phục xổ/thu hai chiều).
   const toggleNodeCollapse = useCallback((memberId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    setCollapsedIds((prev) => moNhanhCon(prev, memberId, members));
-  }, [members]);
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(memberId)) next.delete(memberId);
+      else next.add(memberId);
+      return next;
+    });
+  }, []);
 
   const expandDefaultDoi1To4 = useCallback(() => {
     const baseDoi = focusedRootMember ? focusedRootMember.doi : 1;
@@ -1355,7 +1359,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                   {/* Tên chồng. Không còn chip "Đã mất" — người đã mất có huy
                       hiệu M (anh dặn 11/12 13:45). */}
                   <div
-                    className={`flex items-center gap-1 min-w-0 font-display font-bold leading-[1.45] pt-px ${roleTheme.nameText}`}
+                    className={`flex items-center justify-center text-center gap-1 min-w-0 font-display font-bold leading-[1.45] pt-px ${roleTheme.nameText}`}
                     style={{ fontSize: nameFontSize }}
                     title={member.ho_ten}
                   >
@@ -1411,7 +1415,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1">
-                    <div className="ten-vn font-display font-bold leading-[1.45] pt-px text-sky-950 flex-1"
+                    <div className="ten-vn text-center font-display font-bold leading-[1.45] pt-px text-sky-950 flex-1"
                       style={{ fontSize: fitNameFontSize(d.ho_ten, CARD_WIDTH - 24 - (avatarUrls?.get(d.id) ? AVATAR_WIFE_PX + 6 : 0) - (d.trang_thai === 'da_mat' && d.ngay_gio_am ? 58 : 0) - (d.xac_nhan === 'da_xac_nhan' ? XAC_NHAN_BADGE_PX : 0), 11) }}
                       title={d.ho_ten}>{d.ho_ten}</div>
                     {d.trang_thai === 'da_mat' && d.ngay_gio_am && (
@@ -1471,7 +1475,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1">
                   <div
-                    className="ten-vn font-display font-bold leading-[1.45] pt-px text-purple-600 flex-1"
+                    className="ten-vn text-center font-display font-bold leading-[1.45] pt-px text-purple-600 flex-1"
                     style={{
                       fontSize: fitNameFontSize(
                         wife.ho_ten,
@@ -1681,18 +1685,18 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
             type="button"
             data-no-pan="true"
             onClick={(e) => onToggleCollapse(member.id, e)}
-            className={`absolute left-1/2 -translate-x-1/2 -bottom-3.5 z-10 px-2 py-0.5 rounded-full text-[10px] font-bold shadow border transition cursor-pointer whitespace-nowrap ${
+            className={`absolute left-1/2 -translate-x-1/2 -bottom-3 z-10 px-1.5 py-px rounded-full text-[10px] font-bold shadow-sm border transition cursor-pointer whitespace-nowrap ${
               card.isCollapsed
                 ? 'bg-red-700 hover:bg-red-800 text-white border-amber-200'
-                : 'bg-white hover:bg-stone-100 text-red-900 border-red-300'
+                : 'bg-white/85 hover:bg-stone-100 text-red-900 border-red-300 opacity-70 hover:opacity-100'
             }`}
             title={
               card.isCollapsed
                 ? `Bấm để xổ ${card.childrenCount} con ra`
-                : `Có ${card.childrenCount} con — bấm để xổ thêm đời cháu`
+                : 'Bấm để thu gọn nhánh con'
             }
           >
-            {`+${card.childrenCount} con`}
+            {card.isCollapsed ? `+${card.childrenCount} con` : '−'}
           </button>
         )}
       </div>

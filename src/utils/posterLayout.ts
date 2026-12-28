@@ -410,29 +410,24 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     // Tên dài co chữ vừa ô cứng (vòng co phía dưới), không cắt chữ.
     const docThang = (p: Member) =>
       p.doi >= 6 && o?.oneLineNames !== 'all' && !o?.wideIds?.has(p.id);
-    const catTuDai = (tu: string, fontMm: number): string[] => {
-      if (textWidthMm(tu, fontMm, o) <= innerW + 0.01) return [tu];
-      const out: string[] = []; let cur = '';
-      for (const ch of tu) {
-        if (cur && textWidthMm(cur + ch, fontMm, o) > innerW) { out.push(cur); cur = ch; }
-        else cur += ch;
-      }
-      if (cur) out.push(cur);
-      return out;
-    };
+    // Từ quá dài: co riêng dòng đó nhỏ lại vừa bề ngang, hiện nguyên từ
+    // một dòng — tuyệt đối không cắt từ xuống dòng lung tung (THAN/H).
     const dongTen = (p: Member, text: string, fontMm: number) =>
       (docThang(p) ? tachTu(text.toUpperCase())
         : wrapWords(text.toUpperCase(), fontMm, innerW, o))
-        .flatMap((tu) => catTuDai(tu, fontMm));
+        .map((tu) => {
+          const w = textWidthMm(tu, fontMm, o);
+          return { text: tu, fontMm: w > innerW ? fontMm * ((innerW * 0.92) / w) : fontMm };
+        });
     if (isStandaloneDau(m)) {
       for (const t of wrapWords('- CHƯA RÕ CHỒNG', fm, innerW, o))
         lines.push({ text: t, fontMm: fm, kind: 'placeholder', memberId: m.id, gapBeforeMm: 0 });
       dongTen(m, m.ho_ten, fs).forEach((t, i) =>
-        lines.push({ text: t, fontMm: fs, kind: 'wife', memberId: m.id, gapBeforeMm: i === 0 ? 1 : 0 }));
+        lines.push({ text: t.text, fontMm: t.fontMm, kind: 'wife', memberId: m.id, gapBeforeMm: i === 0 ? 1 : 0 }));
     } else {
       const kind = o?.moiNguoiMotO && m.vai_tro === 'vo_dau' ? 'wife' : 'main';
       for (const t of dongTen(m, m.ho_ten, fm))
-        lines.push({ text: t, fontMm: fm, kind, memberId: m.id, gapBeforeMm: 0 });
+        lines.push({ text: t.text, fontMm: t.fontMm, kind, memberId: m.id, gapBeforeMm: 0 });
     }
     const pushLife = (p: Member) => {
       const whole = posterLifeText(p);
@@ -444,14 +439,14 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     pushLife(m);
     if (isMartyr(m))
       dongTen(m, 'LIỆT SỸ', fs).forEach((t, i) =>
-        lines.push({ text: t, fontMm: fs, kind: 'martyr', memberId: m.id, gapBeforeMm: 0 }));
+        lines.push({ text: t.text, fontMm: t.fontMm, kind: 'martyr', memberId: m.id, gapBeforeMm: 0 }));
     const note = husbandNote(m);
     if (note)
       dongTen(m, note, fs).forEach((t, i) =>
-        lines.push({ text: t, fontMm: fs, kind: 'note', memberId: m.id, gapBeforeMm: 0 }));
+        lines.push({ text: t.text, fontMm: t.fontMm, kind: 'note', memberId: m.id, gapBeforeMm: 0 }));
     for (const wife of wives) {
       dongTen(wife, wife.ho_ten, fs).forEach((t, i) =>
-        lines.push({ text: t, fontMm: fs, kind: 'wife', memberId: wife.id, gapBeforeMm: i === 0 ? 1.5 : 0 }));
+        lines.push({ text: t.text, fontMm: t.fontMm, kind: 'wife', memberId: wife.id, gapBeforeMm: i === 0 ? 1.5 : 0 }));
       pushLife(wife);
     }
     const early = m.doi <= 5 ? (o?.earlyTextScale ?? 1.3) : 1;
@@ -1514,13 +1509,14 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
     // nguyên cỡ danh nghĩa, không chọn chữ lớn rồi co riêng từng ô.
     let tong = 0, duoi = 0;
     const danhNghia = fontMainMm(6, o);
+    const danhNghiaVo = fontSubMm(6, o);
     for (const b of l.boxes)
       for (const x of b.textLines)
         if (x.kind === 'main' || x.kind === 'wife') {
           tong++;
-          if (x.fontMm < danhNghia * 0.99) duoi++;
+          if (x.fontMm < 3.86) duoi++; // dưới sàn đọc được cap 2,7mm
         }
-    return duoi <= Math.max(5, tong * 0.02);
+    return tong ? duoi / tong : 0;
   };
   // Nhớ kết quả theo mảng thành viên + khổ: hộp thoại in đo nhiều lần.
   const cacheKey = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}`;
@@ -1534,7 +1530,7 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
     { gapMm: 2.5, padMm: 0.5, spouseGapMm: SPOUSE_GAP_MM },
     { gapMm: 2, padMm: 0.5, spouseGapMm: SPOUSE_GAP_MM },
     { gapMm: 1.5, padMm: 0.5, spouseGapMm: SPOUSE_GAP_MM },
-    { gapMm: 1.5, padMm: 0.5, spouseGapMm: 4 },
+    { gapMm: 1.2, padMm: 0.5, spouseGapMm: 3.8 },
   ];
   const density = members.length / ((size.posterWmm ?? 4800) / 1000);
   const tList = [2, 1.4, 1, 0.6, 0.3, 0].filter((t) => density <= 130 || t <= (density > 180 ? 0.6 : 1.4));
@@ -1560,7 +1556,7 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
   // (bề ngang hai phía từ tâm thủy tổ không phụ thuộc cỡ chữ t), khỏi
   // dò lại ở các mức chữ sau.
   let hepTranNgang = Infinity;
-  outer:
+  let bestScore = Infinity;
   for (const t of tList) {
     const mainFont5 = SAN_MAIN5 + (5.6 - SAN_MAIN5) * t;
     const subFont5 = SAN_SUB5 + (4.2 - SAN_SUB5) * t;
@@ -1572,12 +1568,19 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
           foldDoi: null, dongGoiHang: false,
         };
         const l = layoutPoster(members, o);
-        if (l.fits && chuDat(l, o)) { best = o; break outer; }
+        if (l.fits) {
+          const score = chuDat(l, o);
+          // Ưu tiên chữ đều nhất; đạt ≤2% dòng co thì chốt ngay.
+          if (score < bestScore) { bestScore = score; best = o; }
+          if (score <= 0.02) break;
+        }
         if (!l.fits && preset === presets[presets.length - 1]
           && (l.leTraiMm < -0.01 || l.lePhaiMm < -0.01))
           hepTranNgang = Math.min(hepTranNgang, hepOMm);
       }
+      if (bestScore <= 0.02) break;
     }
+    if (bestScore <= 0.02) break;
   }
   if (hepCache.size > 8) hepCache.clear();
   hepCache.set(cacheKey, best);

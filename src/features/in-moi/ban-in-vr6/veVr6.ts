@@ -6,7 +6,7 @@ import type { Member } from '../../../types/genealogy';
 import { PAD_MM, posterSizeLabel, textWidthMm, HE_SO_CAO_DONG, DEM_DOC_O_MM } from '../../../utils/posterLayout';
 import { ROW_GAPS, type RowLayout } from '../../../utils/posterRowLayout';
 import { POSTER_FONTS } from '../../../utils/posterFonts';
-import { drawGenLabel, drawPosterTitle, veKhungIn, mauChuTheoVaiTro, type PosterTextSettings } from '../../../utils/posterDraw';
+import { drawGenLabel, drawPosterTitle, veKhungIn, veNenHoaVan, mauChuTheoVaiTro, type PosterTextSettings } from '../../../utils/posterDraw';
 import { nenOTheoTrangThai } from '../../../utils/trangThaiHienThi';
 import {
   VR6, CHU_THICH, noiDungChuThich, timChoChuThich, xepHuyHieu, diLaiLine,
@@ -32,6 +32,7 @@ export function veBanInVr6(
   ctx.fillRect(0, 0, geom.w, geom.h);
   veKhungIn(ctx, frameImg, geom);
   drawPosterTitle(ctx, members, text, geom, frameImg);
+  veNenHoaVan(ctx, geom); // nền hoa văn mây/sen mờ như gốc
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };
@@ -96,6 +97,7 @@ export function veBanInVr6(
     }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
+    ctx.letterSpacing = '0.18px'; // giãn chữ trong ô một tí
     const drawLines = (lines: typeof box.textLines, top: number, slotH: number) => {
       const totalH = lines.reduce((sum, l) => sum + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
       let cursor = top + Math.max(1.2, (slotH - totalH) / 2);
@@ -119,6 +121,7 @@ export function veBanInVr6(
     };
     if (box.kind === 'block') personLines.forEach((lines, i) => drawLines(lines, slotTops[i], slotHeights[i]));
     else drawLines(box.textLines, box.y, box.h);
+    ctx.letterSpacing = '0px';
     ctx.textAlign = 'left';
   }
 

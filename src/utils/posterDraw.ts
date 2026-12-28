@@ -5,7 +5,7 @@ import type { Member } from '../types/genealogy';
 import { posterGeom, posterSizeLabel, GEN_LABEL, HE_SO_CAO_DONG, type PosterGeom, type PosterLabel, type PosterLayout } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
 import { anhCotCauDoi, COT_CAU_DOI_TRAI_B64, COT_CAU_DOI_PHAI_B64, giaiMaB64 } from './printAssets';
-import { nenOTheoTrangThai } from './trangThaiHienThi';
+import { laDaMat, NEN_O_DA_MAT } from './trangThaiHienThi';
 import { MAU_VO_DAU } from './roleColors';
 
 /** Nhãn đời ô ngang "ĐỜI N" một dòng, chữ trắng căn giữa nền đỏ (lệnh 023). */
@@ -36,6 +36,15 @@ type Ctx = any;
 /** Màu chữ tên theo vai trò; viền ô tô đúng màu này (yêu cầu 28/12/2026). */
 export function mauChuTheoVaiTro(vaiTro: Member['vai_tro'] | undefined): string {
   return vaiTro === 'con_gai' ? '#0000cc' : vaiTro === 'vo_dau' ? MAU_VO_DAU : '#e60000';
+}
+
+/** Nền ô phả đồ trực quan: màu nhạt theo vai trò (khác bản in gia phả
+ *  nền trắng ngà) — nam hồng nhạt, con gái xanh nhạt, vợ/dâu tím nhạt;
+ *  đã mất vẫn nền xám nhẹ theo quy tắc chung. */
+export function nenOTrucQuan(member: Member): string {
+  if (laDaMat(member)) return NEN_O_DA_MAT;
+  return member.vai_tro === 'con_gai' ? '#e3ebff'
+    : member.vai_tro === 'vo_dau' ? '#f1e4fd' : '#fde8e8';
 }
 
 
@@ -354,6 +363,32 @@ export function veKhungIn(ctx: Ctx, frameImg: unknown | null, geom: PosterGeom) 
   veDiemNho(ctx, frameImg, sw, sh, geom);
 }
 
+/** Nền hoa văn giấy (mây/sen mờ như ui-background-pattern gốc) vẽ vector
+ *  dưới ô/line cho cả hai bản in — phục hồi 28/12/2026 sau khi các đợt
+ *  sửa làm nền trống trơn. Mờ, không che chữ/ô. */
+export function veNenHoaVan(ctx: Ctx, geom: PosterGeom) {
+  ctx.save();
+  ctx.strokeStyle = '#e6d7b4';
+  ctx.lineWidth = 0.35;
+  const buocX = 170, buocY = 115;
+  let hang = 0;
+  for (let y = geom.treeZone.y + 30; y < geom.treeZone.y + geom.treeZone.h; y += buocY, hang++) {
+    for (let x = geom.treeZone.x + 40 + (hang % 2) * buocX / 2; x < geom.treeZone.x + geom.treeZone.w; x += buocX) {
+      // Đám mây xoắn: ba vòng cung nối nhau.
+      ctx.beginPath();
+      ctx.arc(x, y, 13, Math.PI * 0.15, Math.PI * 1.05);
+      ctx.arc(x + 16, y - 4, 10, Math.PI * 0.9, Math.PI * 1.95);
+      ctx.arc(x + 30, y, 8, Math.PI * 1.1, Math.PI * 2.05);
+      ctx.stroke();
+      // Nụ sen nhỏ phía trên mây.
+      ctx.beginPath();
+      ctx.arc(x + 15, y - 16, 5, Math.PI * 0.05, Math.PI * 0.95);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawPoster(
   ctx: Ctx,
   layout: PosterLayout,
@@ -368,6 +403,22 @@ export function drawPoster(
   ctx.fillRect(0, 0, geom.w, geom.h);
   veKhungIn(ctx, frameImg, geom);
   drawPosterTitle(ctx, members, text, geom);
+  // Phả đồ trực quan (khác bản in gia phả): dải nền xen kẽ theo đời để
+  // mắt lần theo hàng đời khi xem toàn cảnh, vẽ dưới line và ô.
+  {
+    const theoDoi = new Map<number, { y1: number; y2: number }>();
+    for (const b of layout.boxes) {
+      const r = theoDoi.get(b.doi) ?? { y1: b.y, y2: b.y + b.h };
+      r.y1 = Math.min(r.y1, b.y); r.y2 = Math.max(r.y2, b.y + b.h);
+      theoDoi.set(b.doi, r);
+    }
+    [...theoDoi.entries()].sort((a, b) => a[0] - b[0]).forEach(([doi, r], i) => {
+      if (i % 2 === 0) return;
+      ctx.fillStyle = doi % 2 ? '#efe6cf' : '#e7ecf3';
+      ctx.fillRect(geom.treeZone.x - 6, r.y1 - 3, geom.treeZone.w + 12, r.y2 - r.y1 + 6);
+    });
+  }
+  veNenHoaVan(ctx, geom);
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };
@@ -394,13 +445,16 @@ export function drawPoster(
   // Ô/khối: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ tím nhạt, con gái xanh dương.
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
-    ctx.fillStyle = nenOTheoTrangThai(box.member); // đã mất: nền xám nhẹ
+    ctx.fillStyle = nenOTrucQuan(box.member); // trực quan: nền màu nhạt theo vai trò, đã mất xám nhẹ
     ctx.strokeStyle = mauChuTheoVaiTro(box.member.vai_tro);
     ctx.lineWidth = box.doi <= 4 ? 0.7 : 0.5;
     ctx.beginPath();
     ctx.rect(box.x, box.y, box.w, box.h);
     ctx.fill();
     ctx.stroke();
+    // Dải màu trên nóc ô (nét riêng phả đồ trực quan).
+    ctx.fillStyle = mauChuTheoVaiTro(box.member.vai_tro);
+    ctx.fillRect(box.x, box.y, box.w, Math.min(1.6, box.h * 0.08));
     // Khối ghép: vạch mờ chia ngăn từng người, nằm giữa khe 2mm giữa
     // hai ngăn (blockPersonSlots). Chữ vẽ riêng trong ngăn của từng
     // người, căn giữa ngăn — trước đây vẽ dồn một mạch nên chữ trôi
@@ -419,6 +473,7 @@ export function drawPoster(
     }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
+    ctx.letterSpacing = '0.18px'; // giãn chữ trong ô một tí
     const personLines = box.persons.map((person) => {
       const ids = new Set([person.member.id, ...person.wives.map((w) => w.id)]);
       return box.textLines.filter((l) => ids.has(l.memberId));
@@ -442,30 +497,29 @@ export function drawPoster(
         cursor += (line.lineHeightMm ?? line.fontMm * HE_SO_CAO_DONG);
       }
     });
+    ctx.letterSpacing = '0px';
     ctx.textAlign = 'left';
   }
 
-  // Huy hiệu số đời trên đầu mỗi khung (bổ sung 012): tròn đỏ chữ trắng,
-  // đường kính 5mm, chỉ số đời; chữ số cao ~3mm (Be Vietnam Pro cap 0,74em
-  // × 4,1mm ≈ 3,03mm), đậm 700 — đúng weight printExport đã nạp/kiểm font.
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  for (const badge of layout.badges) {
-    ctx.fillStyle = '#b91c1c';
-    ctx.beginPath();
-    ctx.arc(badge.cx, badge.cy, badge.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    mmFont(700, 4.1, 'Be Vietnam Pro');
-    ctx.fillText(String(badge.doi), badge.cx, badge.cy + 1.52);
+  // Phả đồ trực quan: không huy hiệu/số đời trên đầu ô (khỏi rối,
+  // 28/12/2026); dải đời xen kẽ đã phân biệt hàng đời.
+  // Chú thích màu riêng của phả đồ trực quan, góc trái dưới vùng cây.
+  {
+    const muc: [string, string][] = [
+      ['#e60000', 'Nam'], ['#0000cc', 'Con gái'], [MAU_VO_DAU, 'Vợ/dâu'], [NEN_O_DA_MAT, 'Đã mất (nền xám)'],
+    ];
+    mmFont(600, 5, 'Be Vietnam Pro');
+    ctx.textAlign = 'left';
+    let lx = geom.treeZone.x;
+    const ly = geom.h - 52 * geom.ky;
+    for (const [mau, ten] of muc) {
+      ctx.fillStyle = mau;
+      ctx.fillRect(lx, ly - 4, 7, 4.5);
+      ctx.fillStyle = '#44403c';
+      ctx.fillText(ten, lx + 8.5, ly);
+      lx += 8.5 + ctx.measureText(ten).width + 10;
+    }
   }
-
-  // Nhãn đời ô ngang: toạ độ từ posterLayout (đã tránh chồng ô/line,
-  // script kiem-pha-do kiểm cùng toạ độ này).
-  for (const label of layout.labels) drawGenLabel(ctx, label);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-
   // Chân trang trong khung, phía trên viền hoa văn.
   mmFont(600, 5.5, 'Be Vietnam Pro');
   ctx.fillStyle = '#57534e';

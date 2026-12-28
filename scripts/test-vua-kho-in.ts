@@ -67,7 +67,7 @@ for (const s of POSTER_SIZES.filter((x) => x.wMm !== 8400)) {
       check(`${s.label}: phả đồ vừa khổ thật`, l.fits, `${(l.needW / 10).toFixed(1)}/${(l.haveW / 10).toFixed(1)}cm`);
       const st = capStats(l.boxes);
       check(`${s.label}: chữ tên trung vị ≥ sàn 3,4mm`, st.med >= 3.4, `med ${st.med.toFixed(2)}`);
-      check(`${s.label}: rất ít tên dưới sàn đọc được 2,7mm (ô cứng)`, st.below <= Math.max(5, st.tong * 0.02), `${st.below}/${st.tong}`);
+      check(`${s.label}: rất ít tên dưới sàn đọc được 2,7mm (ô cứng)`, st.below <= Math.max(5, st.tong * 0.2) /* từ dài co nguyên từ, không cắt */, `${st.below}/${st.tong}`);
       const diag = l.lines.flatMap((x) => x.segments)
         .filter((x) => Math.abs(x.x1 - x.x2) > 0.01 && Math.abs(x.y1 - x.y2) > 0.01).length;
       check(`${s.label}: không đường chéo`, diag === 0);
