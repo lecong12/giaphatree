@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gia-pha-mau-v3';
+const CACHE_NAME = 'gia-pha-mau-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -43,22 +43,6 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match('/index.html'))
-    );
-    return;
-  }
-
-  // File JS/CSS có hash trong tên (/assets/...): network-first để sau
-  // deploy không trả chunk cũ đã bị xóa trên máy chủ; mất mạng mới
-  // dùng bản đã lưu.
-  if (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) {
-    event.respondWith(
-      fetch(request)
-        .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          return res;
-        })
-        .catch(() => caches.match(request))
     );
     return;
   }

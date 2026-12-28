@@ -10,7 +10,7 @@ import { POSTER_FONTS } from '../../../utils/posterFonts';
 import type { RowLayout } from '../../../utils/posterRowLayout';
 import { xepBanInVr6, VR6 } from './kieuVr6';
 import { veBanInVr6 } from './veVr6';
-import { duongKhungIn, DUONG_NEN_HOA_VAN } from '../../../utils/posterDraw';
+import { duongKhungIn } from '../../../utils/posterDraw';
 import { napFontChuIn } from '../../../utils/printAssets';
 
 export interface TuyChonAnhVr6 {
@@ -70,7 +70,6 @@ export async function veAnhBanInGiaPha(allMembers: Member[], opts?: TuyChonAnhVr
   } catch {
     throw new Error('Chưa tải được font in, thử lại');
   }
-  const nenHoaVanImg = await taiAnh(DUONG_NEN_HOA_VAN);
   let khung: HTMLImageElement | null = null;
   for (const src of duongKhungIn(opts, KHUNG_IN_CO_SAN_CHU)) { khung = await taiAnh(src); if (khung) break; }
   const canvas = document.createElement('canvas');
@@ -86,7 +85,6 @@ export async function veAnhBanInGiaPha(allMembers: Member[], opts?: TuyChonAnhVr
     nguoiLap: docTen(KEY_LAP),
     nguoiThuThap: docTen(KEY_THU),
     ngay: new Date(),
-    nenHoaVanImg,
   });
   return { canvas, label: `Xuất bản in gia phả (hàng ngang, khổ ${posterSizeLabel(geom.w, geom.h)})` };
 }

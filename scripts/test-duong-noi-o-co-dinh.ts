@@ -2,7 +2,7 @@
 // ngang nối con; ô chiều cao cố định, chữ nhiều tự co (27/12/2026).
 import { readFileSync } from 'node:fs';
 import {
-  boxHeightChuanMm, boxHeightMm, fontMainMm, layoutPoster, personTextLines, textWidthMm, HE_SO_CAO_DONG, DEM_DOC_O_MM,
+  boxHeightChuanMm, boxHeightMm, fontMainMm, layoutPoster, personTextLines, textWidthMm,
 } from '../src/utils/posterLayout';
 import { POSTER_LINE_COLOR, ROW_GAPS, ROW_LINE_COLORS, layoutRowPoster } from '../src/utils/posterRowLayout';
 import { VR6, diLaiLine } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
@@ -18,12 +18,12 @@ function check(name: string, cond: boolean, extra = '') {
 check('nét nối hàng ngang mảnh 0,45mm', ROW_GAPS.lineWidth === 0.45);
 check('nét nối bản in mới mảnh 0,55mm', VR6.lineWidth === 0.55);
 check('một màu xám đen, không tô màu',
-  POSTER_LINE_COLOR === '#8a8178'
+  POSTER_LINE_COLOR === '#44403c'
   && Object.values(ROW_LINE_COLORS).flat().every((c) => c === POSTER_LINE_COLOR)
   && VR6.lineColor === POSTER_LINE_COLOR);
 const draw = readFileSync('src/utils/posterDraw.ts', 'utf8');
 check('phả đồ trực quan nét mảnh xám đen',
-  draw.includes('ctx.lineWidth = 0.55') && draw.includes("ctx.strokeStyle = '#8a8178'"));
+  draw.includes('ctx.lineWidth = 0.55') && draw.includes("ctx.strokeStyle = '#44403c'"));
 
 const nguoi = (p: Partial<Member>): Member =>
   ({
@@ -38,14 +38,14 @@ const dai = nguoi({
   ho_ten: 'HOÀNG THỊ ÁNH NGUYỆT MINH CHÂU', vai_tro: 'vo_dau', gioi_tinh: 'nu',
   nam_sinh: '1940', ngay_mat: '1968',
 });
-check('ô tên dài tự cao thêm, ô thường giữ chiều cao chuẩn',
-  boxHeightMm(dai, [], innerW + 3) > boxHeightMm(ngan, [], innerW + 3)
-  && boxHeightMm(ngan, [], innerW + 3) === boxHeightChuanMm(ngan, []));
+check('chiều cao ô cố định không theo nội dung',
+  boxHeightMm(ngan, [], innerW + 3) === boxHeightMm(dai, [], innerW + 3)
+  && boxHeightMm(dai, [], innerW + 3) === boxHeightChuanMm(dai, []));
 const lines = personTextLines(dai, [], innerW, { moiNguoiMotO: true });
-const totalH = DEM_DOC_O_MM + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
-check('chữ nhiều vừa chiều cao ô đã tự nới', totalH <= boxHeightMm(dai, [], innerW + 3) + 0.01,
-  `${totalH.toFixed(2)} > ${boxHeightMm(dai, [], innerW + 3).toFixed(2)}`);
-check('cỡ chữ giữ nguyên cỡ chung nhóm đời, không co riêng', Math.max(...lines.map((l) => l.fontMm)) === fontMainMm(6));
+const totalH = 4 + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0);
+check('chữ nhiều co vừa chiều cao ô chuẩn', totalH <= boxHeightChuanMm(dai, []) + 0.01,
+  `${totalH.toFixed(2)} > ${boxHeightChuanMm(dai, []).toFixed(2)}`);
+check('cỡ chữ đã co nhỏ hơn chuẩn', Math.max(...lines.map((l) => l.fontMm)) < fontMainMm(8));
 check('không dòng nào tràn bề ngang ô',
   lines.every((l) => textWidthMm(l.text, l.fontMm) <= innerW + 0.01));
 check('không cắt chữ', lines.map((l) => l.text).join(' ').includes('HOÀNG')

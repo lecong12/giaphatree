@@ -14,8 +14,6 @@ import {
   filterMembersForScope,
   findNameMatches,
   hardPrintPlanInfo,
-  khoTietKiemNhat,
-  khoVuaCay,
   posterPlanInfo,
   renderHardPrintCanvas,
   renderHardPrintPdfVector,
@@ -27,7 +25,6 @@ import {
 } from '../../utils/printExport';
 import { hiddenPrintRows } from '../../utils/printVisibility';
 import { CacKieuInMoi } from '../../features/in-moi/CacKieuInMoi';
-import { BoTranhTheoChi } from '../../features/in-moi/bo-tranh-theo-chi/BoTranhTheoChi';
 import { POSTER_SIZES, posterSizeById, type PosterSizeId } from '../../utils/posterLayout';
 import { ghiChuTiLePdf } from '../../utils/posterPdf';
 
@@ -55,10 +52,9 @@ interface PrintEdition {
   file_name: string;
 }
 
-// Phần in 3 lựa chọn ngang hàng ngay mục 1: bản in gia phả, phả đồ trực
-// quan, Bộ tranh theo chi (28/12/2026: đưa Bộ tranh lên cạnh hai thẻ trên,
-// không để ở mục Kiểu in mới cuối hộp). Lựa chọn 1 được chọn sẵn khi mở.
-type PrintChoice = 'hard' | 'poster' | 'bo-tranh';
+// Phần in đúng 2 lựa chọn (lệnh CL 012 + bổ sung):
+// khổ 120×240 đủ đời. Lựa chọn 1 (hàng ngang) được chọn sẵn khi mở hộp in.
+type PrintChoice = 'hard' | 'poster';
 const PRINT_CHOICES: { id: PrintChoice; title: string; desc: string; fileName: string }[] = [
   {
     id: 'hard',
@@ -69,14 +65,8 @@ const PRINT_CHOICES: { id: PrintChoice; title: string; desc: string; fileName: s
   {
     id: 'poster',
     title: 'Xuất phả đồ trực quan',
-    desc: 'Xếp theo cành, ô nền màu theo vai trò, có chú thích — xem trực quan',
+    desc: 'Xếp theo cành, cha nằm giữa trên các con — xem trực quan',
     fileName: 'pha-do-truc-quan-120x240.jpg',
-  },
-  {
-    id: 'bo-tranh',
-    title: 'Bộ tranh theo chi',
-    desc: 'Chia nhiều tờ 120×240: tờ tổng Đời 1–5 + mỗi phái từ Đời 5 tờ riêng, có đường lên tổ',
-    fileName: 'bo-tranh-theo-chi.pdf',
   },
 ];
 
@@ -141,7 +131,6 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
       .sort((a, b) => a.doi - b.doi || a.thu_tu - b.thu_tu);
   }, [members]);
 
-  useEffect(() => { if (open) daChonKhoThuCong.current = false; }, [open]);
   useEffect(() => {
     if (!open) return;
     if (scopeKind === 'branch' && !branchRootId && branchRoots.length > 0) {
@@ -153,42 +142,11 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     () => (open ? countScopeMembers(members, scope) : 0),
     [open, members, scope],
   );
-  // Tính phương án in rất nặng với họ ~1.000 người: hoãn sau khi hộp đã
-  // hiện để bấm nút In ấn là mở ngay, không treo màn hình (28/12/2026).
-  const [planInfo, setPlanInfo] = useState('');
-  const [goiYKho, setGoiYKho] = useState<ReturnType<typeof khoTietKiemNhat>>(null);
-  const daChonKhoThuCong = useRef(false);
-  useEffect(() => {
-    if (!open || printChoice === 'bo-tranh') { setPlanInfo(''); setGoiYKho(null); return; }
-    setPlanInfo('Đang tính phương án in…');
-    const id = window.setTimeout(() => {
-      try {
-        // Gợi ý khổ tính TRƯỚC, theo đúng bản in đang chọn: khổ gợi ý
-        // phải xuất được thật. Khổ đang chọn không vừa (kể cả khổ người
-        // dùng tự chọn theo lời khuyên cũ, vd 225×720 cho bản in gia
-        // phả họ lệch nhánh) thì tự chuyển sang khổ vừa thật (270×1440)
-        // thay vì để dòng thông tin báo không vừa rồi kẹt ở khổ cũ.
-        const goiY = khoTietKiemNhat(members, printChoice);
-        setGoiYKho(goiY);
-        const khoHienTaiVua = khoVuaCay(members, printChoice, posterSize);
-        let khoHieuLuc = posterSize;
-        if (goiY && goiY.id !== posterSize.id
-          && (!khoHienTaiVua
-            || (!daChonKhoThuCong.current
-              && goiY.wMm * goiY.hMm < posterSize.wMm * posterSize.hMm))) {
-          khoHieuLuc = goiY;
-          setPosterSizeId(goiY.id);
-          try { localStorage.setItem('gia_pha_kho_in', goiY.id); } catch { /* bỏ qua */ }
-        }
-        const optsHieuLuc = { posterWmm: khoHieuLuc.wMm, posterHmm: khoHieuLuc.hMm };
-        setPlanInfo(printChoice === 'hard' ? hardPrintPlanInfo(members, optsHieuLuc) : posterPlanInfo(members, optsHieuLuc));
-      } catch (err) {
-        setPlanInfo(err instanceof Error ? err.message : 'Chưa tính được phương án in.');
-      }
-    }, 60);
-    return () => window.clearTimeout(id);
+  const planInfo = useMemo(
+    () => (open ? (printChoice === 'hard' ? hardPrintPlanInfo(members, posterOpts) : posterPlanInfo(members, posterOpts)) : ''),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, printChoice, members, posterSizeId]);
+    [open, printChoice, members, posterSizeId],
+  );
   const choiceInfo = PRINT_CHOICES.find((c) => c.id === printChoice)!;
 
   const loadEditions = useCallback(async () => {
@@ -214,15 +172,12 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
   }, [open, loadEditions]);
 
   // Vẽ ảnh xem trước (tỉ lệ nhỏ) mỗi khi phạm vi đổi.
-  useEffect(() => { if (open) daChonKhoThuCong.current = false; }, [open]);
   useEffect(() => {
-    if (!open || printChoice === 'bo-tranh') return;
+    if (!open) return;
     if (scopeKind === 'branch' && !branchRootId) return;
     const token = ++renderToken.current;
     setPreviewState({ kind: 'loading' });
     let cancelled = false;
-    const startId = window.setTimeout(() => { if (!cancelled) startPreview(); }, 80);
-    const startPreview = () => {
     (printChoice === 'hard' ? renderHardPrintCanvas : renderPosterCanvas)(
       filterMembersForScope(members, scope),
       { targetWidth: 1200, calligraphyLeft, calligraphyRight, ...posterOpts, ten_ho: settings?.ten_ho, cau_doi_trai: settings?.cau_doi_trai, cau_doi_phai: settings?.cau_doi_phai },
@@ -250,10 +205,8 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           message: err instanceof Error ? err.message : 'Không vẽ được ảnh xem trước.',
         });
       });
-    };
     return () => {
       cancelled = true;
-      window.clearTimeout(startId);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, scope, scopeKind, branchRootId, members, avatarUrls, calligraphyLeft, calligraphyRight, printChoice, posterSizeId]);
@@ -437,8 +390,8 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
               <ImageIcon className="w-4 h-4 text-red-800" /> 1. Xuất ảnh JPEG / file PDF khổ lớn nét cao
             </h3>
             <p className="text-sm text-stone-600 mb-3">
-              Ảnh đủ đời, nền rồng + chiếu thư, chồng đỏ, vợ tím nhạt,
-              con gái xanh. Chọn một trong ba bản dưới đây để mang ra tiệm in khổ lớn.
+              Ảnh đủ đời, nền rồng + chiếu thư, chồng đỏ, vợ đen,
+              con gái xanh. Chọn một trong hai bản dưới đây để mang ra tiệm in khổ lớn.
             </p>
             {onMobile && (
               <div
@@ -448,7 +401,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                 <b>Lưu ý khi xuất trên điện thoại:</b> {MOBILE_EXPORT_WARNING}
               </div>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
+            <div className="grid grid-cols-2 gap-2 mb-3">
               {PRINT_CHOICES.map((opt) => (
                 <button
                   key={opt.id}
@@ -466,10 +419,6 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                 </button>
               ))}
             </div>
-            {printChoice === 'bo-tranh' ? (
-              <BoTranhTheoChi members={members} settings={settings} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} />
-            ) : (
-            <>
             <div className="flex flex-wrap items-center gap-2 text-sm mb-2">
               <label className="inline-flex items-center gap-2 font-semibold text-stone-800">
                 Khổ in
@@ -477,7 +426,6 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                   value={posterSizeId}
                   onChange={(e) => {
                     const id = e.target.value as PosterSizeId;
-                    daChonKhoThuCong.current = true;
                     setPosterSizeId(id);
                     try { localStorage.setItem('gia_pha_kho_in', id); } catch { /* bỏ qua */ }
                   }}
@@ -488,28 +436,8 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                   ))}
                 </select>
               </label>
-              <span className="text-xs text-stone-500">Khổ ngắn (tiết kiệm giấy) giữ nguyên bề rộng và cỡ chữ, chỉ cắt bớt chiều cao trống phía dưới.</span>
+              <span className="text-xs text-stone-500">Họ đông cây không vừa 120×240 thì chọn khổ lớn hơn, cỡ chữ giữ nguyên.</span>
             </div>
-            {goiYKho && (
-              <div className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mb-2">
-                Khổ tiết kiệm giấy nhất còn vừa cây (thủy tổ đúng giữa, không tràn lề): <b>{goiYKho.label}</b>
-                {goiYKho.tietKiemPct > 0 && <> — tiết kiệm <b>{String(goiYKho.tietKiemPct).replace('.', ',')}% giấy</b> so với 240×480 cm</>}
-                {goiYKho.leTraiCm != null && goiYKho.lePhaiCm != null && <> — lề còn lại trái {String(goiYKho.leTraiCm).replace('.', ',')}cm, phải {String(goiYKho.lePhaiCm).replace('.', ',')}cm</>}
-                {posterSizeId !== goiYKho.id && (
-                  <button
-                    type="button"
-                    className="ml-2 font-bold underline cursor-pointer"
-                    onClick={() => {
-                      daChonKhoThuCong.current = true;
-                      setPosterSizeId(goiYKho.id);
-                      try { localStorage.setItem('gia_pha_kho_in', goiYKho.id); } catch { /* bỏ qua */ }
-                    }}
-                  >
-                    Dùng khổ này
-                  </button>
-                )}
-              </div>
-            )}
             <div className="text-sm text-stone-700 mb-2">
               Đang chọn: <b>{choiceInfo.title}</b> — khổ {posterSize.label} đủ đời — <b>{scopeCount} người</b>
             </div>
@@ -524,7 +452,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                 <div className="p-6 text-center">
                   {/* 028: ô này là chỗ xem trước; cây không vừa khổ thì không vẽ được ảnh */}
                   <div className="text-sm font-semibold text-red-800">
-                    Chưa xem trước được: {previewState.message.includes('không vừa') ? `cây chưa vừa khổ ${posterSize.label}. Hãy chọn khổ lớn hơn ở mục Khổ in.` : previewState.message.includes('bản mới') ? 'trang vừa có bản mới, hãy tải lại trang rồi thử lại.' : 'vẽ ảnh bị lỗi.'}
+                    Chưa xem trước được: {previewState.message.includes('không vừa') ? `cây chưa vừa khổ ${posterSize.label}. Hãy chọn khổ lớn hơn ở mục Khổ in.` : 'vẽ ảnh bị lỗi.'}
                   </div>
                   <div className="text-xs text-red-700 mt-2">{previewState.message}</div>
                 </div>
@@ -563,8 +491,6 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
             )}
             {downloadMsg && (
               <div className="text-sm text-stone-700 mt-2">{downloadMsg}</div>
-            )}
-            </>
             )}
           </section>
 

@@ -3,7 +3,7 @@
 // không cắt chữ, đáy khối không thừa trống (lỗi ảnh 16/12: chữ vẽ dồn
 // một mạch nên vạch càng xuống càng lệch, cắt vào tên).
 import { readFileSync } from 'node:fs';
-import { layoutPoster, posterChosenOptions, HE_SO_CAO_DONG } from '../src/utils/posterLayout';
+import { layoutPoster, posterChosenOptions } from '../src/utils/posterLayout';
 import { blockPersonSlots } from '../src/utils/posterDraw';
 import type { Member } from '../src/types/genealogy';
 
@@ -54,20 +54,19 @@ for (const box of blocks) {
   const extents = box.persons.map((person, i) => {
     const ids = new Set([person.member.id, ...person.wives.map((w) => w.id)]);
     const lines = box.textLines.filter((l) => ids.has(l.memberId));
-    const totalH = lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
-    const start = slots[i].top + Math.max(0, (slots[i].height - totalH) / 2);
+    const totalH = lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0);
+    const start = slots[i].top + Math.max(2, (slots[i].height - totalH) / 2);
     return { start, end: start + totalH };
   });
   for (let i = 1; i < slots.length; i++) {
     const y = slots[i].dividerY!;
-    // Vạch chính giữa khe 2mm giữa hai ngăn, cách chữ trên/dưới ≥ 1,2mm
-    // (ô đã thu hẹp chiều cao 28/12/2026).
+    // Vạch chính giữa khe 2mm giữa hai ngăn, cách chữ trên/dưới ≥ 2,5mm.
     if (Math.abs(y - (slots[i].top - 1)) > 0.001) badDivider++;
-    if (y - extents[i - 1].end < 1.2) badDivider++;
-    if (extents[i].start - y < 1.2) badDivider++;
+    if (y - extents[i - 1].end < 2.5) badDivider++;
+    if (extents[i].start - y < 2.5) badDivider++;
   }
-  // Đáy khối: chữ cách đáy ít nhất đệm 1,2mm (ô cao cố định, chữ co lại).
-  if (box.y + box.h - extents[extents.length - 1].end < 1.0 - 0.01) badTail++;
+  // Đáy khối: chữ cách đáy ít nhất đệm 2mm (ô cao cố định, chữ co lại).
+  if (box.y + box.h - extents[extents.length - 1].end < 2 - 0.01) badTail++;
 }
 check('mọi vạch nằm giữa hai người, không cắt chữ', badDivider === 0, `${badDivider} chỗ lệch`);
 check('đáy khối ghép không tràn chữ', badTail === 0, `${badTail} khối`);

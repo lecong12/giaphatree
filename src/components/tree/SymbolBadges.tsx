@@ -12,10 +12,10 @@ const base =
  *  ?  = chưa xác minh
  * Dùng chung cho ô cây, bảng chi tiết và (sau này) bản in.
  */
-export function SymbolBadges({ symbols, hideDeceased = false }: { symbols: PersonSymbols; hideDeceased?: boolean }) {
+export function SymbolBadges({ symbols }: { symbols: PersonSymbols }) {
   return (
     <span className="inline-flex items-center gap-0.5 shrink-0" aria-label="Ký hiệu gia phả">
-      {symbols.isDeceased && !hideDeceased && (
+      {symbols.isDeceased && (
         <span
           className={`${base} px-0.5 py-px text-[9px] bg-amber-100 text-amber-800 border-amber-300`}
           title="Đã mất"

@@ -4,8 +4,8 @@ import assert from 'node:assert';
 import { ghiChuTiLePdf, ghiPdfAnh, keHoachTrangPdf, PDF_TRANG_TOI_DA_MM } from '../src/utils/posterPdf';
 import { POSTER_SIZES } from '../src/utils/posterLayout';
 
-// Khổ dài ≤508cm (gồm khổ ngắn tiết kiệm 150×480): trang đúng khổ thật.
-for (const s of POSTER_SIZES.filter((x) => Math.max(x.wMm, x.hMm) <= PDF_TRANG_TOI_DA_MM)) {
+// Khổ 120×240 đến 240×480: trang đúng khổ thật.
+for (const s of POSTER_SIZES.slice(0, 4)) {
   const k = keHoachTrangPdf(s.wMm, s.hMm);
   assert.equal(k.tiLe, 1, s.id);
   assert.equal(k.trangWmm, s.wMm);
@@ -13,12 +13,12 @@ for (const s of POSTER_SIZES.filter((x) => Math.max(x.wMm, x.hMm) <= PDF_TRANG_T
   assert.equal(k.phongKhiIn, 100);
   assert.equal(ghiChuTiLePdf(s.wMm, s.hMm), '');
 }
-// Khổ dài >508cm: chiều dài thu về 508cm, tỉ lệ khổ giữ nguyên.
-for (const s of POSTER_SIZES.filter((x) => Math.max(x.wMm, x.hMm) > PDF_TRANG_TOI_DA_MM)) {
+// Khổ 300×600 và 360×720: chiều dài thu về 508cm, tỉ lệ giữ nguyên 2:1.
+for (const s of POSTER_SIZES.slice(4)) {
   const k = keHoachTrangPdf(s.wMm, s.hMm);
   assert.ok(k.tiLe < 1, s.id);
-  assert.ok(Math.abs(Math.max(k.trangWmm, k.trangHmm) - PDF_TRANG_TOI_DA_MM) < 0.01, s.id);
-  assert.ok(Math.abs(k.trangWmm / k.trangHmm - s.wMm / s.hMm) < 0.001, s.id);
+  assert.ok(Math.abs(k.trangWmm - PDF_TRANG_TOI_DA_MM) < 0.01, s.id);
+  assert.ok(Math.abs(k.trangWmm / k.trangHmm - 2) < 0.001, s.id);
   assert.ok(k.phongKhiIn > 100);
   assert.ok(ghiChuTiLePdf(s.wMm, s.hMm).includes('phóng'));
 }

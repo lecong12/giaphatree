@@ -52,7 +52,7 @@ const root = members.find((m) => m.doi === 1)!;
 const wives = members.filter((m) => m.vai_tro === 'vo_dau' && m.id_chong === root.id);
 const wThuong = boxWidthMm(root, wives, 20.5, { font: 'cond', oneLineNames: 'early' });
 const wTo = boxWidthMm(root, wives, 20.5, o);
-check('ô Cụ Tổ cứng một cỡ, không giãn theo chữ', wTo === wThuong, `${wThuong} -> ${wTo}`);
+check('ô Cụ Tổ rộng hơn', wTo > wThuong, `${wThuong} -> ${wTo}`);
 check('ô Cụ Tổ cao không đổi',
   Math.abs(boxHeightMm(root, wives, wTo, o) - boxHeightMm(root, wives, wThuong, { font: 'cond', oneLineNames: 'early' })) < 0.001);
 const lines = personTextLines(root, wives, wTo - 3, o);

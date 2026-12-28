@@ -94,10 +94,9 @@ check('người đã mất có năm sinh → co_nam_sinh', dmThu.get('T1') === '
 check('người còn sống không vào danh sách', !dmThu.has('T2'));
 const xv = xepBanInVr6(members);
 const lifeDm = xv.layout.boxes.flatMap((b) => b.textLines).filter((t) => t.kind === 'life' && daMat.has(t.memberId));
-// 28/12/2026: tạm ẩn chữ "Đã mất" trong ô (HIEN_CHU_DA_MAT=false),
-// người đã mất phân biệt bằng nền ô xám nhẹ; dòng Giỗ vẫn giữ.
-check('người đã mất chưa có năm mất: có giỗ ghi "Giỗ dd/mm", không chữ Đã mất',
-  lifeDm.every((t) => (daMat.get(t.memberId) === 'co_gio' ? /^Giỗ \d{2}\/\d{2}$/.test(t.text) : !t.text.includes('Đã mất'))));
+check('người đã mất chưa có năm mất: có giỗ ghi "Giỗ dd/mm", còn lại ghi Đã mất', lifeDm.length > 0
+  ? lifeDm.every((t) => (daMat.get(t.memberId) === 'co_gio' ? /^Giỗ \d{2}\/\d{2}$/.test(t.text) : t.text.includes('Đã mất')))
+  : daMat.size === 0);
 
 // 4c. Ô ngang suất đinh còn sống: chỉ suất đinh còn sống đời 5–6 (từ đời 7 dọc hết), vẫn vừa khổ,
 // không chồng ô, chữ không nhỏ hơn bản cũ; không truyền wideIds thì như cũ.

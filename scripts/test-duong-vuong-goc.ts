@@ -46,8 +46,8 @@ for (const [label, wMm, hMm] of [['240×480', 4800, 2400], ['480×960', 9600, 48
   check(`${label} phả đồ: không đường chéo`, cheo(pl.lines.flatMap((l) => l.segments)) === 0);
   check(`${label} hàng ngang: không đường chéo`, cheo(rl.lines.flatMap((l) => l.segments)) === 0);
   check(`${label} bản in mới: không đường chéo`, cheo(diLaiLine(vr).flat()) === 0);
-  check(`${label} phả đồ: khe đời ngắn, đoạn trên đầu ô con ≤24mm`, Math.max(...Object.values(pl.lineGapByDoi)) <= 18 * (hMm / 1200) + 12, `${Math.max(...Object.values(pl.lineGapByDoi))}`);
-  check(`${label} hàng ngang: khe đời ngắn`, Math.max(...Object.values(rl.gapHeights)) <= 18 * (hMm / 1200) + 12, `${Math.max(...Object.values(rl.gapHeights))}`);
+  check(`${label} phả đồ: lấp đầy chiều cao vùng cây`, pl.needH >= pl.haveH * 0.82, `${pl.needH}/${pl.haveH}`);
+  check(`${label} hàng ngang: lấp đầy chiều cao vùng cây`, rl.needH >= rl.haveH * 0.82, `${rl.needH}/${rl.haveH}`);
   check(`${label}: vừa khổ`, pl.fits && rl.fits);
 }
 const tree = buildOrgTreeLayout(members, new Set(), null, false, undefined, undefined, null, 1, true);
