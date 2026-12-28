@@ -68,12 +68,39 @@ export const POSTER_SIZES = [
   { id: '150x480', label: '150×480 cm (tiết kiệm giấy)', wMm: 4800, hMm: 1500 },
   { id: '180x480', label: '180×480 cm (tiết kiệm giấy)', wMm: 4800, hMm: 1800 },
   { id: '240x480', label: '240×480 cm', wMm: 4800, hMm: 2400 },
+  // Khổ ngắn rộng hơn (28/12/2026): giữ thủy tổ đúng giữa trang thì
+  // họ lệch nhánh trái cần thêm bề ngang mà chiều cao vẫn ngắn; tăng
+  // ngang từng nấc 510/540/600/720 thay vì nhảy thẳng khổ cao tốn giấy.
+  { id: '150x510', label: '150×510 cm (tiết kiệm giấy)', wMm: 5100, hMm: 1500 },
+  { id: '150x540', label: '150×540 cm (tiết kiệm giấy)', wMm: 5400, hMm: 1500 },
+  { id: '180x540', label: '180×540 cm (tiết kiệm giấy)', wMm: 5400, hMm: 1800 },
+  { id: '150x600', label: '150×600 cm (tiết kiệm giấy)', wMm: 6000, hMm: 1500 },
+  { id: '180x600', label: '180×600 cm (tiết kiệm giấy)', wMm: 6000, hMm: 1800 },
   { id: '190x600', label: '190×600 cm (tiết kiệm giấy)', wMm: 6000, hMm: 1900 },
   { id: '225x600', label: '225×600 cm (tiết kiệm giấy)', wMm: 6000, hMm: 2250 },
   { id: '300x600', label: '300×600 cm', wMm: 6000, hMm: 3000 },
+  { id: '225x720', label: '225×720 cm (tiết kiệm giấy)', wMm: 7200, hMm: 2250 },
+  { id: '270x720', label: '270×720 cm (tiết kiệm giấy)', wMm: 7200, hMm: 2700 },
   { id: '360x720', label: '360×720 cm', wMm: 7200, hMm: 3600 },
+  { id: '210x840', label: '210×840 cm (tiết kiệm giấy)', wMm: 8400, hMm: 2100 },
+  { id: '240x840', label: '240×840 cm (tiết kiệm giấy)', wMm: 8400, hMm: 2400 },
+  { id: '300x840', label: '300×840 cm (tiết kiệm giấy)', wMm: 8400, hMm: 3000 },
   { id: '420x840', label: '420×840 cm', wMm: 8400, hMm: 4200 },
+  { id: '240x960', label: '240×960 cm (tiết kiệm giấy)', wMm: 9600, hMm: 2400 },
+  { id: '270x960', label: '270×960 cm (tiết kiệm giấy)', wMm: 9600, hMm: 2700 },
   { id: '480x960', label: '480×960 cm', wMm: 9600, hMm: 4800 },
+  // Họ lệch nhánh trái mạnh (họ Lê Công ~1.000 người: từ tâm thủy tổ
+  // sang trái ~460–510cm ở ô cứng 12–13,5mm, sang phải chỉ ~290–310cm)
+  // giữ thủy tổ đúng giữa thì phải tăng ngang tới 1020–1200cm, chiều
+  // cao chỉ cần ~225–300cm (đầu trang phóng theo bề rộng).
+  { id: '225x1020', label: '225×1020 cm (tiết kiệm giấy)', wMm: 10200, hMm: 2250 },
+  { id: '240x1020', label: '240×1020 cm (tiết kiệm giấy)', wMm: 10200, hMm: 2400 },
+  { id: '225x1080', label: '225×1080 cm (tiết kiệm giấy)', wMm: 10800, hMm: 2250 },
+  { id: '240x1080', label: '240×1080 cm (tiết kiệm giấy)', wMm: 10800, hMm: 2400 },
+  { id: '240x1140', label: '240×1140 cm (tiết kiệm giấy)', wMm: 11400, hMm: 2400 },
+  { id: '270x1140', label: '270×1140 cm (tiết kiệm giấy)', wMm: 11400, hMm: 2700 },
+  { id: '270x1200', label: '270×1200 cm (tiết kiệm giấy)', wMm: 12000, hMm: 2700 },
+  { id: '300x1200', label: '300×1200 cm (tiết kiệm giấy)', wMm: 12000, hMm: 3000 },
 ] as const;
 export type PosterSizeId = typeof POSTER_SIZES[number]['id'];
 export const posterSizeById = (id?: string) => POSTER_SIZES.find((x) => x.id === id) ?? POSTER_SIZES[0];
@@ -614,6 +641,14 @@ export interface PosterLayout {
   fits: boolean;
   minX: number;
   maxX: number;
+  /** Bề rộng cây tính từ tâm cặp thủy tổ sang trái/phải (mm): giữ thủy
+   *  tổ đúng giữa trang thì khổ phải đủ cả hai phía này + lề câu đối,
+   *  không chỉ đủ tổng needW (nhánh trái đông hơn thì tràn lề trái). */
+  needLeftMm: number;
+  needRightMm: number;
+  /** Lề thật còn lại hai phía vùng cây sau khi căn thủy tổ giữa trang. */
+  leTraiMm: number;
+  lePhaiMm: number;
   /** Số ô/khối theo đời (khối dọc tính 1 cột). */
   colsByDoi: Record<number, number>;
   /** Số cột chiếm chỗ ở dải đời đó, kể cả khối đời trên kéo xuống. */
@@ -991,23 +1026,30 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   }
   const needW = maxX - minX;
   const needH = Math.max(bandsTotalH, maxBottom);
-  const fits = needW <= zone.w && needH <= zone.h;
   // Ông bà thủy tổ (đời 1) luôn nằm giữa trang, ngay dưới cuốn thư
   // (28/12/2026): dịch toàn cây theo ngang sao cho điểm giữa đoạn nối
   // vợ chồng của cặp đời 1 trùng đúng tâm trang; các đời dưới giữ
   // nguyên quan hệ cha–con nên đường nối vẫn thẳng, không gấp khúc.
   // Không căn giữa theo khung bao toàn cây nữa (cây lệch nhánh làm
   // cặp thủy tổ lệch khỏi cuốn thư).
+  // Vừa khổ phải tính theo hai phía từ tâm thủy tổ: nhánh trái đông
+  // hơn thì tổng bề rộng vừa vùng cây vẫn tràn lề trái, phải còn dư
+  // (28/12/2026, người dùng chọn giữ thủy tổ giữa + tăng khổ giấy).
   const goc = placed.find(({ node }) => node.doi === Math.min(...placed.map((x) => x.node.doi)));
-  let ox = zone.x - minX + (needW <= zone.w ? (zone.w - needW) / 2 : 0);
-  if (goc && fits) {
+  let tamCap = (minX + maxX) / 2;
+  if (goc) {
     const u = goc.node.unit;
     const x0 = goc.cx - goc.node.headDx;
-    const tamCap = u.length >= 2
+    tamCap = u.length >= 2
       ? x0 + (u[0].dx + u[0].w + u[1].dx) / 2
       : x0 + goc.node.w / 2;
-    ox = geom.w / 2 - tamCap;
   }
+  const needLeftMm = tamCap - minX;
+  const needRightMm = maxX - tamCap;
+  const leTraiMm = geom.w / 2 - needLeftMm - zone.x;
+  const lePhaiMm = zone.x + zone.w - (geom.w / 2 + needRightMm);
+  const fits = leTraiMm >= -0.01 && lePhaiMm >= -0.01 && needH <= zone.h;
+  const ox = geom.w / 2 - tamCap;
   // Dồn khối cây lên phía trên một chút: chỉ để khoảng trống phía trên
   // bằng ~22% phần dư (không căn giữa hẳn gây trống nóc), phần dư còn
   // lại nằm phía dưới; vẫn cách cuốn thư một khoảng rõ.
@@ -1165,8 +1207,8 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   let minXDoi = minDoi, maxXDoi = minDoi;
   for (const b of boxes) {
     colsByDoi[b.doi] = (colsByDoi[b.doi] ?? 0) + 1;
-    if (b.x <= zone.x + (needW <= zone.w ? (zone.w - needW) / 2 : 0) + 0.01) minXDoi = b.doi;
-    if (b.x + b.w >= zone.x + (needW <= zone.w ? (zone.w - needW) / 2 : 0) + needW - 0.01) maxXDoi = b.doi;
+    if (b.x <= minX + ox + 0.01) minXDoi = b.doi;
+    if (b.x + b.w >= maxX + ox - 0.01) maxXDoi = b.doi;
   }
   for (let d = minDoi; d <= maxDoi; d++) {
     const inDoi = boxes.filter((b) => b.doi === d);
@@ -1219,6 +1261,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     zone, geom, stdBoxW5: stdW,
     needW, haveW: zone.w, needH, haveH: zone.h, fits,
     minX: minX + ox, maxX: maxX + ox,
+    needLeftMm, needRightMm, leTraiMm, lePhaiMm,
     colsByDoi, occupiedByDoi, spanByDoi,
     decidingDoi: Number(decidingDoi ?? minDoi), minXDoi, maxXDoi,
     blockCount: boxes.filter((b) => b.kind === 'block').length,
@@ -1327,6 +1370,7 @@ export interface PosterMeasure {
     font: PosterFontKey;
     foldDoi: number | null;
     needWcm: number; haveWcm: number; fits: boolean; shortWcm: number; spareWcm: number;
+    needLeftCm: number; needRightCm: number; leTraiCm: number; lePhaiCm: number;
     needHcm: number; haveHcm: number; spareHcm: number; stdBoxW5: number;
     longestWord: { word: string; mm: number };
     blocking: PosterLayout['blocking'];
@@ -1387,6 +1431,8 @@ function measurePosterInner(members: Member[], o: PosterLayoutOptions = {}): Pos
       needWcm: l.needW / 10, haveWcm: l.haveW / 10, fits: l.fits,
       shortWcm: Math.max(0, (l.needW - l.haveW) / 10),
       spareWcm: Math.max(0, (l.haveW - l.needW) / 10),
+      needLeftCm: l.needLeftMm / 10, needRightCm: l.needRightMm / 10,
+      leTraiCm: l.leTraiMm / 10, lePhaiCm: l.lePhaiMm / 10,
       needHcm: l.needH / 10, haveHcm: l.haveH / 10, spareHcm: (l.haveH - l.needH) / 10,
       stdBoxW5: l.stdBoxW5, longestWord: l.longestWord, blocking: l.blocking,
     });
@@ -1475,11 +1521,33 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
   const density = members.length / ((size.posterWmm ?? 4800) / 1000);
   const tList = [2, 1.4, 1, 0.6, 0.3, 0].filter((t) => density <= 130 || t <= (density > 180 ? 0.6 : 1.4));
   const hepList = [18, 15, 13.5, 13, 12.5, 12, 11].filter((v) => density <= 130 || v <= (density > 180 ? 13.5 : 15));
+  // Loại nhanh khổ chắc chắn không vừa: xếp một lần ở hình học nhỏ
+  // nhất (ô hẹp nhất, chữ sàn, khe nhỏ nhất) mà vẫn tràn lề hai phía
+  // từ tâm thủy tổ hoặc quá cao thì mọi phương án lớn hơn cũng tràn.
+  // Không có bước này, gợi ý khổ phải dò hàng chục phương án cho mỗi
+  // khổ không vừa, họ 1.000 người treo hộp in nhiều phút.
+  {
+    const nhoNhat: PosterLayoutOptions = {
+      ...size, font: 'cond', mainFont5: SAN_MAIN5, subFont5: SAN_SUB5,
+      hepOMm: Math.min(...hepList), ...presets[presets.length - 1],
+      foldDoi: null, dongGoiHang: false,
+    };
+    if (!layoutPoster(members, nhoNhat).fits) {
+      if (hepCache.size > 8) hepCache.clear();
+      hepCache.set(cacheKey, null);
+      return null;
+    }
+  }
+  // Ô rộng này mà tràn ngang ở khe nhỏ nhất thì ô rộng hơn cũng tràn
+  // (bề ngang hai phía từ tâm thủy tổ không phụ thuộc cỡ chữ t), khỏi
+  // dò lại ở các mức chữ sau.
+  let hepTranNgang = Infinity;
   outer:
   for (const t of tList) {
     const mainFont5 = SAN_MAIN5 + (5.6 - SAN_MAIN5) * t;
     const subFont5 = SAN_SUB5 + (4.2 - SAN_SUB5) * t;
     for (const hepOMm of hepList) {
+      if (hepOMm >= hepTranNgang) continue;
       for (const preset of presets) {
         const o: PosterLayoutOptions = {
           ...size, font: 'cond', mainFont5, subFont5, hepOMm, ...preset,
@@ -1487,6 +1555,9 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
         };
         const l = layoutPoster(members, o);
         if (l.fits && chuDat(l)) { best = o; break outer; }
+        if (!l.fits && preset === presets[presets.length - 1]
+          && (l.leTraiMm < -0.01 || l.lePhaiMm < -0.01))
+          hepTranNgang = Math.min(hepTranNgang, hepOMm);
       }
     }
   }

@@ -1,4 +1,4 @@
-// Viền ô tô cùng màu chữ trong ô (28/12/2026): nam đỏ, vợ đen, con gái xanh.
+// Viền ô tô cùng màu chữ trong ô (28/12/2026): nam đỏ, vợ xanh lá, con gái xanh dương.
 import type { Member } from '../src/types/genealogy';
 import { layoutPoster, posterChosenOptions } from '../src/utils/posterLayout';
 import { layoutRowPoster, measureRowPoster } from '../src/utils/posterRowLayout';
@@ -30,7 +30,7 @@ const members = [
 members.push(mk({ doi: 2, vai_tro: 'vo_dau', gioi_tinh: 'Nu', id_chong: members[2].id, ho_ten: 'Bùi Thị Việt' }));
 
 check('màu nam đỏ', mauChuTheoVaiTro('xuat_dinh') === '#e60000');
-check('màu vợ đen', mauChuTheoVaiTro('vo_dau') === '#1c1917');
+check('màu vợ xanh lá', mauChuTheoVaiTro('vo_dau') === '#15803d');
 check('màu con gái xanh', mauChuTheoVaiTro('con_gai') === '#0000cc');
 for (const vt of ['xuat_dinh', 'vo_dau', 'con_gai'] as const) {
   const c = roleColors(vt);

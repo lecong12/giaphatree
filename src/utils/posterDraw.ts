@@ -6,6 +6,7 @@ import { posterGeom, posterSizeLabel, GEN_LABEL, HE_SO_CAO_DONG, type PosterGeom
 import { POSTER_FONTS } from './posterFonts';
 import { anhCotCauDoi, COT_CAU_DOI_TRAI_B64, COT_CAU_DOI_PHAI_B64, giaiMaB64 } from './printAssets';
 import { nenOTheoTrangThai } from './trangThaiHienThi';
+import { MAU_VO_DAU } from './roleColors';
 
 /** Nhãn đời ô ngang "ĐỜI N" một dòng, chữ trắng căn giữa nền đỏ (lệnh 023). */
 export function drawGenLabel(ctx: CanvasRenderingContext2D, label: PosterLabel) {
@@ -34,7 +35,7 @@ type Ctx = any;
 
 /** Màu chữ tên theo vai trò; viền ô tô đúng màu này (yêu cầu 28/12/2026). */
 export function mauChuTheoVaiTro(vaiTro: Member['vai_tro'] | undefined): string {
-  return vaiTro === 'con_gai' ? '#0000cc' : vaiTro === 'vo_dau' ? '#1c1917' : '#e60000';
+  return vaiTro === 'con_gai' ? '#0000cc' : vaiTro === 'vo_dau' ? MAU_VO_DAU : '#e60000';
 }
 
 
@@ -338,7 +339,7 @@ export function drawPoster(
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke(); ctx.setLineDash([]);
 
-  // Ô/khối: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ đen, con gái xanh dương.
+  // Ô/khối: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ xanh lá, con gái xanh dương.
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
     ctx.fillStyle = nenOTheoTrangThai(box.member); // đã mất: nền xám nhẹ
@@ -379,9 +380,9 @@ export function drawPoster(
         const person = byId.get(line.memberId);
         const color =
           line.kind === 'placeholder' || line.kind === 'martyr' ? '#e60000'
-          : line.kind === 'wife' || line.kind === 'note' ? '#1c1917'
+          : line.kind === 'wife' || line.kind === 'note' ? MAU_VO_DAU
           : person?.vai_tro === 'con_gai' ? '#0000cc'
-          : line.kind === 'life' && person?.vai_tro === 'vo_dau' ? '#1c1917'
+          : line.kind === 'life' && person?.vai_tro === 'vo_dau' ? MAU_VO_DAU
           : '#e60000';
         mmFont(fontSpec.weight, line.fontMm);
         ctx.fillStyle = color;

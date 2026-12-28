@@ -34,8 +34,8 @@ import {
   fitNameFontSize,
   XAC_NHAN_BADGE_PX,
   getDefaultCollapsedIds,
+  moNhanhCon,
   PositionedCard,
-  ROOT_DRAGON_H,
   ROOT_SCALE,
   wifeRowHeight,
 } from '../../utils/treeLayout';
@@ -536,15 +536,12 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
     }
   };
 
+  // Huy hiệu "+N con": bấm là xổ con ra (mở thêm một đời), không thu
+  // lại làm trống cây như dấu trừ trước đây (28/12/2026).
   const toggleNodeCollapse = useCallback((memberId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    setCollapsedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(memberId)) next.delete(memberId);
-      else next.add(memberId);
-      return next;
-    });
-  }, []);
+    setCollapsedIds((prev) => moNhanhCon(prev, memberId, members));
+  }, [members]);
 
   const expandDefaultDoi1To4 = useCallback(() => {
     const baseDoi = focusedRootMember ? focusedRootMember.doi : 1;
@@ -1141,7 +1138,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
     const { member } = card;
     // Con dâu chưa rõ chồng: vẫn ô gia đình kiểu con trai — khung/thanh đỏ,
     // dòng trên đỏ "- CHƯA RÕ CHỒNG" (không phải người thật, không bấm được),
-    // con dâu chữ đen ở dưới như dòng vợ.
+    // con dâu chữ xanh lá ở dưới như dòng vợ.
     const standaloneDaughterInLaw = isStandaloneDaughterInLaw(member) && !card.moiNguoiMotO;
     const displayWives = standaloneDaughterInLaw ? [member, ...card.wives] : card.wives;
 
@@ -1262,25 +1259,9 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
             : ''
         }`}
       >
-        {/* Cụ Tổ: dải cuộn tiêu đề dòng tộc ở trên cùng của thẻ
-            (giống băng rôn trang trí ở đầu cây — chỉ thẻ Đời 1). */}
-        {card.isFounder && (
-          <div
-            className="relative overflow-hidden rounded-t-[10px] shrink-0"
-            style={{ height: ROOT_DRAGON_H }}
-          >
-            <img
-              src="/images/ui-title-banner.png"
-              alt="Gia phả dòng tộc"
-              className="w-full h-full object-contain bg-[#f7ead0]"
-              draggable={false}
-            />
-          </div>
-        )}
-
         {/* Card Header Bar */}
         <div
-          className={`flex items-center justify-between px-2 py-1 ${card.isFounder ? '' : 'rounded-t-[10px]'} text-[10px] font-semibold ${roleTheme.topBar}`}
+          className={`flex items-center justify-between px-2 py-1 rounded-t-[10px] text-[10px] font-semibold ${roleTheme.topBar}`}
         >
           <span className="truncate-vn">
             Đời {member.doi} •{' '}
@@ -1317,7 +1298,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
 
         {/* Family rows: husband (red) on top, wives (black) below in thu_tu order.
             Compact name-only rows when the card is crowded in edit mode (3-wife family). */}
-        <div className="px-2 py-1 flex-1 flex flex-col justify-center min-h-0">
+        <div className="px-2 py-1 flex-1 flex flex-col justify-center min-h-0 overflow-hidden">
           {/* Con dâu chưa rõ chồng: dòng chồng đỏ giữ chỗ, không phải người
               thật nên không bấm được (chặn click lan lên ô). */}
           {standaloneDaughterInLaw && (
@@ -1352,7 +1333,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
             }}
             style={laDaMat(member) && selectedMemberId !== member.id && highlightedMemberId !== member.id
               ? { backgroundColor: NEN_O_DA_MAT } : undefined}
-            className={`rounded px-1 py-0.5 min-h-[35px] flex flex-col justify-center cursor-pointer touch-manipulation active:bg-amber-100/80 ${
+            className={`rounded-lg overflow-hidden px-1 py-0.5 min-h-[35px] flex flex-col justify-center cursor-pointer touch-manipulation active:bg-amber-100/80 ${
               selectedMemberId === member.id ? 'bg-amber-100/80' : ''
             } ${highlightedMemberId === member.id ? 'bg-amber-200/70' : ''}`}
           >
@@ -1419,7 +1400,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 onClick={(e) => { e.stopPropagation(); onClickCard(d); }}
                 style={laDaMat(d) && selectedMemberId !== d.id && highlightedMemberId !== d.id
                   ? { backgroundColor: NEN_O_DA_MAT } : undefined}
-                className={`border-t border-sky-300/70 rounded px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
+                className={`border-t border-sky-300/70 rounded-lg px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
                   selectedMemberId === d.id ? 'bg-amber-100/80' : ''
                 } ${highlightedMemberId === d.id ? 'bg-amber-200/70' : ''}`}
               >
@@ -1449,7 +1430,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
               </div>
           ))}
 
-          {/* Wife rows (black text, in thu_tu order). Con dâu chưa rõ chồng
+          {/* Wife rows (green text, in thu_tu order). Con dâu chưa rõ chồng
               nằm ở dòng này (dưới dòng đỏ "- CHƯA RÕ CHỒNG"). */}
           {displayWives.map((wife) => {
             const wifeSelected = selectedMemberId === wife.id;
@@ -1471,7 +1452,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                   ...(laDaMat(wife) && !wifeSelected && !wifeHighlighted
                     ? { backgroundColor: NEN_O_DA_MAT } : {}),
                 }}
-                className={`border-t border-stone-300/70 rounded px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
+                className={`border-t border-stone-300/70 rounded-lg px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
                   wifeSelected ? 'bg-amber-100/80' : ''
                 } ${wifeHighlighted ? 'bg-amber-200/70' : ''}`}
               >
@@ -1490,7 +1471,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1">
                   <div
-                    className="ten-vn font-display font-bold leading-[1.45] pt-px text-stone-900 flex-1"
+                    className="ten-vn font-display font-bold leading-[1.45] pt-px text-green-700 flex-1"
                     style={{
                       fontSize: fitNameFontSize(
                         wife.ho_ten,
@@ -1707,11 +1688,11 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
             }`}
             title={
               card.isCollapsed
-                ? `Mở nhánh (${card.descendantCount} con cháu)`
-                : 'Thu gọn nhánh này'
+                ? `Bấm để xổ ${card.childrenCount} con ra`
+                : `Có ${card.childrenCount} con — bấm để xổ thêm đời cháu`
             }
           >
-            {card.isCollapsed ? `+${card.descendantCount}` : `−${card.childrenCount}`}
+            {`+${card.childrenCount} con`}
           </button>
         )}
       </div>

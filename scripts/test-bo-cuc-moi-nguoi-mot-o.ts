@@ -1,6 +1,6 @@
 // Bố cục mỗi người một ô: chồng trái, vợ phải (vợ 1 trước vợ 2), anh chị
 // trước em, con bác trước con chú, đường ngang vợ chồng + đường dọc xuống con.
-import { buildOrgTreeLayout } from '../src/utils/treeLayout';
+import { buildOrgTreeLayout, CARD_WIDTH, ROOT_SCALE, familyCardHeight, moNhanhCon } from '../src/utils/treeLayout';
 import { layoutPoster } from '../src/utils/posterLayout';
 import { layoutRowPoster } from '../src/utils/posterRowLayout';
 import type { Member } from '../src/types/genealogy';
@@ -47,6 +47,45 @@ for (const [h, w] of [['A','AW1'],['A','AW2'],['B1','B1W1'],['B1','B1W2'],['B2',
   check(`vợ chồng ${h}-${w} ngang hàng cùng cỡ`,
     a.y === b.y && a.width === b.width && a.height === b.height,
     `${a.y}/${a.width}x${a.height} vs ${b.y}/${b.width}x${b.height}`);
+}
+
+// Thẻ thủy tổ bỏ bảng hai con rồng (28/12/2026): chỉ dải Đời 1 + họ tên
+// như thẻ thường phóng 2x, không cộng chiều cao dải rồng; vợ cùng cỡ.
+{
+  const a = card('A')!, b1 = card('B1')!;
+  check('thẻ thủy tổ rộng 2x thẻ thường', a.width === CARD_WIDTH * ROOT_SCALE, `${a.width}`);
+  check('thẻ thủy tổ cao đúng 2x thẻ thường (không dải rồng)',
+    a.height === b1.height * ROOT_SCALE, `${a.height} vs ${b1.height * ROOT_SCALE}`);
+}
+
+// Nền xám người đã mất nằm gọn trong ô (28/12/2026): chiều cao thẻ
+// phải đủ header + đệm thân + dòng chính min-h 35px, không tràn đáy.
+{
+  const daMat = p('DM', 9, '', 7, { trang_thai: 'da_mat' });
+  check('thẻ đã mất không năm: cao đủ chứa khối xám', familyCardHeight(daMat, [], false) >= 24 + 8 + 35,
+    `${familyCardHeight(daMat, [], false)}`);
+  const coNam = p('CN', 9, '', 7, { trang_thai: 'da_mat', nam_sinh: '1930', ngay_mat: '2000' });
+  check('thẻ đã mất có năm: cao đủ chứa khối xám', familyCardHeight(coNam, [], false) >= 24 + 8 + 35,
+    `${familyCardHeight(coNam, [], false)}`);
+}
+
+// Huy hiệu "+N con" bấm xổ con (28/12/2026): đang thu -> hiện con;
+// bấm tiếp -> xổ đời cháu; không bao giờ thu làm trống cây.
+{
+  const thu = new Set(['A', 'B1', 'B2']);
+  const mo1 = moNhanhCon(thu, 'A', members);
+  check('bấm + xổ con đời 2', !mo1.has('A') && mo1.has('B1'));
+  const lay1 = buildOrgTreeLayout(members, mo1, null, false, undefined, undefined, null, 1, true);
+  check('xổ xong thấy con B1/B2, chưa thấy cháu C1A',
+    lay1.cards.some((c) => c.member.id === 'B1') && !lay1.cards.some((c) => c.member.id === 'C1A'));
+  const mo2 = moNhanhCon(mo1, 'A', members);
+  const lay2 = buildOrgTreeLayout(members, mo2, null, false, undefined, undefined, null, 1, true);
+  check('bấm tiếp xổ đời cháu C1A/C2A, cây không trống',
+    lay2.cards.some((c) => c.member.id === 'C1A') && lay2.cards.length > lay1.cards.length);
+  const mo3 = moNhanhCon(mo2, 'A', members);
+  check('bấm nữa không thu lại', mo3.size <= mo2.size && !mo3.has('A'));
+  const cardA = lay1.cards.find((c) => c.member.id === 'A')!;
+  check('số con trực tiếp của A đúng', cardA.childrenCount === 3, `${cardA.childrenCount}`);
 }
 
 // Đường ngang nối vợ chồng.

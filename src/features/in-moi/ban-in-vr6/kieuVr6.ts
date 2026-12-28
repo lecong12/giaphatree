@@ -38,7 +38,7 @@ export const VR6 = {
   legendRing: '#e8b923',
   legendText: '#7f1d1d',
   textSon: '#e60000',
-  textWife: '#1c1917',
+  textWife: '#15803d', // xanh lá vợ/dâu, thống nhất MAU_VO_DAU
   textDaughter: '#0000cc',
   /** Chữ badge/chú thích dùng font có sẵn trong app (public/fonts). */
   uiFamily: 'Barlow Semi Condensed',
@@ -167,8 +167,8 @@ export function noiDungChuThich(members: Member[], info: ThongTinChuThich = {}):
   out.push({ text: `Tổng số người: ${st.total} · Đã mất: ${st.dead}${st.martyrs ? ` · Liệt sỹ: ${st.martyrs}` : ''}`, color: c });
   out.push({ text: 'Năm sinh, năm mất ghi theo dương lịch; ngày giỗ ghi theo âm lịch', color: c });
   out.push({ text: `Chữ đỏ: con trai (suất đinh) — ${dinh} người`, color: VR6.textSon, swatch: VR6.textSon });
-  out.push({ text: `Chữ đen: con dâu — ${dau} người`, color: VR6.textWife, swatch: VR6.textWife });
-  out.push({ text: `Chữ xanh: con gái — ${gai} người`, color: VR6.textDaughter, swatch: VR6.textDaughter });
+  out.push({ text: `Chữ xanh lá: vợ/con dâu — ${dau} người`, color: VR6.textWife, swatch: VR6.textWife });
+  out.push({ text: `Chữ xanh dương: con gái — ${gai} người`, color: VR6.textDaughter, swatch: VR6.textDaughter });
   return out;
 }
 

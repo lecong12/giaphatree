@@ -15,6 +15,7 @@ import {
   findNameMatches,
   hardPrintPlanInfo,
   khoTietKiemNhat,
+  khoVuaCay,
   posterPlanInfo,
   renderHardPrintCanvas,
   renderHardPrintPdfVector,
@@ -159,8 +160,12 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
         // nếu khổ đang chọn tốn giấy hơn và người dùng chưa tự đổi khổ.
         const goiY = khoTietKiemNhat(members, printChoice);
         setGoiYKho(goiY);
+        // Tự chọn khổ gợi ý khi tiết kiệm giấy hơn, hoặc khi khổ đang
+        // chọn không đủ giấy hai phía (thủy tổ giữa trang mà tràn lề
+        // trái) — tăng khổ ngang cho vừa thay vì xuất tràn lề.
         if (goiY && !daChonKhoThuCong.current
-          && goiY.wMm * goiY.hMm < posterSize.wMm * posterSize.hMm) {
+          && (goiY.wMm * goiY.hMm < posterSize.wMm * posterSize.hMm
+            || !khoVuaCay(members, printChoice, posterSize))) {
           setPosterSizeId(goiY.id);
           try { localStorage.setItem('gia_pha_kho_in', goiY.id); } catch { /* bỏ qua */ }
         }
@@ -419,7 +424,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
               <ImageIcon className="w-4 h-4 text-red-800" /> 1. Xuất ảnh JPEG / file PDF khổ lớn nét cao
             </h3>
             <p className="text-sm text-stone-600 mb-3">
-              Ảnh đủ đời, nền rồng + chiếu thư, chồng đỏ, vợ đen,
+              Ảnh đủ đời, nền rồng + chiếu thư, chồng đỏ, vợ xanh lá,
               con gái xanh. Chọn một trong hai bản dưới đây để mang ra tiệm in khổ lớn.
             </p>
             {onMobile && (
@@ -470,8 +475,9 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
             </div>
             {goiYKho && (
               <div className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mb-2">
-                Khổ tiết kiệm giấy nhất còn vừa cây: <b>{goiYKho.label}</b>
+                Khổ tiết kiệm giấy nhất còn vừa cây (thủy tổ đúng giữa, không tràn lề): <b>{goiYKho.label}</b>
                 {goiYKho.tietKiemPct > 0 && <> — tiết kiệm <b>{String(goiYKho.tietKiemPct).replace('.', ',')}% giấy</b> so với 240×480 cm</>}
+                {goiYKho.leTraiCm != null && goiYKho.lePhaiCm != null && <> — lề còn lại trái {String(goiYKho.leTraiCm).replace('.', ',')}cm, phải {String(goiYKho.lePhaiCm).replace('.', ',')}cm</>}
                 {posterSizeId !== goiYKho.id && (
                   <button
                     type="button"

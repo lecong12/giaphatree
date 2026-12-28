@@ -604,7 +604,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                     Thêm con dâu chưa rõ chồng
                   </span>
                   <span className="block text-sm text-stone-600">
-                    Ô đỏ “- CHƯA RÕ CHỒNG”, con dâu chữ đen, xếp cuối; chọn
+                    Ô đỏ “- CHƯA RÕ CHỒNG”, con dâu chữ xanh lá, xếp cuối; chọn
                     bố/mẹ đời trước trước
                   </span>
                 </button>
@@ -766,7 +766,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                     Thêm con dâu chưa rõ chồng
                   </span>
                   <span className="block text-sm text-stone-600">
-                    Ô đỏ “- CHƯA RÕ CHỒNG”, con dâu chữ đen, xếp cuối; chọn
+                    Ô đỏ “- CHƯA RÕ CHỒNG”, con dâu chữ xanh lá, xếp cuối; chọn
                     bố/mẹ đời trước trước
                   </span>
                 </button>
@@ -987,7 +987,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                   )}
                   {draft.vai_tro === 'vo_dau' && (
                     <p className="sm:col-span-3 text-[11px] text-stone-600">
-                      Con dâu chưa rõ danh tính chồng: hiển thị ô riêng mực đen nối từ đời
+                      Con dâu chưa rõ danh tính chồng: hiển thị ô riêng mực xanh lá nối từ đời
                       trước, xếp cuối trong anh chị em. Khi rõ chồng, Admin chọn chồng để
                       chuyển vào ô của chồng.
                     </p>

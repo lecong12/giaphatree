@@ -49,7 +49,7 @@ export function drawRowPoster(
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke(); ctx.setLineDash([]);
 
-  // Ô: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ đen, con gái xanh dương.
+  // Ô: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ xanh lá, con gái xanh dương.
   // Ô cùng hàng cao bằng nhau (layout đã cho h = chiều cao hàng).
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
@@ -107,9 +107,9 @@ export function drawRowPoster(
         const person = byId.get(line.memberId);
         const color =
           line.kind === 'placeholder' || line.kind === 'martyr' ? '#e60000'
-          : line.kind === 'wife' || line.kind === 'note' ? '#1c1917'
+          : line.kind === 'wife' || line.kind === 'note' ? mauChuTheoVaiTro('vo_dau')
           : person?.vai_tro === 'con_gai' ? '#0000cc'
-          : line.kind === 'life' && person?.vai_tro === 'vo_dau' ? '#1c1917'
+          : line.kind === 'life' && person?.vai_tro === 'vo_dau' ? mauChuTheoVaiTro('vo_dau')
           : '#e60000';
         mmFont(fontSpec.weight, line.fontMm);
         ctx.fillStyle = color;

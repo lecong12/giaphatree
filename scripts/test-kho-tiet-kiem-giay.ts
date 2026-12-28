@@ -6,7 +6,7 @@ import type { Member } from '../src/types/genealogy';
 import { layoutPoster, personTextLines, posterChosenOptions, posterGeom, posterSizeById } from '../src/utils/posterLayout';
 import { layoutRowPoster, measureRowPoster } from '../src/utils/posterRowLayout';
 import { xepBanInVr6 } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
-import { khoTietKiemNhat } from '../src/utils/printExport';
+import { khoTietKiemNhat, khoVuaCay } from '../src/utils/printExport';
 import { veKhungIn } from '../src/utils/posterDraw';
 import { HIEN_CHU_DA_MAT, nenOTheoTrangThai, NEN_O_DA_MAT, NEN_O_CON_SONG } from '../src/utils/trangThaiHienThi';
 import { apDungDaMat, nguoiDaMatChuaCoNam, thanhVienDeXep } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
@@ -144,6 +144,62 @@ for (const id of ['150x480', '240x480', '480x960'] as const) {
   }
 }
 
+
+
+// Họ lệch nhánh trái, giữ thủy tổ đúng giữa thì tự tăng khổ ngang
+// (28/12/2026): khổ 150×480 tổng bề rộng có thể vừa nhưng tràn lề
+// trái, phải còn dư — không được coi là vừa; gợi ý phải là khổ rộng
+// hơn, lề hai phía không âm, tâm thủy tổ vẫn đúng giữa trang.
+{
+  seq = 0;
+  const lech: Member[] = [];
+  let frontierL: Member[] = [];
+  for (let doi = 1; doi <= 13; doi++) {
+    const next: Member[] = [];
+    for (let i = 0; i < soChinh[doi]; i++) {
+      const female = doi >= 5 && i % 3 === 2;
+      const chaIdx = frontierL.length
+        ? (i % 4 !== 3 ? i % Math.max(1, Math.floor(frontierL.length / 3)) : i % frontierL.length)
+        : 0;
+      const m = mk({
+        doi, ho_ten: ten[(seq + i) % ten.length],
+        vai_tro: female ? 'con_gai' : 'xuat_dinh', gioi_tinh: female ? 'Nu' : 'Nam',
+        id_bo: frontierL.length ? frontierL[chaIdx].id : '',
+      });
+      lech.push(m);
+      if (!female) next.push(m);
+    }
+    frontierL = next.length ? next : frontierL;
+  }
+  const chongL = lech.filter((m) => m.vai_tro === 'xuat_dinh' && m.doi >= 5 && m.doi <= 11);
+  for (let i = 0; i < 202; i++) {
+    const h = chongL[i % chongL.length];
+    lech.push(mk({ doi: h.doi, vai_tro: 'vo_dau', gioi_tinh: 'Nu', id_chong: h.id, ho_ten: ten[i % ten.length] }));
+  }
+  check('họ lệch trái: 150×480 không vừa (tràn lề trái)', !khoVuaCay(lech, 'poster', { wMm: 4800, hMm: 1500 }));
+  check('họ lệch trái: 420×840 không vừa', !khoVuaCay(lech, 'hard', { wMm: 8400, hMm: 4200 }));
+  for (const kind of ['hard', 'poster'] as const) {
+    const goiY = khoTietKiemNhat(lech, kind);
+    check(`họ lệch trái gợi ý ${kind}: có khổ vừa`, goiY !== null);
+    if (goiY) {
+      check(`họ lệch trái gợi ý ${kind}: khổ ngang rộng hơn 480`, goiY.wMm > 4800, goiY.label);
+      check(`họ lệch trái gợi ý ${kind}: lề hai phía không âm`,
+        (goiY.leTraiCm ?? -1) >= 0 && (goiY.lePhaiCm ?? -1) >= 0,
+        `trái ${goiY.leTraiCm} phải ${goiY.lePhaiCm}`);
+      const pc = posterChosenOptions(lech, { posterWmm: goiY.wMm, posterHmm: goiY.hMm, moiNguoiMotO: true });
+      check(`họ lệch trái gợi ý ${kind}: có phương án xếp`, pc !== null);
+      if (pc) {
+        const l = layoutPoster(lech, { ...pc, stretch: true });
+        const goc = l.boxes.filter((b) => b.doi === 1);
+        const tam = goc.length >= 2 ? (goc[0].x + goc[0].w + goc[1].x) / 2 : goc[0].x + goc[0].w / 2;
+        check(`họ lệch trái gợi ý ${kind}: thủy tổ đúng giữa, không tràn lề`,
+          Math.abs(tam - goiY.wMm / 2) < 0.01 && l.fits && l.minX >= l.zone.x - 0.01
+          && l.maxX <= l.zone.x + l.zone.w + 0.01,
+          `tam ${tam.toFixed(1)}/${goiY.wMm / 2} minX ${l.minX.toFixed(0)} zoneX ${l.zone.x.toFixed(0)}`);
+      }
+    }
+  }
+}
 
 // Tạm ẩn chữ "Đã mất", nền xám nhẹ người đã mất (28/12/2026).
 check('cờ HIEN_CHU_DA_MAT đang tắt', HIEN_CHU_DA_MAT === false);

@@ -47,7 +47,7 @@ function Anh({ m, url, to }: { m: Member; url?: string; to: boolean }) {
   const cls = to ? 'w-20 h-20 text-2xl' : 'w-14 h-14 text-lg';
   if (url) return <img src={url} alt="" className={`${cls} rounded-full object-cover border-2 border-white shadow`} />;
   const chu = (m.ho_ten || '?').trim().split(/\s+/).pop()?.[0] ?? '?';
-  const mau = m.vai_tro === 'con_gai' ? 'bg-sky-200 text-sky-900' : m.vai_tro === 'vo_dau' ? 'bg-stone-300 text-stone-900' : 'bg-amber-200 text-red-900';
+  const mau = m.vai_tro === 'con_gai' ? 'bg-sky-200 text-sky-900' : m.vai_tro === 'vo_dau' ? 'bg-green-100 text-green-700' : 'bg-amber-200 text-red-900';
   return <div className={`${cls} ${mau} rounded-full flex items-center justify-center font-bold border-2 border-white shadow`}>{chu}</div>;
 }
 
@@ -337,7 +337,7 @@ export function XemTheoNguoi({
                             {namSinhMat(c) && ` · ${namSinhMat(c)}`}
                           </span>
                           {voC.length > 0 && (
-                            <span className="text-[11px] text-stone-600 mt-0.5 leading-tight">Vợ: <b className="text-stone-900">{voC.map((w) => w.ho_ten).join(', ')}</b></span>
+                            <span className="text-[11px] text-stone-600 mt-0.5 leading-tight">Vợ: <b className="text-green-700">{voC.map((w) => w.ho_ten).join(', ')}</b></span>
                           )}
                         </button>
                         {chau.length > 0 && (
