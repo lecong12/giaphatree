@@ -488,7 +488,11 @@ export function buildOrgTreeLayout(
           isFounder
             ? (familyCardHeight(primary, [], editableMode, badgeChars, avatarIds) + ROOT_DRAGON_H) * ROOT_SCALE
             : familyCardHeight(primary, [], editableMode, badgeChars, avatarIds),
-          ...wives.map((w) => familyCardHeight(w, [], editableMode, 0, avatarIds)),
+          // Vợ Cụ Tổ cùng cỡ phóng với chồng, ngang hàng bên cạnh
+          // (28/12/2026), không thẻ nhỏ lệch lên trên.
+          ...wives.map((w) => isFounder
+            ? (familyCardHeight(w, [], editableMode, 0, avatarIds) + ROOT_DRAGON_H) * ROOT_SCALE
+            : familyCardHeight(w, [], editableMode, 0, avatarIds)),
         )
       : isFounder
         ? (familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds) + ROOT_DRAGON_H) * ROOT_SCALE
@@ -497,7 +501,7 @@ export function buildOrgTreeLayout(
           : familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds);
     // Bề rộng cả đơn vị vợ chồng khi mỗi người một ô (chồng + các vợ nối ngang).
     const unitWidth = moiNguoiMotO
-      ? cardWidth + wives.length * (SPOUSE_GAP + CARD_WIDTH)
+      ? cardWidth + wives.length * (SPOUSE_GAP + cardWidth)
       : cardWidth;
     const selfLeft = -unitWidth / 2;
     const selfRight = unitWidth / 2;
@@ -664,7 +668,7 @@ export function buildOrgTreeLayout(
   const emitNode = (node: InternalTreeNode, absCx: number, parentMember?: Member) => {
     const y = levelY[node.depth];
     const unitWidth = moiNguoiMotO
-      ? node.cardWidth + node.wives.length * (SPOUSE_GAP + CARD_WIDTH)
+      ? node.cardWidth + node.wives.length * (SPOUSE_GAP + node.cardWidth)
       : node.cardWidth;
     const primaryX = absCx - unitWidth / 2;
 
@@ -694,25 +698,28 @@ export function buildOrgTreeLayout(
     updateBounds(primaryX, y, node.cardWidth, node.cardHeight);
 
     if (moiNguoiMotO) {
-      // Mỗi vợ một ô riêng bên phải chồng, vợ 1 trước vợ 2, nối đường ngang.
+      // Mỗi vợ một ô riêng bên phải chồng, vợ 1 trước vợ 2, nối đường
+      // ngang. Vợ chồng NGANG HÀNG: cùng y, cùng bề rộng/chiều cao thẻ
+      // (vợ Cụ Tổ cùng cỡ phóng 2x với chồng), đường nối ngang ở giữa
+      // chiều cao thẻ, cùng cao độ hai đầu (28/12/2026).
       let prevRight = primaryX + node.cardWidth;
       node.wives.forEach((wife, wi) => {
         const wx = prevRight + SPOUSE_GAP;
         const wifeCard: PositionedCard = {
-          member: wife, x: wx, y, width: CARD_WIDTH, height: familyCardHeight(wife, [], editableMode, 0, avatarIds),
+          member: wife, x: wx, y, width: node.cardWidth, height: node.cardHeight,
           isPrimary: false, wives: [], childrenCount: 0, descendantCount: 0,
-          isCollapsed: false, hasMismatchWithParent: false, isFounder: false,
+          isCollapsed: false, hasMismatchWithParent: false, isFounder: node.isFounder,
           parentCardId: node.primary.id, moiNguoiMotO,
         };
         cards.push(wifeCard);
         cardById.set(wife.id, wifeCard);
-        updateBounds(wx, y, CARD_WIDTH, wifeCard.height);
+        updateBounds(wx, y, node.cardWidth, wifeCard.height);
         connectors.push({
           id: `spouse-${node.primary.id}-${wife.id}`, kind: 'spouse',
-          x1: prevRight, y1: y + wifeCard.height / 2,
-          x2: wx, y2: y + wifeCard.height / 2,
+          x1: prevRight, y1: y + node.cardHeight / 2,
+          x2: wx, y2: y + node.cardHeight / 2,
         });
-        prevRight = wx + CARD_WIDTH;
+        prevRight = wx + node.cardWidth;
         void wi;
       });
     } else {
@@ -734,7 +741,7 @@ export function buildOrgTreeLayout(
       const childAbsCenters = node.children.map((c) => absCx + c.relCx);
       const personCx = (idx: number) => idx === 0
         ? primaryX + node.cardWidth / 2
-        : primaryX + node.cardWidth + idx * (SPOUSE_GAP + CARD_WIDTH) - CARD_WIDTH / 2;
+        : primaryX + node.cardWidth + idx * (SPOUSE_GAP + node.cardWidth) - node.cardWidth / 2;
       const byMother = new Map<number, number[]>();
       node.children.forEach((child, idx) => {
         let mi = 0;

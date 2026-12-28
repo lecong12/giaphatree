@@ -40,11 +40,25 @@ check('vợ 1 trước vợ 2', cx('AW1') < cx('AW2') && cx('B1W1') < cx('B1W2')
 check('anh trước em, em gái sau', cx('B1') < cx('B2') && cx('B2') < cx('G1'));
 check('con bác trước con chú', cx('C1A') < cx('C1B') && cx('C1B') < cx('C2A'));
 check('con dâu chưa rõ chồng có ô riêng', Boolean(card('D1')));
+// Vợ chồng ngang hàng trang chính (28/12/2026): cùng y, cùng rộng/cao,
+// kể cả Cụ Tổ (thẻ phóng 2x) với vợ; đường nối ngang giữa chiều cao thẻ.
+for (const [h, w] of [['A','AW1'],['A','AW2'],['B1','B1W1'],['B1','B1W2'],['B2','B2W1']] as const) {
+  const a = card(h)!, b = card(w)!;
+  check(`vợ chồng ${h}-${w} ngang hàng cùng cỡ`,
+    a.y === b.y && a.width === b.width && a.height === b.height,
+    `${a.y}/${a.width}x${a.height} vs ${b.y}/${b.width}x${b.height}`);
+}
 
 // Đường ngang nối vợ chồng.
 const spouse = layout.connectors.filter((l) => l.kind === 'spouse');
 check('có đường ngang vợ chồng', spouse.length === 5 && spouse.every((l) => l.y1 === l.y2 && l.x2 > l.x1),
   `có ${spouse.length}`);
+check('đường phối ngẫu ở giữa chiều cao thẻ',
+  spouse.every((l) => {
+    const wifeId = l.id.split('-').pop()!;
+    const c = card(wifeId)!;
+    return Math.abs(l.y1 - (c.y + c.height / 2)) < 0.01;
+  }));
 // Đường dọc từ giữa cặp vợ chồng xuống con + bus ngang + drop vào từng con.
 const drop = layout.connectors.find((l) => l.id === 'pdrop-B1-1');
 check('đường dọc từ giữa vợ chồng B1', Boolean(drop) && Math.abs(drop!.x1 - (cx('B1') + cx('B1W1')) / 2) < 1,

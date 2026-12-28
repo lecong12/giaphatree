@@ -1283,7 +1283,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
         >
           <span className="truncate-vn">
             Đời {member.doi} •{' '}
-            {card.isFounder
+            {card.isFounder && member.vai_tro !== 'vo_dau'
               ? 'CỤ TỔ'
               : standaloneDaughterInLaw
                 ? 'Con dâu'
