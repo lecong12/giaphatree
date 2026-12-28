@@ -1,0 +1,274 @@
+// Lệnh 060 — "Bộ tranh theo chi" cho họ đông người (27/12/2026). Họ quá đông để vừa một tờ
+// 120×240 (đời đông nhất quá ~130 người): in một tờ tổng từ Đời 1 tới đời lớn
+// nhất còn vừa, cộng mỗi chi một tờ có đường lên tổ. Chi quá to thì tự chia
+// xuống chi con; chi anh em nhỏ liền nhau được gộp chung một tờ nếu vừa.
+//
+// Module riêng: chỉ GỌI hàm xếp chỗ của bản in hàng ngang (layoutRowPoster),
+// hàm xếp chỗ của Bản in 120×240 mới (xepBanInVr6) và bộ lọc theo chi có sẵn
+// (filterMembersForScope), không sửa file lõi nào.
+//
+// Bản sửa 28/12/2026 (chạy thật họ 1000 người, 13 đời): kiểm nhanh 2 lượt có
+// lúc báo "vừa" mà kiểu Vr6 vẽ không được (một chi 493 người thiếu 5–17cm cao).
+// Nay mọi chỗ quyết định vừa khổ đều qua vuaKho(): kiểm nhanh rồi xếp thật bằng
+// xepBanInVr6. Thêm bước gộp các tờ nhỏ còn vừa chung một tờ.
+// File không phụ thuộc trình duyệt để test chạy thẳng bằng Node.
+import type { Member } from '../../../types/genealogy';
+import { layoutRowPoster } from '../../../utils/posterRowLayout';
+import { membersForPrint } from '../../../utils/printVisibility';
+import { filterMembersForScope } from '../../../utils/printExport';
+import { boDau, tenDep } from '../../../utils/lineage';
+import { xepBanInVr6 } from '../ban-in-vr6/kieuVr6';
+
+// Sàn chữ của bản in hàng ngang: phải trùng FLOOR_MAIN5 / FLOOR_SUB5 trong
+// posterRowLayout.ts. Test 060 đối chiếu vuaKhoNhanh với measureRowPoster
+// để bản gốc đổi sàn chữ là test báo ngay.
+export const SAN_TEN = 3.4 / 0.74;
+export const SAN_PHU = 2.8 / 0.74;
+
+/**
+ * Bản in hàng ngang có phương án vừa khổ 120×240 hay không, chỉ với 2 lượt
+ * xếp (measureRowPoster cần tới ~30 lượt, chậm trên điện thoại): Barlow
+ * Condensed ở sàn chữ vừa, hoặc Barlow Condensed gom cột vừa.
+ */
+export function vuaKhoNhanh(ms: Member[]): boolean {
+  if (ms.length === 0) return true;
+  return (
+    layoutRowPoster(ms, { font: 'cond', mainFont5: SAN_TEN, subFont5: SAN_PHU }).fits ||
+    layoutRowPoster(ms, { font: 'cond', groupLeafRows: true }).fits
+  );
+}
+
+/**
+ * Tờ vẽ được thật bằng kiểu Bản in 120×240 mới: kiểm nhanh trước (loại nhanh
+ * các tờ quá to), đạt thì xếp thật bằng xepBanInVr6 (hàm này báo lỗi khi không vừa).
+ */
+const nhoVuaKho = new Map<string, boolean>();
+export function vuaKho(ms: Member[]): boolean {
+  if (ms.length === 0) return true;
+  // Nhớ kết quả trong một lượt chia (xếp Vr6 chậm, bước gộp hỏi lại nhiều lần).
+  const khoa = ms.map((m) => m.id).join('|');
+  const cu = nhoVuaKho.get(khoa);
+  if (cu !== undefined) return cu;
+  let ok = vuaKhoNhanh(ms);
+  if (ok) {
+    try {
+      xepBanInVr6(ms);
+    } catch {
+      ok = false;
+    }
+  }
+  if (nhoVuaKho.size > 500) nhoVuaKho.clear();
+  nhoVuaKho.set(khoa, ok);
+  return ok;
+}
+
+/** Tờ chi có từ chừng này người trở xuống thì được thử gộp với tờ nhỏ khác. */
+export const GOP_TOI_DA = 150;
+
+export type LoaiTo = 'tong' | 'chi' | 'con-le';
+
+export interface ToTranh {
+  loai: LoaiTo;
+  /** Người đứng đầu (chi) hoặc cụ có các con lẻ (con-le). Tờ tổng không có. */
+  gocId?: string;
+  /** Các chi gộp chung tờ (tờ 'chi'): id người đứng đầu từng chi. */
+  chiIds: string[];
+  tuDoi: number;
+  denDoi: number;
+  /** Đã qua membersForPrint, đường lên tổ đứng đầu. */
+  thanhVien: Member[];
+  /** Nhãn hiện trong danh sách và trên tranh. */
+  nhan: string;
+  /** Tên file PDF không đuôi, chưa có số thứ tự. */
+  tenFile: string;
+}
+
+export interface BoTranh {
+  /** Đời lớn nhất của tờ tổng. Bằng đời lớn nhất cả họ = cả họ vừa một tờ. */
+  doiTong: number;
+  maxDoi: number;
+  to: ToTranh[];
+  /** Người không có mặt trên tờ nào (thường rỗng: người chưa nối vào cây). */
+  sot: Member[];
+  tong: number;
+}
+
+const doiCua = (ms: Member[]) => ms.reduce((a, m) => Math.max(a, m.doi), 0);
+const tenFileTu = (s: string) => boDau(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** Các cụ trực hệ từ Đời 1 xuống tới bố của gốc (theo id_bo), không kèm vợ, anh em. */
+export function duongLenTo(ms: Member[], gocId: string): Member[] {
+  const byId = new Map(ms.map((m) => [m.id, m]));
+  const out: Member[] = [];
+  const seen = new Set<string>([gocId]);
+  let p = byId.get(byId.get(gocId)?.id_bo ?? '');
+  while (p && !seen.has(p.id)) {
+    seen.add(p.id);
+    out.unshift(p);
+    p = byId.get(p.id_bo);
+  }
+  return out;
+}
+
+/** Tìm đời lớn nhất K mà Đời 1–K vừa một tờ. */
+export function timDoiTong(ms: Member[]): number {
+  const maxDoi = doiCua(ms);
+  for (let k = maxDoi; k >= 1; k--) if (vuaKho(ms.filter((m) => m.doi <= k))) return k;
+  return 0;
+}
+
+/** Chia bộ tranh. allMembers là danh sách gốc (hàm tự lọc người ẩn khỏi bản in). */
+export function chiaBoTranh(allMembers: Member[]): BoTranh {
+  nhoVuaKho.clear(); // chỉ nhớ trong một lượt chia: dữ liệu có thể đã sửa từ lượt trước
+  const ms = membersForPrint(allMembers);
+  const maxDoi = doiCua(ms);
+  const doiTong = timDoiTong(ms);
+  const byId = new Map(ms.map((m) => [m.id, m]));
+  const con = new Map<string, Member[]>();
+  for (const m of ms) {
+    if (!m.id_bo || !byId.has(m.id_bo)) continue;
+    const l = con.get(m.id_bo) ?? [];
+    l.push(m);
+    con.set(m.id_bo, l);
+  }
+  // membersForPrint đã chuẩn thứ tự anh em (thu_tu), giữ nguyên thứ tự đó.
+  const thuTu = new Map(ms.map((m, i) => [m.id, i]));
+  for (const l of con.values()) l.sort((a, b) => (thuTu.get(a.id) ?? 0) - (thuTu.get(b.id) ?? 0));
+  const vo = (ids: Set<string>) => ms.filter((m) => m.vai_tro === 'vo_dau' && m.id_chong && ids.has(m.id_chong));
+  const chi = (id: string) => filterMembersForScope(ms, { kind: 'branch', branchRootId: id });
+  const coCon = (id: string) => (con.get(id)?.length ?? 0) > 0;
+
+  const to: ToTranh[] = [];
+  if (doiTong < maxDoi) {
+    to.push({
+      loai: 'tong', chiIds: [], tuDoi: 1, denDoi: doiTong,
+      thanhVien: ms.filter((m) => m.doi <= doiTong),
+      nhan: `Tờ tổng: Đời 1–${doiTong} (Đời ${doiTong + 1} trở đi xem tờ từng chi)`,
+      tenFile: `tong-doi-1-${doiTong}`,
+    });
+  } else {
+    to.push({ loai: 'tong', chiIds: [], tuDoi: 1, denDoi: maxDoi, thanhVien: ms, nhan: `Cả họ: Đời 1–${maxDoi}`, tenFile: `ca-ho-doi-1-${maxDoi}` });
+    return { doiTong, maxDoi, to, sot: [], tong: ms.length };
+  }
+
+  // Tờ của một nhóm chi anh em (cùng bố R): đường lên tổ + R + vợ R + các chi.
+  const toNhom = (r: Member, nhom: Member[], kemConLe: Member[] = []): Member[] => {
+    const ids = new Set<string>();
+    for (const s of nhom) for (const m of chi(s.id)) ids.add(m.id);
+    for (const c of kemConLe) ids.add(c.id);
+    for (const w of vo(new Set(kemConLe.map((c) => c.id)))) ids.add(w.id);
+    const tren = [...duongLenTo(ms, r.id), r, ...vo(new Set([r.id]))];
+    return [...tren, ...ms.filter((m) => ids.has(m.id))];
+  };
+  const toMotChi = (s: Member) => [...duongLenTo(ms, s.id), ...chi(s.id)];
+
+  const themChi = (r: Member | null, nhom: Member[], thanhVien: Member[]) => {
+    const dau = nhom[0];
+    const nhan = nhom.length === 1
+      ? `Chi ${tenDep(dau)} (Đời ${dau.doi} trở xuống)`
+      : `Con cháu cụ ${tenDep(r)}: ${nhom.length} chi từ Đời ${dau.doi}`;
+    to.push({
+      loai: 'chi', gocId: nhom.length === 1 ? dau.id : r?.id, chiIds: nhom.map((s) => s.id),
+      tuDoi: Math.min(...thanhVien.map((m) => m.doi)), denDoi: doiCua(thanhVien), thanhVien, nhan,
+      tenFile: nhom.length === 1 ? `chi-${tenFileTu(tenDep(dau))}-doi-${dau.doi}` : `con-chau-cu-${tenFileTu(tenDep(r))}-doi-${dau.doi}`,
+    });
+  };
+
+  const chia = (r: Member) => {
+    const conR = con.get(r.id) ?? [];
+    const conTrai = conR.filter((c) => c.vai_tro === 'xuat_dinh' && coCon(c.id));
+    const conLe = conR.filter((c) => !conTrai.includes(c));
+    // Gộp chi anh em liền nhau vào một tờ khi còn vừa; chi một mình không vừa thì chia tiếp.
+    let nhom: Member[] = [];
+    const dong = () => {
+      if (nhom.length === 0) return;
+      themChi(r, nhom, nhom.length === 1 ? toMotChi(nhom[0]) : toNhom(r, nhom));
+      nhom = [];
+    };
+    for (const s of conTrai) {
+      if (!vuaKho(toMotChi(s))) { dong(); chia(s); continue; }
+      const thu = [...nhom, s];
+      if (nhom.length === 0 || vuaKho(toNhom(r, thu))) nhom = thu;
+      else { dong(); nhom = [s]; }
+    }
+    dong();
+    // Con lẻ (không có con) đời > tờ tổng: gắn vào tờ chi cuối cùng của R nếu vừa, không thì tờ riêng.
+    if (conLe.length && r.doi + 1 > doiTong) {
+      const cuoi = to[to.length - 1];
+      if (cuoi.loai === 'chi' && cuoi.chiIds.every((id) => byId.get(id)?.id_bo === r.id)) {
+        const nhomCuoi = cuoi.chiIds.map((id) => byId.get(id)!);
+        const tv = toNhom(r, nhomCuoi, conLe);
+        if (vuaKho(tv)) {
+          cuoi.thanhVien = tv;
+          cuoi.chiIds = [...cuoi.chiIds];
+          if (nhomCuoi.length === 1) {
+            cuoi.nhan = `Chi ${tenDep(nhomCuoi[0])} (Đời ${nhomCuoi[0].doi} trở xuống) và anh chị em`;
+            cuoi.gocId = r.id;
+          }
+          return;
+        }
+      }
+      to.push({
+        loai: 'con-le', gocId: r.id, chiIds: [], tuDoi: 1, denDoi: r.doi + 1,
+        thanhVien: toNhom(r, [], conLe),
+        nhan: `Các con của cụ ${tenDep(r)} (Đời ${r.doi + 1})`,
+        tenFile: `con-cu-${tenFileTu(tenDep(r))}-doi-${r.doi + 1}`,
+      });
+    }
+  };
+
+  const goc = ms.filter((m) => m.vai_tro === 'xuat_dinh' && !byId.has(m.id_bo)).sort((a, b) => a.doi - b.doi);
+  for (const r of goc) {
+    if (r.doi > doiTong) {
+      // Gốc rời ở đời thấp (chưa nối vào cây): một tờ riêng nếu vừa.
+      const tv = [r, ...chi(r.id).filter((m) => m.id !== r.id)];
+      if (tv.length > 1 && vuaKho(tv)) themChi(null, [r], tv);
+      continue;
+    }
+    chia(r);
+  }
+
+  gopToNho(ms, to);
+
+  const co = new Set<string>();
+  for (const t of to) for (const m of t.thanhVien) co.add(m.id);
+  const sot = ms.filter((m) => !co.has(m.id));
+  return { doiTong, maxDoi, to, sot, tong: ms.length };
+}
+
+/**
+ * Gộp các tờ chi nhỏ (≤ GOP_TOI_DA người) vào chung một tờ khi còn vẽ vừa, để
+ * khỏi in nhiều tờ 120×240 gần như trống. Tờ tổng và tờ to giữ nguyên.
+ * Tờ gộp đặt ở chỗ tờ nhỏ đầu tiên của nhóm, thứ tự người theo membersForPrint.
+ */
+function gopToNho(ms: Member[], to: ToTranh[]): void {
+  const nho = to.filter((t) => t.loai !== 'tong' && t.thanhVien.length <= GOP_TOI_DA);
+  if (nho.length < 2) return;
+  const thuTu = new Map(ms.map((m, i) => [m.id, i]));
+  const hop = (ds: ToTranh[]) => {
+    const ids = new Set<string>();
+    for (const t of ds) for (const m of t.thanhVien) ids.add(m.id);
+    return ms.filter((m) => ids.has(m.id)).sort((a, b) => (thuTu.get(a.id) ?? 0) - (thuTu.get(b.id) ?? 0));
+  };
+  const nhom: ToTranh[][] = [];
+  for (const t of nho) {
+    const vao = nhom.find((g) => vuaKho(hop([...g, t])));
+    if (vao) vao.push(t); else nhom.push([t]);
+  }
+  for (const g of nhom) {
+    if (g.length < 2) continue;
+    const tv = hop(g);
+    const gop: ToTranh = {
+      loai: 'chi',
+      chiIds: g.flatMap((t) => t.chiIds),
+      tuDoi: Math.min(...tv.map((m) => m.doi)),
+      denDoi: doiCua(tv),
+      thanhVien: tv,
+      nhan: `Các chi nhỏ gộp chung: ${g.map((t) => t.nhan).join('; ')}`,
+      tenFile: `cac-chi-nho-${g.map((t) => t.tenFile).join('-').slice(0, 60).replace(/-$/, '')}`,
+    };
+    const dau = to.indexOf(g[0]);
+    to.splice(dau, 1, gop);
+    for (const t of g.slice(1)) to.splice(to.indexOf(t), 1);
+  }
+}

@@ -1,5 +1,9 @@
 # Nhật ký cập nhật
 
+## Bộ tranh theo chi — 28/12/2026
+- Hộp **In ấn** → mục Kiểu in mới có thêm thẻ **Bộ tranh theo chi (họ đông người)**: bấm **Chia bộ tranh**, app tự chia một tờ tổng tới đời còn vừa khổ 120×240 cộng mỗi chi một tờ có đường lên tổ; chi quá to tự chia xuống chi con, chi nhỏ gộp chung một tờ nếu vừa. Mỗi tờ tải một file PDF vector đúng khổ 2400×1200mm, có nút **Tải tất cả** và dòng kiểm phủ số người.
+- Chỉ thêm module mới `src/features/in-moi/bo-tranh-theo-chi/`; hai luồng in cũ giữ nguyên. Không đổi dữ liệu, không thêm biến môi trường, không thêm gói npm.
+
 ## v1.6.0 — 25/12/2026 (Bản in 120×240 mới: file PDF nét, line gọn, ô ngang)
 - Hộp **In ấn** → mục 5 có thêm thẻ **Bản in 120×240 mới (file PDF nét)**: nút **Tải PDF in 120×240** cho file PDF đúng khổ 1200×2400mm, chữ và line là nét vector nên phóng to vẫn sắc, mang thẳng ra tiệm in (~1MB); nút **Tải ảnh xem trước** cho JPEG 4800×2400 để gửi Zalo. Có 2 ô Người lập, Người thu thập (để trống thì không in, lưu trên máy).
 - **Thẻ "Xuất bản in gia phả" (mục 1) đổi sang kiểu mới**, vẫn xuất JPEG 9600×4800 như trước. Không còn kiểu vẽ cũ. Thẻ "Xuất phả đồ trực quan" không đổi.

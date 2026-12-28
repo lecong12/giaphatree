@@ -274,6 +274,11 @@ có ngày in dương và âm, người lập, số người), vẫn xuất JPEG.
 có năm mất ghi "Giỗ dd/mm" nếu có ngày giỗ, còn không thì "Đã mất". Đặt ảnh
 khung ≥9600px tên `public/images/print-frame-hd.jpg` thì viền và rồng in nét hơn.
 
+Họ đông người (khoảng trên 400 người hoặc một đời trên 130 người): dùng
+**Bộ tranh theo chi** trong mục Kiểu in mới — một tờ tổng tới đời còn vừa
+khổ 120×240, cộng mỗi chi một tờ có đường lên tổ, mỗi tờ một file PDF đúng
+khổ 120×240.
+
 Kiểu in mới (từ v1.4.0): mục 5 trong hộp **In ấn** là các lựa chọn in thêm,
 đứng riêng.
 - **Phả ký theo đời**: cả gia phả thành sách khổ A4 (bìa, mục lục, mỗi đời bắt
