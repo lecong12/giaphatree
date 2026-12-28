@@ -858,14 +858,9 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   // bằng ~22% phần dư (không căn giữa hẳn gây trống nóc), phần dư còn
   // lại nằm phía dưới; vẫn cách cuốn thư một khoảng rõ.
   const oy = zone.y + (o.stretch && fits ? Math.max(0, (zone.h - 30 - needH) * 0.22) : 0);
-  // Chỉ căn ô Cụ Tổ (gốc duy nhất) vào giữa vùng cây,
-  // không dịch đời 2–3 hay phần dưới đang đúng. Line nối xuống đời 2
-  // tự chỉnh theo vì vẽ từ tâm ô cha; huy hiệu số đời suy từ khung.
-  if (rootNodes.length === 1) {
-    const rootPlaced = placed.find((p) => p.node === rootNodes[0]);
-    if (rootPlaced) rootPlaced.cx = zone.x + zone.w / 2 - ox;
-  }
-
+  // Như màn hình chính: không căn lại riêng ô Cụ Tổ hay hàng đời 2 —
+  // tâm đơn vị cha nằm trên trung điểm tâm đơn vị con đầu–con cuối,
+  // toàn cây căn giữa vùng cây. Căn lại từng hàng làm lệch cha–con.
   const boxes: PosterBox[] = [];
   const headBoxOf = new Map<Node, PosterBox>();
   for (const { node, cx } of placed) {
@@ -910,21 +905,6 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     boxes.push(box);
     headBoxOf.set(node, box);
   }
-  // Cân tâm từng hàng đời về giữa vùng cây —
-  // dịch cứng cả hàng theo đời (giữ thứ tự/khoảng cách trong hàng),
-  // kẹp trong vùng cây; Cụ Tổ đã căn giữa hẳn ở trên nên hàng đời 1
-  // không dịch thêm. Line vẽ sau bước này nên tự nối theo vị trí mới.
-  // Chỉ đời 2: khối xếp chồng đời 3 kéo dài xuống hàng đời 4 và đã sát
-  // ô đời 4 đúng khe tối thiểu nên dịch cứng hàng đời 3 sẽ đè ô; tâm
-  // hàng đời 3 vốn lệch −46mm, đời 4+ lệch không quá ~31mm.
-  for (let d = minDoi + 1; d <= Math.min(maxDoi, minDoi + 1); d++) {
-    const row = boxes.filter((b) => b.doi === d);
-    if (!row.length) continue;
-    const lo = Math.min(...row.map((b) => b.x));
-    const hi = Math.max(...row.map((b) => b.x + b.w));
-    const dx = Math.max(zone.x - lo, Math.min(zone.x + zone.w - hi, zone.x + zone.w / 2 - (lo + hi) / 2));
-    for (const b of row) b.x += dx;
-  }
   const boxByNode = headBoxOf;
 
   // Đường ngang nối vợ chồng (mỗi người một ô).
@@ -936,7 +916,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
       if (!b.spouseOf) continue;
       const prev = prevOf.get(b.spouseOf) ?? byIdBox.get(b.spouseOf)!;
       const y = b.y + Math.min(prev.h, b.h) / 2;
-      spouseSegments.push({ x1: prev.x + prev.w / 2, y1: y, x2: b.x + b.w / 2, y2: y });
+      spouseSegments.push({ x1: prev.x + prev.w, y1: y, x2: b.x, y2: y });
       prevOf.set(b.spouseOf, b);
     }
   }
@@ -977,7 +957,14 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     // trên hàng 1, đường dọc xuyên hàng 1 qua cột đã dự trữ).
     const firstKidSlot = slots[slotIndex(kidBoxes[0].doi, 0)];
     const kidTop = oy + firstKidSlot.y;
-    const kidCxs = kidBoxes.map((b) => b.x + b.w / 2);
+    // Tâm đơn vị vợ chồng của con (chồng + các vợ) như màn hình chính,
+    // không phải tâm riêng ô con: đường rơi chạm tâm cả đơn vị.
+    const kidCxs = kidBoxes.map((b) => {
+      const unit = motO ? boxes.filter((x) => x.id === b.id || x.spouseOf === b.id) : [b];
+      const lo = Math.min(...unit.map((x) => x.x));
+      const hi = Math.max(...unit.map((x) => x.x + x.w));
+      return (lo + hi) / 2;
+    });
     const busX0 = Math.min(...kidCxs);
     const busX1 = Math.max(...kidCxs);
     const busMidX = (busX0 + busX1) / 2;
@@ -985,7 +972,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     // gần bus; hạ bus xuống dưới đáy khối cao nhất chồng khoảng ngang
     // của bus ít nhất 6mm (khe đời được chia lại ở layoutPoster để bus
     // vẫn cách nóc hàng con ≥6mm).
-    let busY = kidTop - lineGapFor(node.doi) / 2;
+    let busY = (pBox.y + pBox.h + kidTop) / 2; // giữa khe đời như màn hình chính
     for (const b of boxes) {
       if (b.y >= kidTop) continue;
       if (Math.min(b.x + b.w, busX1) - Math.max(b.x, busX0) <= 0.01) continue;
@@ -997,7 +984,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
       : (parentBottom + busY) / 2;
     const segments: PosterLine['segments'] = [
       ...duongVuongGoc(parentCx, parentBottom, busMidX, busY, elbowY),
-      { x1: busX0, y1: busY, x2: busX1, y2: busY },
+      ...(busX1 - busX0 > 0.5 ? [{ x1: busX0, y1: busY, x2: busX1, y2: busY }] : []),
       ...kidBoxes.map((b, i) => ({ x1: kidCxs[i], y1: busY, x2: kidCxs[i], y2: b.y })),
     ];
     lines.push({

@@ -12,7 +12,7 @@ import type { Member } from '../types/genealogy';
 import {
   POSTER_ZONES, POSTER_TITLE_ZONE, POSTER_COUPLET_ZONE, PAD_MM, boxHeightMm, boxWidthMm, buildPosterTree,
   fontMainMm, fontSubMm, isStandaloneDau, personTextLines, posterLifeText, stdBoxWidth5,
-  textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText, SPOUSE_GAP_MM, duongVuongGoc,
+  textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText, SPOUSE_GAP_MM, duongVuongGoc, layoutPoster,
   type PosterGeom,
   type PosterBox, type PosterLabel, type PosterLayoutOptions, type PosterTextLine,
 } from './posterLayout';
@@ -1030,6 +1030,80 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
 
 /** Xếp hàng ngang; stretch + vừa thì dãn khe dọc kín chiều cao vùng cây. */
 export function layoutRowPoster(members: Member[], o: RowLayoutOptions = {}): RowLayout {
+  // Mỗi người một ô (chuẩn hiện tại): dùng đúng máy bố cục contour của
+  // màn hình chính/phả đồ (layoutPoster) — tâm đơn vị cha trên trung điểm
+  // tâm đơn vị con đầu–con cuối, một thanh ngang con ở giữa khe đời, không
+  // xếp hàng PAVA lệch tâm và không chia tầng line riêng từng nhà như cũ.
+  // Hai bản in vì thế vẽ cây giống hệt nhau, chỉ khác khung/cách vẽ.
+  if (o.moiNguoiMotO && !o.wideIds?.size) {
+    const l = layoutPoster(members, o);
+    const dois = [...new Set(l.boxes.map((b) => b.doi))].sort((a, b) => a - b);
+    const rowWidths: Record<number, number> = {};
+    const rowCounts: Record<number, number> = {};
+    for (const d of dois) {
+      const row = l.boxes.filter((b) => b.doi === d && !b.spouseOf);
+      rowCounts[d] = row.length;
+      rowWidths[d] = row.length
+        ? Math.max(...l.boxes.filter((b) => b.doi === d).map((b) => b.x + b.w))
+          - Math.min(...l.boxes.filter((b) => b.doi === d).map((b) => b.x))
+        : 0;
+    }
+    const unitCx = (head: PosterBox) => {
+      const unit = l.boxes.filter((x) => x.id === head.id || x.spouseOf === head.id);
+      return (Math.min(...unit.map((x) => x.x)) + Math.max(...unit.map((x) => x.x + x.w))) / 2;
+    };
+    const boxById = new Map(l.boxes.map((b) => [b.id, b]));
+    const deviation: RowLayout['deviation'] = {};
+    for (const line of l.lines) {
+      const parent = boxById.get(line.parentId);
+      const kids = line.childIds.map((id) => boxById.get(id)).filter(Boolean) as PosterBox[];
+      if (!parent || !kids.length) continue;
+      const mid = (unitCx(kids[0]) + unitCx(kids[kids.length - 1])) / 2;
+      const dev = Math.abs(unitCx(parent) - mid);
+      const d = kids[0].doi;
+      const cur = deviation[d] ?? { avg: 0, max: 0, count: 0 };
+      cur.avg = (cur.avg * cur.count + dev) / (cur.count + 1);
+      cur.max = Math.max(cur.max, dev);
+      cur.count++;
+      deviation[d] = cur;
+    }
+    const tiersByGap: Record<number, number> = {};
+    const gapHeights: Record<number, number> = {};
+    for (let i = 0; i + 1 < l.bands.length; i++) {
+      tiersByGap[l.bands[i].doi] = 1;
+      gapHeights[l.bands[i].doi] = l.bands[i + 1].y - (l.bands[i].y + l.bands[i].h);
+    }
+    const minMainEm = fontMainMm(5, o);
+    const minSubEm = fontSubMm(5, o);
+    const cap = POSTER_FONTS[o.font ?? 'bevn'].capHeightEm;
+    return {
+      boxes: l.boxes,
+      lines: l.lines.map((line) => ({
+        ...line,
+        gapDoi: boxById.get(line.parentId)?.doi ?? 0,
+        tier: 0,
+        color: POSTER_LINE_COLOR,
+        colorFamily: line.motherLink ? 'mother' as const : 'red' as const,
+        parentDropX: line.segments[0]?.x1 ?? line.busX0,
+        childDropXs: line.childIds.map((id) => unitCx(boxById.get(id)!)),
+      })),
+      spouseSegments: l.spouseSegments,
+      bands: l.bands, labels: l.labels, zone: l.zone, geom: l.geom,
+      stdBoxW5: l.stdBoxW5, needW: l.needW, haveW: l.haveW,
+      needH: l.needH, haveH: l.haveH, fits: l.fits,
+      rowWidths, rowCounts, deviation, tiersByGap,
+      crossings: 0, crossingsByGap: {},
+      font: l.font,
+      minMainEm, minSubEm, minMainCap: minMainEm * cap, minSubCap: minSubEm * cap,
+      longestWord: l.longestWord,
+      groupedRows: [],
+      groupedBlocks: { count: 0, persons: 0, sizes: [], allLeaf: true, initialCount: 0, initialPersons: 0 },
+      houseGapMm: l.gapMm,
+      deviationBefore: deviation,
+      crossingsBeforeTierOrder: 0, crossingsBeforeTierOrderByGap: {},
+      gapHeights, unavoidableCrossPairs: [],
+    };
+  }
   // stretch: layoutOnce tự chia phần dư chiều cao đều cho các khe (mục 1a).
   return layoutOnce(members, o);
 }
