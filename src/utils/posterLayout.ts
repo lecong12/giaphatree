@@ -53,13 +53,23 @@ export const POSTER_KHUNG_GEMINI_CAM = [
   { x0: 67, x1: 129, y0: 0, y1: 373 },
   { x0: 2271, x1: 2333, y0: 0, y1: 373 },
 ] as const;
-/** Khổ in chọn được (cao×rộng cm, giữ tỉ lệ khung 2:1). Mặc định 120×240;
+/** Khổ in chọn được (cao×rộng cm). Mặc định 120×240;
  *  họ đông (vd 1.000 người) chọn khổ lớn hơn, cỡ chữ mm thật giữ nguyên. */
 export const POSTER_SIZES = [
   { id: '120x240', label: '120×240 cm', wMm: 2400, hMm: 1200 },
   { id: '150x300', label: '150×300 cm', wMm: 3000, hMm: 1500 },
+  // Khổ tiết kiệm giấy (28/12/2026): giảm khe đời xong cây chỉ cần
+  // ~90cm chiều cao vùng vẽ ở bề rộng 480cm, khổ 2:1 dư trống phía
+  // dưới rất nhiều. Khổ ngắn giữ nguyên bề rộng/cỡ chữ, cắt bớt chiều
+  // cao; khung cắt ở phần giấy trống giữa trang (veKhungIn) nên hoa
+  // văn cuốn thư/câu đối không bị bóp méo.
+  { id: '120x360', label: '120×360 cm (tiết kiệm giấy)', wMm: 3600, hMm: 1200 },
   { id: '180x360', label: '180×360 cm', wMm: 3600, hMm: 1800 },
+  { id: '150x480', label: '150×480 cm (tiết kiệm giấy)', wMm: 4800, hMm: 1500 },
+  { id: '180x480', label: '180×480 cm (tiết kiệm giấy)', wMm: 4800, hMm: 1800 },
   { id: '240x480', label: '240×480 cm', wMm: 4800, hMm: 2400 },
+  { id: '190x600', label: '190×600 cm (tiết kiệm giấy)', wMm: 6000, hMm: 1900 },
+  { id: '225x600', label: '225×600 cm (tiết kiệm giấy)', wMm: 6000, hMm: 2250 },
   { id: '300x600', label: '300×600 cm', wMm: 6000, hMm: 3000 },
   { id: '360x720', label: '360×720 cm', wMm: 7200, hMm: 3600 },
   { id: '420x840', label: '420×840 cm', wMm: 8400, hMm: 4200 },
@@ -82,7 +92,11 @@ export interface PosterGeom {
 }
 export function posterGeom(o?: { posterWmm?: number; posterHmm?: number }): PosterGeom {
   const w = o?.posterWmm ?? POSTER_MM.w, h = o?.posterHmm ?? POSTER_MM.h;
-  const kx = w / POSTER_MM.w, ky = h / POSTER_MM.h;
+  const kx = w / POSTER_MM.w;
+  // Khổ ngắn tiết kiệm giấy: đầu trang (cuốn thư, câu đối) và chân
+  // trang giữ đúng tỉ lệ theo bề rộng như khung gốc (ky = kx), chỉ
+  // vùng cây ngắn lại; không bóp méo hoa văn theo chiều cao khổ.
+  const ky = kx;
   const coupletLeft = POSTER_ZONES.coupletLeft * kx, coupletRight = POSTER_ZONES.coupletRight * kx;
   const labelLane = POSTER_ZONES.labelLane * kx, titleH = POSTER_ZONES.titleH * ky;
   const footerH = POSTER_ZONES.footerH * ky, border = POSTER_ZONES.border * ky;
@@ -967,15 +981,29 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   const needW = maxX - minX;
   const needH = Math.max(bandsTotalH, maxBottom);
   const fits = needW <= zone.w && needH <= zone.h;
-  // Căn giữa ngang trong vùng cây khi vừa; không vừa thì sát mép trái vùng.
-  const ox = zone.x - minX + (needW <= zone.w ? (zone.w - needW) / 2 : 0);
+  // Ông bà thủy tổ (đời 1) luôn nằm giữa trang, ngay dưới cuốn thư
+  // (28/12/2026): dịch toàn cây theo ngang sao cho điểm giữa đoạn nối
+  // vợ chồng của cặp đời 1 trùng đúng tâm trang; các đời dưới giữ
+  // nguyên quan hệ cha–con nên đường nối vẫn thẳng, không gấp khúc.
+  // Không căn giữa theo khung bao toàn cây nữa (cây lệch nhánh làm
+  // cặp thủy tổ lệch khỏi cuốn thư).
+  const goc = placed.find(({ node }) => node.doi === Math.min(...placed.map((x) => x.node.doi)));
+  let ox = zone.x - minX + (needW <= zone.w ? (zone.w - needW) / 2 : 0);
+  if (goc && fits) {
+    const u = goc.node.unit;
+    const x0 = goc.cx - goc.node.headDx;
+    const tamCap = u.length >= 2
+      ? x0 + (u[0].dx + u[0].w + u[1].dx) / 2
+      : x0 + goc.node.w / 2;
+    ox = geom.w / 2 - tamCap;
+  }
   // Dồn khối cây lên phía trên một chút: chỉ để khoảng trống phía trên
   // bằng ~22% phần dư (không căn giữa hẳn gây trống nóc), phần dư còn
   // lại nằm phía dưới; vẫn cách cuốn thư một khoảng rõ.
   const oy = zone.y + (o.stretch && fits ? Math.min(40, Math.max(0, (zone.h - 30 - needH) * 0.05)) : 0); // dồn cây lên trên, khe ngắn nên không căn giữa
-  // Không căn lại riêng ô Cụ Tổ hay hàng đời 2 — điểm giữa đoạn vợ
-  // chồng cha mẹ nằm trên trung điểm tâm ô con đầu–con cuối, toàn cây
-  // căn giữa vùng cây. Căn lại từng hàng làm lệch cha–con.
+  // Không căn lại riêng từng hàng đời — chỉ dịch toàn cây một lần để
+  // cặp thủy tổ giữa trang; điểm giữa đoạn vợ chồng cha mẹ vẫn nằm
+  // trên trung điểm tâm ô con đầu–con cuối.
   const boxes: PosterBox[] = [];
   const headBoxOf = new Map<Node, PosterBox>();
   for (const { node, cx } of placed) {

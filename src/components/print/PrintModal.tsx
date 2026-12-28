@@ -14,6 +14,7 @@ import {
   filterMembersForScope,
   findNameMatches,
   hardPrintPlanInfo,
+  khoTietKiemNhat,
   posterPlanInfo,
   renderHardPrintCanvas,
   renderHardPrintPdfVector,
@@ -131,6 +132,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
       .sort((a, b) => a.doi - b.doi || a.thu_tu - b.thu_tu);
   }, [members]);
 
+  useEffect(() => { if (open) daChonKhoThuCong.current = false; }, [open]);
   useEffect(() => {
     if (!open) return;
     if (scopeKind === 'branch' && !branchRootId && branchRoots.length > 0) {
@@ -145,12 +147,23 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
   // Tính phương án in rất nặng với họ ~1.000 người: hoãn sau khi hộp đã
   // hiện để bấm nút In ấn là mở ngay, không treo màn hình (28/12/2026).
   const [planInfo, setPlanInfo] = useState('');
+  const [goiYKho, setGoiYKho] = useState<ReturnType<typeof khoTietKiemNhat>>(null);
+  const daChonKhoThuCong = useRef(false);
   useEffect(() => {
     if (!open) { setPlanInfo(''); return; }
     setPlanInfo('Đang tính phương án in…');
     const id = window.setTimeout(() => {
       try {
         setPlanInfo(printChoice === 'hard' ? hardPrintPlanInfo(members, posterOpts) : posterPlanInfo(members, posterOpts));
+        // Gợi ý mặc định khổ tiết kiệm giấy nhất còn vừa cây; tự chọn
+        // nếu khổ đang chọn tốn giấy hơn và người dùng chưa tự đổi khổ.
+        const goiY = khoTietKiemNhat(members, printChoice);
+        setGoiYKho(goiY);
+        if (goiY && !daChonKhoThuCong.current
+          && goiY.wMm * goiY.hMm < posterSize.wMm * posterSize.hMm) {
+          setPosterSizeId(goiY.id);
+          try { localStorage.setItem('gia_pha_kho_in', goiY.id); } catch { /* bỏ qua */ }
+        }
       } catch (err) {
         setPlanInfo(err instanceof Error ? err.message : 'Chưa tính được phương án in.');
       }
@@ -183,6 +196,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
   }, [open, loadEditions]);
 
   // Vẽ ảnh xem trước (tỉ lệ nhỏ) mỗi khi phạm vi đổi.
+  useEffect(() => { if (open) daChonKhoThuCong.current = false; }, [open]);
   useEffect(() => {
     if (!open) return;
     if (scopeKind === 'branch' && !branchRootId) return;
@@ -441,6 +455,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                   value={posterSizeId}
                   onChange={(e) => {
                     const id = e.target.value as PosterSizeId;
+                    daChonKhoThuCong.current = true;
                     setPosterSizeId(id);
                     try { localStorage.setItem('gia_pha_kho_in', id); } catch { /* bỏ qua */ }
                   }}
@@ -451,8 +466,27 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                   ))}
                 </select>
               </label>
-              <span className="text-xs text-stone-500">Họ đông cây không vừa 120×240 thì chọn khổ lớn hơn, cỡ chữ giữ nguyên.</span>
+              <span className="text-xs text-stone-500">Khổ ngắn (tiết kiệm giấy) giữ nguyên bề rộng và cỡ chữ, chỉ cắt bớt chiều cao trống phía dưới.</span>
             </div>
+            {goiYKho && (
+              <div className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mb-2">
+                Khổ tiết kiệm giấy nhất còn vừa cây: <b>{goiYKho.label}</b>
+                {goiYKho.tietKiemPct > 0 && <> — tiết kiệm <b>{String(goiYKho.tietKiemPct).replace('.', ',')}% giấy</b> so với 240×480 cm</>}
+                {posterSizeId !== goiYKho.id && (
+                  <button
+                    type="button"
+                    className="ml-2 font-bold underline cursor-pointer"
+                    onClick={() => {
+                      daChonKhoThuCong.current = true;
+                      setPosterSizeId(goiYKho.id);
+                      try { localStorage.setItem('gia_pha_kho_in', goiYKho.id); } catch { /* bỏ qua */ }
+                    }}
+                  >
+                    Dùng khổ này
+                  </button>
+                )}
+              </div>
+            )}
             <div className="text-sm text-stone-700 mb-2">
               Đang chọn: <b>{choiceInfo.title}</b> — khổ {posterSize.label} đủ đời — <b>{scopeCount} người</b>
             </div>

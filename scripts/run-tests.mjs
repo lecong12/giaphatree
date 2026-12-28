@@ -63,6 +63,7 @@ const tsTests = [
   'scripts/test-duong-vuong-goc.ts',
   'scripts/test-in-theo-man-hinh-chinh.ts',
   'scripts/test-vua-kho-in.ts',
+  'scripts/test-kho-tiet-kiem-giay.ts',
   'scripts/test-5-doi-dau-ngang.ts',
   'scripts/test-o-cung-duong-noi.ts',
   'scripts/test-vien-o-theo-mau-chu.ts',

@@ -6,7 +6,7 @@ import type { Member } from '../../../types/genealogy';
 import { PAD_MM, posterSizeLabel, textWidthMm, HE_SO_CAO_DONG, DEM_DOC_O_MM } from '../../../utils/posterLayout';
 import { ROW_GAPS, type RowLayout } from '../../../utils/posterRowLayout';
 import { POSTER_FONTS } from '../../../utils/posterFonts';
-import { drawGenLabel, drawPosterTitle, mauChuTheoVaiTro, type PosterTextSettings } from '../../../utils/posterDraw';
+import { drawGenLabel, drawPosterTitle, veKhungIn, mauChuTheoVaiTro, type PosterTextSettings } from '../../../utils/posterDraw';
 import {
   VR6, CHU_THICH, noiDungChuThich, timChoChuThich, xepHuyHieu, diLaiLine,
   type ThongTinChuThich, type ChoChuThich, type HuyHieuDoi,
@@ -29,7 +29,7 @@ export function veBanInVr6(
   ctx.fillStyle = '#f7ead0';
   const geom = layout.geom;
   ctx.fillRect(0, 0, geom.w, geom.h);
-  if (frameImg) ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
+  veKhungIn(ctx, frameImg, geom);
   drawPosterTitle(ctx, members, text, geom, frameImg);
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;

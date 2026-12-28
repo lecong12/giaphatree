@@ -6,7 +6,7 @@ import type { Member } from '../types/genealogy';
 import { posterSizeLabel, HE_SO_CAO_DONG, DEM_DOC_O_MM } from './posterLayout';
 import { ROW_GAPS, type RowLayout } from './posterRowLayout';
 import { POSTER_FONTS } from './posterFonts';
-import { drawGenLabel, drawPosterTitle, mauChuTheoVaiTro, type PosterTextSettings } from './posterDraw';
+import { drawGenLabel, drawPosterTitle, veKhungIn, mauChuTheoVaiTro, type PosterTextSettings } from './posterDraw';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ctx = any;
@@ -23,7 +23,7 @@ export function drawRowPoster(
   ctx.fillStyle = '#f7ead0';
   const geom = layout.geom;
   ctx.fillRect(0, 0, geom.w, geom.h);
-  if (frameImg) ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
+  veKhungIn(ctx, frameImg, geom);
   drawPosterTitle(ctx, members, text, geom, frameImg);
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;

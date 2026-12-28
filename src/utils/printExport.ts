@@ -1,7 +1,7 @@
 import { Member } from '../types/genealogy';
 import { layoutPoster, measurePoster, posterChosenOptions, posterGeom, posterSizeLabel, POSTER_MM, POSTER_SIZES, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
-import { drawPoster, duongKhungIn, type PosterTextSettings } from './posterDraw';
+import { drawPoster, duongKhungIn, veKhungIn, type PosterTextSettings } from './posterDraw';
 import { FONT_THUPHAP_B64, FONT_PLAYFAIR_B64, giaiMaB64, napFontChuIn } from './printAssets';
 import { measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
 import { membersForPrint } from './printVisibility';
@@ -1073,6 +1073,25 @@ function fittingSizeHint(members: Member[], o?: PosterOptions): string {
   return biggerSizeHint(o);
 }
 
+/** Khổ vừa cây mà tốn ít giấy nhất (diện tích nhỏ nhất) cho bản in
+ *  đang chọn — gợi ý mặc định trong hộp In ấn (28/12/2026). Trả null
+ *  nếu không khổ nào vừa. tietKiemPct tính so với khổ 240×480. */
+export function khoTietKiemNhat(allMembers: Member[], kind: 'hard' | 'poster') {
+  const members = membersForPrint(allMembers);
+  const sorted = [...POSTER_SIZES].sort((a, b) => a.wMm * a.hMm - b.wMm * b.hMm);
+  for (const s of sorted) {
+    const size = { posterWmm: s.wMm, posterHmm: s.hMm, moiNguoiMotO: true };
+    const fits = kind === 'poster'
+      ? posterChosenOptions(members, size) !== null
+      : measureRowPoster(members, size).chosen !== null;
+    if (fits) {
+      const tietKiemPct = Math.round((1 - (s.wMm * s.hMm) / (4800 * 2400)) * 1000) / 10;
+      return { ...s, tietKiemPct };
+    }
+  }
+  return null;
+}
+
 /** Chọn phương án xếp: ô ngang, chữ đời 1–4 to lên (posterChosenOptions). */
 export function choosePosterOptions(allMembers: Member[], opts?: PosterOptions): PosterLayoutOptions {
   const members = membersForPrint(allMembers);
@@ -1157,7 +1176,7 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
     img.onerror = () => resolve(null);
     img.src = '/images/print-frame.webp'; // khung gốc nguyên vẹn, giữ hoa văn cuốn thư
   });
-  if (frameImg) ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
+  veKhungIn(ctx, frameImg, geom);
 
   drawPoster(ctx, layout, members, frameImg, new Date().toLocaleDateString('vi-VN'), { ...opts, khungCoSanChu: khungInCoSanChu() });
   return { canvas, label: `Khổ lớn ${sizeLabelOf(opts)} (xếp theo cành, lệnh 011)` };

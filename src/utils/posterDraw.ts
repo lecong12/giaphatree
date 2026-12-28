@@ -273,6 +273,33 @@ export function blockPersonSlots(box: { y: number; h: number; personTops: number
   });
 }
 
+
+/** Vẽ ảnh khung gốc lên khổ in. Khổ 2:1 vẽ nguyên khung. Khổ ngắn
+ *  tiết kiệm giấy (cao < nửa rộng): khung phóng đều theo bề rộng rồi
+ *  cắt bỏ một đoạn ở phần giấy trống giữa trang (dưới đáy câu đối,
+ *  trên viền đáy) — cuốn thư, rồng, câu đối, triện và viền đáy giữ
+ *  nguyên tỉ lệ gốc, không bóp méo hoa văn. Dùng chung canvas + PDF
+ *  vector (drawImage 9 tham số). */
+export function veKhungIn(ctx: Ctx, frameImg: unknown | null, geom: PosterGeom) {
+  if (!frameImg) return;
+  const img = frameImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number };
+  const sw = img.naturalWidth || img.width || 0;
+  const sh = img.naturalHeight || img.height || 0;
+  if (!sw || !sh || geom.h >= geom.w / 2 - 0.01) {
+    ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
+    return;
+  }
+  const khungCaoMm = geom.w / 2; // khung gốc tỉ lệ 2:1 phóng theo bề rộng
+  const dayGiuMm = Math.min(150 * geom.kx, geom.h * 0.35); // viền đáy + chân trang
+  const trenGiuMm = geom.h - dayGiuMm;
+  const px = (mm: number) => (mm / khungCaoMm) * sh;
+  ctx.drawImage(frameImg, 0, 0, sw, px(trenGiuMm), 0, 0, geom.w, trenGiuMm);
+  ctx.drawImage(
+    frameImg, 0, sh - px(dayGiuMm), sw, px(dayGiuMm),
+    0, geom.h - dayGiuMm, geom.w, dayGiuMm,
+  );
+}
+
 export function drawPoster(
   ctx: Ctx,
   layout: PosterLayout,
@@ -285,7 +312,7 @@ export function drawPoster(
   ctx.fillStyle = '#f7ead0';
   const geom = layout.geom;
   ctx.fillRect(0, 0, geom.w, geom.h);
-  if (frameImg) ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
+  veKhungIn(ctx, frameImg, geom);
   drawPosterTitle(ctx, members, text, geom);
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
