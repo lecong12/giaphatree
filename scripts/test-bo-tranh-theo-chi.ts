@@ -309,5 +309,19 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
     kheNhoNhat === Infinity ? 'không có cặp ô kề' : kheNhoNhat.toFixed(2));
 }
 
+// 12. Đường nối thẳng xuống theo nhánh, không gấp khúc ngang dài
+// (28/12/2026): branchStraight bật trong KHE_O_BO_TRANH, tâm cha gần
+// trung điểm tâm ô con đầu–con cuối trên tờ chi họ giả đông.
+{
+  check('bộ tranh bật thẳng nhánh (branchStraight)', KHE_O_BO_TRANH.branchStraight === true);
+  const layout = xepTo(toChi.thanhVien, toChi.wMm, toChi.hMm);
+  const lech = layout.lines.map((ln) => Math.abs(
+    ln.parentDropX - (Math.min(...ln.childDropXs) + Math.max(...ln.childDropXs)) / 2,
+  ));
+  const lechTB = lech.reduce((a, b) => a + b, 0) / Math.max(1, lech.length);
+  check('đường nối thẳng nhánh: lệch tâm cha–con trung bình ≤ 40mm', lechTB <= 40,
+    `lệchTB=${lechTB.toFixed(1)}mm max=${Math.max(...lech).toFixed(0)}mm`);
+}
+
 console.log(`test-bo-tranh-theo-chi: ${passed} đạt, ${failed} không đạt`);
 if (failed) process.exit(1);

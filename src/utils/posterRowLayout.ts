@@ -45,6 +45,13 @@ export interface RowLayoutOptions extends PosterLayoutOptions {
    *  (tên một dòng, rộng theo chữ, không gom khối). Mặc định không có: hai
    *  kiểu in cũ không truyền tham số này nên xếp y như trước. */
   wideIds?: ReadonlySet<string>;
+  /** Bộ tranh theo chi (28/12/2026, "việc gì phải gấp khúc đường nối như
+   *  này"): nhánh nào đi thẳng xuống nhánh đó — neo hàng cha theo bề rộng
+   *  nhóm con (hàng con đông trải kín khổ kéo cha ra đúng trên tâm nhóm
+   *  con), không căn giữa riêng từng hàng (dịch lệch nhau làm đường nối
+   *  gấp khúc ngang dài) mà chỉ căn giữa toàn cây một lần. Mặc định tắt:
+   *  hai luồng in chính xếp y như trước. */
+  branchStraight?: boolean;
 }
 
 export const ROW_GAPS = {
@@ -163,12 +170,12 @@ interface Group {
 }
 
 /** PAVA: min Σ(cx−ideal)² với cx tăng cách nhau ≥ sep và nằm trong [lo,hi] theo tâm. */
-function pava(groups: Group[], zoneX: number, zoneW: number, houseGap: number = ROW_GAPS.house) {
+function pava(groups: Group[], zoneX: number, zoneW: number, houseGap: number = ROW_GAPS.house, gaps?: number[]) {
   const n = groups.length;
   if (!n) return;
   const prefix = [0];
   for (let i = 1; i < n; i++)
-    prefix.push(prefix[i - 1] + (groups[i - 1].w + groups[i].w) / 2 + houseGap);
+    prefix.push(prefix[i - 1] + (groups[i - 1].w + groups[i].w) / 2 + (gaps ? gaps[i - 1] : houseGap));
   // y_i = cx_i − prefix_i không giảm; biên theo từng nhóm.
   const lo = groups.map((g, i) => zoneX + g.w / 2 - prefix[i]);
   const hi = groups.map((g, i) => zoneX + zoneW - g.w / 2 - prefix[i]);
@@ -439,6 +446,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   for (const doi of dois) for (const g of groupsByDoi.get(doi)!)
     if (g.parentId) childGroupOf.set(g.parentId, g);
   const wPower = o.deviationWeightPower ?? 0;
+  const thangNhanh = Boolean(o.branchStraight);
   const houseWeight = (dev: number) => 1 + Math.pow(dev / 100, wPower);
   const repositionRow = (doi: number) => {
     const groups = groupsByDoi.get(doi)!;
@@ -447,7 +455,10 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       if (g.parentId && unitByPerson.has(g.parentId)) {
         const p = unitByPerson.get(g.parentId)!;
         const pcx = p.x + p.w / 2;
-        anchors.push({ x: pcx, w: wPower ? houseWeight(Math.abs(g.cx - pcx)) : 1 });
+        // Thẳng nhánh: neo về cha nhẹ (theo bề rộng chính nhóm), neo về
+        // nhóm con nặng theo bề rộng nhóm con — cha thưa phải ra đứng
+        // trên tâm đàn con đông, không bị kéo về giữa hàng trên.
+        anchors.push({ x: pcx, w: thangNhanh ? Math.max(1, g.w / 100) : wPower ? houseWeight(Math.abs(g.cx - pcx)) : 1 });
       }
       for (const u of g.units) {
         const cg = childGroupOf.get(u.persons[0].member.id);
@@ -455,7 +466,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
           const ucx = u.x + u.w / 2;
           anchors.push({
             x: cg.cx - (ucx - g.cx),
-            w: wPower ? houseWeight(Math.abs(cg.cx - ucx)) : 1,
+            w: thangNhanh ? Math.max(2, cg.w / 25) : wPower ? houseWeight(Math.abs(cg.cx - ucx)) : 1,
           });
         }
       }
@@ -499,7 +510,176 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   // Mọi đời đều cân tâm: hàng cha không căn giữa mà hàng con căn giữa
   // thì tâm cha–con lệch hệ thống, bus các nhà chồng nhau và số tầng
   // line bùng lên (mỗi nhà một tầng, khe đời phình hàng trăm mm).
-  for (const doi of dois) {
+  if (thangNhanh) {
+    // Thẳng nhánh: tối ưu vị trí TỪNG Ô (không giữ anh em dính contiguous
+    // như xếp hàng PAVA theo nhóm — đó là nguyên nhân cha đông con không
+    // ra đứng trên tâm đàn con, đường nối gấp khúc ngang dài hàng trăm
+    // mm). Mỗi ô được trải ra theo nhánh của mình, chỉ ràng buộc khe tối
+    // thiểu (anh em rowSiblingGapMm, khác nhà houseGapMm) và biên vùng
+    // cây, nên bề rộng hàng/khổ tờ giữ nguyên. Mục tiêu: tâm cha trùng
+    // trung điểm tâm ô con đầu–con cuối (đúng điểm thanh ngang các con),
+    // giải bằng lặp PAVA từng hàng dưới-lên/trên-xuống tới hội tụ.
+    const tamO = (u: Unit) => u.x + u.w / 2;
+    // Nhóm con của từng người + vị trí ô trong nhóm anh em.
+    const nhomConCua = new Map<string, Unit[]>();
+    const nhomCuaO = new Map<Unit, { cha: Unit; anhEm: Unit[] }>();
+    for (const doi of dois) for (const g of groupsByDoi.get(doi)!) {
+      if (!g.parentId || !unitByPerson.has(g.parentId)) continue;
+      nhomConCua.set(g.parentId, g.units);
+      const cha = unitByPerson.get(g.parentId)!;
+      for (const u of g.units) nhomCuaO.set(u, { cha, anhEm: g.units });
+    }
+    // Điểm khởi đầu: xếp ĐƯỜNG BAO cây con (contour) — cha đúng trên
+    // trung điểm nhóm con (lệch 0) nhưng bề rộng có thể vượt khổ; nén
+    // ngang toàn cây vừa vùng cây rồi lặp tối ưu từng ô ở dưới gỡ chồng
+    // lấn/giữ khe. Khởi đầu từ xếp hàng thì lặp hội tụ rất chậm và kẹt
+    // ở độ lệch hàng trăm mm trên tờ đông (Phái Nhất).
+    {
+      interface Nut { u: Unit; con: Unit[]; lechCon: number[] }
+      const nutCua = new Map<Unit, Nut>();
+      const nut = (u: Unit): Nut => {
+        let n = nutCua.get(u);
+        if (!n) { n = { u, con: [], lechCon: [] }; nutCua.set(u, n); }
+        return n;
+      };
+      const laGoc = new Set<Unit>();
+      for (const doi of dois) for (const g of groupsByDoi.get(doi)!) for (const u of g.units) {
+        nut(u);
+        if (!nhomCuaO.has(u)) laGoc.add(u);
+      }
+      for (const [pid, con] of nhomConCua) nut(unitByPerson.get(pid)!).con = con;
+      const xepNut = (n: Nut): Map<number, [number, number]> => {
+        const bao = new Map<number, [number, number]>([[n.u.doi, [-n.u.w / 2, n.u.w / 2]]]);
+        if (!n.con.length) return bao;
+        const tamCon: number[] = [];
+        const baoCon = n.con.map((c) => xepNut(nut(c)));
+        const baoTrai = new Map<number, number>();
+        n.con.forEach((c, i) => {
+          let tam = i === 0 ? 0 : tamCon[i - 1] + (n.con[i - 1].w + c.w) / 2
+            + rowSiblingGapMm(c.doi, motO, kheAnhEm);
+          for (const [d, [l]] of baoCon[i]) {
+            const phai = baoTrai.get(d);
+            if (phai === undefined) continue;
+            const khe = d === c.doi ? rowSiblingGapMm(d, motO, kheAnhEm) : houseGapMm;
+            tam = Math.max(tam, phai + khe - l);
+          }
+          tamCon.push(tam);
+          for (const [d, [, r]] of baoCon[i])
+            baoTrai.set(d, Math.max(baoTrai.get(d) ?? -Infinity, tam + r));
+        });
+        const giua = (tamCon[0] + tamCon[tamCon.length - 1]) / 2;
+        n.lechCon = tamCon.map((t) => t - giua);
+        n.con.forEach((c, i) => {
+          for (const [d, [l, r]] of baoCon[i]) {
+            const cu = bao.get(d);
+            bao.set(d, cu
+              ? [Math.min(cu[0], n.lechCon[i] + l), Math.max(cu[1], n.lechCon[i] + r)]
+              : [n.lechCon[i] + l, n.lechCon[i] + r]);
+          }
+        });
+        return bao;
+      };
+      const goc = [...laGoc].map(nut).sort((a, b) => a.u.doi - b.u.doi || a.u.x - b.u.x);
+      const baoGoc = goc.map(xepNut);
+      const tamGoc: number[] = [];
+      const baoTraiGoc = new Map<number, number>();
+      goc.forEach((n, i) => {
+        let tam = i === 0 ? 0 : tamGoc[i - 1] + (goc[i - 1].u.w + n.u.w) / 2 + houseGapMm;
+        for (const [d, [l]] of baoGoc[i]) {
+          const phai = baoTraiGoc.get(d);
+          if (phai !== undefined) tam = Math.max(tam, phai + houseGapMm - l);
+        }
+        tamGoc.push(tam);
+        for (const [d, [, r]] of baoGoc[i])
+          baoTraiGoc.set(d, Math.max(baoTraiGoc.get(d) ?? -Infinity, tam + r));
+      });
+      let lo = Infinity, hi = -Infinity;
+      goc.forEach((n, i) => {
+        for (const [, [l, r]] of baoGoc[i]) {
+          lo = Math.min(lo, tamGoc[i] + l);
+          hi = Math.max(hi, tamGoc[i] + r);
+        }
+      });
+      // Nén ngang vừa vùng cây (chỉ nén tâm ô, bề rộng ô giữ nguyên).
+      const nen = Math.min(1, zone.w / Math.max(1, hi - lo));
+      const giuaVung = zone.x + zone.w / 2;
+      const giuaCay = (lo + hi) / 2;
+      const datTam = (n: Nut, tam: number) => {
+        n.u.x = giuaVung + (tam - giuaCay) * nen - n.u.w / 2;
+        n.con.forEach((c, i) => datTam(nut(c), tam + n.lechCon[i]));
+      };
+      goc.forEach((n, i) => datTam(n, tamGoc[i]));
+    }
+    const lechTong = () => {
+      let t = 0;
+      for (const [pid, con] of nhomConCua) {
+        const cha = unitByPerson.get(pid)!;
+        const d = tamO(cha) - (tamO(con[0]) + tamO(con[con.length - 1])) / 2;
+        t += d * d;
+      }
+      return t;
+    };
+    const xepHangO = (doi: number) => {
+      const units = groupsByDoi.get(doi)!.flatMap((g) => g.units);
+      if (!units.length) return;
+      const gia: Group[] = units.map((u) => {
+        const anchors: { x: number; w: number }[] = [];
+        // Neo làm cha: đứng trên trung điểm nhóm con, nặng theo bề rộng
+        // nhóm con (đàn con đông trải rộng kéo cha ra đúng chỗ).
+        for (const p of u.persons) {
+          const con = nhomConCua.get(p.member.id);
+          if (con?.length)
+            anchors.push({
+              x: (tamO(con[0]) + tamO(con[con.length - 1])) / 2,
+              w: 1,
+            });
+        }
+        // Neo làm con: chỉ ô đầu/cuối nhóm anh em quyết định trung điểm
+        // thanh ngang; ô giữa tự do theo ràng buộc khe.
+        const nhom = nhomCuaO.get(u);
+        if (nhom) {
+          const { cha, anhEm } = nhom;
+          if (anhEm.length === 1) anchors.push({ x: tamO(cha), w: 1 });
+          else if (u === anhEm[0])
+            anchors.push({ x: 2 * tamO(cha) - tamO(anhEm[anhEm.length - 1]), w: 0.25 });
+          else if (u === anhEm[anhEm.length - 1])
+            anchors.push({ x: 2 * tamO(cha) - tamO(anhEm[0]), w: 0.25 });
+        }
+        // Gốc cây neo nhẹ về giữa vùng để cả cây không trôi lệch.
+        if (!nhom && doi === dois[0]) anchors.push({ x: zone.x + zone.w / 2, w: 0.01 });
+        if (!anchors.length) anchors.push({ x: tamO(u), w: 0.000001 });
+        const tw = anchors.reduce((a, b) => a + b.w, 0);
+        return {
+          parentId: u.parentId, units: [u], w: u.w,
+          idealCx: anchors.reduce((a, b) => a + b.w * b.x, 0) / tw,
+          cx: tamO(u), weight: tw,
+        };
+      });
+      const gaps = units.slice(1).map((u, i) =>
+        units[i].parentId && units[i].parentId === u.parentId
+          ? rowSiblingGapMm(doi, motO, kheAnhEm) : houseGapMm);
+      pava(gia, zone.x, zone.w, houseGapMm, gaps);
+      units.forEach((u, i) => { u.x = gia[i].cx - u.w / 2; });
+    };
+    let truoc = lechTong();
+    for (let iter = 0; iter < 400; iter++) {
+      for (const doi of [...dois].reverse()) xepHangO(doi);
+      for (const doi of dois) xepHangO(doi);
+      const nay = lechTong();
+      if (truoc - nay < 0.0001) break;
+      truoc = nay;
+    }
+    for (const doi of dois) {
+      const units = groupsByDoi.get(doi)!.flatMap((g) => g.units);
+      if (units.length)
+        rowWidths[doi] = Math.max(...units.map((u) => u.x + u.w)) - Math.min(...units.map((u) => u.x));
+      for (const g of groupsByDoi.get(doi)!) {
+        const x0 = Math.min(...g.units.map((u) => u.x));
+        const x1 = Math.max(...g.units.map((u) => u.x + u.w));
+        g.cx = (x0 + x1) / 2;
+      }
+    }
+  } else for (const doi of dois) {
     const units = groupsByDoi.get(doi)!.flatMap((g) => g.units);
     if (!units.length) continue;
     const lo = Math.min(...units.map((u) => u.x));
@@ -1220,7 +1400,7 @@ function measureRowPosterBase(members: Member[], size: RowLayoutOptions = {}): R
  *  giữ ô cũ. Họ đông (vd 381 người) thường chỉ đời 1–5 được ô ngang. */
 const rowMeasureCache = new Map<string, RowMeasure>();
 export function measureRowPoster(members: Member[], size: RowLayoutOptions = {}): RowMeasure {
-  const ck = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}|khe${size.siblingGapMm ?? 0}/${size.houseGapMinMm ?? 0}/${size.blockGapMm ?? 0}/${size.extraGapMm ?? 0}`;
+  const ck = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}|khe${size.siblingGapMm ?? 0}/${size.houseGapMinMm ?? 0}/${size.blockGapMm ?? 0}/${size.extraGapMm ?? 0}|thang${size.branchStraight ? 1 : 0}`;
   const hit = rowMeasureCache.get(ck);
   if (hit) return hit;
   const result = measureRowPosterInner(members, size);

@@ -27,6 +27,9 @@ import {
  *  hai luồng in chính giữ nguyên. Vẫn mỗi phái gọn 1 tờ, tổng 5 tờ. */
 export const KHE_O_BO_TRANH = {
   siblingGapMm: 2.5, houseGapMinMm: 9, blockGapMm: 3.5, extraGapMm: 3,
+  // Đường nối thẳng xuống theo nhánh, không gấp khúc ngang dài
+  // (28/12/2026): cha đứng trên tâm nhóm con, không căn giữa từng hàng.
+  branchStraight: true,
 } as const;
 
 const boxesOverlap = (l: RowLayout): boolean => {
@@ -88,8 +91,30 @@ export function xepBanInVr6Goc(members: Member[], wMm = 2400, hMm = 1200): { lay
   for (let t = o.hepOMm ? lo0 : Math.floor(tMax * 100) / 100; t > lo0 + 0.005; t = Math.round((t - 0.02) * 100) / 100) {
     if (vua(t)) { lo = t; break; }
   }
-  const layout = layoutRowPoster(mx, { ...o, textScale: Math.floor(lo * 100) / 100, wideIds: oNgang });
+  let layout = layoutRowPoster(mx, { ...o, textScale: Math.floor(lo * 100) / 100, wideIds: oNgang });
   if (!layout.fits) throw new Error(`Tờ tranh không vừa khổ ${hMm / 10}×${wMm / 10}.`);
+  // Thẳng nhánh: tờ quá đông (hàng kín khổ, vd Phái Nhất 493 người) thì
+  // ô chuẩn không còn chỗ trải nhánh, đường nối vẫn gấp khúc ngang dài.
+  // Thử ô hẹp dần (tên xuống dòng, chữ giữ nguyên cỡ) lấy khoảng trống
+  // trải nhánh; chọn phương án lệch tâm cha–con trung bình nhỏ nhất còn
+  // vừa khổ. Tờ đã thẳng (lệch ≤ 40mm) giữ nguyên ô/chữ như cũ.
+  const lechTB = (l: RowLayout) => {
+    if (!l.lines.length) return 0;
+    return l.lines.reduce((s, ln) => s + Math.abs(
+      ln.parentDropX - (Math.min(...ln.childDropXs) + Math.max(...ln.childDropXs)) / 2,
+    ), 0) / l.lines.length;
+  };
+  if (lechTB(layout) > 40) {
+    let totNhat = layout;
+    for (const hepOMm of [18, 16, 14, 12]) {
+      const l = layoutRowPoster(mx, {
+        ...o, hepOMm, textScale: 1, wideIds: undefined, stretch: true,
+      });
+      if (l.fits && !boxesOverlap(l) && lechTB(l) < lechTB(totNhat)) totNhat = l;
+      if (lechTB(totNhat) <= 40) break;
+    }
+    layout = totNhat;
+  }
   apDungDaMat(layout, daMat);
   return { layout, daMat, oNgang };
 }
