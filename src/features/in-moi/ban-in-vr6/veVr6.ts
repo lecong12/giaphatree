@@ -6,7 +6,7 @@ import type { Member } from '../../../types/genealogy';
 import { PAD_MM, posterSizeLabel, textWidthMm, HE_SO_CAO_DONG, DEM_DOC_O_MM } from '../../../utils/posterLayout';
 import { ROW_GAPS, type RowLayout } from '../../../utils/posterRowLayout';
 import { POSTER_FONTS } from '../../../utils/posterFonts';
-import { drawGenLabel, drawPosterTitle, veKhungIn, veNenHoaVan, mauChuTheoVaiTro, type PosterTextSettings } from '../../../utils/posterDraw';
+import { drawGenLabel, drawPosterTitle, veNenVaKhung, mauChuTheoVaiTro, type PosterTextSettings } from '../../../utils/posterDraw';
 import { nenOTheoTrangThai } from '../../../utils/trangThaiHienThi';
 import {
   VR6, CHU_THICH, noiDungChuThich, timChoChuThich, xepHuyHieu, diLaiLine,
@@ -27,11 +27,8 @@ export function veBanInVr6(
 ): KetQuaVeVr6 {
   const fontSpec = POSTER_FONTS[layout.font];
   const khung = !!text.khungCoSanChu;
-  ctx.fillStyle = '#f7ead0';
   const geom = layout.geom;
-  ctx.fillRect(0, 0, geom.w, geom.h);
-  veKhungIn(ctx, frameImg, geom);
-  veNenHoaVan(ctx, geom, text.nenHoaVanImg); // hoa văn gốc trải đều khắp trang, dưới tiêu đề
+  veNenVaKhung(ctx, frameImg, geom, text.nenHoaVanImg); // hoa văn chìm toàn trang dưới khung
   drawPosterTitle(ctx, members, text, geom, frameImg);
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;

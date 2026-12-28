@@ -9,7 +9,7 @@ import {
 import type { Member } from '../src/types/genealogy';
 import { layoutPoster, posterGeom, posterChosenOptions, textWidthMm } from '../src/utils/posterLayout';
 import { measureRowPoster } from '../src/utils/posterRowLayout';
-import { veNenHoaVan, DUONG_NEN_HOA_VAN } from '../src/utils/posterDraw';
+import { veNenHoaVan, veNenVaKhung, DUONG_NEN_HOA_VAN } from '../src/utils/posterDraw';
 import { FONT_HO_TEN, FONT_HO_TEN_FAMILY } from '../src/utils/posterFonts';
 
 let failed = 0, passed = 0;
@@ -131,6 +131,22 @@ check('font họ tên duy nhất', FONT_HO_TEN === 'cond' && FONT_HO_TEN_FAMILY 
   calls.length = 0;
   veNenHoaVan(ctx, posterGeom(), null);
   check('thiếu asset thì không vẽ nét tự chế', calls.length === 0);
+  // Hoa văn chìm phía sau: lát toàn trang TRƯỚC khung, khung nhân màu
+  // (multiply) lên trên để hoa văn hiện xuyên cuốn thư/rồng/câu đối.
+  const thuTu: string[] = [];
+  const ctx2 = {
+    save() {}, restore() {}, globalAlpha: 1, globalCompositeOperation: 'source-over',
+    fillStyle: '', fillRect() { thuTu.push('giay'); },
+    drawImage(img: { width: number }) {
+      thuTu.push(img.width === 1024 ? 'hoa-van' : `khung:${ctx2.globalCompositeOperation}`);
+    },
+  };
+  veNenVaKhung(ctx2, { width: 4096, height: 2048 }, geom, { width: 1024, height: 1024 });
+  check('hoa văn lát trước khung, khung multiply chìm hoa văn',
+    thuTu[0] === 'giay' && thuTu[1] === 'hoa-van'
+    && thuTu.some((t) => t === 'khung:multiply')
+    && thuTu.indexOf('khung:multiply') > thuTu.lastIndexOf('hoa-van'),
+    thuTu.slice(0, 4).join(','));
 }
 
 // Cỡ chữ thống nhất tuyệt đối (28/12/2026): LÊ THỊ MỸ và vợ

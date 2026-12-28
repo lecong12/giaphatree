@@ -179,6 +179,8 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
     // Chỉ phủ dải cột câu đối trống chữ (giữ triện) lên đúng cột này;
     // cuốn thư và phần khung còn lại nguyên vẹn ảnh gốc.
     const laPdf = !!(frameImg as { jpeg?: unknown } | null)?.jpeg;
+    ctx.save();
+    if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'multiply'; // hoa văn chìm hiện xuyên dải cột
     if (laPdf) {
       ctx.drawImage(
         { jpeg: giaiMaB64(ben === 'trai' ? COT_CAU_DOI_TRAI_B64 : COT_CAU_DOI_PHAI_B64), width: 162, height: 512 },
@@ -188,6 +190,7 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
       const strip = anhCotCauDoi(ben);
       if (strip) ctx.drawImage(strip, x0Mm * kx, 90 * ky, 95 * kx, 300 * ky);
     }
+    ctx.restore();
     const tu = dangThuPhap(cau).split(' ').filter(Boolean);
     const buocMm = tu.length > 1 ? Math.min(29.5, 236 / (tu.length - 1)) : 29.5;
     const datFont = (sMm: number) => { ctx.font = `400 ${sMm * kx}px ${FONT_CAU_DOI}`; };
@@ -394,6 +397,22 @@ export function veNenHoaVan(ctx: Ctx, geom: PosterGeom, nenImg?: unknown | null)
   ctx.restore();
 }
 
+/** Lớp nền + khung: hoa văn gốc lát kín TOÀN TRANG ở lớp dưới cùng,
+ *  khung (cuốn thư, rồng chầu, câu đối, diềm) vẽ NHÂN MÀU (multiply)
+ *  lên trên — hoa văn chìm phía sau, hiện xuyên phần giấy sáng của
+ *  khung kể cả vùng cuốn thư/rồng/câu đối, không bị khung che mất,
+ *  nét rồng/chữ gốc vẫn nguyên (28/12/2026). */
+export function veNenVaKhung(ctx: Ctx, frameImg: unknown | null, geom: PosterGeom, nenImg?: unknown | null) {
+  ctx.fillStyle = '#f7ead0';
+  ctx.fillRect(0, 0, geom.w, geom.h);
+  veNenHoaVan(ctx, geom, nenImg);
+  if (!frameImg) return;
+  ctx.save();
+  if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'multiply';
+  veKhungIn(ctx, frameImg, geom);
+  ctx.restore();
+}
+
 export function drawPoster(
   ctx: Ctx,
   layout: PosterLayout,
@@ -403,11 +422,8 @@ export function drawPoster(
   text?: PosterTextSettings,
 ) {
   const fontSpec = POSTER_FONTS[layout.font];
-  ctx.fillStyle = '#f7ead0';
   const geom = layout.geom;
-  ctx.fillRect(0, 0, geom.w, geom.h);
-  veKhungIn(ctx, frameImg, geom);
-  veNenHoaVan(ctx, geom, text?.nenHoaVanImg); // hoa văn trải đều khắp trang
+  veNenVaKhung(ctx, frameImg, geom, text?.nenHoaVanImg); // hoa văn chìm toàn trang dưới khung
   drawPosterTitle(ctx, members, text, geom);
   // Phả đồ trực quan (khác bản in gia phả): dải nền xen kẽ theo đời để
   // mắt lần theo hàng đời khi xem toàn cảnh, vẽ dưới line và ô.
