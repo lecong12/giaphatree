@@ -155,20 +155,25 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     setPlanInfo('Đang tính phương án in…');
     const id = window.setTimeout(() => {
       try {
-        setPlanInfo(printChoice === 'hard' ? hardPrintPlanInfo(members, posterOpts) : posterPlanInfo(members, posterOpts));
-        // Gợi ý mặc định khổ tiết kiệm giấy nhất còn vừa cây; tự chọn
-        // nếu khổ đang chọn tốn giấy hơn và người dùng chưa tự đổi khổ.
+        // Gợi ý khổ tính TRƯỚC, theo đúng bản in đang chọn: khổ gợi ý
+        // phải xuất được thật. Khổ đang chọn không vừa (kể cả khổ người
+        // dùng tự chọn theo lời khuyên cũ, vd 225×720 cho bản in gia
+        // phả họ lệch nhánh) thì tự chuyển sang khổ vừa thật (270×1440)
+        // thay vì để dòng thông tin báo không vừa rồi kẹt ở khổ cũ.
         const goiY = khoTietKiemNhat(members, printChoice);
         setGoiYKho(goiY);
-        // Tự chọn khổ gợi ý khi tiết kiệm giấy hơn, hoặc khi khổ đang
-        // chọn không đủ giấy hai phía (thủy tổ giữa trang mà tràn lề
-        // trái) — tăng khổ ngang cho vừa thay vì xuất tràn lề.
-        if (goiY && !daChonKhoThuCong.current
-          && (goiY.wMm * goiY.hMm < posterSize.wMm * posterSize.hMm
-            || !khoVuaCay(members, printChoice, posterSize))) {
+        const khoHienTaiVua = khoVuaCay(members, printChoice, posterSize);
+        let khoHieuLuc = posterSize;
+        if (goiY && goiY.id !== posterSize.id
+          && (!khoHienTaiVua
+            || (!daChonKhoThuCong.current
+              && goiY.wMm * goiY.hMm < posterSize.wMm * posterSize.hMm))) {
+          khoHieuLuc = goiY;
           setPosterSizeId(goiY.id);
           try { localStorage.setItem('gia_pha_kho_in', goiY.id); } catch { /* bỏ qua */ }
         }
+        const optsHieuLuc = { posterWmm: khoHieuLuc.wMm, posterHmm: khoHieuLuc.hMm };
+        setPlanInfo(printChoice === 'hard' ? hardPrintPlanInfo(members, optsHieuLuc) : posterPlanInfo(members, optsHieuLuc));
       } catch (err) {
         setPlanInfo(err instanceof Error ? err.message : 'Chưa tính được phương án in.');
       }
@@ -507,7 +512,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                 <div className="p-6 text-center">
                   {/* 028: ô này là chỗ xem trước; cây không vừa khổ thì không vẽ được ảnh */}
                   <div className="text-sm font-semibold text-red-800">
-                    Chưa xem trước được: {previewState.message.includes('không vừa') ? `cây chưa vừa khổ ${posterSize.label}. Hãy chọn khổ lớn hơn ở mục Khổ in.` : 'vẽ ảnh bị lỗi.'}
+                    Chưa xem trước được: {previewState.message.includes('không vừa') ? `cây chưa vừa khổ ${posterSize.label}. Hãy chọn khổ lớn hơn ở mục Khổ in.` : previewState.message.includes('bản mới') ? 'trang vừa có bản mới, hãy tải lại trang rồi thử lại.' : 'vẽ ảnh bị lỗi.'}
                   </div>
                   <div className="text-xs text-red-700 mt-2">{previewState.message}</div>
                 </div>

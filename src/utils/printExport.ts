@@ -1,9 +1,9 @@
 import { Member } from '../types/genealogy';
-import { layoutPoster, measurePoster, posterChosenOptions, posterGeom, posterSizeLabel, POSTER_MM, POSTER_SIZES, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
+import { layoutPoster, measurePoster, membersSignature, posterChosenOptions, posterGeom, posterSizeLabel, POSTER_MM, POSTER_SIZES, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
 import { drawPoster, duongKhungIn, veKhungIn, DUONG_NEN_HOA_VAN, type PosterTextSettings } from './posterDraw';
 import { FONT_THUPHAP_B64, FONT_PLAYFAIR_B64, giaiMaB64, napFontChuIn } from './printAssets';
-import { measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
+import { layoutRowPoster, measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
 import { membersForPrint } from './printVisibility';
 import { keHoachTrangPdf } from './posterPdf';
 import {
@@ -29,6 +29,31 @@ import {
   isStandaloneDaughterInLaw,
   normalizeHoTen,
 } from './genealogyRules';
+
+/** Tải module động (chunk) an toàn sau deploy: trang đang mở từ bản cũ
+ *  sẽ xin chunk hash cũ đã bị xóa trên máy chủ (Failed to fetch
+ *  dynamically imported module). Gặp lỗi này thì tự tải lại trang một
+ *  lần để lấy bản mới; vẫn lỗi thì báo tiếng Việt, không lộ lỗi kỹ thuật. */
+export function laLoiTaiModule(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /dynamically imported module|Importing a module script failed|Failed to fetch|ChunkLoadError|Loading chunk/i.test(msg);
+}
+export async function taiModule<T>(loader: () => Promise<T>): Promise<T> {
+  try {
+    return await loader();
+  } catch (err) {
+    if (!laLoiTaiModule(err)) throw err;
+    if (typeof window !== 'undefined') {
+      try {
+        if (!window.sessionStorage.getItem('gia_pha_tai_lai_chunk')) {
+          window.sessionStorage.setItem('gia_pha_tai_lai_chunk', '1');
+          window.location.reload();
+        }
+      } catch { /* bỏ qua */ }
+    }
+    throw new Error('Trang vừa có bản mới nên chưa tải được phần vẽ in. Hãy tải lại trang rồi thử lại.');
+  }
+}
 
 // ---------------------------------------------------------------------------
 // In ấn gia phả (nhóm B, chốt 11/12/2026; anh dặn 11/12 13:51: bản in phải
@@ -1016,11 +1041,10 @@ export function khoVuaCay(allMembers: Member[], kind: 'hard' | 'poster', s: { wM
 /** Khổ tốn ít giấy nhất thật sự vừa (kể cả phương án ô hẹp) để gợi ý
  *  đúng khổ, không gợi ý khổ kế tiếp vẫn chưa vừa/tràn lề. */
 function fittingSizeHint(members: Member[], o?: PosterOptions, kind: 'hard' | 'poster' = 'poster'): string {
-  const sorted = [...POSTER_SIZES].sort((a, b) => a.wMm * a.hMm - b.wMm * b.hMm);
-  for (const s of sorted) {
-    if (khoVuaCay(members, kind, s))
-      return ` Giữ thủy tổ đúng giữa trang thì cần khổ ${s.label} mới đủ giấy hai phía — hãy chọn khổ đó ở mục Khổ in.`;
-  }
+  // Dùng chung kết quả gợi ý khổ (có bộ nhớ đệm) để dòng thông tin và
+  // khổ gợi ý trong hộp In ấn luôn khớp nhau, không dò lại từ đầu.
+  const goiY = khoTietKiemNhat(members, kind);
+  if (goiY) return ` Giữ thủy tổ đúng giữa trang thì cần khổ ${goiY.label} mới đủ giấy hai phía — hãy chọn khổ đó ở mục Khổ in.`;
   return biggerSizeHint(o);
 }
 
@@ -1031,19 +1055,32 @@ function fittingSizeHint(members: Member[], o?: PosterOptions, kind: 'hard' | 'p
  *  mà chiều cao vẫn ngắn. Trả null nếu không khổ nào vừa.
  *  tietKiemPct tính so với khổ 240×480; leTraiCm/lePhaiCm là lề thật
  *  còn lại hai phía vùng cây ở khổ gợi ý. */
+const khoGoiYCache = new Map<string, ReturnType<typeof khoTietKiemNhatInner>>();
 export function khoTietKiemNhat(allMembers: Member[], kind: 'hard' | 'poster') {
   const members = membersForPrint(allMembers);
+  const ck = `${membersSignature(members)}|${kind}`;
+  if (khoGoiYCache.has(ck)) return khoGoiYCache.get(ck)!;
+  const result = khoTietKiemNhatInner(members, kind);
+  if (khoGoiYCache.size > 4) khoGoiYCache.clear();
+  khoGoiYCache.set(ck, result);
+  return result;
+}
+function khoTietKiemNhatInner(members: Member[], kind: 'hard' | 'poster') {
   const sorted = [...POSTER_SIZES].sort((a, b) => a.wMm * a.hMm - b.wMm * b.hMm);
   for (const s of sorted) {
     if (!khoVuaCay(members, kind, s)) continue;
     const size = { posterWmm: s.wMm, posterHmm: s.hMm, moiNguoiMotO: true };
-    const pc = posterChosenOptions(members, size);
-    const l = pc ? layoutPoster(members, { ...pc, stretch: true }) : null;
+    // Lề hai phía phải đo bằng đúng bố cục của bản in đang chọn:
+    // bản in gia phả (hàng ngang) khác phả đồ trực quan (contour),
+    // đo nhầm bố cục thì gợi ý khổ một đằng, xuất báo không vừa một nẻo.
+    const l = kind === 'poster'
+      ? (() => { const pc = posterChosenOptions(members, size); return pc ? layoutPoster(members, { ...pc, stretch: true }) : null; })()
+      : (() => { const mr = measureRowPoster(members, size); return mr.chosen ? layoutRowPoster(members, mr.chosen) : null; })();
     const tietKiemPct = Math.round((1 - (s.wMm * s.hMm) / (4800 * 2400)) * 1000) / 10;
     return {
       ...s, tietKiemPct,
-      leTraiCm: l ? Math.round(l.leTraiMm) / 10 : null,
-      lePhaiCm: l ? Math.round(l.lePhaiMm) / 10 : null,
+      leTraiCm: l?.boxes.length ? Math.round(Math.min(...l.boxes.map((b) => b.x)) - l.zone.x) / 10 : null,
+      lePhaiCm: l?.boxes.length ? Math.round(l.zone.x + l.zone.w - Math.max(...l.boxes.map((b) => b.x + b.w))) / 10 : null,
     };
   }
   return null;
@@ -1175,7 +1212,7 @@ export function hardPrintPlanInfo(allMembers: Member[], opts?: PosterOptions): s
 // Anh Hán 25/12 "Sửa thẳng thẻ cũ", "bản cũ xấu. làm như bản mới em": thẻ này
 // vẽ theo kiểu Bản in 120×240 mới (module in-moi/ban-in-vr6), vẫn xuất JPEG.
 export async function renderHardPrintCanvas(allMembers: Member[], opts?: PosterOptions) {
-  const { veAnhBanInGiaPha } = await import('../features/in-moi/ban-in-vr6/xuatAnhVr6');
+  const { veAnhBanInGiaPha } = await taiModule(() => import('../features/in-moi/ban-in-vr6/xuatAnhVr6'));
   return veAnhBanInGiaPha(allMembers, opts);
 }
 
@@ -1185,7 +1222,7 @@ export async function renderHardPrintCanvas(allMembers: Member[], opts?: PosterO
 // vector (phóng bao nhiêu cũng sắc), chỉ ảnh khung rồng/cuốn thư là ảnh
 // JPEG chất lượng 0,98 ở độ phân giải gốc của khung.
 async function chuanBiPdfVector(geom: { w: number; h: number }, text?: PosterTextSettings) {
-  const { PdfCtx, docTtf, ghiPdf } = await import('../features/in-moi/ban-in-vr6/pdfVector');
+  const { PdfCtx, docTtf, ghiPdf } = await taiModule(() => import('../features/in-moi/ban-in-vr6/pdfVector'));
   const [cond, semi] = await Promise.all(
     ['/fonts/BarlowCondensed-SemiBold.ttf', '/fonts/BarlowSemiCondensed-SemiBold.ttf'].map(async (u) => {
       const r = await fetch(u);
@@ -1264,8 +1301,8 @@ export async function renderHardPrintPdfVector(allMembers: Member[], opts?: Post
   const members = membersForPrint(allMembers);
   const geom = posterGeom(sizeOf(opts));
   const [{ xepCoNho }, { veBanInVr6 }] = await Promise.all([
-    import('../features/in-moi/ban-in-vr6/xuatAnhVr6'),
-    import('../features/in-moi/ban-in-vr6/veVr6'),
+    taiModule(() => import('../features/in-moi/ban-in-vr6/xuatAnhVr6')),
+    taiModule(() => import('../features/in-moi/ban-in-vr6/veVr6')),
   ]);
   const layout = xepCoNho(members, opts);
   const { ctx, khung, nenHoaVanImg, ghiPdf, ke } = await chuanBiPdfVector(geom, opts);

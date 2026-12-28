@@ -6,7 +6,7 @@ import type { Member } from '../src/types/genealogy';
 import { layoutPoster, personTextLines, posterChosenOptions, posterGeom, posterSizeById } from '../src/utils/posterLayout';
 import { layoutRowPoster, measureRowPoster } from '../src/utils/posterRowLayout';
 import { xepBanInVr6 } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
-import { khoTietKiemNhat, khoVuaCay } from '../src/utils/printExport';
+import { hardPrintPlanInfo, khoTietKiemNhat, khoVuaCay, laLoiTaiModule, posterPlanInfo } from '../src/utils/printExport';
 import { veKhungIn } from '../src/utils/posterDraw';
 import { HIEN_CHU_DA_MAT, nenOTheoTrangThai, NEN_O_DA_MAT, NEN_O_CON_SONG } from '../src/utils/trangThaiHienThi';
 import { apDungDaMat, nguoiDaMatChuaCoNam, thanhVienDeXep } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
@@ -199,6 +199,28 @@ for (const id of ['150x480', '240x480', '480x960'] as const) {
       }
     }
   }
+  // Gợi ý khổ phải xuất được thật (28/12/2026): khổ gợi ý tự động
+  // phải vừa thật và dòng thông tin ở khổ gợi ý không báo không vừa;
+  // khổ 225×720 không vừa thì dòng thông tin chỉ đúng khổ gợi ý.
+  const goiYHard = khoTietKiemNhat(lech, 'hard');
+  check('họ lệch: gợi ý bản in gia phả vừa thật', !!goiYHard && khoVuaCay(lech, 'hard', goiYHard), goiYHard?.label ?? 'null');
+  if (goiYHard) {
+    const info = hardPrintPlanInfo(lech, { posterWmm: goiYHard.wMm, posterHmm: goiYHard.hMm });
+    check('họ lệch: thông tin ở khổ gợi ý không báo không vừa', !info.includes('không có phương án vừa khổ'), info);
+    check('họ lệch: lề gợi ý bản in gia phả không âm',
+      (goiYHard.leTraiCm ?? -1) >= 0 && (goiYHard.lePhaiCm ?? -1) >= 0,
+      `trái ${goiYHard.leTraiCm} phải ${goiYHard.lePhaiCm}`);
+    if (!khoVuaCay(lech, 'hard', { wMm: 7200, hMm: 2250 })) {
+      const info225 = hardPrintPlanInfo(lech, { posterWmm: 7200, posterHmm: 2250 });
+      check('họ lệch: 225×720 không vừa thì chỉ đúng khổ gợi ý', info225.includes(goiYHard.label), info225);
+    }
+  }
+  const goiYPoster = khoTietKiemNhat(lech, 'poster');
+  if (goiYPoster) {
+    const info = posterPlanInfo(lech, { posterWmm: goiYPoster.wMm, posterHmm: goiYPoster.hMm });
+    check('họ lệch: thông tin phả đồ ở khổ gợi ý không báo không vừa', !info.includes('không có phương án vừa khổ'), info);
+  }
+
 }
 
 // Tạm ẩn chữ "Đã mất", nền xám nhẹ người đã mất (28/12/2026).
@@ -242,6 +264,12 @@ for (const tenDoc of ['Lê Thị Liên', 'Lê Thị Đỗ', 'Lê Thị Trang', '
     .filter((l) => l.kind === 'main').map((l) => l.text);
   check('ô ngang riêng đời 6 giữ tên ngang', dongRong.length === 1, dongRong.join('|'));
 }
+
+
+// Lỗi chunk cũ sau deploy phải nhận diện để tự tải lại trang.
+check('nhận diện lỗi dynamic import chunk cũ',
+  laLoiTaiModule(new Error('Failed to fetch dynamically imported module: https://giaphatree.lecong12.workers.dev/assets/xuatAnhVr6-CPNT2Fqm.js')));
+check('không nhận nhầm lỗi khác là lỗi chunk', !laLoiTaiModule(new Error('Chưa tải được font in, thử lại')));
 
 console.log(`test-kho-tiet-kiem-giay: ${passed} đạt, ${failed} không đạt`);
 if (failed) process.exit(1);
