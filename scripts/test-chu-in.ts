@@ -77,7 +77,7 @@ assert.deepEqual([...new Set(cauDoi.map((v) => Math.round(v.x)))].sort((a, b) =>
   'tâm cột câu đối đúng gốc x98/2302');
 const yTrai = cauDoi.filter((v) => Math.round(v.x) === 98).map((v) => v.y);
 const buoc = yTrai.slice(1).map((y, i) => y - yTrai[i]);
-assert.ok(buoc.every((b) => Math.abs(b - 29.5) < 0.01), `bước câu đối 29,5mm (${buoc})`);
+assert.ok(buoc.every((b) => Math.abs(b - 26) < 0.01), `bước câu đối 26mm (${buoc})`);
 
 // PDF vector: nhúng Playfair 800 + HL Thu Phap, có lệnh vẽ chữ.
 const fonts = {

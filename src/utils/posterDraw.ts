@@ -264,6 +264,13 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
           ve(aTren, xA, yA - MO + i * dai, rongCot, dai); // mép trên (chỉ bề rộng lõi)
           ve(aDuoi, xA, yA + caoCot + i * dai, rongCot, dai); // mép dưới
         }
+        // Mép ngoài (phía diềm): mờ 8mm để không còn cạnh cứng tấm biển.
+        const MO_NGOAI = 8, daiNgoai = MO_NGOAI / BUOC;
+        for (let i = 0; i < BUOC; i++) {
+          const t = (i + 0.5) / BUOC;
+          if (ben === 'trai') ve(t, xA - MO_NGOAI + i * daiNgoai, yA, daiNgoai, caoCot);
+          else ve(1 - t, xA + rongCot + i * daiNgoai, yA, daiNgoai, caoCot);
+        }
         // góc trong-trên / trong-dưới: lưới 8×8, alpha nhân hai chiều,
         // không chồng dải nên không cộng dồn thành vệt sáng.
         const GOC = 8, daiGoc = MO / GOC;
@@ -279,31 +286,20 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
         ctx.globalAlpha = 1;
       };
       if (frameImg && sw && sh) {
-        const sxMm = xA + 6;
-        // Vệt mép lấy mẫu từ chính mép vệt giấy sao chép (kéo giãn 2mm
-        // mép) để màu/vân khớp lõi, mờ dần hòa vào nền tranh xung quanh.
+        // Lấy mẫu cột giấy trống ngay phía trong cột câu đối, cùng hàng
+        // y rồi kéo giãn ngang: tông giấy khớp từng hàng với nền quanh
+        // cột, không còn vệt khác màu như giấy dán (29/12/2026).
+        const sxMm = ben === 'trai' ? xA + rongCot + 8 : xA - 12;
         veLoiVaMepMo((alpha, x, y, w, h) => {
           ctx.globalAlpha = alpha;
-          const sx = Math.max(sxMm, Math.min(sxMm + rongCot - 2, sxMm + (x - xA)));
-          const sy = Math.max(450, Math.min(450 + caoCot - 2, 450 + (y - yA)));
+          const sy = Math.max(yA, Math.min(yA + caoCot - 2, y));
           ctx.drawImage(frameImg,
-            (sx / 2400) * sw, (sy / 1200) * sh,
-            (Math.min(w, sxMm + rongCot - sx) / 2400) * sw, (Math.min(h, 450 + caoCot - sy) / 1200) * sh,
+            (sxMm / 2400) * sw, (sy / 1200) * sh,
+            (4 / 2400) * sw, (Math.min(h, yA + caoCot - sy) / 1200) * sh,
             x * kx, y * ky, w * kx, h * ky);
         });
-        // Khung nền được vẽ nhân màu (multiply) với hoa văn nên tối hơn
-        // giấy gốc; nhân vệt sao chép cùng tông, mép cũng mờ dần như trên
-        // để không còn vệt biên tông màu ở mép phủ.
-        ctx.save();
-        if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'multiply';
-        ctx.fillStyle = '#f7e7c3';
-        veLoiVaMepMo((alpha, x, y, w, h) => {
-          ctx.globalAlpha = alpha;
-          ctx.fillRect(x * kx, y * ky, w * kx, h * ky);
-        });
-        ctx.restore();
       } else {
-        const mauTren = [240, 211, 154], mauDuoi = [243, 215, 164]; // khớp màu nền tranh đã nhân hoa văn
+        const mauTren = [247, 228, 189], mauDuoi = [250, 231, 195]; // khớp màu nền tranh đã nhân hoa văn
         veLoiVaMepMo((alpha, x, y, w, h) => {
           ctx.globalAlpha = alpha;
           const t = Math.max(0, Math.min(1, (y - yA) / caoCot));
@@ -316,11 +312,11 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
     }
     ctx.restore();
     const tu = dangThuPhap(cau).split(' ').filter(Boolean);
-    const buocMm = tu.length > 1 ? Math.min(29.5, 236 / (tu.length - 1)) : 29.5;
+    const buocMm = tu.length > 1 ? Math.min(26, 208 / (tu.length - 1)) : 26;
     const datFont = (sMm: number) => { ctx.font = `400 ${sMm * kx}px ${FONT_CAU_DOI}`; };
-    let co = Math.min(26, buocMm * 0.95);
+    let co = Math.min(19, buocMm * 0.8);
     datFont(co);
-    while (co > 10 && Math.max(...tu.map((w) => ctx.measureText(w).width / kx), 0) > 58) {
+    while (co > 10 && Math.max(...tu.map((w) => ctx.measureText(w).width / kx), 0) > 46) {
       co -= 0.5;
       datFont(co);
     }

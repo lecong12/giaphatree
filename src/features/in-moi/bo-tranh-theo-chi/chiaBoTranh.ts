@@ -257,7 +257,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
     to.push({
       loai: 'tong', chiIds: [], tuDoi: 1, denDoi: doiTong,
       thanhVien: ms.filter((m) => m.doi <= doiTong),
-      nhan: `Tờ tổng: Đời 1–${doiTong} (Đời ${doiTong + 1} trở đi xem tờ từng chi)`,
+      nhan: `Tờ tổng: Đời 1–${doiTong} (Đời ${doiTong + 1} trở đi xem tờ từng phái)`,
       tenFile: `tong-doi-1-${doiTong}`, wMm: KHO_TO[0].wMm, hMm: KHO_TO[0].hMm,
     });
   }
@@ -283,11 +283,11 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
     const gocNhan = phai && nhom.length === 1 && dau.id === phai.id
       ? `${nhanPhai(phai)} (Đời ${doiChia} trở xuống)`
       : nhom.length === 1
-        ? `Chi ${tenDep(dau)} (Đời ${dau.doi} trở xuống)`
-        : `Con cháu cụ ${tenDep(r)}: ${nhom.length} chi từ Đời ${dau.doi}`;
+        ? `Phái ${tenDep(dau)} (Đời ${dau.doi} trở xuống)`
+        : `Con cháu cụ ${tenDep(r)}: ${nhom.length} phái từ Đời ${dau.doi}`;
     const nhan = phai && dau.id !== phai.id ? `${nhanPhai(phai)}: ${gocNhan}` : gocNhan;
     const tenGoc = nhom.length === 1
-      ? (phai && dau.id === phai.id ? `phai-${tenFileTu(tenDep(dau))}` : `chi-${tenFileTu(tenDep(dau))}-doi-${dau.doi}`)
+      ? (phai && dau.id === phai.id ? `phai-${tenFileTu(tenDep(dau))}` : `phai-${tenFileTu(tenDep(dau))}-doi-${dau.doi}`)
       : `con-chau-cu-${tenFileTu(tenDep(r))}-doi-${dau.doi}`;
     to.push({
       loai: 'chi', gocId: nhom.length === 1 ? dau.id : r?.id, chiIds: nhom.map((s) => s.id),
@@ -327,7 +327,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
           cuoi.thanhVien = tv;
           cuoi.chiIds = [...cuoi.chiIds];
           if (nhomCuoi.length === 1) {
-            cuoi.nhan = `${phai ? `${nhanPhai(phai)}: ` : ''}Chi ${tenDep(nhomCuoi[0])} (Đời ${nhomCuoi[0].doi} trở xuống) và anh chị em`;
+            cuoi.nhan = `${phai ? `${nhanPhai(phai)}: ` : ''}Phái ${tenDep(nhomCuoi[0])} (Đời ${nhomCuoi[0].doi} trở xuống) và anh chị em`;
             cuoi.gocId = r.id;
           }
           return;
@@ -355,7 +355,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
     const tvTong = ms.filter((m) => !conChauPhai.has(m.id));
     if (!vuaKho(tvTong)) {
       throw new Error(
-        `Tờ tổng (Đời 1–${doiChia} và các nhánh ngoài ${phaiGoc.length} phái, ${tvTong.length} người) không vừa một tờ 120×240. Chọn đời chia chi nhỏ hơn.`,
+        `Tờ tổng (Đời 1–${doiChia} và các nhánh ngoài ${phaiGoc.length} phái, ${tvTong.length} người) không vừa một tờ 120×240. Chọn đời chia phái nhỏ hơn.`,
       );
     }
     to.push({
@@ -446,11 +446,11 @@ function gopToNho(ms: Member[], to: ToTranh[], theoPhai = false): void {
       denDoi: doiCua(tv),
       thanhVien: tv,
       nhan: g[0].phaiNhan
-        ? `${g[0].phaiNhan}: các chi nhỏ gộp chung: ${g.map((t) => t.nhan.replace(`${g[0].phaiNhan}: `, '')).join('; ')}`
-        : `Các chi nhỏ gộp chung: ${g.map((t) => t.nhan).join('; ')}`,
+        ? `${g[0].phaiNhan}: các phái nhỏ gộp chung: ${g.map((t) => t.nhan.replace(`${g[0].phaiNhan}: `, '')).join('; ')}`
+        : `Các phái nhỏ gộp chung: ${g.map((t) => t.nhan).join('; ')}`,
       tenFile: g[0].phaiNhan
-        ? `${g[0].tenFile.split('-').slice(0, 4).join('-')}-cac-chi-nho-gop-chung`
-        : `cac-chi-nho-${g.map((t) => t.tenFile).join('-').slice(0, 60).replace(/-$/, '')}`,
+        ? `${g[0].tenFile.split('-').slice(0, 4).join('-')}-cac-phai-nho-gop-chung`
+        : `cac-phai-nho-${g.map((t) => t.tenFile).join('-').slice(0, 60).replace(/-$/, '')}`,
       wMm: KHO_TO[0].wMm, hMm: KHO_TO[0].hMm,
     };
     const dau = to.indexOf(g[0]);

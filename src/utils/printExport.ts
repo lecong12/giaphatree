@@ -140,7 +140,7 @@ export function getScopeLabel(scope: PrintScope, members: Member[]): string {
   if (scope.kind === 'poster') return 'Khổ lớn 120×240 mẫu (đủ đời)';
   if (scope.kind === 'oneGen') return `Chỉ Đời ${scope.doi ?? ''} (khổ 120×240)`;
   const root = members.find((m) => m.id === scope.branchRootId);
-  return root ? `Chi ${normalizeHoTen(root.ho_ten)} (Đời ${root.doi})` : 'Theo chi';
+  return root ? `Phái ${normalizeHoTen(root.ho_ten)} (Đời ${root.doi})` : 'Theo phái';
 }
 
 export function filterMembersForScope(allMembers: Member[], scope: PrintScope): Member[] {

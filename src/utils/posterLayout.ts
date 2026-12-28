@@ -63,51 +63,51 @@ export const POSTER_SIZES = [
   // dưới rất nhiều. Khổ ngắn giữ nguyên bề rộng/cỡ chữ, cắt bớt chiều
   // cao; khung cắt ở phần giấy trống giữa trang (veKhungIn) nên hoa
   // văn cuốn thư/câu đối không bị bóp méo.
-  { id: '120x360', label: '120×360 cm (tiết kiệm giấy)', wMm: 3600, hMm: 1200 },
+  { id: '120x360', label: '120×360 cm', wMm: 3600, hMm: 1200 },
   { id: '180x360', label: '180×360 cm', wMm: 3600, hMm: 1800 },
-  { id: '150x480', label: '150×480 cm (tiết kiệm giấy)', wMm: 4800, hMm: 1500 },
-  { id: '180x480', label: '180×480 cm (tiết kiệm giấy)', wMm: 4800, hMm: 1800 },
+  { id: '150x480', label: '150×480 cm', wMm: 4800, hMm: 1500 },
+  { id: '180x480', label: '180×480 cm', wMm: 4800, hMm: 1800 },
   { id: '240x480', label: '240×480 cm', wMm: 4800, hMm: 2400 },
   // Khổ ngắn rộng hơn (28/12/2026): giữ thủy tổ đúng giữa trang thì
   // họ lệch nhánh trái cần thêm bề ngang mà chiều cao vẫn ngắn; tăng
   // ngang từng nấc 510/540/600/720 thay vì nhảy thẳng khổ cao tốn giấy.
-  { id: '150x510', label: '150×510 cm (tiết kiệm giấy)', wMm: 5100, hMm: 1500 },
-  { id: '150x540', label: '150×540 cm (tiết kiệm giấy)', wMm: 5400, hMm: 1500 },
-  { id: '180x540', label: '180×540 cm (tiết kiệm giấy)', wMm: 5400, hMm: 1800 },
-  { id: '150x600', label: '150×600 cm (tiết kiệm giấy)', wMm: 6000, hMm: 1500 },
-  { id: '180x600', label: '180×600 cm (tiết kiệm giấy)', wMm: 6000, hMm: 1800 },
-  { id: '190x600', label: '190×600 cm (tiết kiệm giấy)', wMm: 6000, hMm: 1900 },
-  { id: '225x600', label: '225×600 cm (tiết kiệm giấy)', wMm: 6000, hMm: 2250 },
+  { id: '150x510', label: '150×510 cm', wMm: 5100, hMm: 1500 },
+  { id: '150x540', label: '150×540 cm', wMm: 5400, hMm: 1500 },
+  { id: '180x540', label: '180×540 cm', wMm: 5400, hMm: 1800 },
+  { id: '150x600', label: '150×600 cm', wMm: 6000, hMm: 1500 },
+  { id: '180x600', label: '180×600 cm', wMm: 6000, hMm: 1800 },
+  { id: '190x600', label: '190×600 cm', wMm: 6000, hMm: 1900 },
+  { id: '225x600', label: '225×600 cm', wMm: 6000, hMm: 2250 },
   { id: '300x600', label: '300×600 cm', wMm: 6000, hMm: 3000 },
-  { id: '225x720', label: '225×720 cm (tiết kiệm giấy)', wMm: 7200, hMm: 2250 },
-  { id: '270x720', label: '270×720 cm (tiết kiệm giấy)', wMm: 7200, hMm: 2700 },
+  { id: '225x720', label: '225×720 cm', wMm: 7200, hMm: 2250 },
+  { id: '270x720', label: '270×720 cm', wMm: 7200, hMm: 2700 },
   { id: '360x720', label: '360×720 cm', wMm: 7200, hMm: 3600 },
-  { id: '210x840', label: '210×840 cm (tiết kiệm giấy)', wMm: 8400, hMm: 2100 },
-  { id: '240x840', label: '240×840 cm (tiết kiệm giấy)', wMm: 8400, hMm: 2400 },
-  { id: '300x840', label: '300×840 cm (tiết kiệm giấy)', wMm: 8400, hMm: 3000 },
+  { id: '210x840', label: '210×840 cm', wMm: 8400, hMm: 2100 },
+  { id: '240x840', label: '240×840 cm', wMm: 8400, hMm: 2400 },
+  { id: '300x840', label: '300×840 cm', wMm: 8400, hMm: 3000 },
   { id: '420x840', label: '420×840 cm', wMm: 8400, hMm: 4200 },
-  { id: '240x960', label: '240×960 cm (tiết kiệm giấy)', wMm: 9600, hMm: 2400 },
-  { id: '270x960', label: '270×960 cm (tiết kiệm giấy)', wMm: 9600, hMm: 2700 },
+  { id: '240x960', label: '240×960 cm', wMm: 9600, hMm: 2400 },
+  { id: '270x960', label: '270×960 cm', wMm: 9600, hMm: 2700 },
   { id: '480x960', label: '480×960 cm', wMm: 9600, hMm: 4800 },
   // Họ lệch nhánh trái mạnh (họ Lê Công ~1.000 người: từ tâm thủy tổ
   // sang trái ~460–510cm ở ô cứng 12–13,5mm, sang phải chỉ ~290–310cm)
   // giữ thủy tổ đúng giữa thì phải tăng ngang tới 1020–1200cm, chiều
   // cao chỉ cần ~225–300cm (đầu trang phóng theo bề rộng).
-  { id: '225x1020', label: '225×1020 cm (tiết kiệm giấy)', wMm: 10200, hMm: 2250 },
-  { id: '240x1020', label: '240×1020 cm (tiết kiệm giấy)', wMm: 10200, hMm: 2400 },
-  { id: '225x1080', label: '225×1080 cm (tiết kiệm giấy)', wMm: 10800, hMm: 2250 },
-  { id: '240x1080', label: '240×1080 cm (tiết kiệm giấy)', wMm: 10800, hMm: 2400 },
-  { id: '240x1140', label: '240×1140 cm (tiết kiệm giấy)', wMm: 11400, hMm: 2400 },
-  { id: '270x1140', label: '270×1140 cm (tiết kiệm giấy)', wMm: 11400, hMm: 2700 },
-  { id: '270x1200', label: '270×1200 cm (tiết kiệm giấy)', wMm: 12000, hMm: 2700 },
-  { id: '300x1200', label: '300×1200 cm (tiết kiệm giấy)', wMm: 12000, hMm: 3000 },
+  { id: '225x1020', label: '225×1020 cm', wMm: 10200, hMm: 2250 },
+  { id: '240x1020', label: '240×1020 cm', wMm: 10200, hMm: 2400 },
+  { id: '225x1080', label: '225×1080 cm', wMm: 10800, hMm: 2250 },
+  { id: '240x1080', label: '240×1080 cm', wMm: 10800, hMm: 2400 },
+  { id: '240x1140', label: '240×1140 cm', wMm: 11400, hMm: 2400 },
+  { id: '270x1140', label: '270×1140 cm', wMm: 11400, hMm: 2700 },
+  { id: '270x1200', label: '270×1200 cm', wMm: 12000, hMm: 2700 },
+  { id: '300x1200', label: '300×1200 cm', wMm: 12000, hMm: 3000 },
   // Cỡ chữ thống nhất tuyệt đối (28/12/2026): ô tự nới cho từ dài
   // nhất vừa nguyên từ ở cỡ chung, họ lệch nhánh cần ngang lớn hơn
   // nữa — khổ gợi ý tự tăng tới các khổ này thay vì co chữ từng ô.
-  { id: '270x1440', label: '270×1440 cm (tiết kiệm giấy)', wMm: 14400, hMm: 2700 },
-  { id: '300x1440', label: '300×1440 cm (tiết kiệm giấy)', wMm: 14400, hMm: 3000 },
+  { id: '270x1440', label: '270×1440 cm', wMm: 14400, hMm: 2700 },
+  { id: '300x1440', label: '300×1440 cm', wMm: 14400, hMm: 3000 },
   // 270×1680 bỏ: đầu trang phóng theo bề rộng, vùng cây quá thấp cho chữ dọc thoáng; dùng 300×1680.
-  { id: '300x1680', label: '300×1680 cm (tiết kiệm giấy)', wMm: 16800, hMm: 3000 },
+  { id: '300x1680', label: '300×1680 cm', wMm: 16800, hMm: 3000 },
 ] as const;
 export type PosterSizeId = typeof POSTER_SIZES[number]['id'];
 export const posterSizeById = (id?: string) => POSTER_SIZES.find((x) => x.id === id) ?? POSTER_SIZES[0];

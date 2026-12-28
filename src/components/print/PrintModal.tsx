@@ -74,9 +74,9 @@ const PRINT_CHOICES: { id: PrintChoice; title: string; desc: string; fileName: s
   },
   {
     id: 'bo-tranh',
-    title: 'Bộ tranh theo chi',
+    title: 'Bộ tranh theo phái',
     desc: 'Chia nhiều tờ 120×240: tờ tổng Đời 1–5 + mỗi phái từ Đời 5 tờ riêng, có đường lên tổ',
-    fileName: 'bo-tranh-theo-chi.pdf',
+    fileName: 'bo-tranh-theo-phai.pdf',
   },
 ];
 
@@ -488,12 +488,12 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                   ))}
                 </select>
               </label>
-              <span className="text-xs text-stone-500">Khổ ngắn (tiết kiệm giấy) giữ nguyên bề rộng và cỡ chữ, chỉ cắt bớt chiều cao trống phía dưới.</span>
+              <span className="text-xs text-stone-500">Khổ ngắn giữ nguyên bề rộng và cỡ chữ, chỉ cắt bớt chiều cao trống phía dưới.</span>
             </div>
             {goiYKho && (
               <div className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mb-2">
-                Khổ tiết kiệm giấy nhất còn vừa cây (thủy tổ đúng giữa, không tràn lề): <b>{goiYKho.label}</b>
-                {goiYKho.tietKiemPct > 0 && <> — tiết kiệm <b>{String(goiYKho.tietKiemPct).replace('.', ',')}% giấy</b> so với 240×480 cm</>}
+                Khổ gọn nhất còn vừa cây (thủy tổ đúng giữa, không tràn lề): <b>{goiYKho.label}</b>
+                {goiYKho.tietKiemPct > 0 && <> — ít hơn <b>{String(goiYKho.tietKiemPct).replace('.', ',')}% giấy</b> so với 240×480 cm</>}
                 {goiYKho.leTraiCm != null && goiYKho.lePhaiCm != null && <> — lề còn lại trái {String(goiYKho.leTraiCm).replace('.', ',')}cm, phải {String(goiYKho.lePhaiCm).replace('.', ',')}cm</>}
                 {posterSizeId !== goiYKho.id && (
                   <button

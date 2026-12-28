@@ -1,4 +1,4 @@
-// Lệnh 060 — thẻ "Bộ tranh theo chi (họ đông người)" trong mục Kiểu in mới.
+// Lệnh 060 — thẻ "Bộ tranh theo phái (họ đông người)" trong mục Kiểu in mới.
 // Họ vừa một tờ 120×240 thì thẻ chỉ nhắc dùng Bản in 120×240 mới. Họ quá
 // đông: bấm "Chia bộ tranh" ra tờ tổng + mỗi chi một tờ, tải PDF từng tờ.
 // Các thẻ in cũ không đổi; CacKieuInMoi chỉ thêm một dòng gắn thẻ này.
@@ -152,20 +152,20 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
 
   return (
     <div className="rounded-xl border border-stone-200 bg-white p-3 flex flex-col sm:col-span-2">
-      <div className="font-bold text-sm text-stone-800">Bộ tranh theo chi (họ đông người)</div>
+      <div className="font-bold text-sm text-stone-800">Bộ tranh theo phái (họ đông người)</div>
       <p className="text-xs text-stone-600 mt-1">
-        Họ quá đông để vừa một tờ 120×240: in một tờ tổng tới đời còn vừa, cộng mỗi phái/chi một tờ có đường lên tổ
+        Họ quá đông để vừa một tờ 120×240: in một tờ tổng tới đời còn vừa, cộng mỗi phái một tờ có đường lên tổ
         (các cụ trực hệ từ Đời 1). Một phái in gọn trong một tờ: phái đông thì tờ của phái đó khổ lớn hơn
         (135×420…) để ô ngang mở rộng, chữ vẫn rõ. Mỗi tờ là một file PDF đúng khổ ghi cạnh tên tờ.
       </p>
       <label className="text-sm text-stone-700 mt-2 flex flex-wrap items-center gap-2">
-        Bắt đầu chia chi từ
+        Bắt đầu chia phái từ
         <select
           value={doiChia}
           disabled={busy}
           onChange={(e) => { setDoiChia(e.target.value); localStorage.setItem(KEY_DOI_CHIA, e.target.value); setBo(null); }}
           className="min-h-[36px] px-2 py-1 border border-stone-300 rounded-lg bg-white text-sm"
-          aria-label="Đời bắt đầu chia chi"
+          aria-label="Đời bắt đầu chia phái"
         >
           <option value="">Tự động (đời lớn nhất còn vừa tờ tổng)</option>
           {Array.from({ length: Math.max(0, maxDoi - 2) }, (_, i) => i + 2).map((d) => (
