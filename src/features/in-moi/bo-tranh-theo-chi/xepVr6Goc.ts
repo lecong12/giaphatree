@@ -16,7 +16,7 @@ import {
   type RowLayout, type RowLayoutOptions,
 } from '../../../utils/posterRowLayout';
 import {
-  nguoiDaMatChuaCoNam, thanhVienDeXep, apDungDaMat, chonONgang,
+  nguoiDaMatChuaCoNam, thanhVienDeXep, apDungDaMat,
   type KieuDaMat,
 } from '../ban-in-vr6/kieuVr6';
 
@@ -31,6 +31,20 @@ export const KHE_O_BO_TRANH = {
   // (28/12/2026): cha đứng trên tâm nhóm con, không căn giữa từng hàng.
   branchStraight: true,
 } as const;
+
+/** Lệch tâm cha–con trung bình (mm): ≤ 40 là đường nối thẳng xuống nhánh. */
+export const doLechTB = (l: RowLayout): number => {
+  if (!l.lines.length) return 0;
+  return l.lines.reduce((s, ln) => s + Math.abs(
+    ln.parentDropX - (Math.min(...ln.childDropXs) + Math.max(...ln.childDropXs)) / 2,
+  ), 0) / l.lines.length;
+};
+
+/** Bề ngang ô nhỏ nhất đời 5–6 (mm): ô ngang mở rộng, không bó hẹp. */
+export const beNgangONgangNhoNhat = (l: RowLayout): number => {
+  const ws = l.boxes.filter((b) => b.doi >= 5 && b.doi <= 6).map((b) => b.w);
+  return ws.length ? Math.min(...ws) : Infinity;
+};
 
 const boxesOverlap = (l: RowLayout): boolean => {
   const bs = [...l.boxes].sort((a, b) => a.x - b.x);
@@ -77,8 +91,17 @@ export function xepBanInVr6Goc(members: Member[], wMm = 2400, hMm = 1200): { lay
   const tMax = oMax.textScale ?? 1;
   const tGiu = Math.max(1, Math.ceil(tMax * (capCu / capMax) * 100 + 1) / 100);
   const o = { ...oMax, textScale: Math.min(tMax, tGiu) };
-  const oNgang = o.hepOMm ? new Set<string>() : chonONgang(mx, o);
-  const lChon = layoutRowPoster(mx, { ...o, stretch: false, wideIds: oNgang });
+  // Ô ngang đời 5–6 mở rộng cho thoáng (28/12/2026, người dùng: "ô ngang
+  // thì cứ mở rộng cho thoáng chứ cần gì phải bó lại như này"): MỌI suất
+  // đinh đời 5–6 đều ô ngang rộng 48mm, tên gọn ít dòng, kể cả người đã
+  // mất (trước chỉ người còn sống được chọn từng người, tờ đông bị bó ô
+  // hẹp 12–18mm tên xuống nhiều dòng chật). Tờ đông không vừa/thẳng thì
+  // khổ tờ tự tăng (chiaBoTranh), tuyệt đối không bó ô lại.
+  const oNgang = new Set(mx.filter((m) => m.vai_tro !== 'vo_dau' && m.doi >= 5 && m.doi <= 6).map((m) => m.id));
+  // Mốc so làn/lệch: bản ô ngang rộng ở cỡ chữ chuẩn (textScale 1). Phóng
+  // chữ chỉ nhận khi còn vừa khổ và không rối hơn mốc; ô ngang rộng làm
+  // tờ chật thì hạ phần phóng chữ xuống 1, không bó ô lại.
+  const lChon = layoutRowPoster(mx, { ...o, textScale: 1, stretch: false, wideIds: oNgang });
   const vua = (t: number) => {
     const l = layoutRowPoster(mx, { ...o, textScale: t, stretch: false, wideIds: oNgang });
     if (!l.fits || boxesOverlap(l)) return false;
@@ -86,35 +109,15 @@ export function xepBanInVr6Goc(members: Member[], wMm = 2400, hMm = 1200): { lay
     for (const [d, v] of Object.entries(l.deviation)) if (v.avg > (lChon.deviation[+d]?.avg ?? 0) + 10) return false;
     return true;
   };
-  const lo0 = o.textScale ?? 1;
-  let lo = lo0;
-  for (let t = o.hepOMm ? lo0 : Math.floor(tMax * 100) / 100; t > lo0 + 0.005; t = Math.round((t - 0.02) * 100) / 100) {
+  let lo = 1;
+  for (let t = Math.floor(tMax * 100) / 100; t > 1.005; t = Math.round((t - 0.02) * 100) / 100) {
     if (vua(t)) { lo = t; break; }
   }
-  let layout = layoutRowPoster(mx, { ...o, textScale: Math.floor(lo * 100) / 100, wideIds: oNgang });
-  if (!layout.fits) throw new Error(`Tờ tranh không vừa khổ ${hMm / 10}×${wMm / 10}.`);
-  // Thẳng nhánh: tờ quá đông (hàng kín khổ, vd Phái Nhất 493 người) thì
-  // ô chuẩn không còn chỗ trải nhánh, đường nối vẫn gấp khúc ngang dài.
-  // Thử ô hẹp dần (tên xuống dòng, chữ giữ nguyên cỡ) lấy khoảng trống
-  // trải nhánh; chọn phương án lệch tâm cha–con trung bình nhỏ nhất còn
-  // vừa khổ. Tờ đã thẳng (lệch ≤ 40mm) giữ nguyên ô/chữ như cũ.
-  const lechTB = (l: RowLayout) => {
-    if (!l.lines.length) return 0;
-    return l.lines.reduce((s, ln) => s + Math.abs(
-      ln.parentDropX - (Math.min(...ln.childDropXs) + Math.max(...ln.childDropXs)) / 2,
-    ), 0) / l.lines.length;
-  };
-  if (lechTB(layout) > 40) {
-    let totNhat = layout;
-    for (const hepOMm of [18, 16, 14, 12]) {
-      const l = layoutRowPoster(mx, {
-        ...o, hepOMm, textScale: 1, wideIds: undefined, stretch: true,
-      });
-      if (l.fits && !boxesOverlap(l) && lechTB(l) < lechTB(totNhat)) totNhat = l;
-      if (lechTB(totNhat) <= 40) break;
-    }
-    layout = totNhat;
-  }
+  const layout = layoutRowPoster(mx, { ...o, textScale: Math.floor(lo * 100) / 100, wideIds: oNgang });
+  if (!layout.fits || boxesOverlap(layout)) throw new Error(`Tờ tranh không vừa khổ ${hMm / 10}×${wMm / 10}.`);
+  // Không bó ô hẹp để lấy chỗ trải nhánh nữa (28/12/2026): ô ngang cứ mở
+  // rộng cho thoáng, tờ đông thì khổ tờ tự tăng dài ra tới khi đường nối
+  // thẳng (chiaBoTranh kiểm doLechTB ≤ 40mm khi chọn khổ).
   apDungDaMat(layout, daMat);
   return { layout, daMat, oNgang };
 }

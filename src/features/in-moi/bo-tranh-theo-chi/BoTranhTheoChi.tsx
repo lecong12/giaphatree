@@ -146,7 +146,7 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
       <p className="text-xs text-stone-600 mt-1">
         Họ quá đông để vừa một tờ 120×240: in một tờ tổng tới đời còn vừa, cộng mỗi phái/chi một tờ có đường lên tổ
         (các cụ trực hệ từ Đời 1). Một phái in gọn trong một tờ: phái đông thì tờ của phái đó khổ lớn hơn
-        (135×240, 150×240…) để chữ vẫn rõ. Mỗi tờ là một file PDF đúng khổ ghi cạnh tên tờ.
+        (135×420…) để ô ngang mở rộng, chữ vẫn rõ. Mỗi tờ là một file PDF đúng khổ ghi cạnh tên tờ.
       </p>
       <label className="text-sm text-stone-700 mt-2 flex flex-wrap items-center gap-2">
         Bắt đầu chia chi từ

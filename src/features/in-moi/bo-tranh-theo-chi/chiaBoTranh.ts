@@ -25,7 +25,7 @@ import { layoutRowPoster } from '../../../utils/posterRowLayout';
 import { membersForPrint } from '../../../utils/printVisibility';
 import { filterMembersForScope } from '../../../utils/printExport';
 import { boDau, tenDep } from '../../../utils/lineage';
-import { xepBanInVr6Goc, KHE_O_BO_TRANH } from './xepVr6Goc';
+import { xepBanInVr6Goc, doLechTB, beNgangONgangNhoNhat, KHE_O_BO_TRANH } from './xepVr6Goc';
 
 // Sàn chữ của bản in hàng ngang: phải trùng FLOOR_MAIN5 / FLOOR_SUB5 trong
 // posterRowLayout.ts. Test 060 đối chiếu vuaKhoNhanh với measureRowPoster
@@ -60,7 +60,12 @@ export function vuaKho(ms: Member[], wMm: number = KHO_TO[0].wMm, hMm: number = 
   let ok = vuaKhoNhanh(ms, wMm, hMm);
   if (ok) {
     try {
-      xepBanInVr6Goc(ms, wMm, hMm);
+      const { layout } = xepBanInVr6Goc(ms, wMm, hMm);
+      // Vừa khổ chưa đủ: đường nối phải thẳng xuống nhánh (lệch tâm
+      // cha–con trung bình ≤ 40mm) và ô ngang đời 5–6 mở rộng ≥ 48mm,
+      // không bó hẹp tên xuống nhiều dòng (28/12/2026). Chưa đạt thì
+      // khổ tờ tự tăng dài ra, không thu ô lại.
+      ok = doLechTB(layout) <= 40 && beNgangONgangNhoNhat(layout) >= 48;
     } catch {
       ok = false;
     }
@@ -77,15 +82,18 @@ export const GOP_TOI_DA = 150;
  * Thang khổ tờ tranh (mm), từ nhỏ tới lớn. Tờ thường 120×240; phái quá
  * đông để vừa một tờ 120×240 thì tờ của phái đó tự lên khổ lớn hơn theo
  * thang này (28/12/2026: 1 phái in gọn trong 1 tờ, phái Phú 489 người
- * dùng khổ 135×240 riêng thay vì tách 2 tờ) — chữ giữ nguyên sàn.
+ * dùng khổ dài riêng thay vì tách 2 tờ) — chữ giữ nguyên sàn.
  * Tăng chiều cao trước chiều dài: cây đông thiếu chiều cao vùng vẽ,
  * tờ dài ra mà cao giữ nguyên thì khung/co giãn ăn mất vùng cây.
  */
 export const KHO_TO = [
   { wMm: 2400, hMm: 1200 }, { wMm: 2400, hMm: 1350 }, { wMm: 2700, hMm: 1350 },
   { wMm: 2400, hMm: 1500 }, { wMm: 2700, hMm: 1500 }, { wMm: 3000, hMm: 1500 },
-  { wMm: 2400, hMm: 1800 }, { wMm: 3000, hMm: 1800 }, { wMm: 3600, hMm: 1800 },
-  { wMm: 3600, hMm: 2400 }, { wMm: 4800, hMm: 2400 },
+  { wMm: 2400, hMm: 1800 },
+  // Khổ dài cho phái đông: ô ngang mở rộng + đường nối thẳng cần bề dài
+  // trải nhánh (Phái Nhất 493 người: 135×420, lệch ~23mm; 28/12/2026).
+  { wMm: 3600, hMm: 1350 }, { wMm: 3000, hMm: 1800 }, { wMm: 4200, hMm: 1350 },
+  { wMm: 3600, hMm: 1800 }, { wMm: 3600, hMm: 2400 }, { wMm: 4800, hMm: 2400 },
 ] as const;
 export const nhanKho = (wMm: number, hMm: number) => `${hMm / 10}×${wMm / 10} cm`;
 
@@ -355,7 +363,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
       tenFile: `tong-doi-1-${doiChia}`, wMm: KHO_TO[0].wMm, hMm: KHO_TO[0].hMm,
     });
     // Mỗi phái gọn đúng MỘT tờ (28/12/2026): phái quá đông cho tờ 120×240
-    // thì tờ của phái tự lên khổ lớn hơn (135×240, 150×240…) cho vừa, chữ
+    // thì tờ của phái tự lên khổ dài hơn (135×420…) cho vừa/thẳng, chữ
     // giữ nguyên sàn. Chỉ khi khổ lớn nhất vẫn không vừa mới chia chi con.
     for (const phai of phaiGoc) {
       const tv = toMotChi(phai);

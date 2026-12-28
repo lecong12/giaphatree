@@ -280,7 +280,7 @@ còn vừa khổ 120×240, cộng mỗi chi một tờ có đường lên tổ, 
 PDF đúng khổ ghi cạnh tên tờ. Họ có quy ước chia phái từ một đời (họ Lê Công:
 4 phái từ Đời 5) thì chọn ở ô **"Bắt đầu chia chi từ"**: tờ tổng là các đời
 trên và các nhánh ngoài phái, mỗi phái in gọn đúng một tờ (phái quá đông thì
-tờ của phái khổ lớn hơn, vd 135×240, chữ giữ nguyên cỡ);
+tờ của phái khổ dài hơn, vd 135×420, ô ngang đời 5–6 mở rộng ≥48mm, chữ giữ nguyên cỡ);
 để **Tự động** thì app tự chia ít tờ hơn nhưng không tách đúng từng phái.
 
 Kiểu in mới (từ v1.4.0): mục 5 trong hộp **In ấn** là các lựa chọn in thêm,

@@ -11,7 +11,7 @@ import { filterMembersForScope } from '../src/utils/printExport';
 import { tenDep } from '../src/utils/lineage';
 import { chiaBoTranh, duongLenTo, timDoiTong, vuaKho, vuaKhoNhanh, GOP_TOI_DA } from '../src/features/in-moi/bo-tranh-theo-chi/chiaBoTranh';
 import { veTo, xepTo } from '../src/features/in-moi/bo-tranh-theo-chi/veToTranh';
-import { KHE_O_BO_TRANH } from '../src/features/in-moi/bo-tranh-theo-chi/xepVr6Goc';
+import { KHE_O_BO_TRANH, doLechTB, beNgangONgangNhoNhat } from '../src/features/in-moi/bo-tranh-theo-chi/xepVr6Goc';
 import { xepHuyHieu } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
 
 let failed = 0, passed = 0;
@@ -321,6 +321,20 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   const lechTB = lech.reduce((a, b) => a + b, 0) / Math.max(1, lech.length);
   check('đường nối thẳng nhánh: lệch tâm cha–con trung bình ≤ 40mm', lechTB <= 40,
     `lệchTB=${lechTB.toFixed(1)}mm max=${Math.max(...lech).toFixed(0)}mm`);
+}
+
+// 13. Ô ngang đời 5–6 mở rộng cho thoáng, không bó hẹp (28/12/2026):
+// mọi người đời 5–6 ô ngang ≥ 48mm tên gọn ít dòng; tờ đông khổ tự tăng
+// dài ra tới khi đường nối thẳng, tuyệt đối không thử ô hẹp 12–18mm.
+{
+  const layout = xepTo(toChi.thanhVien, toChi.wMm, toChi.hMm);
+  check('ô ngang đời 5–6 rộng ≥ 48mm, không bó hẹp', beNgangONgangNhoNhat(layout) >= 48,
+    `minW=${beNgangONgangNhoNhat(layout).toFixed(0)}mm`);
+  check('đường nối thẳng sau khi mở ô ngang (lệch ≤ 40mm)', doLechTB(layout) <= 40,
+    `lệchTB=${doLechTB(layout).toFixed(1)}mm`);
+  const srcXep = readFileSync('src/features/in-moi/bo-tranh-theo-chi/xepVr6Goc.ts', 'utf8');
+  check('không còn thử bó ô hẹp 18/16/14/12mm', !srcXep.includes('[18, 16, 14, 12]'));
+  check('ô ngang cho mọi người đời 5–6 kể cả đã mất', srcXep.includes("m.vai_tro !== 'vo_dau' && m.doi >= 5 && m.doi <= 6"));
 }
 
 console.log(`test-bo-tranh-theo-chi: ${passed} đạt, ${failed} không đạt`);
