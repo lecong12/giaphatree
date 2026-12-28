@@ -202,27 +202,58 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
       const img = frameImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number } | null;
       const sw = img?.naturalWidth || img?.width || 0;
       const sh = img?.naturalHeight || img?.height || 0;
+      // Mép vùng phủ mờ dần (feather) 16mm ra ngoài mọi phía, alpha tăng
+      // dần vào lõi: nền câu đối hòa nền tranh liền mạch, không lộ đường
+      // biên trắng dọc ở mép phủ (lỗi người dùng báo 28/12/2026). Lõi
+      // x44–175, y60–435 vẫn phủ đặc 100% xóa sạch câu đối cũ.
+      const MO = 16, BUOC = 8, dai = MO / BUOC;
+      const veLoiVaMepMo = (ve: (alpha: number, x: number, y: number, w: number, h: number) => void) => {
+        ve(1, xA, 60, 131, 375);
+        for (let i = 0; i < BUOC; i++) {
+          const aTang = (i + 1) / (BUOC + 1); // ngoài → trong
+          const aGiam = 1 - aTang;
+          ve(aTang, xA - MO + i * dai, 60, dai + 0.5, 375); // mép trái
+          ve(aGiam, xA + 131 + i * dai, 60, dai + 0.5, 375); // mép phải
+          ve(aTang, xA - MO, 60 - MO + i * dai, 131 + 2 * MO, dai + 0.5); // mép trên
+          ve(aGiam, xA - MO, 435 + i * dai, 131 + 2 * MO, dai + 0.5); // mép dưới
+        }
+        ctx.globalAlpha = 1;
+      };
       if (frameImg && sw && sh) {
         const sxMm = ben === 'trai' ? 50 : 2400 - 181;
-        ctx.drawImage(frameImg,
-          (sxMm / 2400) * sw, (450 / 1200) * sh, (131 / 2400) * sw, (375 / 1200) * sh,
-          xA * kx, 60 * ky, 131 * kx, 375 * ky);
+        // Vệt mép lấy mẫu từ chính mép vệt giấy sao chép (kéo giãn 2mm
+        // mép) để màu/vân khớp lõi, mờ dần hòa vào nền tranh xung quanh.
+        veLoiVaMepMo((alpha, x, y, w, h) => {
+          ctx.globalAlpha = alpha;
+          const sx = Math.max(sxMm, Math.min(sxMm + 129, sxMm + (x - xA)));
+          const sy = Math.max(450, Math.min(450 + 373, 450 + (y - 60)));
+          ctx.drawImage(frameImg,
+            (sx / 2400) * sw, (sy / 1200) * sh,
+            (Math.min(w, sxMm + 131 - sx) / 2400) * sw, (Math.min(h, 450 + 375 - sy) / 1200) * sh,
+            x * kx, y * ky, w * kx, h * ky);
+        });
         // Khung nền được vẽ nhân màu (multiply) với hoa văn nên tối hơn
-        // giấy gốc; nhân vệt sao chép cùng tông để hòa hẳn vào nền tranh.
+        // giấy gốc; nhân vệt sao chép cùng tông, mép cũng mờ dần như trên
+        // để không còn vệt biên tông màu ở mép phủ.
         ctx.save();
         if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'multiply';
         ctx.fillStyle = '#f7e7c3';
-        ctx.fillRect(xA * kx, 60 * ky, 131 * kx, 375 * ky);
+        veLoiVaMepMo((alpha, x, y, w, h) => {
+          ctx.globalAlpha = alpha;
+          ctx.fillRect(x * kx, y * ky, w * kx, h * ky);
+        });
         ctx.restore();
       } else {
         const mauTren = [240, 211, 154], mauDuoi = [243, 215, 164]; // khớp màu nền tranh đã nhân hoa văn
-        for (let i = 0; i < 15; i++) {
-          const t = i / 14;
+        veLoiVaMepMo((alpha, x, y, w, h) => {
+          ctx.globalAlpha = alpha;
+          const t = Math.max(0, Math.min(1, (y - 60) / 375));
           const c = mauTren.map((v, k) => Math.round(v + (mauDuoi[k] - v) * t));
           ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
-          ctx.fillRect(xA * kx, (60 + i * 25) * ky, 131 * kx, 25.5 * ky);
-        }
+          ctx.fillRect(x * kx, y * ky, w * kx, h * ky);
+        });
       }
+      ctx.globalAlpha = 1;
     } else if (laPdf) {
       ctx.drawImage(
         { jpeg: giaiMaB64(ben === 'trai' ? COT_CAU_DOI_TRAI_B64 : COT_CAU_DOI_PHAI_B64), width: 162, height: 512 },

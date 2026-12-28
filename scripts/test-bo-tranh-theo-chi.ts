@@ -283,6 +283,8 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   const srcDraw = readFileSync('src/utils/posterDraw.ts', 'utf8');
   check('nền câu đối hòa màu nền tranh, không dải giấy dán', srcDraw.includes('Nền câu đối hòa màu nền tranh'));
   check('xóa sạch câu đối cũ + triện cũ, chỉ một lớp', srcDraw.includes('xóa SẠCH câu đối cũ'));
+  check('mép vùng phủ câu đối mờ dần, không đường biên trắng',
+    srcDraw.includes('Mép vùng phủ mờ dần (feather) 16mm') && srcDraw.includes('veLoiVaMepMo'));
 }
 
 // 11. Khe giữa các ô chữ nhật cách nhau ra một chút (28/12/2026): anh em
