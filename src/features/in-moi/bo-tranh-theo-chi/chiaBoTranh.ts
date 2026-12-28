@@ -4,13 +4,13 @@
 // xuống chi con; chi anh em nhỏ liền nhau được gộp chung một tờ nếu vừa.
 //
 // Module riêng: chỉ GỌI hàm xếp chỗ của bản in hàng ngang (layoutRowPoster),
-// hàm xếp chỗ của Bản in 120×240 mới (xepBanInVr6) và bộ lọc theo chi có sẵn
+// hàm xếp chỗ Vr6 gốc (xepVr6Goc, bố cục theo INSTRUCTION) và bộ lọc theo chi có sẵn
 // (filterMembersForScope), không sửa file lõi nào.
 //
 // Bản sửa 28/12/2026 (chạy thật họ 1000 người, 13 đời): kiểm nhanh 2 lượt có
 // lúc báo "vừa" mà kiểu Vr6 vẽ không được (một chi 493 người thiếu 5–17cm cao).
 // Nay mọi chỗ quyết định vừa khổ đều qua vuaKho(): kiểm nhanh rồi xếp thật bằng
-// xepBanInVr6. Thêm bước gộp các tờ nhỏ còn vừa chung một tờ.
+// xepBanInVr6Goc (bố cục Vr6 gốc, không phải mỗi-người-một-ô của hai luồng in chính). Thêm bước gộp các tờ nhỏ còn vừa chung một tờ.
 //
 // Bản sửa 28/12/2026 (theo phái, mục 2.5b): họ chọn "Bắt đầu chia chi từ
 // Đời N" (họ Lê Công: Đời 5, 4 phái). Phái = suất đinh Đời N có cháu; nhánh
@@ -24,7 +24,7 @@ import { layoutRowPoster } from '../../../utils/posterRowLayout';
 import { membersForPrint } from '../../../utils/printVisibility';
 import { filterMembersForScope } from '../../../utils/printExport';
 import { boDau, tenDep } from '../../../utils/lineage';
-import { xepBanInVr6 } from '../ban-in-vr6/kieuVr6';
+import { xepBanInVr6Goc } from './xepVr6Goc';
 
 // Sàn chữ của bản in hàng ngang: phải trùng FLOOR_MAIN5 / FLOOR_SUB5 trong
 // posterRowLayout.ts. Test 060 đối chiếu vuaKhoNhanh với measureRowPoster
@@ -47,7 +47,7 @@ export function vuaKhoNhanh(ms: Member[]): boolean {
 
 /**
  * Tờ vẽ được thật bằng kiểu Bản in 120×240 mới: kiểm nhanh trước (loại nhanh
- * các tờ quá to), đạt thì xếp thật bằng xepBanInVr6 (hàm này báo lỗi khi không vừa).
+ * các tờ quá to), đạt thì xếp thật bằng xepBanInVr6Goc (hàm này báo lỗi khi không vừa).
  */
 const nhoVuaKho = new Map<string, boolean>();
 export function vuaKho(ms: Member[]): boolean {
@@ -59,7 +59,7 @@ export function vuaKho(ms: Member[]): boolean {
   let ok = vuaKhoNhanh(ms);
   if (ok) {
     try {
-      xepBanInVr6(ms);
+      xepBanInVr6Goc(ms);
     } catch {
       ok = false;
     }

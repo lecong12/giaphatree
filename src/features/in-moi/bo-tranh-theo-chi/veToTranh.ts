@@ -1,11 +1,12 @@
-// Lệnh 060 — vẽ một tờ của Bộ tranh theo chi bằng kiểu "Bản in 120×240 mới"
-// (module ban-in-vr6): chỉ GỌI hàm xếp chỗ/vẽ của Vr6, không sửa module đó.
+// Lệnh 060 — vẽ một tờ của Bộ tranh theo chi bằng bố cục Vr6 GỐC
+// (xepVr6Goc, theo INSTRUCTION) + hàm vẽ veBanInVr6; không sửa module ban-in-vr6.
 // Thêm một ô nhỏ ghi phạm vi tờ (tờ tổng / chi nào) ở chỗ trống.
 // File không phụ thuộc trình duyệt để test chạy thẳng bằng Node.
 import type { Member } from '../../../types/genealogy';
 import type { RowLayout } from '../../../utils/posterRowLayout';
 import type { PosterTextSettings } from '../../../utils/posterDraw';
-import { xepBanInVr6, timChoChuThich, VR6, CHU_THICH, type ThongTinChuThich, type ChoChuThich } from '../ban-in-vr6/kieuVr6';
+import { timChoChuThich, VR6, CHU_THICH, type ThongTinChuThich, type ChoChuThich } from '../ban-in-vr6/kieuVr6';
+import { xepBanInVr6Goc } from './xepVr6Goc';
 import { veBanInVr6 } from '../ban-in-vr6/veVr6';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -15,7 +16,7 @@ export interface KetQuaVeTo { layout: RowLayout; chuThich: ChoChuThich | null; n
 
 /** Xếp chỗ một tờ (thanhVien đã qua membersForPrint và đã vừa khổ). */
 export function xepTo(thanhVien: Member[]): RowLayout {
-  return xepBanInVr6(thanhVien).layout;
+  return xepBanInVr6Goc(thanhVien).layout;
 }
 
 /** Vẽ tờ: bản in Vr6 rồi ô phạm vi một dòng. Không có chỗ thì bỏ ô phạm vi (tên file vẫn ghi). */

@@ -1,5 +1,9 @@
 # Nhật ký cập nhật
 
+## Bộ tranh theo chi: đúng 6 tờ như bảng hướng dẫn — 28/12/2026
+- Bộ tranh xếp chỗ theo **bố cục Vr6 gốc** (gom anh em không con thành cột, vợ chung ô chồng) đúng INSTRUCTION-in-theo-chi-ho-dong-nguoi, thay vì bố cục "mỗi người một ô" của hai luồng in chính (mỗi tờ chứa ít người hơn). Hai luồng in chính giữ nguyên.
+- Họ Lê Công 1.000 người, chọn **Đời 5**: **6 tờ 120×240**, đủ 1.000/1.000 người — tờ tổng Đời 1–5, phái Phú 2 tờ, Sinh 1 tờ, Lại 1 tờ, Nhơn 1 tờ. Trước đây ra 8 tờ.
+
 ## Bộ tranh theo chi: chọn đời chia phái — 28/12/2026
 - Thẻ **Bộ tranh theo chi** có thêm ô **"Bắt đầu chia chi từ"**: **Tự động** (app tự tìm đời tổng lớn nhất còn vừa) hoặc một đời cụ thể — mỗi suất đinh đời đó có cháu là một **phái**, tờ tổng gồm các đời trên và các nhánh ngoài phái (kể cả người chưa nối vào cây), mỗi phái in riêng, phái quá to chia tiếp trong phái với nhãn "Phái … (tờ k/n)". Họ Lê Công mặc định **Đời 5** (4 phái Phú, Sinh, Lại, Nhơn). Lựa chọn lưu trên máy.
 - Kiểm với dữ liệu họ Lê Công 1.000 người: chọn Đời 5 ra 8 tờ 120×240, đủ 1.000/1.000 người (tờ tổng 63 người). Hai luồng in cũ giữ nguyên, không đổi dữ liệu.
