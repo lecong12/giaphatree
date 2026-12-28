@@ -160,17 +160,39 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
   // cùng mặt giấy. Không chạm tiêu đề, hoa văn hay hai trục cuốn thư.
   if (tenHo) {
     const dong = `HỌ ${tenHo}`;
-    const datFont = (sMm: number) => { ctx.font = `800 ${sMm * kx}px ${FONT_TIEU_DE}`; };
-    const rongMm = (sMm: number) => { datFont(sMm); return ctx.measureText(dong).width / kx; };
-    let co = 15;
-    while (co > 9 && rongMm(co) > 300) co -= 0.5;
-    let gianMm = 0;
-    if (dong.length > 1 && rongMm(co) < 170) {
-      gianMm = Math.min((170 - rongMm(co)) / (dong.length - 1), 0.3 * co);
+    if (text.cauDoiDichVaoTrong) {
+      // Bộ tranh theo chi: tên họ TO RÕ, lớp trên cùng trên giấy vàng
+      // trống dưới tiêu đề gốc, không bị chữ "GIA PHẢ DÒNG TỘC" che/khuất
+      // (28/12/2026: cỡ 15mm giãn 170mm bị chê quá nhỏ, khuất sau tiêu
+      // đề). Cỡ 21,5mm (khổ dài phóng theo √(kx·ky) cùng khung), giãn chữ
+      // tới ~260mm, tâm y168,5 nằm trọn vùng giấy trống y155–180,
+      // không chạm tiêu đề gốc hay dải đỏ đáy cuốn thư.
+      const tiLe = Math.sqrt(kx * ky); // khổ dài: chữ lớn theo khung nhưng không tràn vùng giấy trống
+      const datFont = (sMm: number) => { ctx.font = `800 ${sMm * tiLe}px ${FONT_TIEU_DE}`; };
+      const rongMm = (sMm: number) => { datFont(sMm); return ctx.measureText(dong).width; };
+      let co = 21.5;
+      while (co > 12 && rongMm(co) > 330 * kx) co -= 0.5;
+      let gianMm = 0;
+      const mucTieu = 260 * Math.pow(kx, 0.6);
+      if (dong.length > 1 && rongMm(co) < mucTieu) {
+        gianMm = Math.min((mucTieu - rongMm(co)) / (dong.length - 1) / kx, 0.5 * co * tiLe / kx);
+      }
+      datFont(co);
+      ctx.fillStyle = '#6d1414';
+      veDongChuUonCong(ctx, dong, 1200 * kx, 168.5 * ky, geom, gianMm);
+    } else {
+      const datFont = (sMm: number) => { ctx.font = `800 ${sMm * kx}px ${FONT_TIEU_DE}`; };
+      const rongMm = (sMm: number) => { datFont(sMm); return ctx.measureText(dong).width / kx; };
+      let co = 15;
+      while (co > 9 && rongMm(co) > 300) co -= 0.5;
+      let gianMm = 0;
+      if (dong.length > 1 && rongMm(co) < 170) {
+        gianMm = Math.min((170 - rongMm(co)) / (dong.length - 1), 0.3 * co);
+      }
+      datFont(co);
+      ctx.fillStyle = '#6d1414';
+      veDongChuUonCong(ctx, dong, 1200 * kx, 168 * ky, geom, gianMm);
     }
-    datFont(co);
-    ctx.fillStyle = '#6d1414';
-    veDongChuUonCong(ctx, dong, 1200 * kx, 168 * ky, geom, gianMm);
   }
 
   // Câu đối: bên chưa đổi giữ nguyên thư pháp gốc trong khung. Bên đã

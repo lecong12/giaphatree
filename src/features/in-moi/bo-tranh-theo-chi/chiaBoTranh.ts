@@ -105,8 +105,9 @@ export const DOI_PHAI_MAC_DINH = 5;
 /**
  * Tên gọi và thứ tự phái của họ Lê Công (28/12/2026): Phái Nhất là cụ
  * Lê Công Phú, Phái Nhì cụ Lê Công Sinh, Phái Ba cụ Lê Công Lại,
- * Phái Bốn cụ Lê Công Nhơn. Tờ phái xếp đúng thứ tự này, nhãn ghi
- * "Phái Nhất — Lê Công Phú". Họ khác / cụ khác giữ nhãn "Phái <tên>"
+ * Phái Bốn cụ Lê Công Nhơn. Tờ phái xếp đúng thứ tự này, nhãn CHỈ ghi
+ * "Phái Nhất (Đời 5 trở xuống)" — không dấu gạch, không họ tên cụ đứng
+ * đầu phái (28/12/2026). Họ khác / cụ khác giữ nhãn "Phái <tên>"
  * và thứ tự anh em như cũ.
  */
 export const THU_TU_PHAI: ReadonlyArray<{ ten: string; goi: string }> = [
@@ -275,7 +276,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
 
   const nhanPhai = (phai: Member) => {
     const i = thuTuPhaiCua(phai);
-    return i < THU_TU_PHAI.length ? `Phái ${THU_TU_PHAI[i].goi} — ${tenDep(phai)}` : `Phái ${tenDep(phai)}`;
+    return i < THU_TU_PHAI.length ? `Phái ${THU_TU_PHAI[i].goi}` : `Phái ${tenDep(phai)}`;
   };
   const themChi = (r: Member | null, nhom: Member[], thanhVien: Member[], phai: Member | null = null, kho: Readonly<{ wMm: number; hMm: number }> = KHO_TO[0]) => {
     const dau = nhom[0];
@@ -284,7 +285,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
       : nhom.length === 1
         ? `Chi ${tenDep(dau)} (Đời ${dau.doi} trở xuống)`
         : `Con cháu cụ ${tenDep(r)}: ${nhom.length} chi từ Đời ${dau.doi}`;
-    const nhan = phai && dau.id !== phai.id ? `${nhanPhai(phai)} — ${gocNhan}` : gocNhan;
+    const nhan = phai && dau.id !== phai.id ? `${nhanPhai(phai)}: ${gocNhan}` : gocNhan;
     const tenGoc = nhom.length === 1
       ? (phai && dau.id === phai.id ? `phai-${tenFileTu(tenDep(dau))}` : `chi-${tenFileTu(tenDep(dau))}-doi-${dau.doi}`)
       : `con-chau-cu-${tenFileTu(tenDep(r))}-doi-${dau.doi}`;
@@ -326,7 +327,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
           cuoi.thanhVien = tv;
           cuoi.chiIds = [...cuoi.chiIds];
           if (nhomCuoi.length === 1) {
-            cuoi.nhan = `${phai ? `${nhanPhai(phai)} — ` : ''}Chi ${tenDep(nhomCuoi[0])} (Đời ${nhomCuoi[0].doi} trở xuống) và anh chị em`;
+            cuoi.nhan = `${phai ? `${nhanPhai(phai)}: ` : ''}Chi ${tenDep(nhomCuoi[0])} (Đời ${nhomCuoi[0].doi} trở xuống) và anh chị em`;
             cuoi.gocId = r.id;
           }
           return;
@@ -336,7 +337,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
         loai: 'con-le', gocId: r.id, chiIds: [], tuDoi: 1, denDoi: r.doi + 1,
         phaiId: phai?.id, phaiNhan: phai ? nhanPhai(phai) : undefined,
         thanhVien: toNhom(r, [], conLe),
-        nhan: `${phai ? `${nhanPhai(phai)} — ` : ''}Các con của cụ ${tenDep(r)} (Đời ${r.doi + 1})`,
+        nhan: `${phai ? `${nhanPhai(phai)}: ` : ''}Các con của cụ ${tenDep(r)} (Đời ${r.doi + 1})`,
         tenFile: `${phai ? `phai-${tenFileTu(tenDep(phai))}-` : ''}con-cu-${tenFileTu(tenDep(r))}-doi-${r.doi + 1}`,
         wMm: KHO_TO[0].wMm, hMm: KHO_TO[0].hMm,
       });
@@ -392,7 +393,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
       const cuaPhai = to.filter((t) => t.phaiId === phai.id);
       if (cuaPhai.length < 2) continue;
       cuaPhai.forEach((t, k) => {
-        const trong = t.nhan.replace(`${nhanPhai(phai)} — `, '');
+        const trong = t.nhan.replace(`${nhanPhai(phai)}: `, '');
         t.nhan = `${nhanPhai(phai)} (tờ ${k + 1}/${cuaPhai.length}): ${trong}`;
       });
     }
@@ -445,7 +446,7 @@ function gopToNho(ms: Member[], to: ToTranh[], theoPhai = false): void {
       denDoi: doiCua(tv),
       thanhVien: tv,
       nhan: g[0].phaiNhan
-        ? `${g[0].phaiNhan} — các chi nhỏ gộp chung: ${g.map((t) => t.nhan.replace(`${g[0].phaiNhan} — `, '')).join('; ')}`
+        ? `${g[0].phaiNhan}: các chi nhỏ gộp chung: ${g.map((t) => t.nhan.replace(`${g[0].phaiNhan}: `, '')).join('; ')}`
         : `Các chi nhỏ gộp chung: ${g.map((t) => t.nhan).join('; ')}`,
       tenFile: g[0].phaiNhan
         ? `${g[0].tenFile.split('-').slice(0, 4).join('-')}-cac-chi-nho-gop-chung`

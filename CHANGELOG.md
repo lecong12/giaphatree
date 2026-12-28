@@ -1,11 +1,15 @@
 # Nhật ký cập nhật
 
+## Bộ tranh theo chi: chữ họ trên cuốn thư to rõ, nhãn phái gọn — 28/12/2026
+- Chữ tên họ trên cuốn thư (vd "HỌ LÊ CÔNG") phóng to **21,5mm**, giãn ~260mm, nằm lớp trên ở vùng giấy vàng trống dưới "GIA PHẢ DÒNG TỘC", không còn nhỏ/khuất sau tiêu đề gốc.
+- Nhãn phái chỉ còn **Phái Nhất / Phái Nhì / Phái Ba / Phái Bốn** (vd "Phái Bốn (Đời 5 trở xuống)") ở giao diện, nhãn tờ, ô phạm vi trên tranh và dòng tổng kết — bỏ dấu gạch và họ tên cụ đứng đầu phái.
+
 ## Bộ tranh theo chi: ô ngang mở rộng cho thoáng — 28/12/2026
 - Ô ngang đời 5–6 mở rộng tối thiểu **48mm** cho mọi người (kể cả đã mất), tên gọn ít dòng; bỏ hẳn cách bó ô hẹp 12–18mm để lấy chỗ trải nhánh. Tờ đông thì khổ tờ tự tăng dài ra tới khi đường nối thẳng (lệch tâm cha–con ≤ 40mm).
 - Họ Lê Công 1.000 người, chọn **Đời 5**: vẫn **5 tờ**, đủ 1.000/1.000 — Phái Nhất 493 người một tờ **135×420** (lệch ~23mm), tờ tổng và Phái Nhì/Ba/Bốn 120×240.
 
 ## Bộ tranh theo chi: tên/thứ tự phái họ Lê Công — 28/12/2026
-- Bốn phái Đời 5 gọi và xếp đúng thứ tự: **Phái Nhất — Lê Công Phú → Phái Nhì — Lê Công Sinh → Phái Ba — Lê Công Lại → Phái Bốn — Lê Công Nhơn** (nhãn tờ và dòng tổng kết), thay vì xếp theo thứ tự anh em trong dữ liệu. Các mục khác giữ nguyên: 5 tờ, 1 phái gọn 1 tờ.
+- Bốn phái Đời 5 gọi và xếp đúng thứ tự: **Phái Nhất → Phái Nhì → Phái Ba → Phái Bốn** (nhãn tờ và dòng tổng kết chỉ ghi Phái Nhất/Nhì/Ba/Bốn, không dấu gạch, không họ tên cụ đứng đầu phái), thay vì xếp theo thứ tự anh em trong dữ liệu. Các mục khác giữ nguyên: 5 tờ, 1 phái gọn 1 tờ.
 
 ## Bộ tranh theo chi: 1 phái gọn 1 tờ — 28/12/2026
 - Mỗi phái in gọn đúng **một tờ**: phái quá đông cho khổ 120×240 thì tờ của phái đó tự lên khổ lớn hơn (135×240, 150×240…) cho vừa, chữ giữ nguyên sàn, không tách phái thành 2 tờ. Danh sách tờ ghi rõ khổ từng tờ, PDF đúng khổ đó.
