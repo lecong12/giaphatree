@@ -25,7 +25,6 @@ import { PhaKyBook } from './PhaKyBook';
 import { KHO_GIAY_MM, TI_LE_IN, keHoachChiaTo, taoPdfChiaTo, type KhoGiay, type TiLeIn } from './pdfChiaTo';
 import { KHO_VE_THU, canvasCoNet, giaiPhongCanvas } from './veAnToan';
 import { BanInVr6 } from './ban-in-vr6/BanInVr6';
-import { BoTranhTheoChi } from './bo-tranh-theo-chi/BoTranhTheoChi';
 import type { PosterSizeId } from '../../utils/posterLayout';
 
 type BanCat = 'hard' | 'poster';
@@ -202,7 +201,6 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
           {msg && <div className="text-sm text-stone-700 mt-2">{msg}</div>}
         </div>
         <BanInVr6 members={members} settings={settings} scope={scope} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} posterSize={posterSize} />
-        <BoTranhTheoChi members={members} settings={settings} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} />
       </div>
     </section>
   );
