@@ -94,9 +94,9 @@ check('họ giả: không sót ai', bo.sot.length === 0, bo.sot.map((m) => m.id)
 const phu = new Set(bo.to.flatMap((t) => t.thanhVien.map((m) => m.id)));
 check('họ giả: hợp các tờ đủ mọi người', dongIn.every((m) => phu.has(m.id)));
 for (const [i, t] of bo.to.entries()) {
-  check(`tờ ${i + 1} (${t.nhan}) vừa khổ thật`, measureRowPoster(t.thanhVien).chosen !== null);
+  check(`tờ ${i + 1} (${t.nhan}) vừa khổ thật`, measureRowPoster(t.thanhVien, { posterWmm: t.wMm, posterHmm: t.hMm }).chosen !== null);
   let veDuoc = true;
-  try { xepTo(t.thanhVien); } catch { veDuoc = false; }
+  try { xepTo(t.thanhVien, t.wMm, t.hMm); } catch { veDuoc = false; }
   check(`tờ ${i + 1} vẽ được thật bằng kiểu Vr6`, veDuoc);
   check(`tờ ${i + 1} không trùng người`, new Set(t.thanhVien.map((m) => m.id)).size === t.thanhVien.length);
   if (t.loai === 'chi' && t.chiIds.length === 1) {
@@ -145,7 +145,7 @@ for (let i = 0; i < toNho.length; i++)
     if (vuaKho(dongIn.filter((m) => ids.has(m.id)))) conGopDuoc++;
   }
 check('gộp tờ nhỏ: không còn cặp tờ nhỏ gộp được', conGopDuoc === 0, String(conGopDuoc));
-check('vuaKho chặt hơn kiểm nhanh', bo.to.every((t) => vuaKho(t.thanhVien) && vuaKhoNhanh(t.thanhVien)));
+check('vuaKho chặt hơn kiểm nhanh', bo.to.every((t) => vuaKho(t.thanhVien, t.wMm, t.hMm) && vuaKhoNhanh(t.thanhVien, t.wMm, t.hMm)));
 
 // 6. Không đổi dữ liệu đầu vào.
 check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
@@ -211,11 +211,14 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
     if (!t.phaiId || !t.nhan.startsWith('Phái ')) lan++;
     for (const m of t.thanhVien) if (m.doi > 5 && phaiCua(m) !== t.phaiId) lan++;
     let ve = true;
-    try { xepTo(t.thanhVien); } catch { ve = false; }
-    if (!ve || !vuaKho(t.thanhVien)) lan++;
+    try { xepTo(t.thanhVien, t.wMm, t.hMm); } catch { ve = false; }
+    if (!ve || !vuaKho(t.thanhVien, t.wMm, t.hMm)) lan++;
   }
   check('4 phái: không tờ nào lẫn phái, nhãn rõ Phái, vẽ vừa khổ', lan === 0, String(lan));
-  check('4 phái: mỗi phái có tờ riêng', boP.phai.every((p) => p.soTo >= 1 && p.soNguoi > 100));
+  check('4 phái: mỗi phái gọn đúng 1 tờ', boP.phai.every((p) => p.soTo === 1 && p.soNguoi > 100),
+    boP.phai.map((p) => `${p.nhan}:${p.soTo}`).join(','));
+  check('4 phái: tổng 5 tờ (1 tổng + 4 phái)', boP.to.length === 5, String(boP.to.length));
+  check('4 phái: tờ nào cũng có khổ ghi rõ', boP.to.every((t) => t.wMm >= 2400 && t.hMm >= 1200));
   // Tự động trên cùng họ: vẫn phủ đủ người (kể cả người chưa nối có thể sót
   // theo cách chia cũ, nhưng 4 phái + chi nhỏ phải đủ).
   const boTuDong = chiaBoTranh(fam);
@@ -248,7 +251,7 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
     return boPhai.to[0].thanhVien.every((m) => !conChau.has(m.id));
   })());
   let veHet = true;
-  for (const t of boPhai.to) { try { xepTo(t.thanhVien); } catch { veHet = false; } }
+  for (const t of boPhai.to) { try { xepTo(t.thanhVien, t.wMm, t.hMm); } catch { veHet = false; } }
   check('chọn đời chia 3: tờ nào cũng vẽ được bằng kiểu Vr6', veHet);
 }
 

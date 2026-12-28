@@ -277,9 +277,10 @@ khung ≥9600px tên `public/images/print-frame-hd.jpg` thì viền và rồng i
 Họ đông người (khoảng trên 400 người hoặc một đời trên 130 người): dùng
 **Bộ tranh theo chi** (thẻ thứ ba ở mục 1 hộp In ấn) — một tờ tổng tới đời
 còn vừa khổ 120×240, cộng mỗi chi một tờ có đường lên tổ, mỗi tờ một file
-PDF đúng khổ 120×240. Họ có quy ước chia phái từ một đời (họ Lê Công: 4 phái
-từ Đời 5) thì chọn ở ô **"Bắt đầu chia chi từ"**: tờ tổng là các đời trên và
-các nhánh ngoài phái, mỗi phái in riêng (phái quá to in 2–3 tờ của phái đó);
+PDF đúng khổ ghi cạnh tên tờ. Họ có quy ước chia phái từ một đời (họ Lê Công:
+4 phái từ Đời 5) thì chọn ở ô **"Bắt đầu chia chi từ"**: tờ tổng là các đời
+trên và các nhánh ngoài phái, mỗi phái in gọn đúng một tờ (phái quá đông thì
+tờ của phái khổ lớn hơn, vd 135×240, chữ giữ nguyên cỡ);
 để **Tự động** thì app tự chia ít tờ hơn nhưng không tách đúng từng phái.
 
 Kiểu in mới (từ v1.4.0): mục 5 trong hộp **In ấn** là các lựa chọn in thêm,

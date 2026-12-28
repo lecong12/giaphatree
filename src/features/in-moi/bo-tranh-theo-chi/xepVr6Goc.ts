@@ -32,9 +32,9 @@ const boxesOverlap = (l: RowLayout): boolean => {
 };
 
 /** Phương án Vr6 gốc: measureRowPoster chọn, rồi phóng chữ lớn nhất còn vừa. */
-function chonTuyChonGoc(members: Member[]): RowLayoutOptions {
-  const m = measureRowPoster(members);
-  if (!m.chosen) throw new Error('Tờ tranh không vừa khổ 120×240.');
+function chonTuyChonGoc(members: Member[], wMm = 2400, hMm = 1200): RowLayoutOptions {
+  const m = measureRowPoster(members, { posterWmm: wMm, posterHmm: hMm });
+  if (!m.chosen) throw new Error(`Tờ tranh không vừa khổ ${hMm / 10}×${wMm / 10}.`);
   const base = m.chosen;
   if (base.hepOMm) return base;
   const { stretch: _s, ...o } = base;
@@ -56,11 +56,11 @@ function chonTuyChonGoc(members: Member[]): RowLayoutOptions {
  * Xếp chỗ đầy đủ một tờ Bộ tranh (members đã qua membersForPrint), đúng
  * thuật toán xepBanInVr6 gốc. Báo lỗi khi tờ không vừa khổ 120×240.
  */
-export function xepBanInVr6Goc(members: Member[]): { layout: RowLayout; daMat: Map<string, KieuDaMat>; oNgang: Set<string> } {
+export function xepBanInVr6Goc(members: Member[], wMm = 2400, hMm = 1200): { layout: RowLayout; daMat: Map<string, KieuDaMat>; oNgang: Set<string> } {
   const daMat = nguoiDaMatChuaCoNam(members);
   const mx = thanhVienDeXep(members, daMat);
-  const oMax = chonTuyChonGoc(mx);
-  const capCu = layoutRowPoster(mx, measureRowPoster(mx).chosen!).minMainCap;
+  const oMax = chonTuyChonGoc(mx, wMm, hMm);
+  const capCu = layoutRowPoster(mx, measureRowPoster(mx, { posterWmm: wMm, posterHmm: hMm }).chosen!).minMainCap;
   const capMax = layoutRowPoster(mx, { ...oMax, stretch: false }).minMainCap;
   const tMax = oMax.textScale ?? 1;
   const tGiu = Math.max(1, Math.ceil(tMax * (capCu / capMax) * 100 + 1) / 100);
@@ -80,7 +80,7 @@ export function xepBanInVr6Goc(members: Member[]): { layout: RowLayout; daMat: M
     if (vua(t)) { lo = t; break; }
   }
   const layout = layoutRowPoster(mx, { ...o, textScale: Math.floor(lo * 100) / 100, wideIds: oNgang });
-  if (!layout.fits) throw new Error('Tờ tranh không vừa khổ 120×240.');
+  if (!layout.fits) throw new Error(`Tờ tranh không vừa khổ ${hMm / 10}×${wMm / 10}.`);
   apDungDaMat(layout, daMat);
   return { layout, daMat, oNgang };
 }

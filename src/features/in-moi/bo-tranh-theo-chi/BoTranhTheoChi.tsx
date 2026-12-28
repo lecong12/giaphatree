@@ -6,10 +6,10 @@ import { useMemo, useState } from 'react';
 import { Download, Layers } from 'lucide-react';
 import type { AppSettings, Member } from '../../../types/genealogy';
 import { downloadBlob } from '../../../utils/printExport';
-import { KHUNG_IN_CO_SAN_CHU, POSTER_MM } from '../../../utils/posterLayout';
+import { KHUNG_IN_CO_SAN_CHU } from '../../../utils/posterLayout';
 import { VR6 } from '../ban-in-vr6/kieuVr6';
 import { PdfCtx, docTtf, ghiPdf, type AnhJpeg } from '../ban-in-vr6/pdfVector';
-import { chiaBoTranh, DOI_PHAI_MAC_DINH, type BoTranh, type ToTranh } from './chiaBoTranh';
+import { chiaBoTranh, DOI_PHAI_MAC_DINH, nhanKho, type BoTranh, type ToTranh } from './chiaBoTranh';
 import { veTo, xepTo } from './veToTranh';
 import { tenDep } from '../../../utils/lineage';
 
@@ -92,8 +92,8 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
   };
 
   const taoPdf = async (to: ToTranh, stt: number, fonts: Awaited<ReturnType<typeof taiFont>>, khung: AnhJpeg | null) => {
-    const layout = xepTo(to.thanhVien);
-    const ctx = new PdfCtx(POSTER_MM.w, POSTER_MM.h, fonts, VR6.uiFamily);
+    const layout = xepTo(to.thanhVien, to.wMm, to.hMm);
+    const ctx = new PdfCtx(to.wMm, to.hMm, fonts, VR6.uiFamily);
     veTo(ctx, layout, to.thanhVien, khung, {
       khungCoSanChu: KHUNG_IN_CO_SAN_CHU,
       ten_ho: settings?.ten_ho,
@@ -103,7 +103,7 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
       nguoiThuThap: localStorage.getItem(KEY_THU) ?? '',
       ngay: new Date(),
     }, to.nhan);
-    const pdf = await ghiPdf(ctx, undefined, `Gia pha 120x240 - ${to.nhan}`);
+    const pdf = await ghiPdf(ctx, undefined, `Gia pha ${nhanKho(to.wMm, to.hMm)} - ${to.nhan}`);
     const blob = new Blob([pdf as BlobPart], { type: 'application/pdf' });
     const ten = `bo-tranh-${String(stt).padStart(2, '0')}-${to.tenFile}.pdf`;
     downloadBlob(blob, ten);
@@ -139,9 +139,9 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
     <div className="rounded-xl border border-stone-200 bg-white p-3 flex flex-col sm:col-span-2">
       <div className="font-bold text-sm text-stone-800">Bộ tranh theo chi (họ đông người)</div>
       <p className="text-xs text-stone-600 mt-1">
-        Họ quá đông để vừa một tờ 120×240: in một tờ tổng tới đời còn vừa, cộng mỗi chi một tờ có đường lên tổ
-        (các cụ trực hệ từ Đời 1). Chi quá to thì tự chia xuống chi con. Mỗi tờ là một file PDF khổ 120×240, kiểu
-        như Bản in 120×240 mới.
+        Họ quá đông để vừa một tờ 120×240: in một tờ tổng tới đời còn vừa, cộng mỗi phái/chi một tờ có đường lên tổ
+        (các cụ trực hệ từ Đời 1). Một phái in gọn trong một tờ: phái đông thì tờ của phái đó khổ lớn hơn
+        (135×240, 150×240…) để chữ vẫn rõ. Mỗi tờ là một file PDF đúng khổ ghi cạnh tên tờ.
       </p>
       <label className="text-sm text-stone-700 mt-2 flex flex-wrap items-center gap-2">
         Bắt đầu chia chi từ
@@ -180,7 +180,7 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
           <ol className="text-sm text-stone-700 flex flex-col gap-1">
             {bo.to.map((t, i) => (
               <li key={`${t.tenFile}-${i}`} className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-1">
-                <span className="flex-1 min-w-[12rem]">{i + 1}. {t.nhan} — {t.thanhVien.length} người</span>
+                <span className="flex-1 min-w-[12rem]">{i + 1}. {t.nhan} — {t.thanhVien.length} người · khổ {nhanKho(t.wMm, t.hMm)}</span>
                 <button type="button" onClick={() => tai([i])} disabled={busy} className={nut}>
                   <Download className="w-4 h-4" /> Tải PDF
                 </button>

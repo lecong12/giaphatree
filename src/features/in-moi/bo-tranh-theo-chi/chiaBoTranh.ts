@@ -16,7 +16,8 @@
 // Đời N" (họ Lê Công: Đời 5, 4 phái). Phái = suất đinh Đời N có cháu; nhánh
 // chỉ một lớp con ở lại tờ tổng. Tờ tổng = mọi người trừ con cháu các phái
 // (gồm cả người chưa nối vào cây). Mỗi phái một hoặc nhiều tờ riêng nhãn
-// "Phái … (tờ k/n): …", không gộp lẫn phái; chỉ gộp tờ nhỏ trong cùng phái.
+// gọn đúng một tờ (phái đông thì tờ khổ lớn hơn 120×240, chữ giữ nguyên sàn),
+// không gộp lẫn phái.
 // Không chọn đời chia thì app tự tìm đời tổng lớn nhất còn vừa (mục 2.5).
 // File không phụ thuộc trình duyệt để test chạy thẳng bằng Node.
 import type { Member } from '../../../types/genealogy';
@@ -37,11 +38,11 @@ export const SAN_PHU = 2.8 / 0.74;
  * xếp (measureRowPoster cần tới ~30 lượt, chậm trên điện thoại): Barlow
  * Condensed ở sàn chữ vừa, hoặc Barlow Condensed gom cột vừa.
  */
-export function vuaKhoNhanh(ms: Member[]): boolean {
+export function vuaKhoNhanh(ms: Member[], wMm: number = KHO_TO[0].wMm, hMm: number = KHO_TO[0].hMm): boolean {
   if (ms.length === 0) return true;
   return (
-    layoutRowPoster(ms, { font: 'cond', mainFont5: SAN_TEN, subFont5: SAN_PHU }).fits ||
-    layoutRowPoster(ms, { font: 'cond', groupLeafRows: true }).fits
+    layoutRowPoster(ms, { font: 'cond', mainFont5: SAN_TEN, subFont5: SAN_PHU, posterWmm: wMm, posterHmm: hMm }).fits ||
+    layoutRowPoster(ms, { font: 'cond', groupLeafRows: true, posterWmm: wMm, posterHmm: hMm }).fits
   );
 }
 
@@ -50,16 +51,16 @@ export function vuaKhoNhanh(ms: Member[]): boolean {
  * các tờ quá to), đạt thì xếp thật bằng xepBanInVr6Goc (hàm này báo lỗi khi không vừa).
  */
 const nhoVuaKho = new Map<string, boolean>();
-export function vuaKho(ms: Member[]): boolean {
+export function vuaKho(ms: Member[], wMm: number = KHO_TO[0].wMm, hMm: number = KHO_TO[0].hMm): boolean {
   if (ms.length === 0) return true;
   // Nhớ kết quả trong một lượt chia (xếp Vr6 chậm, bước gộp hỏi lại nhiều lần).
-  const khoa = ms.map((m) => m.id).join('|');
+  const khoa = `${wMm}x${hMm}:` + ms.map((m) => m.id).join('|');
   const cu = nhoVuaKho.get(khoa);
   if (cu !== undefined) return cu;
-  let ok = vuaKhoNhanh(ms);
+  let ok = vuaKhoNhanh(ms, wMm, hMm);
   if (ok) {
     try {
-      xepBanInVr6Goc(ms);
+      xepBanInVr6Goc(ms, wMm, hMm);
     } catch {
       ok = false;
     }
@@ -71,6 +72,22 @@ export function vuaKho(ms: Member[]): boolean {
 
 /** Tờ chi có từ chừng này người trở xuống thì được thử gộp với tờ nhỏ khác. */
 export const GOP_TOI_DA = 150;
+
+/**
+ * Thang khổ tờ tranh (mm), từ nhỏ tới lớn. Tờ thường 120×240; phái quá
+ * đông để vừa một tờ 120×240 thì tờ của phái đó tự lên khổ lớn hơn theo
+ * thang này (28/12/2026: 1 phái in gọn trong 1 tờ, phái Phú 489 người
+ * dùng khổ 135×240 riêng thay vì tách 2 tờ) — chữ giữ nguyên sàn.
+ * Tăng chiều cao trước chiều dài: cây đông thiếu chiều cao vùng vẽ,
+ * tờ dài ra mà cao giữ nguyên thì khung/co giãn ăn mất vùng cây.
+ */
+export const KHO_TO = [
+  { wMm: 2400, hMm: 1200 }, { wMm: 2400, hMm: 1350 }, { wMm: 2700, hMm: 1350 },
+  { wMm: 2400, hMm: 1500 }, { wMm: 2700, hMm: 1500 }, { wMm: 3000, hMm: 1500 },
+  { wMm: 2400, hMm: 1800 }, { wMm: 3000, hMm: 1800 }, { wMm: 3600, hMm: 1800 },
+  { wMm: 3600, hMm: 2400 }, { wMm: 4800, hMm: 2400 },
+] as const;
+export const nhanKho = (wMm: number, hMm: number) => `${hMm / 10}×${wMm / 10} cm`;
 
 export type LoaiTo = 'tong' | 'chi' | 'con-le';
 
@@ -105,6 +122,9 @@ export interface ToTranh {
   nhan: string;
   /** Tên file PDF không đuôi, chưa có số thứ tự. */
   tenFile: string;
+  /** Khổ tờ (mm): thường 2400×1200 (120×240cm); phái đông tờ dài hơn. */
+  wMm: number;
+  hMm: number;
 }
 
 export interface PhaiTranh {
@@ -202,7 +222,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
 
   const to: ToTranh[] = [];
   if (doiTong >= maxDoi) {
-    to.push({ loai: 'tong', chiIds: [], tuDoi: 1, denDoi: maxDoi, thanhVien: ms, nhan: `Cả họ: Đời 1–${maxDoi}`, tenFile: `ca-ho-doi-1-${maxDoi}` });
+    to.push({ loai: 'tong', chiIds: [], tuDoi: 1, denDoi: maxDoi, thanhVien: ms, nhan: `Cả họ: Đời 1–${maxDoi}`, tenFile: `ca-ho-doi-1-${maxDoi}`, wMm: KHO_TO[0].wMm, hMm: KHO_TO[0].hMm });
     return { doiTong, doiChia, maxDoi, phai: [], to, sot: [], tong: ms.length };
   }
   if (!theoPhai) {
@@ -210,7 +230,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
       loai: 'tong', chiIds: [], tuDoi: 1, denDoi: doiTong,
       thanhVien: ms.filter((m) => m.doi <= doiTong),
       nhan: `Tờ tổng: Đời 1–${doiTong} (Đời ${doiTong + 1} trở đi xem tờ từng chi)`,
-      tenFile: `tong-doi-1-${doiTong}`,
+      tenFile: `tong-doi-1-${doiTong}`, wMm: KHO_TO[0].wMm, hMm: KHO_TO[0].hMm,
     });
   }
   // Theo phái: tờ tổng dựng sau khi có chi/vo (mọi người trừ con cháu phái).
@@ -227,7 +247,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
   const toMotChi = (s: Member) => [...duongLenTo(ms, s.id), ...chi(s.id)];
 
   const nhanPhai = (phai: Member) => `Phái ${tenDep(phai)}`;
-  const themChi = (r: Member | null, nhom: Member[], thanhVien: Member[], phai: Member | null = null) => {
+  const themChi = (r: Member | null, nhom: Member[], thanhVien: Member[], phai: Member | null = null, kho: Readonly<{ wMm: number; hMm: number }> = KHO_TO[0]) => {
     const dau = nhom[0];
     const gocNhan = phai && nhom.length === 1 && dau.id === phai.id
       ? `${nhanPhai(phai)} (Đời ${doiChia} trở xuống)`
@@ -242,7 +262,9 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
       loai: 'chi', gocId: nhom.length === 1 ? dau.id : r?.id, chiIds: nhom.map((s) => s.id),
       phaiId: phai?.id, phaiNhan: phai ? nhanPhai(phai) : undefined,
       tuDoi: Math.min(...thanhVien.map((m) => m.doi)), denDoi: doiCua(thanhVien), thanhVien, nhan,
-      tenFile: phai && dau.id !== phai.id ? `phai-${tenFileTu(tenDep(phai))}-${tenGoc}` : tenGoc,
+      tenFile: (phai && dau.id !== phai.id ? `phai-${tenFileTu(tenDep(phai))}-${tenGoc}` : tenGoc)
+        + (kho.wMm !== KHO_TO[0].wMm || kho.hMm !== KHO_TO[0].hMm ? `-${kho.hMm / 10}x${kho.wMm / 10}` : ''),
+      wMm: kho.wMm, hMm: kho.hMm,
     });
   };
 
@@ -286,6 +308,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
         thanhVien: toNhom(r, [], conLe),
         nhan: `${phai ? `${nhanPhai(phai)} — ` : ''}Các con của cụ ${tenDep(r)} (Đời ${r.doi + 1})`,
         tenFile: `${phai ? `phai-${tenFileTu(tenDep(phai))}-` : ''}con-cu-${tenFileTu(tenDep(r))}-doi-${r.doi + 1}`,
+        wMm: KHO_TO[0].wMm, hMm: KHO_TO[0].hMm,
       });
     }
   };
@@ -307,12 +330,15 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
     to.push({
       loai: 'tong', chiIds: [], tuDoi: 1, denDoi: doiCua(tvTong), thanhVien: tvTong,
       nhan: `Tờ tổng: Đời 1–${doiChia} (${phaiGoc.length} phái từ Đời ${doiChia}, con cháu các phái xem tờ từng phái)`,
-      tenFile: `tong-doi-1-${doiChia}`,
+      tenFile: `tong-doi-1-${doiChia}`, wMm: KHO_TO[0].wMm, hMm: KHO_TO[0].hMm,
     });
-    // Mỗi phái riêng: vừa một tờ thì một tờ, quá to chia xuống chi con trong phái.
+    // Mỗi phái gọn đúng MỘT tờ (28/12/2026): phái quá đông cho tờ 120×240
+    // thì tờ của phái tự lên khổ lớn hơn (135×240, 150×240…) cho vừa, chữ
+    // giữ nguyên sàn. Chỉ khi khổ lớn nhất vẫn không vừa mới chia chi con.
     for (const phai of phaiGoc) {
       const tv = toMotChi(phai);
-      if (vuaKho(tv)) themChi(null, [phai], tv, phai);
+      const kho = KHO_TO.find((k) => vuaKho(tv, k.wMm, k.hMm));
+      if (kho) themChi(null, [phai], tv, phai, kho);
       else chia(phai, phai);
     }
   } else {
@@ -394,6 +420,7 @@ function gopToNho(ms: Member[], to: ToTranh[], theoPhai = false): void {
       tenFile: g[0].phaiNhan
         ? `${g[0].tenFile.split('-').slice(0, 4).join('-')}-cac-chi-nho-gop-chung`
         : `cac-chi-nho-${g.map((t) => t.tenFile).join('-').slice(0, 60).replace(/-$/, '')}`,
+      wMm: KHO_TO[0].wMm, hMm: KHO_TO[0].hMm,
     };
     const dau = to.indexOf(g[0]);
     to.splice(dau, 1, gop);

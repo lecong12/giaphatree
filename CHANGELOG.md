@@ -1,5 +1,9 @@
 # Nhật ký cập nhật
 
+## Bộ tranh theo chi: 1 phái gọn 1 tờ — 28/12/2026
+- Mỗi phái in gọn đúng **một tờ**: phái quá đông cho khổ 120×240 thì tờ của phái đó tự lên khổ lớn hơn (135×240, 150×240…) cho vừa, chữ giữ nguyên sàn, không tách phái thành 2 tờ. Danh sách tờ ghi rõ khổ từng tờ, PDF đúng khổ đó.
+- Họ Lê Công 1.000 người, chọn **Đời 5**: **5 tờ**, đủ 1.000/1.000 — tờ tổng Đời 1–5 (120×240), phái Phú 489 người một tờ **135×240**, Sinh/Lại/Nhơn mỗi phái một tờ 120×240.
+
 ## Bộ tranh theo chi: đúng 6 tờ như bảng hướng dẫn — 28/12/2026
 - Bộ tranh xếp chỗ theo **bố cục Vr6 gốc** (gom anh em không con thành cột, vợ chung ô chồng) đúng INSTRUCTION-in-theo-chi-ho-dong-nguoi, thay vì bố cục "mỗi người một ô" của hai luồng in chính (mỗi tờ chứa ít người hơn). Hai luồng in chính giữ nguyên.
 - Họ Lê Công 1.000 người, chọn **Đời 5**: **6 tờ 120×240**, đủ 1.000/1.000 người — tờ tổng Đời 1–5, phái Phú 2 tờ, Sinh 1 tờ, Lại 1 tờ, Nhơn 1 tờ. Trước đây ra 8 tờ.

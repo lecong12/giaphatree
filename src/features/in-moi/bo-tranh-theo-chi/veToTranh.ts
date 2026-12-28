@@ -15,8 +15,8 @@ type Ctx = any;
 export interface KetQuaVeTo { layout: RowLayout; chuThich: ChoChuThich | null; nhanPhamVi: ChoChuThich | null }
 
 /** Xếp chỗ một tờ (thanhVien đã qua membersForPrint và đã vừa khổ). */
-export function xepTo(thanhVien: Member[]): RowLayout {
-  return xepBanInVr6Goc(thanhVien).layout;
+export function xepTo(thanhVien: Member[], wMm = 2400, hMm = 1200): RowLayout {
+  return xepBanInVr6Goc(thanhVien, wMm, hMm).layout;
 }
 
 /** Vẽ tờ: bản in Vr6 rồi ô phạm vi một dòng. Không có chỗ thì bỏ ô phạm vi (tên file vẫn ghi). */
