@@ -170,7 +170,8 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   const tenPhai = ['PHÚ', 'SINH', 'LẠI', 'NHƠN'];
   tenPhai.forEach((ten, pi) => {
     const goc = `P${pi}`;
-    fam.push(mk(goc, `LÊ CÔNG ${ten}`, 'xuat_dinh', 5, cha, '', pi + 1));
+    // Thứ tự anh em thật: Phú, Lại, Nhơn, Sinh — app phải xếp lại Nhất→Bốn.
+    fam.push(mk(goc, `LÊ CÔNG ${ten}`, 'xuat_dinh', 5, cha, '', [1, 4, 2, 3][pi]));
     fam.push(mk(`${goc}V`, `VỢ ${ten}`, 'vo_dau', 5, '', goc));
     let tang = [goc];
     for (let d = 6; d <= 9; d++) {
@@ -218,6 +219,10 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   check('4 phái: mỗi phái gọn đúng 1 tờ', boP.phai.every((p) => p.soTo === 1 && p.soNguoi > 100),
     boP.phai.map((p) => `${p.nhan}:${p.soTo}`).join(','));
   check('4 phái: tổng 5 tờ (1 tổng + 4 phái)', boP.to.length === 5, String(boP.to.length));
+  check('4 phái: tên/thứ tự Nhất Phú → Nhì Sinh → Ba Lại → Bốn Nhơn',
+    boP.phai.map((p) => p.nhan).join('|') === 'Phái Nhất — Lê Công Phú|Phái Nhì — Lê Công Sinh|Phái Ba — Lê Công Lại|Phái Bốn — Lê Công Nhơn'
+    && boP.to.slice(1).map((t) => t.nhan).join('|') === 'Phái Nhất — Lê Công Phú (Đời 5 trở xuống)|Phái Nhì — Lê Công Sinh (Đời 5 trở xuống)|Phái Ba — Lê Công Lại (Đời 5 trở xuống)|Phái Bốn — Lê Công Nhơn (Đời 5 trở xuống)',
+    boP.to.map((t) => t.nhan).join(' | '));
   check('4 phái: tờ nào cũng có khổ ghi rõ', boP.to.every((t) => t.wMm >= 2400 && t.hMm >= 1200));
   // Tự động trên cùng họ: vẫn phủ đủ người (kể cả người chưa nối có thể sót
   // theo cách chia cũ, nhưng 4 phái + chi nhỏ phải đủ).

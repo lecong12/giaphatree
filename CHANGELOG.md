@@ -1,5 +1,8 @@
 # Nhật ký cập nhật
 
+## Bộ tranh theo chi: tên/thứ tự phái họ Lê Công — 28/12/2026
+- Bốn phái Đời 5 gọi và xếp đúng thứ tự: **Phái Nhất — Lê Công Phú → Phái Nhì — Lê Công Sinh → Phái Ba — Lê Công Lại → Phái Bốn — Lê Công Nhơn** (nhãn tờ và dòng tổng kết), thay vì xếp theo thứ tự anh em trong dữ liệu. Các mục khác giữ nguyên: 5 tờ, 1 phái gọn 1 tờ.
+
 ## Bộ tranh theo chi: 1 phái gọn 1 tờ — 28/12/2026
 - Mỗi phái in gọn đúng **một tờ**: phái quá đông cho khổ 120×240 thì tờ của phái đó tự lên khổ lớn hơn (135×240, 150×240…) cho vừa, chữ giữ nguyên sàn, không tách phái thành 2 tờ. Danh sách tờ ghi rõ khổ từng tờ, PDF đúng khổ đó.
 - Họ Lê Công 1.000 người, chọn **Đời 5**: **5 tờ**, đủ 1.000/1.000 — tờ tổng Đời 1–5 (120×240), phái Phú 489 người một tờ **135×240**, Sinh/Lại/Nhơn mỗi phái một tờ 120×240.

@@ -94,6 +94,24 @@ export type LoaiTo = 'tong' | 'chi' | 'con-le';
 /** Đời chia phái mặc định của họ Lê Công (ô chọn trên giao diện). */
 export const DOI_PHAI_MAC_DINH = 5;
 
+/**
+ * Tên gọi và thứ tự phái của họ Lê Công (28/12/2026): Phái Nhất là cụ
+ * Lê Công Phú, Phái Nhì cụ Lê Công Sinh, Phái Ba cụ Lê Công Lại,
+ * Phái Bốn cụ Lê Công Nhơn. Tờ phái xếp đúng thứ tự này, nhãn ghi
+ * "Phái Nhất — Lê Công Phú". Họ khác / cụ khác giữ nhãn "Phái <tên>"
+ * và thứ tự anh em như cũ.
+ */
+export const THU_TU_PHAI: ReadonlyArray<{ ten: string; goi: string }> = [
+  { ten: 'le cong phu', goi: 'Nhất' },
+  { ten: 'le cong sinh', goi: 'Nhì' },
+  { ten: 'le cong lai', goi: 'Ba' },
+  { ten: 'le cong nhon', goi: 'Bốn' },
+];
+const thuTuPhaiCua = (m: Member) => {
+  const i = THU_TU_PHAI.findIndex((p) => p.ten === boDau(tenDep(m)).trim());
+  return i < 0 ? THU_TU_PHAI.length : i;
+};
+
 export interface TuyChonChia {
   /**
    * Họ tự định đời bắt đầu chia chi (ví dụ họ chia "phái" từ Đời 5). Mỗi suất
@@ -212,7 +230,8 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
   const phaiGoc = doiChia
     ? ms
         .filter((m) => m.doi === doiChia && m.vai_tro === 'xuat_dinh' && hauDueSau(m.id, doiChia + 2))
-        .sort((a, b) => (thuTu.get(a.id) ?? 0) - (thuTu.get(b.id) ?? 0))
+        // Thứ tự phái họ Lê Công: Nhất Phú → Nhì Sinh → Ba Lại → Bốn Nhơn.
+        .sort((a, b) => thuTuPhaiCua(a) - thuTuPhaiCua(b) || (thuTu.get(a.id) ?? 0) - (thuTu.get(b.id) ?? 0))
     : [];
   if (doiChia && phaiGoc.length === 0) {
     throw new Error(`Đời ${doiChia} không có suất đinh nào có cháu để chia phái.`);
@@ -246,7 +265,10 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
   };
   const toMotChi = (s: Member) => [...duongLenTo(ms, s.id), ...chi(s.id)];
 
-  const nhanPhai = (phai: Member) => `Phái ${tenDep(phai)}`;
+  const nhanPhai = (phai: Member) => {
+    const i = thuTuPhaiCua(phai);
+    return i < THU_TU_PHAI.length ? `Phái ${THU_TU_PHAI[i].goi} — ${tenDep(phai)}` : `Phái ${tenDep(phai)}`;
+  };
   const themChi = (r: Member | null, nhom: Member[], thanhVien: Member[], phai: Member | null = null, kho: Readonly<{ wMm: number; hMm: number }> = KHO_TO[0]) => {
     const dau = nhom[0];
     const gocNhan = phai && nhom.length === 1 && dau.id === phai.id
