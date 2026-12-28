@@ -73,15 +73,17 @@ for (const [label, wMm, hMm] of [['240×480', 4800, 2400], ['480×960', 9600, 48
       const unit = boxes.filter((x) => x.id === headId || x.spouseOf === headId);
       return (Math.min(...unit.map((x) => x.x)) + Math.max(...unit.map((x) => x.x + x.w))) / 2;
     };
-    // Tâm đơn vị cha = trung điểm tâm đơn vị con đầu–con cuối (theo nhóm mẹ:
-    // kiểm tra độ lệch nhỏ so với bề ngang cây; nhóm một mẹ là chính xác).
+    // Nhánh thẳng xuống (28/12/2026): điểm giữa đoạn vợ chồng (đầu đoạn
+    // dọc đầu tiên) nằm đúng trên trung điểm thanh ngang con, đường
+    // xuống là một đoạn dọc thẳng, không gấp khúc ngang.
     let maxDev = 0;
     for (const line of lines) {
       if (!line.childIds.length) continue;
       const mid = (unitCx(line.childIds[0]) + unitCx(line.childIds[line.childIds.length - 1])) / 2;
-      maxDev = Math.max(maxDev, Math.abs(unitCx(line.parentId) - mid));
+      maxDev = Math.max(maxDev, Math.abs(line.segments[0].x1 - mid),
+        Math.abs(line.segments[0].x1 - line.segments[0].x2));
     }
-    check(`${label} ${name}: cha căn trên các con như màn hình`, maxDev < 1, `lệch ${maxDev.toFixed(2)}mm`);
+    check(`${label} ${name}: cha mẹ thẳng trên các con, không gấp khúc`, maxDev < 0.01, `lệch ${maxDev.toFixed(2)}mm`);
 
     // Đường rơi chạm tâm đơn vị con; bus giữa khe đời; không đường chéo.
     let dropOk = true, busOk = true, diag = 0;

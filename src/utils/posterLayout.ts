@@ -144,7 +144,8 @@ export interface PosterLayoutOptions {
   /** Khối dọc cao hơn mức này (mm) thì chia 2 cột (bước 3.4). */
   blockSplitHeightMm?: number;
   /** Lệnh 023 "ô dọc sang ô ngang": tên in một dòng (ô ngang).
-   *  'early' = đời 1–4; 'all' = mọi đời (ô chuẩn đời 5+ rộng theo tên dài nhất).
+   *  'early' = đời 1–5 (28/12/2026: 5 đời đầu ít người, ô ngang;
+   *  đời 6+ giữ nguyên); 'all' = mọi đời.
    *  Bộ chọn phương án chỉ dùng khi vẫn vừa khổ, không thì giữ ô cũ. */
   oneLineNames?: 'early' | 'all';
   /** Lệnh 023: phóng chữ mọi đời (≥1) khi họ ít người, cây còn thừa khổ. */
@@ -168,10 +169,9 @@ export interface PosterLayoutOptions {
   hepOMm?: number;
   /** Khe ngang giữa ô chồng và ô vợ (mm). Mặc định SPOUSE_GAP_MM. */
   spouseGapMm?: number;
-  /** Đóng gói từng hàng đời sát nhau (giữ thứ tự, đường nối như màn hình
-   *  chính) thay vì trải theo cây con contour. Họ ~1.000 người có 646
-   *  người lá nên contour cần 521cm ở sàn chữ, không vừa khổ 240×480
-   *  (vùng cây 432cm); đóng gói hàng chỉ cần ~361cm. */
+  /** Đã bỏ (28/12/2026): đóng gói hàng dồn sát làm cha lệch khỏi con,
+   *  đường nối phải gấp khúc. Nay luôn xếp contour nhánh thẳng xuống;
+   *  tuỳ chọn này giữ lại để tương thích nhưng không còn tác dụng. */
   dongGoiHang?: boolean;
 }
 /** Khe ngang giữa ô chồng và ô vợ (mm) khi mỗi người một ô. */
@@ -331,7 +331,8 @@ export function boxHeightChuanMm(m: Member, wives: Member[], o?: PosterLayoutOpt
   // Ô hẹp: tên xuống tới 5 dòng + dòng năm 2 dòng, ô cao thêm thay vì
   // co chữ dưới sàn; chiều cao khổ in thừa nhiều nên vẫn vừa.
   if (o?.hepOMm) {
-    const nameLines = m.doi >= 5 ? 5 : 4;
+    // Đời 1–5 ô ngang (tên ít dòng) nên ô thấp hơn đời 6+ ô hẹp nhiều dòng.
+    const nameLines = m.doi >= 6 ? 5 : 2;
     return 4 + nameLines * lh(fm) + 2 * lh(fs) + 0.5
       + wives.length * (1.5 + 3 * lh(fs) + 0.5);
   }
@@ -453,9 +454,10 @@ export function stdBoxWidth5(members: Member[], o?: PosterLayoutOptions): number
   return Math.ceil((longestStdWord(members, o).mm + 2 * (o?.padMm ?? PAD_MM)) * 2) / 2;
 }
 
-/** Bề rộng ô một người: đời 5+ dùng ô chuẩn; đời 1–4 rộng theo nội dung.
- *  Ô hẹp (hepOMm): rộng theo từ dài nhất của chính người đó, trần hepOMm
- *  (đời 1–2 trần gấp 2,2; đời 3–4 gấp 1,6), tên xuống dòng nhiều dòng. */
+/** Bề rộng ô một người: đời 6+ dùng ô chuẩn; đời 1–5 rộng theo nội dung
+ *  (ô ngang, 28/12/2026). Ô hẹp (hepOMm): đời 6+ rộng theo từ dài nhất
+ *  của chính người đó, trần hepOMm, tên xuống nhiều dòng; đời 1–5 ít
+ *  người nên ô ngang rộng đủ toàn bộ tên một dòng, không trần hepOMm. */
 export function boxWidthMm(m: Member, wives: Member[], stdW: number, o?: PosterLayoutOptions): number {
   if (o?.hepOMm && !o?.wideIds?.has(m.id)) {
     const fm = fontMainMm(m.doi, o);
@@ -463,17 +465,23 @@ export function boxWidthMm(m: Member, wives: Member[], stdW: number, o?: PosterL
     const longest = (text: string, f: number) =>
       Math.max(0, ...tachTu(text.toUpperCase()).map((w) => textWidthMm(w, f, o)));
     let inner = Math.max(longest(m.ho_ten, fm), longest(posterLifeText(m, true), fs));
+    if (m.doi <= 5) inner = Math.max(inner, textWidthMm(m.ho_ten.toUpperCase(), fm, o));
     if (isStandaloneDau(m)) inner = Math.max(inner, longest('- CHƯA RÕ CHỒNG', fm));
     if (isMartyr(m)) inner = Math.max(inner, textWidthMm('LIỆT SỸ', fs, o));
     const note = husbandNote(m);
-    if (note) inner = Math.max(inner, longest(note, fs));
+    if (note) inner = Math.max(inner, longest(note, fs),
+      m.doi <= 5 ? textWidthMm(note.toUpperCase(), fs, o) / 2 : 0);
     for (const wife of wives)
-      inner = Math.max(inner, longest(wife.ho_ten, fs), longest(posterLifeText(wife, true), fs));
-    const cap = o.hepOMm * (m.doi <= 2 ? 2.2 : m.doi <= 4 ? 1.6 : 1);
+      inner = Math.max(inner, longest(wife.ho_ten, fs), longest(posterLifeText(wife, true), fs),
+        m.doi <= 5 ? textWidthMm(wife.ho_ten.toUpperCase(), fs, o) : 0);
+    const cap = m.doi <= 5 ? Number.POSITIVE_INFINITY : o.hepOMm;
     const w = Math.ceil((inner + 2 * (o.padMm ?? PAD_MM)) * 2) / 2;
     return Math.max(8, Math.min(w, cap));
   }
-  if (m.doi >= 5 && !o?.wideIds?.has(m.id)) return stdW;
+  // Đời 5 chỉ ô ngang khi phương án 'early'/'all' được chọn (bộ chọn đã
+  // kiểm vừa khổ); phương án nền giữ ô chuẩn như bản đối lưu.
+  if (m.doi >= 6 && !o?.wideIds?.has(m.id)) return stdW;
+  if (m.doi === 5 && !o?.oneLineNames && !o?.wideIds?.has(m.id)) return stdW;
   const fm = fontMainMm(m.doi, o);
   const fs = fontSubMm(m.doi, o);
   const longestWord = (text: string, f: number) =>
@@ -820,6 +828,20 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     }
     if (!node.children.length) return node;
 
+    // Con gom theo mẹ (vợ 1 trước vợ 2) để mỗi nhóm con nằm thẳng dưới
+    // mẹ của mình; trong nhóm giữ nguyên thứ tự anh chị em.
+    if (motO) {
+      const wives0 = wivesOf.get(head.id) ?? [];
+      if (wives0.length > 1) {
+        const rank = (c: Node) => {
+          const wi = wives0.findIndex((w) => w.id === (c.persons[0].member.id_me || ''));
+          return wi >= 0 ? wi : 0;
+        };
+        node.children = node.children
+          .map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i)
+          .map((x) => x.c);
+      }
+    }
     // Xếp con trái→phải bằng contour từng dải: con sau dịch phải vừa đủ
     // để contour trái của nó cách contour phải đã xếp ≥ khe tối thiểu
     // ở MỌI dải cả hai cùng chiếm. Nhờ vậy lá đời nông chỉ chiếm bề ngang
@@ -847,15 +869,73 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
           mergedR[s] = mergedR[s] === null ? child.right[s]! + shift : Math.max(mergedR[s]!, child.right[s]! + shift);
       }
     }
-    // Cha nằm giữa trên các con (trung điểm tâm con đầu–con cuối).
-    const mid = (offsets[0] + offsets[offsets.length - 1]) / 2;
-    node.children.forEach((c, i) => { c.relCx = offsets[i] - mid; });
-    for (let s = 0; s < slots.length; s++) {
-      if (mergedL[s] !== null)
-        node.left[s] = node.left[s] === null ? mergedL[s]! - mid : Math.min(node.left[s]!, mergedL[s]! - mid);
-      if (mergedR[s] !== null)
-        node.right[s] = node.right[s] === null ? mergedR[s]! - mid : Math.max(node.right[s]!, mergedR[s]! - mid);
+    // Nhánh nào thẳng xuống nhánh đó (28/12/2026): điểm giữa đoạn vợ
+    // chồng của đúng người mẹ phải nằm ngay trên trung điểm thanh ngang
+    // con của mẹ đó, đường xuống là một đoạn dọc thẳng, không gấp khúc
+    // ngang. Một vợ: cả đơn vị căn giữa trên nhóm con. Nhiều vợ có con:
+    // các vợ giãn ra, mỗi vợ nằm trên nhóm con của mình (đoạn nối vợ
+    // chồng dài ra), thay vì dồn con liên tục rồi bẻ đường nối.
+    const wives = motO ? wivesOf.get(head.id) ?? [] : [];
+    if (!wives.length) {
+      const mid = (offsets[0] + offsets[offsets.length - 1]) / 2;
+      node.children.forEach((c, i) => { c.relCx = offsets[i] - mid; });
+      for (let s = 0; s < slots.length; s++) {
+        if (mergedL[s] !== null)
+          node.left[s] = node.left[s] === null ? mergedL[s]! - mid : Math.min(node.left[s]!, mergedL[s]! - mid);
+        if (mergedR[s] !== null)
+          node.right[s] = node.right[s] === null ? mergedR[s]! - mid : Math.max(node.right[s]!, mergedR[s]! - mid);
+      }
+      return node;
     }
+    // Nhóm con theo mẹ (chưa rõ mẹ theo vợ đầu, như khi vẽ line).
+    const groupOf = node.children.map((c) => {
+      const me = c.persons[0].member.id_me || '';
+      const wi = wives.findIndex((w) => w.id === me);
+      return wi >= 0 ? wi : 0;
+    });
+    const groupMid = (wi: number) => {
+      const idx = groupOf.map((g, i) => (g === wi ? i : -1)).filter((i) => i >= 0);
+      return idx.length ? (offsets[idx[0]] + offsets[idx[idx.length - 1]]) / 2 : null;
+    };
+    const unit = node.unit;
+    const spouseGap = o.spouseGapMm ?? SPOUSE_GAP_MM;
+    const minDist = (i: number) => (unit[i - 1].w + unit[i].w) / 2 + spouseGap;
+    const centers: number[] = new Array(unit.length).fill(0);
+    const midAll = (offsets[0] + offsets[offsets.length - 1]) / 2;
+    const g0 = groupMid(0);
+    centers[0] = g0 !== null ? g0 - minDist(1) / 2 : midAll - node.w / 2 + unit[0].w / 2;
+    for (let i = 1; i < unit.length; i++) {
+      const g = groupMid(i - 1);
+      if (g === null) { centers[i] = centers[i - 1] + minDist(i); continue; }
+      // Cần (centers[i-1]+centers[i])/2 = g và centers[i] cách người
+      // trước ít nhất minDist; nhóm con quá sát thì dịch nhóm con của
+      // mẹ này (và mọi nhóm sau) sang phải cho đủ chỗ, không bẻ line.
+      const needG = centers[i - 1] + minDist(i) / 2;
+      if (g < needG) {
+        const delta = needG - g;
+        node.children.forEach((c, j) => { if (groupOf[j] >= i - 1) offsets[j] += delta; });
+      }
+      centers[i] = 2 * Math.max(g, needG) - centers[i - 1];
+    }
+    const unitLeft = Math.min(...centers.map((c, i) => c - unit[i].w / 2));
+    const unitRight = Math.max(...centers.map((c, i) => c + unit[i].w / 2));
+    const unitCx = (unitLeft + unitRight) / 2;
+    node.w = unitRight - unitLeft;
+    unit.forEach((u, i) => { u.dx = centers[i] - u.w / 2 - unitLeft; });
+    node.children.forEach((c, i) => { c.relCx = offsets[i] - unitCx; });
+    // Contour: hợp contour con (đã dịch) với span đơn vị cha mẹ; gốc
+    // toạ độ là tâm đơn vị cha mẹ.
+    for (let s = 0; s < slots.length; s++) {
+      let l: number | null = null, r: number | null = null;
+      node.children.forEach((c, i) => {
+        if (c.left[s] !== null) l = l === null ? c.left[s]! + offsets[i] : Math.min(l, c.left[s]! + offsets[i]);
+        if (c.right[s] !== null) r = r === null ? c.right[s]! + offsets[i] : Math.max(r, c.right[s]! + offsets[i]);
+      });
+      if (l !== null) node.left[s] = node.left[s] === null ? l - unitCx : Math.min(node.left[s]!, l - unitCx);
+      if (r !== null) node.right[s] = node.right[s] === null ? r - unitCx : Math.max(node.right[s]!, r - unitCx);
+    }
+    node.left[mySlot] = Math.min(node.left[mySlot] ?? Infinity, unitLeft - unitCx);
+    node.right[mySlot] = Math.max(node.right[mySlot] ?? -Infinity, unitRight - unitCx);
     return node;
   };
 
@@ -892,27 +972,8 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   };
   rootNodes.forEach((r, i) => place(r, rootOffsets[i]));
 
-  if (o.dongGoiHang) {
-    // Đóng gói từng hàng đời: giữ nguyên thứ tự trái→phải của contour,
-    // các đơn vị kề nhau cách đúng khe tối thiểu, hàng căn giữa. Cha
-    // không còn đúng trên trung điểm con như contour nhưng vẫn trên
-    // nhóm con của mình; đường nối vẫn vuông góc, bus giữa khe đời.
-    const byDoi = new Map<number, Placed[]>();
-    for (const p of placed) {
-      const a = byDoi.get(p.node.doi) ?? [];
-      a.push(p);
-      byDoi.set(p.node.doi, a);
-    }
-    for (const row of byDoi.values()) {
-      row.sort((a, b) => a.cx - b.cx);
-      const total = row.reduce((s, p) => s + p.node.w, 0) + gap * (row.length - 1);
-      let x = -total / 2;
-      for (const p of row) {
-        p.cx = x + p.node.w / 2;
-        x += p.node.w + gap;
-      }
-    }
-  }
+  // Không đóng gói hàng dồn sát nữa (28/12/2026): cha mẹ phải nằm ngay
+  // trên nhóm con, đường xuống thẳng dọc, nhánh nào thẳng xuống nhánh đó.
 
   let minX = Infinity, maxX = -Infinity, maxBottom = 0;
   for (const { node, cx } of placed) {
@@ -1360,43 +1421,33 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
         }
     return duoi <= Math.max(5, tong * 0.005);
   };
-  const zoneW = posterGeom(size).treeZone.w;
   // Nhớ kết quả theo mảng thành viên + khổ: hộp thoại in đo nhiều lần.
   const cacheKey = `${size.posterWmm ?? 0}x${size.posterHmm ?? 0}`;
   const cached = hepCache.get(members)?.get(cacheKey);
   if (cached !== undefined) return cached;
   let best: PosterLayoutOptions | null = null;
-  for (const dongGoiHang of [false, true]) {
-    if (best && (best.mainFont5 ?? 0) >= SAN_MAIN5 + (5.6 - SAN_MAIN5) * 2.4 - 0.01) break;
-    // Thăm dò ở sàn chữ: contour đã vượt xa vùng cây thì bỏ qua vòng
-    // contour, sang đóng gói hàng ngay cho khỏi dò lâu.
-    const probe = layoutPoster(members, {
-      ...size, font: 'cond', mainFont5: SAN_MAIN5, subFont5: SAN_SUB5,
-      hepOMm: 17, gapMm: 2, padMm: 1, spouseGapMm: 2.5, foldDoi: null, dongGoiHang,
-    });
-    if (!dongGoiHang && probe.needW > zoneW * 1.12) continue;
-    let foundThisMode = false;
-    for (const t of [2.4, 2, 1.6, 1.45, 1.3, 1.15, 1, 0.8, 0.6, 0.4, 0.2, 0]) {
-      const mainFont5 = SAN_MAIN5 + (5.6 - SAN_MAIN5) * t;
-      const subFont5 = SAN_SUB5 + (4.2 - SAN_SUB5) * t;
-      for (const hepOMm of [26, 22, 19, 16, 14, 12]) {
-        for (const gapMm of [2.5, 1.5]) {
-          const o: PosterLayoutOptions = {
-            ...size, font: 'cond', mainFont5, subFont5, hepOMm, gapMm,
-            padMm: 1, spouseGapMm: 2.5, foldDoi: null, dongGoiHang,
-          };
-          const l = layoutPoster(members, o);
-          if (l.fits && chuDat(l)) {
-            // Giữ phương án chữ to hơn giữa contour và đóng gói hàng;
-            // bằng nhau ưu tiên contour như màn hình chính.
-            if (!best || (o.mainFont5 ?? 0) > (best.mainFont5 ?? 0) + 0.01) best = o;
-            foundThisMode = true;
-            break;
-          }
-        }
-        if (foundThisMode) break;
+  // Chỉ xếp contour nhánh thẳng xuống (không đóng gói hàng): cần thêm
+  // phương án đệm/khe nhỏ hơn để vẫn vừa khổ mà chữ không dưới sàn.
+  const presets = [
+    { gapMm: 2.5, padMm: 1, spouseGapMm: 2.5 },
+    { gapMm: 1.5, padMm: 1, spouseGapMm: 2.5 },
+    { gapMm: 1.5, padMm: 0.5, spouseGapMm: 2.5 },
+    { gapMm: 1, padMm: 0.5, spouseGapMm: 1.5 },
+    { gapMm: 0.5, padMm: 0.5, spouseGapMm: 1 },
+  ];
+  outer:
+  for (const t of [2.4, 2, 1.6, 1.45, 1.3, 1.15, 1, 0.8, 0.6, 0.4, 0.2, 0]) {
+    const mainFont5 = SAN_MAIN5 + (5.6 - SAN_MAIN5) * t;
+    const subFont5 = SAN_SUB5 + (4.2 - SAN_SUB5) * t;
+    for (const hepOMm of [26, 22, 19, 16, 14, 12]) {
+      for (const preset of presets) {
+        const o: PosterLayoutOptions = {
+          ...size, font: 'cond', mainFont5, subFont5, hepOMm, ...preset,
+          foldDoi: null, dongGoiHang: false,
+        };
+        const l = layoutPoster(members, o);
+        if (l.fits && chuDat(l)) { best = o; break outer; }
       }
-      if (foundThisMode) break;
     }
   }
   const bySize = hepCache.get(members) ?? new Map<string, PosterLayoutOptions | null>();
@@ -1407,7 +1458,7 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
 const hepCache = new WeakMap<Member[], Map<string, PosterLayoutOptions | null>>();
 
 /** Chọn phương án phả đồ: ưu tiên ô ngang (tên một dòng); họ đông thì
- *  ô ngang đời 1–4 + phóng chữ 4 đời đầu (earlyTextScale, chiều cao ô
+ *  ô ngang đời 1–5 + phóng chữ 4 đời đầu (earlyTextScale, chiều cao ô
  *  giữ nguyên), thử font hẹp dần tới khi vừa khổ. Không vừa thì giữ
  *  phương án cũ đầu tiên vừa (mục 5.3). Null nếu không phương án nào vừa. */
 export function posterChosenOptions(members: Member[], size: PosterLayoutOptions = {}): PosterLayoutOptions | null {
@@ -1425,7 +1476,7 @@ export function posterChosenOptions(members: Member[], size: PosterLayoutOptions
     if (layoutPoster(members, { ...base, oneLineNames: v }).fits)
       return { ...growText(members, { ...base, oneLineNames: v }, layoutPoster), stretch: true };
   }
-  // Anh Hán 16/12: ô ngang đời 1–4, chữ 4 đời đầu to lên, cao ô không đổi.
+  // Ô ngang đời 1–5, chữ 4 đời đầu to lên, cao ô không đổi.
   for (const font of ['cond', 'semi'] as const) {
     for (const earlyTextScale of [1.35, 1.3, 1.25, 1.2, 1.15, 1.1, 1]) {
       const o: PosterLayoutOptions = { ...size, font, oneLineNames: 'early', earlyTextScale };

@@ -1203,8 +1203,8 @@ function measureRowPosterBase(members: Member[], size: RowLayoutOptions = {}): R
 }
 
 /** Lệnh 023 "ô dọc sang ô ngang": sau khi chọn phương án như cũ, thử tên
- *  một dòng (ô ngang) mọi đời, rồi đời 1–4; vẫn vừa khổ thì dùng, không thì
- *  giữ ô cũ. Họ đông (vd 381 người) thường chỉ đời 1–4 được ô ngang. */
+ *  một dòng (ô ngang) mọi đời, rồi đời 1–5; vẫn vừa khổ thì dùng, không thì
+ *  giữ ô cũ. Họ đông (vd 381 người) thường chỉ đời 1–5 được ô ngang. */
 export function measureRowPoster(members: Member[], size: RowLayoutOptions = {}): RowMeasure {
   const base = measureRowPosterBase(members, size);
   if (!base.chosen || base.chosen.hepOMm) return base;
@@ -1212,7 +1212,7 @@ export function measureRowPoster(members: Member[], size: RowLayoutOptions = {})
   const { stretch: _s, ...o } = base.chosen;
   const variants: { key: string; label: string; v: 'all' | 'early' }[] = [
     { key: '-ngang', label: ', ô ngang mọi đời (tên một dòng)', v: 'all' },
-    { key: '-ngang-dau', label: ', ô ngang đời 1–4 (tên một dòng)', v: 'early' },
+    { key: '-ngang-dau', label: ', ô ngang đời 1–5 (tên một dòng)', v: 'early' },
   ];
   const baseRow = rows.find((r) => r.key === base.chosenKey)!;
   for (const x of variants) {
@@ -1234,8 +1234,7 @@ export function measureRowPoster(members: Member[], size: RowLayoutOptions = {})
         });
         return { rows, chosenKey: base.chosenKey + x.key, chosen: { ...grown, stretch: true } };
       }
-      // Anh Hán 16/12: ô ngang đời 1–4, tận dụng bề ngang phóng chữ riêng
-      // 4 đời đầu, chiều cao ô giữ nguyên (khoảng cách dòng không đổi).
+      // Ô ngang đời 1–5, tận dụng bề ngang phóng chữ riêng 4 đời đầu, chiều cao ô giữ nguyên (khoảng cách dòng không đổi).
       // Thử từ lớn xuống, vừa khổ và ô không chồng nhau mới dùng.
       for (const earlyTextScale of [1.35, 1.3, 1.25, 1.2, 1.15, 1.1]) {
         const oe: RowLayoutOptions = { ...ov, earlyTextScale };
