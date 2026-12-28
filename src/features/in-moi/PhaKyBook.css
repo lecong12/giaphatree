@@ -35,7 +35,12 @@
   max-width: 210mm;
   margin: 16px auto;
   padding: 18mm 16mm;
-  background: #fff;
+  /* Nền chìm hoa sen vàng như app (29/12/2026): cùng asset hoa văn gốc
+     của các bản in khổ lớn, phủ trắng mờ để chữ sách vẫn rõ. */
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.72)),
+    url('/images/ui-background-pattern.webp');
+  background-size: auto, 170mm 170mm;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
 }
 .pha-ky-bia { text-align: center; }

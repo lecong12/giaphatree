@@ -1,7 +1,7 @@
 import { Member } from '../types/genealogy';
 import { layoutPoster, measurePoster, membersSignature, posterChosenOptions, posterGeom, posterSizeLabel, POSTER_MM, POSTER_SIZES, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
-import { drawPoster, duongKhungIn, veKhungIn, DUONG_NEN_HOA_VAN, type PosterTextSettings } from './posterDraw';
+import { drawPoster, duongKhungIn, veKhungIn, veNenHoaVan, DUONG_NEN_HOA_VAN, type PosterTextSettings } from './posterDraw';
 import { FONT_THUPHAP_B64, FONT_PLAYFAIR_B64, giaiMaB64, napFontChuIn } from './printAssets';
 import { layoutRowPoster, measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
 import { membersForPrint } from './printVisibility';
@@ -790,7 +790,15 @@ export async function renderPrintCanvas(
   // + chú giải + vạch phân cách = bannerH + 86) + khoảng cách 48 + cây + chân
   // trang (2 dòng + lề dưới 24 = 76).
   const margin = 48;
-  const bannerImg = await loadBannerImage();
+  const [bannerImg, nenHoaVanImg] = await Promise.all([
+    loadBannerImage(),
+    new Promise<HTMLImageElement | null>((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = DUONG_NEN_HOA_VAN; // nền chìm hoa sen vàng như app
+    }),
+  ]);
   const treeW = Math.max(1, Math.ceil(layout.bounds.width));
   const treeH = Math.max(1, Math.ceil(layout.bounds.height));
   const bannerW = Math.min(Math.max(560, treeW * 0.45), 1800);
@@ -814,9 +822,19 @@ export async function renderPrintCanvas(
   if (!ctx) throw new Error('Trình duyệt không hỗ trợ canvas 2D');
   ctx.scale(scale, scale);
 
-  // Nền giấy cổ.
+  // Nền giấy cổ + nền chìm hoa sen vàng như app (29/12/2026), lát mờ
+  // toàn trang dưới tiêu đề/thẻ như các bản in khổ lớn. Đơn vị ở đây là
+  // px bố cục nên một lát hoa văn 512px (veNenHoaVan lát theo 340 đơn vị
+  // của nó — quy đổi bằng cách vẽ trong hệ tọa độ đã phóng 512/340).
   ctx.fillStyle = COLORS.parchment;
   ctx.fillRect(0, 0, totalW, totalH);
+  if (nenHoaVanImg) {
+    ctx.save();
+    const k = 512 / 340;
+    ctx.scale(k, k);
+    veNenHoaVan(ctx, { w: totalW / k, h: totalH / k }, nenHoaVanImg);
+    ctx.restore();
+  }
 
   // --- Đầu ảnh: dải cuộn + thống kê + chú giải.
   let cy = margin;

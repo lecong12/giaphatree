@@ -7,6 +7,7 @@ import { Download, Layers } from 'lucide-react';
 import type { AppSettings, Member } from '../../../types/genealogy';
 import { downloadBlob } from '../../../utils/printExport';
 import { KHUNG_IN_CO_SAN_CHU } from '../../../utils/posterLayout';
+import { DUONG_NEN_HOA_VAN } from '../../../utils/posterDraw';
 import { VR6 } from '../ban-in-vr6/kieuVr6';
 import { PdfCtx, docTtf, ghiPdf, type AnhJpeg } from '../ban-in-vr6/pdfVector';
 import { chiaBoTranh, DOI_PHAI_MAC_DINH, nhanKho, type BoTranh, type ToTranh } from './chiaBoTranh';
@@ -38,20 +39,28 @@ function taiAnh(src: string): Promise<HTMLImageElement | null> {
     img.src = src;
   });
 }
+async function anhJpeg(img: HTMLImageElement): Promise<AnhJpeg> {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  c.getContext('2d')!.drawImage(img, 0, 0);
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.92));
+  const out = { jpeg: new Uint8Array(await blob!.arrayBuffer()), width: c.width, height: c.height };
+  c.width = 0; c.height = 0;
+  return out;
+}
 async function taiKhungJpeg(): Promise<AnhJpeg | null> {
   for (const src of KHUNG) {
     const img = await taiAnh(src);
-    if (!img) continue;
-    const c = document.createElement('canvas');
-    c.width = img.naturalWidth;
-    c.height = img.naturalHeight;
-    c.getContext('2d')!.drawImage(img, 0, 0);
-    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.92));
-    const out = { jpeg: new Uint8Array(await blob!.arrayBuffer()), width: c.width, height: c.height };
-    c.width = 0; c.height = 0;
-    return out;
+    if (img) return anhJpeg(img);
   }
   return null;
+}
+/** Nền chìm hoa sen vàng như app (29/12/2026): cùng asset hoa văn gốc
+ *  của hai bản in chính, lát mờ dưới khung cho từng tờ Bộ tranh. */
+async function taiNenHoaVanJpeg(): Promise<AnhJpeg | null> {
+  const img = await taiAnh(DUONG_NEN_HOA_VAN);
+  return img ? anhJpeg(img) : null;
 }
 async function taiFont() {
   const [cond, semi] = await Promise.all(
@@ -96,7 +105,7 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
     }
   };
 
-  const taoPdf = async (to: ToTranh, stt: number, fonts: Awaited<ReturnType<typeof taiFont>>, khung: AnhJpeg | null) => {
+  const taoPdf = async (to: ToTranh, stt: number, fonts: Awaited<ReturnType<typeof taiFont>>, khung: AnhJpeg | null, nenHoaVanImg: AnhJpeg | null) => {
     const layout = xepTo(to.thanhVien, to.wMm, to.hMm);
     const ctx = new PdfCtx(to.wMm, to.hMm, fonts, VR6.uiFamily);
     veTo(ctx, layout, to.thanhVien, khung, {
@@ -107,6 +116,7 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
       nguoiLap: localStorage.getItem(KEY_LAP) ?? '',
       nguoiThuThap: localStorage.getItem(KEY_THU) ?? '',
       ngay: new Date(),
+      nenHoaVanImg,
     }, to.nhan);
     const pdf = await ghiPdf(ctx, undefined, `Gia pha ${nhanKho(to.wMm, to.hMm)} - ${to.nhan}`);
     const blob = new Blob([pdf as BlobPart], { type: 'application/pdf' });
@@ -121,12 +131,12 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
     try {
       setMsg('Đang tải font và khung in…');
       await doi();
-      const [fonts, khung] = await Promise.all([taiFont(), taiKhungJpeg()]);
+      const [fonts, khung, nenHoaVanImg] = await Promise.all([taiFont(), taiKhungJpeg(), taiNenHoaVanJpeg()]);
       const da: string[] = [];
       for (const i of chiSo) {
         setMsg(`Đang tạo PDF tờ ${i + 1}/${bo.to.length}: ${bo.to[i].nhan}…`);
         await doi();
-        const r = await taoPdf(bo.to[i], i + 1, fonts, khung);
+        const r = await taoPdf(bo.to[i], i + 1, fonts, khung, nenHoaVanImg);
         da.push(`${r.ten} (${mb(r.size)})`);
       }
       setMsg(`Đã tải ${da.length} tờ: ${da.join(', ')}.`);

@@ -345,5 +345,14 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   check('ô ngang cho mọi người đời 5–6 kể cả đã mất', srcXep.includes("m.vai_tro !== 'vo_dau' && m.doi >= 5 && m.doi <= 6"));
 }
 
+// 14. Nền chìm hoa sen vàng như app cho từng tờ Bộ tranh (29/12/2026):
+// cùng asset hoa văn gốc của hai bản in chính, truyền vào veTo.
+{
+  const src = readFileSync('src/features/in-moi/bo-tranh-theo-chi/BoTranhTheoChi.tsx', 'utf8');
+  check('bộ tranh nạp nền hoa sen vàng gốc của app',
+    src.includes('DUONG_NEN_HOA_VAN') && src.includes('taiNenHoaVanJpeg'));
+  check('bộ tranh truyền nền chìm vào từng tờ PDF', src.includes('nenHoaVanImg,'));
+}
+
 console.log(`test-bo-tranh-theo-chi: ${passed} đạt, ${failed} không đạt`);
 if (failed) process.exit(1);

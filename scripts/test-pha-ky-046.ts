@@ -129,5 +129,8 @@ const book = readFileSync('src/features/in-moi/PhaKyBook.tsx', 'utf8');
 check('nút In gọi window.print', book.includes('window.print()'));
 check('PhaKyBook nạp file kiểu riêng', book.includes("import './PhaKyBook.css';"));
 
+check('sách Phả ký có nền chìm hoa sen vàng như app',
+  css.includes("url('/images/ui-background-pattern.webp')") && css.includes('print-color-adjust: exact'));
+
 console.log(`test-pha-ky-046: ${passed} đạt, ${failed} không đạt`);
 if (failed) process.exit(1);

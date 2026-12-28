@@ -503,7 +503,7 @@ export function veKhungIn(ctx: Ctx, frameImg: unknown | null, geom: PosterGeom) 
  *  (mây/sen nét sạch của app gốc) dưới ô/line cho cả hai bản in.
  *  Không tự vẽ nét hoa văn. Chưa nạp được asset thì để nền giấy trơn,
  *  tuyệt đối không thay bằng nét tự chế nguệch ngoạc (28/12/2026). */
-export function veNenHoaVan(ctx: Ctx, geom: PosterGeom, nenImg?: unknown | null) {
+export function veNenHoaVan(ctx: Ctx, geom: Pick<PosterGeom, 'w' | 'h'>, nenImg?: unknown | null) {
   if (!nenImg) return;
   const img = nenImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number };
   const sw = img.naturalWidth || img.width || 0;
