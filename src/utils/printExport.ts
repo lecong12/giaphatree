@@ -1061,6 +1061,17 @@ function biggerSizeHint(o?: PosterOptions): string {
   const next = POSTER_SIZES.find((x) => x.wMm > w);
   return next ? ` Hãy chọn khổ lớn hơn (vd ${next.label}) ở mục Khổ in.` : '';
 }
+/** Khổ nhỏ nhất thật sự vừa (kể cả phương án ô hẹp) để gợi ý đúng khổ,
+ *  không gợi ý khổ kế tiếp vẫn chưa vừa. */
+function fittingSizeHint(members: Member[], o?: PosterOptions): string {
+  const w = o?.posterWmm ?? POSTER_MM.w;
+  for (const s of POSTER_SIZES) {
+    if (s.wMm <= w) continue;
+    if (posterChosenOptions(members, { posterWmm: s.wMm, posterHmm: s.hMm, moiNguoiMotO: true }))
+      return ` Hãy chọn khổ ${s.label} ở mục Khổ in.`;
+  }
+  return biggerSizeHint(o);
+}
 
 /** Chọn phương án xếp: ô ngang, chữ đời 1–4 to lên (posterChosenOptions). */
 export function choosePosterOptions(allMembers: Member[], opts?: PosterOptions): PosterLayoutOptions {
@@ -1071,7 +1082,7 @@ export function choosePosterOptions(allMembers: Member[], opts?: PosterOptions):
     const detail = m.alternatives
       .map((a) => `${a.label}: cần ${a.needWcm.toFixed(1)}cm/${a.haveWcm.toFixed(1)}cm`)
       .join('; ');
-    throw new Error(`Phả đồ không vừa khổ ${sizeLabelOf(opts)} ở cỡ chữ tối thiểu (${detail}).${biggerSizeHint(opts)}`);
+    throw new Error(`Phả đồ không vừa khổ ${sizeLabelOf(opts)} ở cỡ chữ tối thiểu (${detail}).${fittingSizeHint(members, opts)}`);
   }
   return chosen;
 }
@@ -1082,8 +1093,12 @@ export function posterPlanInfo(allMembers: Member[], opts?: PosterOptions): stri
   const m = measurePoster(members, sizeOf(opts));
   const row = m.alternatives.find((a) => a.key === m.chosenKey);
   const cm = (v: number) => v.toFixed(1).replace('.', ',');
-  if (!row) return `Xuất phả đồ trực quan • Chữ: không có phương án vừa khổ ${sizeLabelOf(opts)} ở cỡ chữ tối thiểu.${biggerSizeHint(opts)}`;
   const chosen = posterChosenOptions(members, sizeOf(opts));
+  if (!chosen) return `Xuất phả đồ trực quan • Chữ: không có phương án vừa khổ ${sizeLabelOf(opts)} ở cỡ chữ tối thiểu.${fittingSizeHint(members, opts)}`;
+  if (!row) {
+    const l = layoutPoster(members, chosen);
+    return `Xuất phả đồ trực quan • Chữ: ${POSTER_FONTS[chosen.font ?? 'cond'].family} • ô hẹp theo khổ, tên xuống dòng • cây rộng ${cm(l.needW / 10)}/${cm(l.haveW / 10)} cm`;
+  }
   const family = POSTER_FONTS[chosen?.font ?? row.font].family;
   const early = chosen?.earlyTextScale && chosen.earlyTextScale > 1
     ? ` • ô ngang, chữ đời 1–4 ×${String(chosen.earlyTextScale).replace('.', ',')}` : '';
@@ -1159,7 +1174,7 @@ export function chooseRowOptions(allMembers: Member[], opts?: PosterOptions): Ro
     const detail = m.rows
       .map((r) => `${r.label}: ngang ${r.needWcm.toFixed(1)}/${r.haveWcm.toFixed(1)}cm, cao ${r.needHcm.toFixed(1)}/${r.haveHcm.toFixed(1)}cm`)
       .join('; ');
-    throw new Error(`Xuất bản in gia phả không vừa khổ ${sizeLabelOf(opts)} (${detail}).${biggerSizeHint(opts)}`);
+    throw new Error(`Xuất bản in gia phả không vừa khổ ${sizeLabelOf(opts)} (${detail}).${fittingSizeHint(members, opts)}`);
   }
   return m.chosen;
 }
@@ -1170,7 +1185,7 @@ export function hardPrintPlanInfo(allMembers: Member[], opts?: PosterOptions): s
   const m = measureRowPoster(members, sizeOf(opts));
   const row = m.rows.find((r) => r.key === m.chosenKey);
   const cm = (v: number) => v.toFixed(1).replace('.', ',');
-  if (!row) return `Xuất bản in gia phả • không có phương án vừa khổ ${sizeLabelOf(opts)}.${biggerSizeHint(opts)}`;
+  if (!row) return `Xuất bản in gia phả • không có phương án vừa khổ ${sizeLabelOf(opts)}.${fittingSizeHint(members, opts)}`;
   const family = POSTER_FONTS[row.font].family;
   return `Xuất bản in gia phả • Chữ: ${family} • chữ nhỏ nhất: tên cao ${cm(row.minMainCap)}mm, dòng phụ cao ${cm(row.minSubCap)}mm • ${row.crossings} chỗ cắt line`;
 }

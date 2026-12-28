@@ -327,7 +327,9 @@ export function xepBanInVr6(members: Member[], size: RowLayoutOptions = {}): { l
   const tMax = oMax.textScale ?? 1;
   const tGiu = Math.max(1, Math.ceil(tMax * (capCu / capMax) * 100 + 1) / 100);
   const o = { ...oMax, textScale: Math.min(tMax, tGiu) };
-  const oNgang = chonONgang(mx, o);
+  // Ô hẹp theo khổ (họ đông): không thêm ô ngang tên một dòng, vừa phá
+  // bề ngang vừa phải dò từng người rất lâu.
+  const oNgang = o.hepOMm ? new Set<string>() : chonONgang(mx, o);
   // Chọn xong ô ngang thì phóng chữ trở lại hết mức còn vừa khổ, không chồng ô,
   // và line không rối hơn lúc chọn (số làn mỗi khe, độ lệch con–cha). Số làn
   // nhảy thất thường theo cỡ chữ (25/12: có cỡ khe đời 6–7 vọt 11 → 23 làn),
