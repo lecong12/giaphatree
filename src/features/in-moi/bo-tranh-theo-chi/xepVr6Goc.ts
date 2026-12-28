@@ -20,6 +20,15 @@ import {
   type KieuDaMat,
 } from '../ban-in-vr6/kieuVr6';
 
+/** Khe giữa các ô chữ nhật của Bộ tranh (28/12/2026, người dùng: "giữa
+ *  các ô chữ nhật nên cách nhau ra 1 tí"): anh em đời 5+ tách ô 2,5mm
+ *  (trước chung khung 0mm), giữa hai nhà 9mm (trước 7), người trong khối
+ *  gom cách dọc 3,5mm (trước 2), khe đời cộng 3mm. Chỉ Bộ tranh dùng;
+ *  hai luồng in chính giữ nguyên. Vẫn mỗi phái gọn 1 tờ, tổng 5 tờ. */
+export const KHE_O_BO_TRANH = {
+  siblingGapMm: 2.5, houseGapMinMm: 9, blockGapMm: 3.5, extraGapMm: 3,
+} as const;
+
 const boxesOverlap = (l: RowLayout): boolean => {
   const bs = [...l.boxes].sort((a, b) => a.x - b.x);
   for (let i = 0; i < bs.length; i++) {
@@ -33,7 +42,7 @@ const boxesOverlap = (l: RowLayout): boolean => {
 
 /** Phương án Vr6 gốc: measureRowPoster chọn, rồi phóng chữ lớn nhất còn vừa. */
 function chonTuyChonGoc(members: Member[], wMm = 2400, hMm = 1200): RowLayoutOptions {
-  const m = measureRowPoster(members, { posterWmm: wMm, posterHmm: hMm });
+  const m = measureRowPoster(members, { posterWmm: wMm, posterHmm: hMm, ...KHE_O_BO_TRANH });
   if (!m.chosen) throw new Error(`Tờ tranh không vừa khổ ${hMm / 10}×${wMm / 10}.`);
   const base = m.chosen;
   if (base.hepOMm) return base;
@@ -60,7 +69,7 @@ export function xepBanInVr6Goc(members: Member[], wMm = 2400, hMm = 1200): { lay
   const daMat = nguoiDaMatChuaCoNam(members);
   const mx = thanhVienDeXep(members, daMat);
   const oMax = chonTuyChonGoc(mx, wMm, hMm);
-  const capCu = layoutRowPoster(mx, measureRowPoster(mx, { posterWmm: wMm, posterHmm: hMm }).chosen!).minMainCap;
+  const capCu = layoutRowPoster(mx, measureRowPoster(mx, { posterWmm: wMm, posterHmm: hMm, ...KHE_O_BO_TRANH }).chosen!).minMainCap;
   const capMax = layoutRowPoster(mx, { ...oMax, stretch: false }).minMainCap;
   const tMax = oMax.textScale ?? 1;
   const tGiu = Math.max(1, Math.ceil(tMax * (capCu / capMax) * 100 + 1) / 100);

@@ -29,6 +29,14 @@ export interface RowLayoutOptions extends PosterLayoutOptions {
   stretch?: boolean;
   /** Cộng thêm vào mỗi khe đời (mm) khi dãn dọc. Nội bộ. */
   extraGapMm?: number;
+  /** Khe ngang tối thiểu giữa ô anh em cùng nhà (mm), mọi đời. Mặc định
+   *  theo rowSiblingGapMm (đời 5+ chung khung 0mm). Bộ tranh theo chi
+   *  truyền 2,5 để các ô chữ nhật cách nhau ra một chút (28/12/2026). */
+  siblingGapMm?: number;
+  /** Khe ngang tối thiểu giữa hai nhà khác nhau (mm). Mặc định ROW_GAPS.house. */
+  houseGapMinMm?: number;
+  /** Khe dọc giữa hai người trong khối gom cột (mm). Mặc định 2. */
+  blockGapMm?: number;
   /** Nhận xét CL 012 điểm 1: trần bề ngang hàng gom (mm), mặc định vùng cây − 20. */
   ungroupCapMm?: number;
   /** Số mũ trọng số lệch khi lặp xếp (0 = bình phương đều). Nội bộ/thử. */
@@ -61,8 +69,8 @@ export const ROW_GAPS = {
  *  nên 0mm — viền đỏ hai ô kề trùng nhau thành vạch dọc chia từng người;
  *  đời 1–4 ô ngang giữ khe 5mm. Mỗi người một ô thì đời 5+ cũng tách ô
  *  riêng, khe 4mm cho ô cách nhau thêm một chút, không dính sát. */
-export const rowSiblingGapMm = (doi: number, moiNguoiMotO = false) =>
-  (doi >= 5 ? (moiNguoiMotO ? 4 : 0) : ROW_GAPS.sibling);
+export const rowSiblingGapMm = (doi: number, moiNguoiMotO = false, siblingGapMm = 0) =>
+  Math.max(doi >= 5 ? (moiNguoiMotO ? 4 : 0) : ROW_GAPS.sibling, siblingGapMm);
 
 // Đường nối một màu xám đen trung tính, không tô đỏ/xanh (yêu cầu
 // 27/12/2026); nối theo mẹ vẫn phân biệt bằng nét đứt.
@@ -198,6 +206,9 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   const dois = [...new Set(main.map((m) => m.doi))].sort((a, b) => a - b);
   const hasKids = (m: Member) => (childrenOf.get(m.id)?.length ?? 0) > 0;
   const motO = Boolean(o.moiNguoiMotO);
+  const kheAnhEm = o.siblingGapMm ?? 0;
+  const kheKhoi = o.blockGapMm ?? 2;
+  const kheNhaMin = Math.max(ROW_GAPS.house, o.houseGapMinMm ?? 0);
   const personW = new Map<string, number>();
   const personH = new Map<string, number>();
   for (const m of main) {
@@ -252,7 +263,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       kind: persons.length > 1 ? 'block' : 'box',
       doi: persons[0].doi,
       w: Math.max(...persons.map((m) => personW.get(m.id)!)),
-      h: persons.reduce((s, m) => s + personH.get(m.id)!, 0) + (persons.length - 1) * 2,
+      h: persons.reduce((s, m) => s + personH.get(m.id)!, 0) + (persons.length - 1) * kheKhoi,
       parentId: persons[0].id_bo && main.some((x) => x.id === persons[0].id_bo) ? persons[0].id_bo : null,
       x: 0,
     };
@@ -261,9 +272,9 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   // Nhóm con theo cha, giữ thứ tự hàng; gom khối dọc chỉ khi phương án 4 và
   // hàng đó không vừa nếu mỗi người một ô. Chỉ gom anh em KHÔNG có con.
   const groupedRows: number[] = [];
-  const widthOf = (units: Unit[][], houseGap: number = ROW_GAPS.house) => {
+  const widthOf = (units: Unit[][], houseGap: number = kheNhaMin) => {
     const doi = units.flat()[0]?.doi ?? 1;
-    return units.reduce((s, us) => s + us.reduce((t, u) => t + u.w, 0) + (us.length - 1) * rowSiblingGapMm(doi, motO), 0)
+    return units.reduce((s, us) => s + us.reduce((t, u) => t + u.w, 0) + (us.length - 1) * rowSiblingGapMm(doi, motO, kheAnhEm), 0)
       + Math.max(0, units.length - 1) * houseGap;
   };
   const unitGroupsByDoi = new Map<number, Unit[][]>();
@@ -300,11 +311,11 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
             let chunkH = 0;
             for (const m of g.slice(i, j)) {
               const h = personH.get(m.id)!;
-              if (chunk.length && chunkH + 2 + h > 2 * singleMaxH) {
+              if (chunk.length && chunkH + kheKhoi + h > 2 * singleMaxH) {
                 units.push(makeUnit(chunk));
                 chunk = []; chunkH = 0;
               }
-              chunkH += (chunk.length ? 2 : 0) + h;
+              chunkH += (chunk.length ? kheKhoi : 0) + h;
               chunk.push(m);
             }
             if (chunk.length) units.push(makeUnit(chunk));
@@ -340,7 +351,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   // Điểm 1 (tiếp): sau bỏ gom mà vẫn dư trên 10cm thì nới khoảng cách
   // giữa các nhà từ 6mm lên tối đa 10mm, không tăng cỡ chữ. Mức nới bị
   // chặn bởi hàng chật nhất để không hàng nào vượt vùng cây.
-  let houseGapMm: number = ROW_GAPS.house;
+  let houseGapMm: number = kheNhaMin;
   {
     const baseWidths = dois.map((doi) => widthOf(unitGroupsByDoi.get(doi)!));
     const spare = zone.w - Math.max(0, ...baseWidths);
@@ -348,9 +359,9 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       let allow = 10;
       dois.forEach((doi, i) => {
         const gaps = unitGroupsByDoi.get(doi)!.length - 1;
-        if (gaps > 0) allow = Math.min(allow, ROW_GAPS.house + (zone.w - baseWidths[i]) / gaps);
+        if (gaps > 0) allow = Math.min(allow, kheNhaMin + (zone.w - baseWidths[i]) / gaps);
       });
-      houseGapMm = Math.max(ROW_GAPS.house, Math.min(10, allow));
+      houseGapMm = Math.max(kheNhaMin, Math.min(Math.max(10, kheNhaMin), allow));
     }
   }
   const groupsByDoi = new Map<number, Group[]>();
@@ -361,7 +372,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
     groupsByDoi.set(doi, unitGroups.map((units) => ({
       parentId: units[0].parentId,
       units,
-      w: units.reduce((t, u) => t + u.w, 0) + (units.length - 1) * rowSiblingGapMm(doi, motO),
+      w: units.reduce((t, u) => t + u.w, 0) + (units.length - 1) * rowSiblingGapMm(doi, motO, kheAnhEm),
       idealCx: zone.x + zone.w / 2,
       cx: 0,
       weight: 1,
@@ -395,7 +406,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       let x = g.cx - g.w / 2;
       for (const u of g.units) {
         u.x = x;
-        x += u.w + rowSiblingGapMm(doi, motO);
+        x += u.w + rowSiblingGapMm(doi, motO, kheAnhEm);
         for (const p of u.persons) unitByPerson.set(p.member.id, u);
       }
     }
@@ -457,7 +468,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
     pava(groups, zone.x, zone.w, houseGapMm);
     for (const g of groups) {
       let x = g.cx - g.w / 2;
-      for (const u of g.units) { u.x = x; x += u.w + rowSiblingGapMm(doi, motO); }
+      for (const u of g.units) { u.x = x; x += u.w + rowSiblingGapMm(doi, motO, kheAnhEm); }
     }
   };
   const totalSqDev = () => {
@@ -794,7 +805,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   const gapNeed = (doi: number) => {
     const tiers = tiersByGap[doi] ?? 0;
     return ROW_GAPS.tierMargin + ROW_GAPS.tierMarginBottom
-      + Math.max(0, tiers - 1) * ROW_GAPS.tierStep;
+      + Math.max(0, tiers - 1) * ROW_GAPS.tierStep + (o.extraGapMm ?? 0);
   };
   const gapDois = dois.slice(0, -1);
   const rowsTotalH = dois.reduce((sum, d) => sum + rowH.get(d)!, 0);
@@ -943,7 +954,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
         const personTops: number[] = [];
         let cursor = bandY.get(doi)!;
         u.persons.forEach((p, i) => {
-          if (i > 0) cursor += 2;
+          if (i > 0) cursor += kheKhoi;
           personTops.push(cursor);
           const ls = personTextLines(p.member, p.wives, u.w - 2 * (o.padMm ?? PAD_MM), o);
           textLines.push(...ls);
@@ -1209,7 +1220,7 @@ function measureRowPosterBase(members: Member[], size: RowLayoutOptions = {}): R
  *  giữ ô cũ. Họ đông (vd 381 người) thường chỉ đời 1–5 được ô ngang. */
 const rowMeasureCache = new Map<string, RowMeasure>();
 export function measureRowPoster(members: Member[], size: RowLayoutOptions = {}): RowMeasure {
-  const ck = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}`;
+  const ck = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}|khe${size.siblingGapMm ?? 0}/${size.houseGapMinMm ?? 0}/${size.blockGapMm ?? 0}/${size.extraGapMm ?? 0}`;
   const hit = rowMeasureCache.get(ck);
   if (hit) return hit;
   const result = measureRowPosterInner(members, size);

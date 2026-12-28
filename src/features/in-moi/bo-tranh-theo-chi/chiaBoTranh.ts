@@ -25,7 +25,7 @@ import { layoutRowPoster } from '../../../utils/posterRowLayout';
 import { membersForPrint } from '../../../utils/printVisibility';
 import { filterMembersForScope } from '../../../utils/printExport';
 import { boDau, tenDep } from '../../../utils/lineage';
-import { xepBanInVr6Goc } from './xepVr6Goc';
+import { xepBanInVr6Goc, KHE_O_BO_TRANH } from './xepVr6Goc';
 
 // Sàn chữ của bản in hàng ngang: phải trùng FLOOR_MAIN5 / FLOOR_SUB5 trong
 // posterRowLayout.ts. Test 060 đối chiếu vuaKhoNhanh với measureRowPoster
@@ -41,8 +41,8 @@ export const SAN_PHU = 2.8 / 0.74;
 export function vuaKhoNhanh(ms: Member[], wMm: number = KHO_TO[0].wMm, hMm: number = KHO_TO[0].hMm): boolean {
   if (ms.length === 0) return true;
   return (
-    layoutRowPoster(ms, { font: 'cond', mainFont5: SAN_TEN, subFont5: SAN_PHU, posterWmm: wMm, posterHmm: hMm }).fits ||
-    layoutRowPoster(ms, { font: 'cond', groupLeafRows: true, posterWmm: wMm, posterHmm: hMm }).fits
+    layoutRowPoster(ms, { font: 'cond', mainFont5: SAN_TEN, subFont5: SAN_PHU, posterWmm: wMm, posterHmm: hMm, ...KHE_O_BO_TRANH }).fits ||
+    layoutRowPoster(ms, { font: 'cond', groupLeafRows: true, posterWmm: wMm, posterHmm: hMm, ...KHE_O_BO_TRANH }).fits
   );
 }
 

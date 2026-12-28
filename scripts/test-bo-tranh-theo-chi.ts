@@ -11,6 +11,7 @@ import { filterMembersForScope } from '../src/utils/printExport';
 import { tenDep } from '../src/utils/lineage';
 import { chiaBoTranh, duongLenTo, timDoiTong, vuaKho, vuaKhoNhanh, GOP_TOI_DA } from '../src/features/in-moi/bo-tranh-theo-chi/chiaBoTranh';
 import { veTo, xepTo } from '../src/features/in-moi/bo-tranh-theo-chi/veToTranh';
+import { KHE_O_BO_TRANH } from '../src/features/in-moi/bo-tranh-theo-chi/xepVr6Goc';
 import { xepHuyHieu } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
 
 let failed = 0, passed = 0;
@@ -95,7 +96,7 @@ check('họ giả: không sót ai', bo.sot.length === 0, bo.sot.map((m) => m.id)
 const phu = new Set(bo.to.flatMap((t) => t.thanhVien.map((m) => m.id)));
 check('họ giả: hợp các tờ đủ mọi người', dongIn.every((m) => phu.has(m.id)));
 for (const [i, t] of bo.to.entries()) {
-  check(`tờ ${i + 1} (${t.nhan}) vừa khổ thật`, measureRowPoster(t.thanhVien, { posterWmm: t.wMm, posterHmm: t.hMm }).chosen !== null);
+  check(`tờ ${i + 1} (${t.nhan}) vừa khổ thật`, measureRowPoster(t.thanhVien, { posterWmm: t.wMm, posterHmm: t.hMm, ...KHE_O_BO_TRANH }).chosen !== null);
   let veDuoc = true;
   try { xepTo(t.thanhVien, t.wMm, t.hMm); } catch { veDuoc = false; }
   check(`tờ ${i + 1} vẽ được thật bằng kiểu Vr6`, veDuoc);
@@ -114,7 +115,7 @@ const bo10: Member[][] = [dongIn, mau.length ? membersForPrint(mau) : []];
 for (let k = 1; k <= Math.max(...dongIn.map((m) => m.doi)); k++) bo10.push(dongIn.filter((m) => m.doi <= k));
 for (const t of bo.to) bo10.push(t.thanhVien);
 let khop = 0;
-for (const s of bo10) if (vuaKhoNhanh(s) === (measureRowPoster(s).chosen !== null)) khop++;
+for (const s of bo10) if (vuaKhoNhanh(s) === (measureRowPoster(s, { ...KHE_O_BO_TRANH }).chosen !== null)) khop++;
 check(`kiểm nhanh khớp measureRowPoster (${khop}/${bo10.length})`, khop === bo10.length && bo10.length >= 10);
 check('timDoiTong = doiTong (họ giả không chia phái)', timDoiTong(dongIn) === bo.doiTong);
 
@@ -272,7 +273,7 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
 // 10. Huy hiệu Đời 1–4 sát lề trái thẳng cột với Đời 5+, câu đối dịch vào
 // trong + nền hòa màu nền tranh (yêu cầu 28/12/2026).
 {
-  const layout = xepTo(membersForPrint(dong));
+  const layout = xepTo(toChi.thanhVien, toChi.wMm, toChi.hMm);
   const hh = xepHuyHieu(layout, true, true).filter((b): b is NonNullable<typeof b> => !!b);
   check('huy hiệu mọi đời thẳng một cột sát lề trái', hh.length > 4 && hh.every((b) => Math.abs(b.cx - hh[0].cx) < 0.01),
     hh.map((b) => `${b.doi}:${Math.round(b.cx)}`).join(' '));
@@ -282,6 +283,30 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   const srcDraw = readFileSync('src/utils/posterDraw.ts', 'utf8');
   check('nền câu đối hòa màu nền tranh, không dải giấy dán', srcDraw.includes('Nền câu đối hòa màu nền tranh'));
   check('xóa sạch câu đối cũ + triện cũ, chỉ một lớp', srcDraw.includes('xóa SẠCH câu đối cũ'));
+}
+
+// 11. Khe giữa các ô chữ nhật cách nhau ra một chút (28/12/2026): anh em
+// đời 5+ tách ô 2,5mm, giữa nhà 9mm, khối gom cách dọc 3,5mm, khe đời +3mm.
+{
+  check('khe ô bộ tranh: anh em 2,5 / nhà 9 / khối 3,5 / khe đời +3',
+    KHE_O_BO_TRANH.siblingGapMm === 2.5 && KHE_O_BO_TRANH.houseGapMinMm === 9
+    && KHE_O_BO_TRANH.blockGapMm === 3.5 && KHE_O_BO_TRANH.extraGapMm === 3);
+  const layout = xepTo(toChi.thanhVien, toChi.wMm, toChi.hMm);
+  check('khe giữa hai nhà ≥ 9mm', layout.houseGapMm >= 9, String(layout.houseGapMm));
+  // Hai ô cùng hàng đời, không chồng khoảng dọc: khe ngang nhỏ nhất > 0.
+  let kheNhoNhat = Infinity;
+  const theoDoi = new Map<number, typeof layout.boxes>();
+  for (const b of layout.boxes) theoDoi.set(b.doi, [...(theoDoi.get(b.doi) ?? []), b]);
+  for (const bs of theoDoi.values()) {
+    const xep = [...bs].sort((a, b) => a.x - b.x);
+    for (let i = 0; i + 1 < xep.length; i++) {
+      const a = xep[i], b = xep[i + 1];
+      if (a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01)
+        kheNhoNhat = Math.min(kheNhoNhat, b.x - (a.x + a.w));
+    }
+  }
+  check('ô cùng hàng không dính sát nhau (khe ngang > 0)', kheNhoNhat > 0.01,
+    kheNhoNhat === Infinity ? 'không có cặp ô kề' : kheNhoNhat.toFixed(2));
 }
 
 console.log(`test-bo-tranh-theo-chi: ${passed} đạt, ${failed} không đạt`);
