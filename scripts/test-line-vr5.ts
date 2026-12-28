@@ -41,10 +41,10 @@ function loadCsv(path: string): Member[] {
   });
 }
 
-check('khe anh em đời 1–4 là 4mm', rowSiblingGapMm(1) === 4 && rowSiblingGapMm(4) === 4);
+check('khe anh em đời 1–4 là 5mm', rowSiblingGapMm(1) === 5 && rowSiblingGapMm(4) === 5);
 check('khe anh em đời 5+ chung khung 0mm, mỗi người một ô 3mm',
   rowSiblingGapMm(5) === 0 && rowSiblingGapMm(7) === 0 && rowSiblingGapMm(9) === 0
-  && rowSiblingGapMm(5, true) === 3 && rowSiblingGapMm(9, true) === 3);
+  && rowSiblingGapMm(5, true) === 4 && rowSiblingGapMm(9, true) === 4);
 check('line một màu nâu nhạt, không đỏ/xanh',
   Object.values(ROW_LINE_COLORS).flat().every((c) => c === '#8a8178'));
 

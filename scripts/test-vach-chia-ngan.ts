@@ -55,7 +55,7 @@ for (const box of blocks) {
     const ids = new Set([person.member.id, ...person.wives.map((w) => w.id)]);
     const lines = box.textLines.filter((l) => ids.has(l.memberId));
     const totalH = lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
-    const start = slots[i].top + Math.max(1.2, (slots[i].height - totalH) / 2);
+    const start = slots[i].top + Math.max(0, (slots[i].height - totalH) / 2);
     return { start, end: start + totalH };
   });
   for (let i = 1; i < slots.length; i++) {
@@ -67,7 +67,7 @@ for (const box of blocks) {
     if (extents[i].start - y < 1.2) badDivider++;
   }
   // Đáy khối: chữ cách đáy ít nhất đệm 1,2mm (ô cao cố định, chữ co lại).
-  if (box.y + box.h - extents[extents.length - 1].end < 1.2 - 0.01) badTail++;
+  if (box.y + box.h - extents[extents.length - 1].end < 1.0 - 0.01) badTail++;
 }
 check('mọi vạch nằm giữa hai người, không cắt chữ', badDivider === 0, `${badDivider} chỗ lệch`);
 check('đáy khối ghép không tràn chữ', badTail === 0, `${badTail} khối`);

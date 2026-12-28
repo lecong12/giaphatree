@@ -216,7 +216,7 @@ export interface PosterLayoutOptions {
   dongGoiHang?: boolean;
 }
 /** Khe ngang giữa ô chồng và ô vợ (mm) khi mỗi người một ô. */
-export const SPOUSE_GAP_MM = 4; // khoảng hở cứng giữa ô vợ/chồng, đường phối ngẫu hiện rõ trong khe
+export const SPOUSE_GAP_MM = 4.25; // khoảng hở cứng giữa ô vợ/chồng, đường phối ngẫu hiện rõ trong khe
 /** Kích thước ô cứng (28/12/2026): đời 1–5 ô ngang một cỡ, đời 6+ ô dọc
  *  một cỡ theo phương án (hepOMm hoặc ô chuẩn); tên dài xuống dòng/co chữ
  *  trong ô, tên ngắn ô vẫn nguyên cỡ, không co giãn theo độ dài tên. */
@@ -224,8 +224,8 @@ export const O_CUNG_NGANG_W_MM = 52;
 /** Thu hẹp chiều cao ô (28/12/2026): khoảng cách dòng 1,25→1,12 lần cỡ
  *  chữ, đệm dọc trong ô 4→2,4mm, bớt dòng dự trữ thừa. Chữ dài vẫn
  *  xuống dòng/co vừa trong ô, không cắt chữ. */
-export const HE_SO_CAO_DONG = 1.12;
-export const DEM_DOC_O_MM = 2.4;
+export const HE_SO_CAO_DONG = 0.88;
+export const DEM_DOC_O_MM = 2.2;
 export const KHE_O_TOI_THIEU_MM = 1.5;
 
 /** Đường cha mẹ → con vuông góc chuẩn phả đồ (27/12/2026): từ điểm giữa
@@ -272,7 +272,7 @@ export const FONT_MM = {
   main: (doi: number) => fontMainMm(doi),
   sub: (doi: number) => fontSubMm(doi),
 } as const;
-export const MIN_GAP_MM = 6; // khoảng cách tối thiểu giữa hai ô kề nhau, cách nhau một chút cho dễ phân biệt
+export const MIN_GAP_MM = 7; // khoảng cách tối thiểu giữa hai ô kề nhau, cách nhau một chút cho dễ phân biệt
 export const PAD_MM = 1.5; // đệm trong ô mỗi bên (lần 3 mục 4: 2 -> 1,5mm)
 export const MIN_LINE_GAP_MM = 14; // khe line giữa hai đời: giảm mạnh 28/12/2026 (30→14), bus giữa khe, đoạn trên đầu ô con ~7mm
 // Trần khe dọc khi dãn kín khổ: khổ lớn không dồn hết chiều cao dư vào
@@ -379,14 +379,14 @@ export function boxHeightChuanMm(m: Member, wives: Member[], o?: PosterLayoutOpt
   // nhau (tính theo cỡ chữ lớn nhất của nhóm), bất kể tên dài/ngắn.
   const early = m.doi <= 5;
   const oH = early ? { ...o, textScale: Math.min(1, o?.textScale ?? 1) } : o;
-  const fm = fontMainMm(early ? 1 : 6, oH);
-  const fs = fontSubMm(early ? 1 : 6, oH);
-  const earlyScale = early ? (o?.earlyTextScale ?? 1) : 1;
+  const fm = fontMainMm(early ? 5 : 6, oH);
+  const fs = fontSubMm(early ? 5 : 6, oH);
+  const earlyScale = early ? 1.3 : 1;
   const lh = (f: number) => (f * HE_SO_CAO_DONG) / earlyScale;
-  const nameLines = early ? 2 : (o?.hepOMm ? 5 : 3);
+  const nameLines = early ? 3 : (o?.hepOMm ? (fm <= 5.9 ? 7 : 5) : 3);
   const subLines = early ? 1 : (o?.hepOMm ? 2 : 1);
-  return DEM_DOC_O_MM + nameLines * lh(fm) + subLines * lh(fs) + 0.3
-    + wives.length * (1.2 + 3 * lh(fs) + 0.3);
+  return DEM_DOC_O_MM + nameLines * lh(fm) + subLines * lh(fs) + 0.3 + (o?.hepOMm ? 0 : 0.8) + (early ? 2.4 : 0)
+    + wives.length * (1.8 + 3 * lh(fs) + 0.3);
 }
 
 const linesHeightMm = (lines: PosterTextLine[]) =>
@@ -396,8 +396,10 @@ const linesHeightMm = (lines: PosterTextLine[]) =>
  *  ở cỡ nhỏ hơn) vừa chiều cao ô chuẩn và bề ngang ô, không cắt chữ.
  *  Co tối đa 0,45 lần; tên cực dài có thể dưới sàn cap 3,4mm. */
 export function personTextLines(m: Member, wives: Member[], innerW: number, o?: PosterLayoutOptions): PosterTextLine[] {
-  const fm0 = fontMainMm(m.doi, o);
-  const fs0 = fontSubMm(m.doi, o);
+  // Cỡ chữ thống nhất theo nhóm đời (28/12/2026): đời 1–5 một cỡ,
+  // đời 6+ một cỡ; không co riêng từng ô làm ô chữ to ô chữ nhỏ.
+  const fm0 = fontMainMm(m.doi <= 5 ? 5 : 6, o);
+  const fs0 = fontSubMm(m.doi <= 5 ? 5 : 6, o);
   const generate = (scale: number): PosterTextLine[] => {
     const fm = fm0 * scale;
     const fs = fs0 * scale;
@@ -408,9 +410,20 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     // Tên dài co chữ vừa ô cứng (vòng co phía dưới), không cắt chữ.
     const docThang = (p: Member) =>
       p.doi >= 6 && o?.oneLineNames !== 'all' && !o?.wideIds?.has(p.id);
+    const catTuDai = (tu: string, fontMm: number): string[] => {
+      if (textWidthMm(tu, fontMm, o) <= innerW + 0.01) return [tu];
+      const out: string[] = []; let cur = '';
+      for (const ch of tu) {
+        if (cur && textWidthMm(cur + ch, fontMm, o) > innerW) { out.push(cur); cur = ch; }
+        else cur += ch;
+      }
+      if (cur) out.push(cur);
+      return out;
+    };
     const dongTen = (p: Member, text: string, fontMm: number) =>
-      docThang(p) ? tachTu(text.toUpperCase())
-        : wrapWords(text.toUpperCase(), fontMm, innerW, o);
+      (docThang(p) ? tachTu(text.toUpperCase())
+        : wrapWords(text.toUpperCase(), fontMm, innerW, o))
+        .flatMap((tu) => catTuDai(tu, fontMm));
     if (isStandaloneDau(m)) {
       for (const t of wrapWords('- CHƯA RÕ CHỒNG', fm, innerW, o))
         lines.push({ text: t, fontMm: fm, kind: 'placeholder', memberId: m.id, gapBeforeMm: 0 });
@@ -426,22 +439,22 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
       if (!whole) return;
       const parts = textWidthMm(whole, fs, o) <= innerW + 0.01 ? [whole] : posterLifeParts(p);
       parts.forEach((t, i) =>
-        lines.push({ text: t, fontMm: fs, kind: 'life', memberId: p.id, gapBeforeMm: i === 0 ? 0.5 : 0 }));
+        lines.push({ text: t, fontMm: fs, kind: 'life', memberId: p.id, gapBeforeMm: 0 }));
     };
     pushLife(m);
     if (isMartyr(m))
       dongTen(m, 'LIỆT SỸ', fs).forEach((t, i) =>
-        lines.push({ text: t, fontMm: fs, kind: 'martyr', memberId: m.id, gapBeforeMm: i === 0 ? 0.5 : 0 }));
+        lines.push({ text: t, fontMm: fs, kind: 'martyr', memberId: m.id, gapBeforeMm: 0 }));
     const note = husbandNote(m);
     if (note)
       dongTen(m, note, fs).forEach((t, i) =>
-        lines.push({ text: t, fontMm: fs, kind: 'note', memberId: m.id, gapBeforeMm: i === 0 ? 0.5 : 0 }));
+        lines.push({ text: t, fontMm: fs, kind: 'note', memberId: m.id, gapBeforeMm: 0 }));
     for (const wife of wives) {
       dongTen(wife, wife.ho_ten, fs).forEach((t, i) =>
         lines.push({ text: t, fontMm: fs, kind: 'wife', memberId: wife.id, gapBeforeMm: i === 0 ? 1.5 : 0 }));
       pushLife(wife);
     }
-    const early = m.doi <= 4 ? (o?.earlyTextScale ?? 1) : 1;
+    const early = m.doi <= 5 ? (o?.earlyTextScale ?? 1.3) : 1;
     if (early !== 1) for (const l of lines) l.lineHeightMm = (l.fontMm * HE_SO_CAO_DONG) / early;
     return lines;
   };
@@ -449,15 +462,15 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
   const fits = (lines: PosterTextLine[]) =>
     linesHeightMm(lines) <= targetH + 0.01
     && lines.every((l) => textWidthMm(l.text, l.fontMm, o) <= innerW + 0.01);
-  let lines = generate(1);
+  const lines = generate(1);
   if (fits(lines)) return lines;
-  // Tìm nhị phân hệ số co lớn nhất còn vừa (nhanh hơn dò từng 0,01 khi
-  // bộ chọn phương án phải xếp thử hàng chục lần cho họ đông).
+  // Chỉ tên cực dài (nhiều dòng hơn sức chứa ô cứng) mới co tối thiểu
+  // vừa đủ; các ô thường giữ nguyên cỡ chữ thống nhất của nhóm đời.
   let lo = 0.45, hi = 0.98, best: PosterTextLine[] | null = null;
   for (let i = 0; i < 7; i++) {
     const mid = (lo + hi) / 2;
-    lines = generate(mid);
-    if (fits(lines)) { best = lines; lo = mid; } else hi = mid;
+    const cand = generate(mid);
+    if (fits(cand)) { best = cand; lo = mid; } else hi = mid;
   }
   return best ?? generate(0.45);
 }
@@ -1086,7 +1099,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
       personTops.push(cursor);
       const lines = personTextLines(p.member, p.wives, node.w - 2 * (o.padMm ?? PAD_MM), o);
       textLines.push(...lines);
-      cursor += linesHeightMm(lines);
+      cursor += boxHeightMm(p.member, p.wives, node.w, o);
     });
     const box: PosterBox = {
       id: node.persons[0].member.id,
@@ -1496,13 +1509,16 @@ export const SAN_SUB5 = (2.8 / 0.7) * (0.7 / 0.74);
 export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): PosterLayoutOptions | null {
   // Chữ thật sau co trong ô: không chấp nhận phương án làm nhiều tên
   // co dưới sàn cap 3,4mm (ô quá hẹp so với cỡ chữ danh nghĩa).
-  const chuDat = (l: PosterLayout) => {
+  const chuDat = (l: PosterLayout, o: PosterLayoutOptions) => {
+    // Cỡ chữ đều theo nhóm đời: phương án chỉ đạt khi ≥98% dòng tên giữ
+    // nguyên cỡ danh nghĩa, không chọn chữ lớn rồi co riêng từng ô.
     let tong = 0, duoi = 0;
+    const danhNghia = fontMainMm(6, o);
     for (const b of l.boxes)
       for (const x of b.textLines)
         if (x.kind === 'main' || x.kind === 'wife') {
           tong++;
-          if (x.fontMm * POSTER_FONTS.cond.capHeightEm < 2.7) duoi++;
+          if (x.fontMm < danhNghia * 0.99) duoi++;
         }
     return duoi <= Math.max(5, tong * 0.02);
   };
@@ -1514,13 +1530,15 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
   // Chỉ xếp contour nhánh thẳng xuống (không đóng gói hàng): cần thêm
   // phương án đệm/khe nhỏ hơn để vẫn vừa khổ mà chữ không dưới sàn.
   const presets = [
-    { gapMm: 3, padMm: 0.5, spouseGapMm: SPOUSE_GAP_MM },
+    { gapMm: 3.5, padMm: 0.5, spouseGapMm: SPOUSE_GAP_MM },
+    { gapMm: 2.5, padMm: 0.5, spouseGapMm: SPOUSE_GAP_MM },
     { gapMm: 2, padMm: 0.5, spouseGapMm: SPOUSE_GAP_MM },
     { gapMm: 1.5, padMm: 0.5, spouseGapMm: SPOUSE_GAP_MM },
+    { gapMm: 1.5, padMm: 0.5, spouseGapMm: 4 },
   ];
   const density = members.length / ((size.posterWmm ?? 4800) / 1000);
   const tList = [2, 1.4, 1, 0.6, 0.3, 0].filter((t) => density <= 130 || t <= (density > 180 ? 0.6 : 1.4));
-  const hepList = [18, 15, 13.5, 13, 12.5, 12, 11].filter((v) => density <= 130 || v <= (density > 180 ? 13.5 : 15));
+  const hepList = [21, 19, 17, 18, 15, 13.5, 13, 12.5, 12, 11].filter((v) => density <= 130 || v <= (density > 180 ? 13.5 : 15));
   // Loại nhanh khổ chắc chắn không vừa: xếp một lần ở hình học nhỏ
   // nhất (ô hẹp nhất, chữ sàn, khe nhỏ nhất) mà vẫn tràn lề hai phía
   // từ tâm thủy tổ hoặc quá cao thì mọi phương án lớn hơn cũng tràn.
@@ -1554,7 +1572,7 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
           foldDoi: null, dongGoiHang: false,
         };
         const l = layoutPoster(members, o);
-        if (l.fits && chuDat(l)) { best = o; break outer; }
+        if (l.fits && chuDat(l, o)) { best = o; break outer; }
         if (!l.fits && preset === presets[presets.length - 1]
           && (l.leTraiMm < -0.01 || l.lePhaiMm < -0.01))
           hepTranNgang = Math.min(hepTranNgang, hepOMm);

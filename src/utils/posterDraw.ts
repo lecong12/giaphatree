@@ -285,8 +285,8 @@ export function blockPersonSlots(box: { y: number; h: number; personTops: number
 /** Độ dày đường diềm đích (mm thật): khung gốc diềm dày 15mm ở khổ
  *  240cm nhưng khung phóng theo bề rộng nên khổ 1080cm diềm dày tới
  *  ~67mm, to và thô so với ô thành viên giữ mm thật (28/12/2026).
- *  Chốt diềm ở mức mảnh cố định, cân đối với ô ở mọi khổ. */
-export const DO_DAY_DIEM_MM = 16;
+ *  Người dùng vẫn thấy 16mm còn to (28/12/2026): chốt 9mm mảnh rõ rệt, cân đối với ô ở mọi khổ. */
+export const DO_DAY_DIEM_MM = 9;
 export const doDayDiemMm = (geom: PosterGeom) => Math.min(15 * geom.kx, DO_DAY_DIEM_MM);
 
 /** Vẽ lại bốn cạnh đường diềm bằng chính họa tiết diềm của khung gốc
@@ -426,7 +426,7 @@ export function drawPoster(
     personLines.forEach((lines, i) => {
       const slot = slots[i] ?? { top: box.y, height: box.h };
       const totalH = lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
-      let cursor = slot.top + Math.max(1.2, (slot.height - totalH) / 2);
+      let cursor = slot.top + Math.max(0, (slot.height - totalH) / 2);
       for (const line of lines) {
         cursor += line.gapBeforeMm;
         const person = byId.get(line.memberId);

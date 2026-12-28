@@ -40,8 +40,8 @@ export interface RowLayoutOptions extends PosterLayoutOptions {
 }
 
 export const ROW_GAPS = {
-  sibling: 4, // giữa anh em cùng nhà đời 1–4 (ô ngang tách ô, cách nhau một chút)
-  house: 6, // giữa hai nhà khác nhau
+  sibling: 5, // giữa anh em cùng nhà đời 1–4 (ô ngang tách ô, cách nhau một chút)
+  house: 7, // giữa hai nhà khác nhau
   // Anh Hán 16/12 17:24 (ảnh Vr5): bus ngang gom phía dưới khe, đoạn dọc
   // phía con ngắn cho line gọn; 17:39 anh phản hồi các đường ngang sát
   // nhau quá nên nới bước tầng 5mm, 17:54 anh chọn giãn thêm nữa nên
@@ -59,10 +59,10 @@ export const ROW_GAPS = {
 
 /** Khe giữa anh em cùng nhà theo đời: đời 5+ chung khung chia cột (Vr5)
  *  nên 0mm — viền đỏ hai ô kề trùng nhau thành vạch dọc chia từng người;
- *  đời 1–4 ô ngang giữ khe 4mm. Mỗi người một ô thì đời 5+ cũng tách ô
- *  riêng, khe 3mm cho ô cách nhau một chút, không dính sát. */
+ *  đời 1–4 ô ngang giữ khe 5mm. Mỗi người một ô thì đời 5+ cũng tách ô
+ *  riêng, khe 4mm cho ô cách nhau thêm một chút, không dính sát. */
 export const rowSiblingGapMm = (doi: number, moiNguoiMotO = false) =>
-  (doi >= 5 ? (moiNguoiMotO ? 3 : 0) : ROW_GAPS.sibling);
+  (doi >= 5 ? (moiNguoiMotO ? 4 : 0) : ROW_GAPS.sibling);
 
 // Đường nối một màu xám đen trung tính, không tô đỏ/xanh (yêu cầu
 // 27/12/2026); nối theo mẹ vẫn phân biệt bằng nét đứt.
