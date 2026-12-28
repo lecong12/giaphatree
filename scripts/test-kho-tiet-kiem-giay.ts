@@ -83,10 +83,10 @@ for (const kind of ['hard', 'poster'] as const) {
 // Vẽ khung khổ ngắn: cắt 2 đoạn, tỉ lệ nguồn/đích đều nhau (không méo),
 // đoạn trên giữ trọn cuốn thư + câu đối (tới dưới đáy câu đối 373mm gốc).
 const calls: number[][] = [];
-const ctxGia = { drawImage: (...a: unknown[]) => calls.push(a.slice(1) as number[]) };
+const ctxGia = { drawImage: (...a: unknown[]) => calls.push(a.slice(1) as number[]), save() {}, restore() {}, fillRect() {}, fillStyle: '' };
 veKhungIn(ctxGia, { width: 4096, height: 2048 }, g150);
-check('khung 150×480: vẽ 2 đoạn cắt', calls.length === 2 && calls.every((c) => c.length === 8), `${calls.length}`);
-if (calls.length === 2) {
+check('khung 150×480: vẽ 2 đoạn cắt + lát diềm nhỏ', calls.length > 2 && calls.slice(0, 2).every((c) => c.length === 8), `${calls.length}`);
+if (calls.length >= 2) {
   const [tren, day] = calls;
   check('đoạn trên: tỉ lệ không méo', Math.abs(tren[2] / tren[6] - tren[3] / tren[7]) < 0.001);
   check('đoạn đáy: tỉ lệ không méo', Math.abs(day[2] / day[6] - day[3] / day[7]) < 0.001);
@@ -98,7 +98,7 @@ if (calls.length === 2) {
 // Khổ 2:1 vẫn vẽ nguyên khung một lần.
 calls.length = 0;
 veKhungIn(ctxGia, { width: 4096, height: 2048 }, posterGeom({ posterWmm: 4800, posterHmm: 2400 }));
-check('khung 240×480: vẽ nguyên khung', calls.length === 1 && calls[0].length === 4);
+check('khung 240×480: vẽ nguyên khung + lát diềm nhỏ', calls.length > 1 && calls[0].length === 4);
 
 
 // Ông bà thủy tổ đời 1 luôn giữa trang, ngay dưới cuốn thư (28/12/2026).

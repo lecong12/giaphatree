@@ -424,7 +424,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
               <ImageIcon className="w-4 h-4 text-red-800" /> 1. Xuất ảnh JPEG / file PDF khổ lớn nét cao
             </h3>
             <p className="text-sm text-stone-600 mb-3">
-              Ảnh đủ đời, nền rồng + chiếu thư, chồng đỏ, vợ xanh lá,
+              Ảnh đủ đời, nền rồng + chiếu thư, chồng đỏ, vợ tím nhạt,
               con gái xanh. Chọn một trong hai bản dưới đây để mang ra tiệm in khổ lớn.
             </p>
             {onMobile && (

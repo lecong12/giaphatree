@@ -36,7 +36,7 @@ import {
 // cao theo đúng bố cục/màu phả đồ truyền thống, tải về in khổ lớn).
 //
 // Cách làm: dùng đúng bộ máy bố cục của cây trên web (buildOrgTreeLayout) rồi
-// vẽ lại toàn bộ cây lên canvas 2D (nền giấy cổ, thẻ chồng đỏ / vợ xanh lá /
+// vẽ lại toàn bộ cây lên canvas 2D (nền giấy cổ, thẻ chồng đỏ / vợ tím nhạt /
 // con gái xanh, dây nối đỏ, huy hiệu M / hoa / sao / ?), kèm tiêu đề + thống
 // kê + bảng chú giải ở đầu ảnh và dòng chân trang (ngày in, phạm vi).
 // Canvas dùng được font Be Vietnam Pro đã tải sẵn trên trang (document.fonts).
@@ -65,7 +65,7 @@ const COLORS = {
   mismatch: '#ea580c',
   headerText: '#fef2f2',
   headerTextBlue: '#f0f9ff',
-  wifeName: '#15803d',
+  wifeName: '#9333ea',
   divider: '#d6d3d1',
   badge: {
     m: { bg: '#fef3c7', fg: '#92400e', border: '#fcd34d' },
@@ -89,10 +89,10 @@ function roleColors(vaiTro: Member['vai_tro']) {
   }
   if (vaiTro === 'vo_dau') {
     return {
-      border: '#15803d',
-      topBar: '#15803d',
+      border: '#9333ea',
+      topBar: '#9333ea',
       topBarText: '#f0fdf4',
-      nameText: '#15803d',
+      nameText: '#9333ea',
       bgTop: '#f0fdf4',
     };
   }

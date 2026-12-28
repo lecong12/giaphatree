@@ -1138,7 +1138,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
     const { member } = card;
     // Con dâu chưa rõ chồng: vẫn ô gia đình kiểu con trai — khung/thanh đỏ,
     // dòng trên đỏ "- CHƯA RÕ CHỒNG" (không phải người thật, không bấm được),
-    // con dâu chữ xanh lá ở dưới như dòng vợ.
+    // con dâu chữ tím nhạt ở dưới như dòng vợ.
     const standaloneDaughterInLaw = isStandaloneDaughterInLaw(member) && !card.moiNguoiMotO;
     const displayWives = standaloneDaughterInLaw ? [member, ...card.wives] : card.wives;
 
@@ -1430,7 +1430,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
               </div>
           ))}
 
-          {/* Wife rows (green text, in thu_tu order). Con dâu chưa rõ chồng
+          {/* Wife rows (light purple text, in thu_tu order). Con dâu chưa rõ chồng
               nằm ở dòng này (dưới dòng đỏ "- CHƯA RÕ CHỒNG"). */}
           {displayWives.map((wife) => {
             const wifeSelected = selectedMemberId === wife.id;
@@ -1471,7 +1471,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1">
                   <div
-                    className="ten-vn font-display font-bold leading-[1.45] pt-px text-green-700 flex-1"
+                    className="ten-vn font-display font-bold leading-[1.45] pt-px text-purple-600 flex-1"
                     style={{
                       fontSize: fitNameFontSize(
                         wife.ho_ten,

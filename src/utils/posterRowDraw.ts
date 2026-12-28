@@ -49,7 +49,7 @@ export function drawRowPoster(
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke(); ctx.setLineDash([]);
 
-  // Ô: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ xanh lá, con gái xanh dương.
+  // Ô: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ tím nhạt, con gái xanh dương.
   // Ô cùng hàng cao bằng nhau (layout đã cho h = chiều cao hàng).
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {

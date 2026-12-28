@@ -108,7 +108,7 @@ export function familyCardHeight(
 ): number {
   // Con dâu chưa rõ chồng (chốt 13/12): vẫn ô gia đình kiểu
   // con trai — dòng đỏ "- CHƯA RÕ CHỒNG" ở trên (không phải người thật),
-  // con dâu chữ xanh lá ở dưới như dòng vợ. Chiều cao = header + dòng chồng
+  // con dâu chữ tím nhạt ở dưới như dòng vợ. Chiều cao = header + dòng chồng
   // placeholder + dòng con dâu.
   if (isStandaloneDaughterInLaw(primary)) {
     return (

@@ -25,7 +25,7 @@ export function UpdateGuide({ defaultOpen = false }: { defaultOpen?: boolean }) 
           </p>
           <p>
             <strong>2. Chồng vợ chung một ô:</strong> bấm đúng dòng tên của người cần sửa — chồng
-            chữ đỏ ở trên, vợ chữ xanh lá ở dưới. Đừng điền thông tin vợ vào ô chồng.
+            chữ đỏ ở trên, vợ chữ tím nhạt ở dưới. Đừng điền thông tin vợ vào ô chồng.
           </p>
           <p>
             <strong>3. Thêm người mới:</strong> chọn đúng cách — Thêm con (chọn bố/mẹ đời trước),

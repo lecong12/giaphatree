@@ -3,13 +3,13 @@ import type { Member } from '../types/genealogy';
 /**
  * Một nguồn màu vai trò duy nhất, khớp phả đồ bên ngoài:
  * - Suất đinh / Cụ Tổ: đỏ
- * - Vợ / Con dâu: xanh lá cây
+ * - Vợ / Con dâu: tím nhạt
  * - Con gái: xanh
  * Dùng chung cho thẻ phả đồ và khung chi tiết người (đầu khung, tên bố/mẹ/
  * vợ/chồng, ô con và anh chị em) để hai chỗ không bao giờ lệch màu nhau.
  */
-/** Màu xanh lá cây duy nhất cho vợ/dâu ở mọi logic hiển thị (28/12/2026). */
-export const MAU_VO_DAU = '#15803d';
+/** Màu tím nhạt duy nhất cho vợ/dâu ở mọi logic hiển thị (28/12/2026). */
+export const MAU_VO_DAU = '#9333ea';
 
 export interface RoleColors {
   /** Màu nền đặc (đầu khung chi tiết) — đúng màu thanh trên thẻ phả đồ. */
@@ -39,13 +39,13 @@ const ROLE_COLORS: Record<Member['vai_tro'], RoleColors> = {
     chipClass: 'border-red-700 bg-red-50 hover:bg-red-100 text-red-950',
   },
   vo_dau: {
-    headerHex: '#15803d', // green-700 — một mã xanh lá thống nhất mọi nơi
-    topBarClass: 'bg-green-700 text-green-50',
-    borderClass: 'border-green-700', // khớp màu chữ tên
-    bgClass: 'bg-gradient-to-b from-green-50 to-white',
-    nameTextClass: 'text-green-700',
-    linkTextClass: 'text-green-700',
-    chipClass: 'border-green-700 bg-green-50 hover:bg-green-100 text-green-700',
+    headerHex: '#9333ea', // purple-600 — một mã tím nhạt thống nhất mọi nơi
+    topBarClass: 'bg-purple-600 text-purple-50',
+    borderClass: 'border-purple-600', // khớp màu chữ tên
+    bgClass: 'bg-gradient-to-b from-purple-50 to-white',
+    nameTextClass: 'text-purple-600',
+    linkTextClass: 'text-purple-600',
+    chipClass: 'border-purple-600 bg-purple-50 hover:bg-purple-100 text-purple-600',
   },
   con_gai: {
     headerHex: '#0369a1', // sky-700

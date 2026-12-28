@@ -282,6 +282,56 @@ export function blockPersonSlots(box: { y: number; h: number; personTops: number
  *  trên viền đáy) — cuốn thư, rồng, câu đối, triện và viền đáy giữ
  *  nguyên tỉ lệ gốc, không bóp méo hoa văn. Dùng chung canvas + PDF
  *  vector (drawImage 9 tham số). */
+/** Độ dày đường diềm đích (mm thật): khung gốc diềm dày 15mm ở khổ
+ *  240cm nhưng khung phóng theo bề rộng nên khổ 1080cm diềm dày tới
+ *  ~67mm, to và thô so với ô thành viên giữ mm thật (28/12/2026).
+ *  Chốt diềm ở mức mảnh cố định, cân đối với ô ở mọi khổ. */
+export const DO_DAY_DIEM_MM = 16;
+export const doDayDiemMm = (geom: PosterGeom) => Math.min(15 * geom.kx, DO_DAY_DIEM_MM);
+
+/** Vẽ lại bốn cạnh đường diềm bằng chính họa tiết diềm của khung gốc
+ *  thu nhỏ: phủ giấy lên dải diềm cũ quá dày rồi lát họa tiết gốc
+ *  (cắt từ mép khung, không bóp méo) ở độ dày cố định. Cuốn thư,
+ *  rồng, câu đối và phần trong khung giữ nguyên 100%. */
+function veDiemNho(ctx: Ctx, frameImg: unknown, sw: number, sh: number, geom: PosterGeom) {
+  const cuMm = 15 * geom.kx; // độ dày diềm khi khung phóng theo bề rộng
+  const dayMm = doDayDiemMm(geom);
+  if (cuMm <= dayMm + 0.5) return; // khổ nhỏ diềm đã mảnh, giữ nguyên gốc
+  const phuMm = cuMm + 2;
+  ctx.save();
+  ctx.fillStyle = '#fdeed2'; // màu giấy sát mép khung gốc
+  ctx.fillRect(0, 0, geom.w, phuMm);
+  ctx.fillRect(0, geom.h - phuMm, geom.w, phuMm);
+  ctx.fillRect(0, 0, phuMm, geom.h);
+  ctx.fillRect(geom.w - phuMm, 0, phuMm, geom.h);
+  // Dải họa tiết gốc: diềm chiếm 15/1200 chiều cao và 15/2400 bề rộng khung.
+  const daiY = (15 / 1200) * sh, daiX = (15 / 2400) * sw;
+  const latNgang = (sy: number, dy: number) => {
+    const segSrcW = sw / 8, segDstW = (segSrcW / daiY) * dayMm;
+    for (let x = 0; x < geom.w; x += segDstW) {
+      const dw = Math.min(segDstW, geom.w - x);
+      ctx.drawImage(frameImg, 0, sy, segSrcW * (dw / segDstW), daiY, x, dy, dw, dayMm);
+    }
+  };
+  const latDoc = (sx: number, dx: number) => {
+    const segSrcH = sh / 4, segDstH = (segSrcH / daiX) * dayMm;
+    for (let y = 0; y < geom.h; y += segDstH) {
+      const dh = Math.min(segDstH, geom.h - y);
+      ctx.drawImage(frameImg, sx, 0, daiX, segSrcH * (dh / segDstH), dx, y, dayMm, dh);
+    }
+  };
+  latNgang(0, 0);
+  latNgang(sh - daiY, geom.h - dayMm);
+  latDoc(0, 0);
+  latDoc(sw - daiX, geom.w - dayMm);
+  // Bốn góc họa tiết gốc.
+  ctx.drawImage(frameImg, 0, 0, daiX, daiY, 0, 0, dayMm, dayMm);
+  ctx.drawImage(frameImg, sw - daiX, 0, daiX, daiY, geom.w - dayMm, 0, dayMm, dayMm);
+  ctx.drawImage(frameImg, 0, sh - daiY, daiX, daiY, 0, geom.h - dayMm, dayMm, dayMm);
+  ctx.drawImage(frameImg, sw - daiX, sh - daiY, daiX, daiY, geom.w - dayMm, geom.h - dayMm, dayMm, dayMm);
+  ctx.restore();
+}
+
 export function veKhungIn(ctx: Ctx, frameImg: unknown | null, geom: PosterGeom) {
   if (!frameImg) return;
   const img = frameImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number };
@@ -289,6 +339,7 @@ export function veKhungIn(ctx: Ctx, frameImg: unknown | null, geom: PosterGeom) 
   const sh = img.naturalHeight || img.height || 0;
   if (!sw || !sh || geom.h >= geom.w / 2 - 0.01) {
     ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
+    if (sw && sh) veDiemNho(ctx, frameImg, sw, sh, geom);
     return;
   }
   const khungCaoMm = geom.w / 2; // khung gốc tỉ lệ 2:1 phóng theo bề rộng
@@ -300,6 +351,7 @@ export function veKhungIn(ctx: Ctx, frameImg: unknown | null, geom: PosterGeom) 
     frameImg, 0, sh - px(dayGiuMm), sw, px(dayGiuMm),
     0, geom.h - dayGiuMm, geom.w, dayGiuMm,
   );
+  veDiemNho(ctx, frameImg, sw, sh, geom);
 }
 
 export function drawPoster(
@@ -339,7 +391,7 @@ export function drawPoster(
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke(); ctx.setLineDash([]);
 
-  // Ô/khối: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ xanh lá, con gái xanh dương.
+  // Ô/khối: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ tím nhạt, con gái xanh dương.
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
     ctx.fillStyle = nenOTheoTrangThai(box.member); // đã mất: nền xám nhẹ
