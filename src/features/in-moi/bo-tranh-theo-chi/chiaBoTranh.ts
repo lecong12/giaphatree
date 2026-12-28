@@ -12,11 +12,12 @@
 // Nay mọi chỗ quyết định vừa khổ đều qua vuaKho(): kiểm nhanh rồi xếp thật bằng
 // xepBanInVr6. Thêm bước gộp các tờ nhỏ còn vừa chung một tờ.
 //
-// Bản sửa 28/12/2026 (theo phái): họ chia thành các phái từ Đời 5 (cụ Đời 5
-// có con cháu nối dài từ Đời 7 trở xuống). Tờ tổng Đời 1–5, mỗi phái một hoặc
-// nhiều tờ riêng ghi rõ "Phái cụ …", không gộp lẫn phái với nhau; chỉ gộp tờ
-// nhỏ trong cùng một phái. Chi Đời 5 nhỏ dừng sớm (không thành phái) gắn vào
-// tờ tổng nếu còn vừa. Họ không có từ 2 phái Đời 5 trở lên thì giữ cách chia cũ.
+// Bản sửa 28/12/2026 (theo phái, mục 2.5b): họ chọn "Bắt đầu chia chi từ
+// Đời N" (họ Lê Công: Đời 5, 4 phái). Phái = suất đinh Đời N có cháu; nhánh
+// chỉ một lớp con ở lại tờ tổng. Tờ tổng = mọi người trừ con cháu các phái
+// (gồm cả người chưa nối vào cây). Mỗi phái một hoặc nhiều tờ riêng nhãn
+// "Phái … (tờ k/n): …", không gộp lẫn phái; chỉ gộp tờ nhỏ trong cùng phái.
+// Không chọn đời chia thì app tự tìm đời tổng lớn nhất còn vừa (mục 2.5).
 // File không phụ thuộc trình duyệt để test chạy thẳng bằng Node.
 import type { Member } from '../../../types/genealogy';
 import { layoutRowPoster } from '../../../utils/posterRowLayout';
@@ -73,16 +74,26 @@ export const GOP_TOI_DA = 150;
 
 export type LoaiTo = 'tong' | 'chi' | 'con-le';
 
-/** Đời bắt đầu chia phái. */
-export const DOI_PHAI = 5;
+/** Đời chia phái mặc định của họ Lê Công (ô chọn trên giao diện). */
+export const DOI_PHAI_MAC_DINH = 5;
+
+export interface TuyChonChia {
+  /**
+   * Họ tự định đời bắt đầu chia chi (ví dụ họ chia "phái" từ Đời 5). Mỗi suất
+   * đinh ở đời này có cháu là một phái: tờ tổng gồm các đời trên và các nhánh
+   * không thuộc phái nào, mỗi phái in riêng (phái quá to thì chia tiếp xuống chi
+   * con trong phái). Không truyền thì app tự tìm đời lớn nhất còn vừa.
+   */
+  doiChia?: number;
+}
 
 export interface ToTranh {
   loai: LoaiTo;
   /** Người đứng đầu (chi) hoặc cụ có các con lẻ (con-le). Tờ tổng không có. */
   gocId?: string;
-  /** Cụ Đời 5 đứng đầu phái của tờ này. Tờ tổng / chi ngoài phái không có. */
+  /** Cụ đứng đầu phái của tờ này. Tờ tổng / chi ngoài phái không có. */
   phaiId?: string;
-  /** Nhãn phái, vd "Phái cụ Lê Công Phú". */
+  /** Nhãn phái, vd "Phái Lê Công Phú". */
   phaiNhan?: string;
   /** Các chi gộp chung tờ (tờ 'chi'): id người đứng đầu từng chi. */
   chiIds: string[];
@@ -98,7 +109,7 @@ export interface ToTranh {
 
 export interface PhaiTranh {
   id: string;
-  /** Vd "Phái cụ Lê Công Phú". */
+  /** Vd "Phái Lê Công Phú". */
   nhan: string;
   soTo: number;
   /** Số người của phái (cụ đứng đầu phái trở xuống, gồm vợ/dâu). */
@@ -108,8 +119,10 @@ export interface PhaiTranh {
 export interface BoTranh {
   /** Đời lớn nhất của tờ tổng. Bằng đời lớn nhất cả họ = cả họ vừa một tờ. */
   doiTong: number;
+  /** Đời bắt đầu chia chi họ chọn (nếu có). */
+  doiChia?: number;
   maxDoi: number;
-  /** Các phái Đời 5 (rỗng nếu họ chia theo cách cũ). */
+  /** Các phái theo đời họ chọn (rỗng nếu để Tự động). */
   phai: PhaiTranh[];
   to: ToTranh[];
   /** Người không có mặt trên tờ nào (thường rỗng: người chưa nối vào cây). */
@@ -142,7 +155,7 @@ export function timDoiTong(ms: Member[]): number {
 }
 
 /** Chia bộ tranh. allMembers là danh sách gốc (hàm tự lọc người ẩn khỏi bản in). */
-export function chiaBoTranh(allMembers: Member[]): BoTranh {
+export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): BoTranh {
   nhoVuaKho.clear(); // chỉ nhớ trong một lượt chia: dữ liệu có thể đã sửa từ lượt trước
   const ms = membersForPrint(allMembers);
   const maxDoi = doiCua(ms);
@@ -161,8 +174,9 @@ export function chiaBoTranh(allMembers: Member[]): BoTranh {
   const chi = (id: string) => filterMembersForScope(ms, { kind: 'branch', branchRootId: id });
   const coCon = (id: string) => (con.get(id)?.length ?? 0) > 0;
 
-  // Phái: cụ Đời 5 (xuất đinh, nối được lên tổ) có con cháu nối dài tới
-  // Đời 7 trở xuống. Chi Đời 5 dừng ở Đời 6 là chi nhỏ, không thành phái.
+  // Phái (mục 2.5b): suất đinh ở Đời doiChia có cháu (con của con). Nhánh
+  // chỉ có một lớp con thì ở lại tờ tổng, không thành phái.
+  const doiChia = tuyChon.doiChia && tuyChon.doiChia >= 1 && tuyChon.doiChia < maxDoi ? tuyChon.doiChia : undefined;
   const hauDueSau = (id: string, doiTu: number): boolean => {
     const stack = [...(con.get(id) ?? [])];
     const seen = new Set<string>();
@@ -175,16 +189,21 @@ export function chiaBoTranh(allMembers: Member[]): BoTranh {
     }
     return false;
   };
-  const phaiGoc = ms
-    .filter((m) => m.doi === DOI_PHAI && m.vai_tro === 'xuat_dinh' && byId.has(m.id_bo) && hauDueSau(m.id, DOI_PHAI + 2))
-    .sort((a, b) => (thuTu.get(a.id) ?? 0) - (thuTu.get(b.id) ?? 0));
-  const theoPhai = phaiGoc.length >= 2 && maxDoi > DOI_PHAI && vuaKho(ms.filter((m) => m.doi <= DOI_PHAI));
-  const doiTong = theoPhai ? DOI_PHAI : timDoiTong(ms);
+  const phaiGoc = doiChia
+    ? ms
+        .filter((m) => m.doi === doiChia && m.vai_tro === 'xuat_dinh' && hauDueSau(m.id, doiChia + 2))
+        .sort((a, b) => (thuTu.get(a.id) ?? 0) - (thuTu.get(b.id) ?? 0))
+    : [];
+  if (doiChia && phaiGoc.length === 0) {
+    throw new Error(`Đời ${doiChia} không có suất đinh nào có cháu để chia phái.`);
+  }
+  const theoPhai = phaiGoc.length > 0;
+  const doiTong = doiChia ?? timDoiTong(ms);
 
   const to: ToTranh[] = [];
   if (doiTong >= maxDoi) {
     to.push({ loai: 'tong', chiIds: [], tuDoi: 1, denDoi: maxDoi, thanhVien: ms, nhan: `Cả họ: Đời 1–${maxDoi}`, tenFile: `ca-ho-doi-1-${maxDoi}` });
-    return { doiTong, maxDoi, phai: [], to, sot: [], tong: ms.length };
+    return { doiTong, doiChia, maxDoi, phai: [], to, sot: [], tong: ms.length };
   }
   if (!theoPhai) {
     to.push({
@@ -194,7 +213,7 @@ export function chiaBoTranh(allMembers: Member[]): BoTranh {
       tenFile: `tong-doi-1-${doiTong}`,
     });
   }
-  // Theo phái: tờ tổng Đời 1–5 dựng sau khi có toNhom/chi (gắn chi nhỏ Đời 5).
+  // Theo phái: tờ tổng dựng sau khi có chi/vo (mọi người trừ con cháu phái).
 
   // Tờ của một nhóm chi anh em (cùng bố R): đường lên tổ + R + vợ R + các chi.
   const toNhom = (r: Member, nhom: Member[], kemConLe: Member[] = []): Member[] => {
@@ -207,11 +226,11 @@ export function chiaBoTranh(allMembers: Member[]): BoTranh {
   };
   const toMotChi = (s: Member) => [...duongLenTo(ms, s.id), ...chi(s.id)];
 
-  const nhanPhai = (phai: Member) => `Phái cụ ${tenDep(phai)}`;
+  const nhanPhai = (phai: Member) => `Phái ${tenDep(phai)}`;
   const themChi = (r: Member | null, nhom: Member[], thanhVien: Member[], phai: Member | null = null) => {
     const dau = nhom[0];
     const gocNhan = phai && nhom.length === 1 && dau.id === phai.id
-      ? `${nhanPhai(phai)} (Đời ${DOI_PHAI} trở xuống)`
+      ? `${nhanPhai(phai)} (Đời ${doiChia} trở xuống)`
       : nhom.length === 1
         ? `Chi ${tenDep(dau)} (Đời ${dau.doi} trở xuống)`
         : `Con cháu cụ ${tenDep(r)}: ${nhom.length} chi từ Đời ${dau.doi}`;
@@ -272,41 +291,29 @@ export function chiaBoTranh(allMembers: Member[]): BoTranh {
   };
 
   if (theoPhai) {
-    // Tờ tổng Đời 1–5 + chi Đời 5 nhỏ dừng sớm (không thành phái) nếu còn vừa;
-    // chi nhỏ không vừa tờ tổng thì tờ riêng ghi rõ chi nhỏ, không lẫn phái.
-    const phaiIds = new Set(phaiGoc.map((m) => m.id));
-    const chiNho5 = ms.filter((m) => m.doi === DOI_PHAI && m.vai_tro === 'xuat_dinh' && coCon(m.id) && !phaiIds.has(m.id));
-    const tongIds = new Set(ms.filter((m) => m.doi <= DOI_PHAI).map((m) => m.id));
-    const kemNho: Member[] = [];
-    for (const c of chiNho5) {
-      const tv = chi(c.id).filter((m) => !tongIds.has(m.id));
-      const thu = ms.filter((m) => tongIds.has(m.id) || tv.some((x) => x.id === m.id) || kemNho.some((x) => x.id === m.id));
-      if (vuaKho(thu)) kemNho.push(c);
+    // Tờ tổng: mọi người trừ con cháu các phái (người đứng đầu phái và vợ vẫn
+    // ở tờ tổng; nhánh ngoài phái và người chưa nối vào cây cũng ở tờ tổng).
+    const conChauPhai = new Set<string>();
+    for (const p of phaiGoc) {
+      const vop = new Set(vo(new Set([p.id])).map((w) => w.id));
+      for (const m of chi(p.id)) if (m.id !== p.id && !vop.has(m.id)) conChauPhai.add(m.id);
     }
-    for (const c of kemNho) for (const m of chi(c.id)) tongIds.add(m.id);
-    const tvTong = ms.filter((m) => tongIds.has(m.id));
+    const tvTong = ms.filter((m) => !conChauPhai.has(m.id));
+    if (!vuaKho(tvTong)) {
+      throw new Error(
+        `Tờ tổng (Đời 1–${doiChia} và các nhánh ngoài ${phaiGoc.length} phái, ${tvTong.length} người) không vừa một tờ 120×240. Chọn đời chia chi nhỏ hơn.`,
+      );
+    }
     to.push({
       loai: 'tong', chiIds: [], tuDoi: 1, denDoi: doiCua(tvTong), thanhVien: tvTong,
-      nhan: kemNho.length
-        ? `Tờ tổng: Đời 1–${DOI_PHAI}, kèm chi nhỏ ${kemNho.map((c) => `cụ ${tenDep(c)}`).join(', ')} tới Đời ${doiCua(tvTong)}; các phái xem tờ riêng`
-        : `Tờ tổng: Đời 1–${DOI_PHAI} (Đời ${DOI_PHAI + 1} trở đi xem tờ từng phái)`,
-      tenFile: `tong-doi-1-${DOI_PHAI}`,
+      nhan: `Tờ tổng: Đời 1–${doiChia} (${phaiGoc.length} phái từ Đời ${doiChia}, con cháu các phái xem tờ từng phái)`,
+      tenFile: `tong-doi-1-${doiChia}`,
     });
-    for (const c of chiNho5.filter((c) => !kemNho.includes(c))) {
-      const tv = toMotChi(c);
-      if (vuaKho(tv)) themChi(null, [c], tv);
-      else chia(c);
-    }
     // Mỗi phái riêng: vừa một tờ thì một tờ, quá to chia xuống chi con trong phái.
     for (const phai of phaiGoc) {
       const tv = toMotChi(phai);
       if (vuaKho(tv)) themChi(null, [phai], tv, phai);
       else chia(phai, phai);
-    }
-    // Gốc rời chưa nối vào cây (đời > 5): tờ riêng nếu vừa, không lẫn phái.
-    for (const r of ms.filter((m) => m.vai_tro === 'xuat_dinh' && !byId.has(m.id_bo) && m.doi > DOI_PHAI)) {
-      const tv = [r, ...chi(r.id).filter((m) => m.id !== r.id)];
-      if (tv.length > 1 && vuaKho(tv)) themChi(null, [r], tv);
     }
   } else {
     const goc = ms.filter((m) => m.vai_tro === 'xuat_dinh' && !byId.has(m.id_bo)).sort((a, b) => a.doi - b.doi);
@@ -323,6 +330,18 @@ export function chiaBoTranh(allMembers: Member[]): BoTranh {
 
   gopToNho(ms, to, theoPhai);
 
+  // Phái phải in nhiều tờ: nhãn thành "Phái … (tờ k/n): …" (mục 2.5b).
+  if (theoPhai) {
+    for (const phai of phaiGoc) {
+      const cuaPhai = to.filter((t) => t.phaiId === phai.id);
+      if (cuaPhai.length < 2) continue;
+      cuaPhai.forEach((t, k) => {
+        const trong = t.nhan.replace(`${nhanPhai(phai)} — `, '');
+        t.nhan = `${nhanPhai(phai)} (tờ ${k + 1}/${cuaPhai.length}): ${trong}`;
+      });
+    }
+  }
+
   const co = new Set<string>();
   for (const t of to) for (const m of t.thanhVien) co.add(m.id);
   const sot = ms.filter((m) => !co.has(m.id));
@@ -334,7 +353,7 @@ export function chiaBoTranh(allMembers: Member[]): BoTranh {
         soNguoi: chi(g.id).length,
       }))
     : [];
-  return { doiTong, maxDoi, phai, to, sot, tong: ms.length };
+  return { doiTong, doiChia, maxDoi, phai, to, sot, tong: ms.length };
 }
 
 /**

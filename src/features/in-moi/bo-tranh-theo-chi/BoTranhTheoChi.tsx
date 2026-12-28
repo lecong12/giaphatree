@@ -2,14 +2,14 @@
 // Họ vừa một tờ 120×240 thì thẻ chỉ nhắc dùng Bản in 120×240 mới. Họ quá
 // đông: bấm "Chia bộ tranh" ra tờ tổng + mỗi chi một tờ, tải PDF từng tờ.
 // Các thẻ in cũ không đổi; CacKieuInMoi chỉ thêm một dòng gắn thẻ này.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Download, Layers } from 'lucide-react';
 import type { AppSettings, Member } from '../../../types/genealogy';
 import { downloadBlob } from '../../../utils/printExport';
 import { KHUNG_IN_CO_SAN_CHU, POSTER_MM } from '../../../utils/posterLayout';
 import { VR6 } from '../ban-in-vr6/kieuVr6';
 import { PdfCtx, docTtf, ghiPdf, type AnhJpeg } from '../ban-in-vr6/pdfVector';
-import { chiaBoTranh, type BoTranh, type ToTranh } from './chiaBoTranh';
+import { chiaBoTranh, DOI_PHAI_MAC_DINH, type BoTranh, type ToTranh } from './chiaBoTranh';
 import { veTo, xepTo } from './veToTranh';
 import { tenDep } from '../../../utils/lineage';
 
@@ -22,6 +22,8 @@ interface Props {
 
 // Dùng chung tên người lập / thu thập với thẻ Bản in 120×240 mới.
 const KEY_LAP = 'gia_pha_vr6_nguoi_lap';
+// Đời bắt đầu chia chi họ chọn (rỗng = tự động), lưu trên máy.
+const KEY_DOI_CHIA = 'gia_pha_bo_tranh_doi_chia';
 const KEY_THU = 'gia_pha_vr6_nguoi_thu_thap';
 const KHUNG = ['/images/print-frame-hd.jpg', '/images/print-frame.webp'];
 const mb = (n: number) => `${(n / 1048576).toFixed(1).replace('.', ',')}MB`;
@@ -68,6 +70,10 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
   const [bo, setBo] = useState<BoTranh | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  // Họ Lê Công chia 4 phái từ Đời 5 nên mặc định chọn Đời 5; đổi sang
+  // "Tự động" thì app tự tìm đời tổng lớn nhất còn vừa (ít tờ hơn).
+  const [doiChia, setDoiChia] = useState<string>(() => localStorage.getItem(KEY_DOI_CHIA) ?? String(DOI_PHAI_MAC_DINH));
+  const maxDoi = useMemo(() => members.reduce((a, m) => Math.max(a, m.doi || 0), 0), [members]);
 
   const chia = async () => {
     setBusy(true);
@@ -75,7 +81,7 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
     await doi();
     try {
       const t0 = Date.now();
-      const kq = chiaBoTranh(members);
+      const kq = chiaBoTranh(members, doiChia ? { doiChia: Number(doiChia) } : {});
       setBo(kq);
       setMsg(`Chia xong sau ${Math.max(1, Math.round((Date.now() - t0) / 1000))} giây.`);
     } catch (err: unknown) {
@@ -133,10 +139,25 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
     <div className="rounded-xl border border-stone-200 bg-white p-3 flex flex-col sm:col-span-2">
       <div className="font-bold text-sm text-stone-800">Bộ tranh theo chi (họ đông người)</div>
       <p className="text-xs text-stone-600 mt-1">
-        Họ quá đông để vừa một tờ 120×240: in một tờ tổng Đời 1–5, rồi mỗi phái từ Đời 5 một hoặc nhiều tờ riêng
-        ghi rõ tên phái, không gộp lẫn phái; tờ nào cũng có đường lên tổ (các cụ trực hệ từ Đời 1). Phái quá to
-        thì tự chia xuống chi con trong phái. Mỗi tờ là một file PDF khổ 120×240, kiểu như Bản in 120×240 mới.
+        Họ quá đông để vừa một tờ 120×240: in một tờ tổng tới đời còn vừa, cộng mỗi chi một tờ có đường lên tổ
+        (các cụ trực hệ từ Đời 1). Chi quá to thì tự chia xuống chi con. Mỗi tờ là một file PDF khổ 120×240, kiểu
+        như Bản in 120×240 mới.
       </p>
+      <label className="text-sm text-stone-700 mt-2 flex flex-wrap items-center gap-2">
+        Bắt đầu chia chi từ
+        <select
+          value={doiChia}
+          disabled={busy}
+          onChange={(e) => { setDoiChia(e.target.value); localStorage.setItem(KEY_DOI_CHIA, e.target.value); setBo(null); }}
+          className="min-h-[36px] px-2 py-1 border border-stone-300 rounded-lg bg-white text-sm"
+          aria-label="Đời bắt đầu chia chi"
+        >
+          <option value="">Tự động (đời lớn nhất còn vừa tờ tổng)</option>
+          {Array.from({ length: Math.max(0, maxDoi - 2) }, (_, i) => i + 2).map((d) => (
+            <option key={d} value={String(d)}>Đời {d} (mỗi suất đinh Đời {d} có cháu là một phái)</option>
+          ))}
+        </select>
+      </label>
       <button type="button" onClick={chia} disabled={busy} className={`mt-2 self-start ${nut}`}>
         <Layers className="w-4 h-4" /> {bo ? 'Chia lại bộ tranh' : 'Chia bộ tranh'}
       </button>
@@ -153,7 +174,7 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
           </div>
           {bo.phai.length > 0 && (
             <div className="text-sm text-stone-800">
-              Chia theo {bo.phai.length} phái từ Đời 5: {bo.phai.map((p) => `${p.nhan} (${p.soNguoi} người, ${p.soTo} tờ)`).join(' · ')}.
+              Chia theo {bo.phai.length} phái từ Đời {bo.doiChia}: {bo.phai.map((p) => `${p.nhan} (${p.soNguoi} người, ${p.soTo} tờ)`).join(' · ')}.
             </div>
           )}
           <ol className="text-sm text-stone-700 flex flex-col gap-1">

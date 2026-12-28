@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import type { Member } from '../src/types/genealogy';
 import { measureRowPoster } from '../src/utils/posterRowLayout';
 import { membersForPrint } from '../src/utils/printVisibility';
+import { filterMembersForScope } from '../src/utils/printExport';
+import { tenDep } from '../src/utils/lineage';
 import { chiaBoTranh, duongLenTo, timDoiTong, vuaKho, vuaKhoNhanh, GOP_TOI_DA } from '../src/features/in-moi/bo-tranh-theo-chi/chiaBoTranh';
 import { veTo, xepTo } from '../src/features/in-moi/bo-tranh-theo-chi/veToTranh';
 
@@ -186,11 +188,16 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   fam.push(mk('NHO', 'LÊ CÔNG HỒ', 'xuat_dinh', 5, cha, '', 9));
   fam.push(mk('NHOV', 'VỢ HỒ', 'vo_dau', 5, '', 'NHO'));
   fam.push(mk('NHO1', 'LÊ CÔNG SỎ', 'xuat_dinh', 6, 'NHO'));
-  const boP = chiaBoTranh(fam);
+  // Người chưa nối vào cây: ở tờ tổng, không bị sót (mục 2.5b).
+  fam.push(mk('ROI', 'VỢ CHƯA NỐI', 'con_gai', 9));
+  const boP = chiaBoTranh(fam, { doiChia: 5 });
   console.log(`  họ 4 phái ${boP.tong} người → ${boP.to.length} tờ, sót ${boP.sot.length}`);
   check('4 phái: nhận đúng 4 phái Đời 5', boP.phai.length === 4, String(boP.phai.length));
-  check('4 phái: tờ tổng Đời 1–5 kèm chi nhỏ', boP.doiTong === 5 && boP.to[0].loai === 'tong'
-    && boP.to[0].thanhVien.some((m) => m.id === 'NHO1') && boP.to[0].thanhVien.every((m) => m.doi <= 6));
+  check('4 phái: ghi đúng đời chia', boP.doiChia === 5 && boP.doiTong === 5);
+  check('4 phái: tờ tổng kèm chi nhỏ + người chưa nối, không con cháu phái', boP.to[0].loai === 'tong'
+    && boP.to[0].thanhVien.some((m) => m.id === 'NHO1')
+    && boP.to[0].thanhVien.some((m) => m.id === 'ROI')
+    && boP.to[0].thanhVien.every((m) => m.doi <= 6 || m.id === 'ROI'));
   check('4 phái: không sót ai', boP.sot.length === 0, boP.sot.map((m) => m.id).join(','));
   const phaiCua = (m: Member): string => {
     const byId = new Map(fam.map((x) => [x.id, x]));
@@ -201,7 +208,7 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   let lan = 0;
   for (const t of boP.to) {
     if (t.loai === 'tong') continue;
-    if (!t.phaiId || !t.nhan.startsWith('Phái cụ ')) lan++;
+    if (!t.phaiId || !t.nhan.startsWith('Phái ')) lan++;
     for (const m of t.thanhVien) if (m.doi > 5 && phaiCua(m) !== t.phaiId) lan++;
     let ve = true;
     try { xepTo(t.thanhVien); } catch { ve = false; }
@@ -209,6 +216,40 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   }
   check('4 phái: không tờ nào lẫn phái, nhãn rõ Phái, vẽ vừa khổ', lan === 0, String(lan));
   check('4 phái: mỗi phái có tờ riêng', boP.phai.every((p) => p.soTo >= 1 && p.soNguoi > 100));
+  // Tự động trên cùng họ: vẫn phủ đủ người (kể cả người chưa nối có thể sót
+  // theo cách chia cũ, nhưng 4 phái + chi nhỏ phải đủ).
+  const boTuDong = chiaBoTranh(fam);
+  check('tự động: không ghi đời chia, tờ đầu là tờ tổng', boTuDong.doiChia === undefined && boTuDong.to[0].loai === 'tong');
+  check('tự động: phủ mọi người đã nối cây', fam.filter((m) => m.id !== 'ROI')
+    .every((m) => boTuDong.to.some((t) => t.thanhVien.some((x) => x.id === m.id))));
+}
+
+// 8. Chọn đời chia khác (Đời 3) trên họ giả đông: mỗi phái tờ riêng (mục 2.8.2).
+{
+  const phaiDau = dongIn.filter((m) => m.doi === 3 && m.vai_tro === 'xuat_dinh'
+    && dongIn.some((c) => c.id_bo === m.id && dongIn.some((ch) => ch.id_bo === c.id)));
+  const boPhai = chiaBoTranh(dong, { doiChia: 3 });
+  check('chọn đời chia 3: ghi đúng đời', boPhai.doiChia === 3 && boPhai.doiTong === 3);
+  check('chọn đời chia 3: tờ đầu là tờ tổng', boPhai.to[0].loai === 'tong');
+  check('chọn đời chia 3: không sót ai', boPhai.sot.length === 0, boPhai.sot.map((m) => m.id).join(','));
+  check('chọn đời chia 3: mỗi phái có tờ riêng', phaiDau.length > 0
+    && phaiDau.every((p) => boPhai.to.some((t) => t.phaiId === p.id && t.nhan.startsWith(`Phái ${tenDep(p)}`))), String(phaiDau.length));
+  check('chọn đời chia 3: tờ ngoài tờ tổng đều thuộc một phái',
+    boPhai.to.slice(1).every((t) => phaiDau.some((p) => p.id === t.phaiId)));
+  check('chọn đời chia 3: tờ phái chỉ chứa con cháu một phái', boPhai.to.slice(1).every((t) => {
+    const nhanh = new Set(filterMembersForScope(dongIn, { kind: 'branch', branchRootId: t.phaiId! }).map((m) => m.id));
+    const tren = new Set(duongLenTo(dongIn, t.phaiId!).map((m) => m.id));
+    return t.thanhVien.every((m) => nhanh.has(m.id) || tren.has(m.id));
+  }));
+  check('chọn đời chia 3: tờ tổng không có con cháu của phái', (() => {
+    const conChau = new Set<string>();
+    for (const p of phaiDau) for (const m of filterMembersForScope(dongIn, { kind: 'branch', branchRootId: p.id }))
+      if (m.id !== p.id && !(m.vai_tro === 'vo_dau' && m.id_chong === p.id)) conChau.add(m.id);
+    return boPhai.to[0].thanhVien.every((m) => !conChau.has(m.id));
+  })());
+  let veHet = true;
+  for (const t of boPhai.to) { try { xepTo(t.thanhVien); } catch { veHet = false; } }
+  check('chọn đời chia 3: tờ nào cũng vẽ được bằng kiểu Vr6', veHet);
 }
 
 console.log(`test-bo-tranh-theo-chi: ${passed} đạt, ${failed} không đạt`);

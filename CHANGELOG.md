@@ -1,5 +1,9 @@
 # Nhật ký cập nhật
 
+## Bộ tranh theo chi: chọn đời chia phái — 28/12/2026
+- Thẻ **Bộ tranh theo chi** có thêm ô **"Bắt đầu chia chi từ"**: **Tự động** (app tự tìm đời tổng lớn nhất còn vừa) hoặc một đời cụ thể — mỗi suất đinh đời đó có cháu là một **phái**, tờ tổng gồm các đời trên và các nhánh ngoài phái (kể cả người chưa nối vào cây), mỗi phái in riêng, phái quá to chia tiếp trong phái với nhãn "Phái … (tờ k/n)". Họ Lê Công mặc định **Đời 5** (4 phái Phú, Sinh, Lại, Nhơn). Lựa chọn lưu trên máy.
+- Kiểm với dữ liệu họ Lê Công 1.000 người: chọn Đời 5 ra 8 tờ 120×240, đủ 1.000/1.000 người (tờ tổng 63 người). Hai luồng in cũ giữ nguyên, không đổi dữ liệu.
+
 ## Bộ tranh theo chi — 28/12/2026
 - Hộp **In ấn** → mục Kiểu in mới có thêm thẻ **Bộ tranh theo chi (họ đông người)**: bấm **Chia bộ tranh**, app tự chia một tờ tổng tới đời còn vừa khổ 120×240 cộng mỗi chi một tờ có đường lên tổ; chi quá to tự chia xuống chi con, chi nhỏ gộp chung một tờ nếu vừa. Mỗi tờ tải một file PDF vector đúng khổ 2400×1200mm, có nút **Tải tất cả** và dòng kiểm phủ số người.
 - Chỉ thêm module mới `src/features/in-moi/bo-tranh-theo-chi/`; hai luồng in cũ giữ nguyên. Không đổi dữ liệu, không thêm biến môi trường, không thêm gói npm.
