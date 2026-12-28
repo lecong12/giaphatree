@@ -1,6 +1,6 @@
 // Hai bản in vẽ cây như màn hình chính (28/12/2026): cùng thứ tự người,
-// tâm đơn vị cha trên trung điểm tâm đơn vị con đầu–con cuối, đường rơi
-// chạm tâm đơn vị vợ chồng của con, bus giữa khe đời, không đường chéo,
+// điểm giữa đoạn vợ chồng cha mẹ trên trung điểm tâm ô con đầu–cuối,
+// đường rơi chạm trực tiếp nóc ô con, bus giữa khe đời, không đường chéo,
 // hai bản in cho cùng tọa độ ô/đường nối.
 import type { Member } from '../src/types/genealogy';
 import { buildOrgTreeLayout } from '../src/utils/treeLayout';
@@ -69,9 +69,9 @@ for (const [label, wMm, hMm] of [['240×480', 4800, 2400], ['480×960', 9600, 48
     }
     check(`${label} ${name}: thứ tự người khớp màn hình chính`, orderOk);
 
-    const unitCx = (headId: string) => {
-      const unit = boxes.filter((x) => x.id === headId || x.spouseOf === headId);
-      return (Math.min(...unit.map((x) => x.x)) + Math.max(...unit.map((x) => x.x + x.w))) / 2;
+    const headCx = (headId: string) => {
+      const b = boxes.find((x) => x.id === headId)!;
+      return b.x + b.w / 2;
     };
     // Nhánh thẳng xuống (28/12/2026): điểm giữa đoạn vợ chồng (đầu đoạn
     // dọc đầu tiên) nằm đúng trên trung điểm thanh ngang con, đường
@@ -79,7 +79,7 @@ for (const [label, wMm, hMm] of [['240×480', 4800, 2400], ['480×960', 9600, 48
     let maxDev = 0;
     for (const line of lines) {
       if (!line.childIds.length) continue;
-      const mid = (unitCx(line.childIds[0]) + unitCx(line.childIds[line.childIds.length - 1])) / 2;
+      const mid = (headCx(line.childIds[0]) + headCx(line.childIds[line.childIds.length - 1])) / 2;
       maxDev = Math.max(maxDev, Math.abs(line.segments[0].x1 - mid),
         Math.abs(line.segments[0].x1 - line.segments[0].x2));
     }
@@ -93,14 +93,14 @@ for (const [label, wMm, hMm] of [['240×480', 4800, 2400], ['480×960', 9600, 48
         if (Math.abs(s.x1 - s.x2) > 0.01 && Math.abs(s.y1 - s.y2) > 0.01) diag++;
       for (const id of line.childIds) {
         const kid = boxById.get(id)!;
-        const drop = line.segments.find((s) => s.y2 >= kid.y - 0.01 && s.y2 <= kid.y + kid.h / 2 + 0.01 && Math.abs(s.x1 - s.x2) < 0.01 && Math.abs(s.x1 - unitCx(id)) < 0.01);
+        const drop = line.segments.find((s) => Math.abs(s.y2 - kid.y) < 0.01 && Math.abs(s.x1 - s.x2) < 0.01 && Math.abs(s.x1 - headCx(id)) < 0.01);
         if (!drop) dropOk = false;
       }
       const parent = boxById.get(line.parentId)!;
       const kidTop = Math.min(...line.childIds.map((id) => boxById.get(id)!.y));
       if (line.busY <= parent.y + parent.h || line.busY >= kidTop) busOk = false;
     }
-    check(`${label} ${name}: đường rơi chạm tâm đơn vị con`, dropOk);
+    check(`${label} ${name}: đường rơi chạm trực tiếp nóc ô con`, dropOk);
     check(`${label} ${name}: thanh ngang con nằm trong khe đời`, busOk);
     check(`${label} ${name}: không đường chéo`, diag === 0);
 

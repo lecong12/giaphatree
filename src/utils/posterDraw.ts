@@ -2,7 +2,7 @@
 // duyệt (printExport.renderPosterCanvas) và script xuất PNG bằng Node
 // (@napi-rs/canvas) để hai đường vẽ giống hệt nhau. Lệnh CL 011 lần 3.
 import type { Member } from '../types/genealogy';
-import { posterGeom, posterSizeLabel, GEN_LABEL, type PosterGeom, type PosterLabel, type PosterLayout } from './posterLayout';
+import { posterGeom, posterSizeLabel, GEN_LABEL, HE_SO_CAO_DONG, type PosterGeom, type PosterLabel, type PosterLayout } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
 import { anhCotCauDoi, COT_CAU_DOI_TRAI_B64, COT_CAU_DOI_PHAI_B64, giaiMaB64 } from './printAssets';
 
@@ -339,8 +339,8 @@ export function drawPoster(
     });
     personLines.forEach((lines, i) => {
       const slot = slots[i] ?? { top: box.y, height: box.h };
-      const totalH = lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0);
-      let cursor = slot.top + Math.max(2, (slot.height - totalH) / 2);
+      const totalH = lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
+      let cursor = slot.top + Math.max(1.2, (slot.height - totalH) / 2);
       for (const line of lines) {
         cursor += line.gapBeforeMm;
         const person = byId.get(line.memberId);
@@ -353,7 +353,7 @@ export function drawPoster(
         mmFont(fontSpec.weight, line.fontMm);
         ctx.fillStyle = color;
         ctx.fillText(line.text, box.x + box.w / 2, cursor + line.fontMm * fontSpec.capHeightEm + line.fontMm * 0.12);
-        cursor += (line.lineHeightMm ?? line.fontMm * 1.25);
+        cursor += (line.lineHeightMm ?? line.fontMm * HE_SO_CAO_DONG);
       }
     });
     ctx.textAlign = 'left';

@@ -2,7 +2,7 @@
 // ngang nối con; ô chiều cao cố định, chữ nhiều tự co (27/12/2026).
 import { readFileSync } from 'node:fs';
 import {
-  boxHeightChuanMm, boxHeightMm, fontMainMm, layoutPoster, personTextLines, textWidthMm,
+  boxHeightChuanMm, boxHeightMm, fontMainMm, layoutPoster, personTextLines, textWidthMm, HE_SO_CAO_DONG, DEM_DOC_O_MM,
 } from '../src/utils/posterLayout';
 import { POSTER_LINE_COLOR, ROW_GAPS, ROW_LINE_COLORS, layoutRowPoster } from '../src/utils/posterRowLayout';
 import { VR6, diLaiLine } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
@@ -42,7 +42,7 @@ check('chiều cao ô cố định không theo nội dung',
   boxHeightMm(ngan, [], innerW + 3) === boxHeightMm(dai, [], innerW + 3)
   && boxHeightMm(dai, [], innerW + 3) === boxHeightChuanMm(dai, []));
 const lines = personTextLines(dai, [], innerW, { moiNguoiMotO: true });
-const totalH = 4 + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0);
+const totalH = DEM_DOC_O_MM + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
 check('chữ nhiều co vừa chiều cao ô chuẩn', totalH <= boxHeightChuanMm(dai, []) + 0.01,
   `${totalH.toFixed(2)} > ${boxHeightChuanMm(dai, []).toFixed(2)}`);
 check('cỡ chữ đã co nhỏ hơn chuẩn', Math.max(...lines.map((l) => l.fontMm)) < fontMainMm(8));

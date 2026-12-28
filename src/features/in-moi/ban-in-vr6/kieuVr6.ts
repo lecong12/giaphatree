@@ -366,7 +366,7 @@ export const LUOC = { cachNocCon: 2.5, toiThieuTuLan: 3.5, doiLanToiDa: 4, canhD
 
 export function diLaiLine(layout: RowLayout): DoanLine[][] {
   // Dùng nguyên đoạn nối của máy bố cục: cha mẹ thẳng xuống trung điểm
-  // thanh con, đường rơi chạm nóc ô/đường phối ngẫu của con, không vẽ
+  // thanh con, đường rơi chạm trực tiếp nóc ô con, không vẽ
   // lại làm nét mồ côi dừng giữa chừng (28/12/2026).
   return layout.lines.map((l) => l.segments);
 }

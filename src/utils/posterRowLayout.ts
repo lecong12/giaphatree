@@ -12,7 +12,7 @@ import type { Member } from '../types/genealogy';
 import {
   POSTER_ZONES, POSTER_TITLE_ZONE, POSTER_COUPLET_ZONE, PAD_MM, boxHeightMm, boxWidthMm, buildPosterTree,
   fontMainMm, fontSubMm, isStandaloneDau, personTextLines, posterLifeText, stdBoxWidth5,
-  textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText, SPOUSE_GAP_MM, duongVuongGoc, layoutPoster, chonOHep, membersSignature,
+  textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText, SPOUSE_GAP_MM, HE_SO_CAO_DONG, DEM_DOC_O_MM, duongVuongGoc, layoutPoster, chonOHep, membersSignature,
   type PosterGeom,
   type PosterBox, type PosterLabel, type PosterLayoutOptions, type PosterTextLine,
 } from './posterLayout';
@@ -947,7 +947,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
           personTops.push(cursor);
           const ls = personTextLines(p.member, p.wives, u.w - 2 * (o.padMm ?? PAD_MM), o);
           textLines.push(...ls);
-          cursor += 4 + ls.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0);
+          cursor += DEM_DOC_O_MM + ls.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
         });
         boxes.push({
           id: u.persons[0].member.id,
@@ -1027,8 +1027,8 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
 /** Xếp hàng ngang; stretch + vừa thì dãn khe dọc kín chiều cao vùng cây. */
 export function layoutRowPoster(members: Member[], o: RowLayoutOptions = {}): RowLayout {
   // Mỗi người một ô (chuẩn hiện tại): dùng đúng máy bố cục contour của
-  // màn hình chính/phả đồ (layoutPoster) — tâm đơn vị cha trên trung điểm
-  // tâm đơn vị con đầu–con cuối, một thanh ngang con ở giữa khe đời, không
+  // màn hình chính/phả đồ (layoutPoster) — điểm giữa đoạn vợ chồng cha mẹ
+  // trên trung điểm tâm ô con đầu–con cuối, một thanh ngang con ở giữa khe đời, không
   // xếp hàng PAVA lệch tâm và không chia tầng line riêng từng nhà như cũ.
   // Hai bản in vì thế vẽ cây giống hệt nhau, chỉ khác khung/cách vẽ.
   if (o.moiNguoiMotO) {
@@ -1044,18 +1044,15 @@ export function layoutRowPoster(members: Member[], o: RowLayoutOptions = {}): Ro
           - Math.min(...l.boxes.filter((b) => b.doi === d).map((b) => b.x))
         : 0;
     }
-    const unitCx = (head: PosterBox) => {
-      const unit = l.boxes.filter((x) => x.id === head.id || x.spouseOf === head.id);
-      return (Math.min(...unit.map((x) => x.x)) + Math.max(...unit.map((x) => x.x + x.w))) / 2;
-    };
+    const headCx = (head: PosterBox) => head.x + head.w / 2;
     const boxById = new Map(l.boxes.map((b) => [b.id, b]));
     const deviation: RowLayout['deviation'] = {};
     for (const line of l.lines) {
       const parent = boxById.get(line.parentId);
       const kids = line.childIds.map((id) => boxById.get(id)).filter(Boolean) as PosterBox[];
       if (!parent || !kids.length) continue;
-      const mid = (unitCx(kids[0]) + unitCx(kids[kids.length - 1])) / 2;
-      const dev = Math.abs(unitCx(parent) - mid);
+      const mid = (headCx(kids[0]) + headCx(kids[kids.length - 1])) / 2;
+      const dev = Math.abs((l.lines.find((x) => x.parentId === parent.id)?.segments[0]?.x1 ?? headCx(parent)) - mid);
       const d = kids[0].doi;
       const cur = deviation[d] ?? { avg: 0, max: 0, count: 0 };
       cur.avg = (cur.avg * cur.count + dev) / (cur.count + 1);
@@ -1081,7 +1078,7 @@ export function layoutRowPoster(members: Member[], o: RowLayoutOptions = {}): Ro
         color: POSTER_LINE_COLOR,
         colorFamily: line.motherLink ? 'mother' as const : 'red' as const,
         parentDropX: line.segments[0]?.x1 ?? line.busX0,
-        childDropXs: line.childIds.map((id) => unitCx(boxById.get(id)!)),
+        childDropXs: line.childIds.map((id) => headCx(boxById.get(id)!)),
       })),
       spouseSegments: l.spouseSegments,
       bands: l.bands, labels: l.labels, zone: l.zone, geom: l.geom,

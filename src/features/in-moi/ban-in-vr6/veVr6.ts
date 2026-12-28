@@ -3,7 +3,7 @@
 // huy hiệu đời, ô chú thích. Hàm vẽ dùng chung cho canvas trình duyệt và
 // máy ghi PDF vector (pdfVector.ts), không gọi API riêng của canvas.
 import type { Member } from '../../../types/genealogy';
-import { PAD_MM, posterSizeLabel, textWidthMm } from '../../../utils/posterLayout';
+import { PAD_MM, posterSizeLabel, textWidthMm, HE_SO_CAO_DONG, DEM_DOC_O_MM } from '../../../utils/posterLayout';
 import { ROW_GAPS, type RowLayout } from '../../../utils/posterRowLayout';
 import { POSTER_FONTS } from '../../../utils/posterFonts';
 import { drawGenLabel, drawPosterTitle, type PosterTextSettings } from '../../../utils/posterDraw';
@@ -69,7 +69,7 @@ export function veBanInVr6(
       return box.textLines.filter((l) => ids.has(l.memberId));
     });
     const natural = personLines.map(
-      (lines) => 4 + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0),
+      (lines) => DEM_DOC_O_MM + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0),
     );
     const naturalTotal = natural.reduce((a, b) => a + b, 0) + (box.persons.length - 1) * 2;
     const slotScale = box.kind === 'block' && naturalTotal > 0 ? box.h / naturalTotal : 1;
@@ -96,8 +96,8 @@ export function veBanInVr6(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const drawLines = (lines: typeof box.textLines, top: number, slotH: number) => {
-      const totalH = lines.reduce((sum, l) => sum + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0);
-      let cursor = top + Math.max(2, (slotH - totalH) / 2);
+      const totalH = lines.reduce((sum, l) => sum + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
+      let cursor = top + Math.max(1.2, (slotH - totalH) / 2);
       for (const line of lines) {
         cursor += line.gapBeforeMm;
         const person = byId.get(line.memberId);
@@ -113,7 +113,7 @@ export function veBanInVr6(
         mmFont(fontSpec.weight, w > innerW ? line.fontMm * (innerW / w) : line.fontMm);
         ctx.fillStyle = color;
         ctx.fillText(line.text, box.x + box.w / 2, cursor + line.fontMm * fontSpec.capHeightEm + line.fontMm * 0.12);
-        cursor += line.lineHeightMm ?? line.fontMm * 1.25;
+        cursor += line.lineHeightMm ?? line.fontMm * HE_SO_CAO_DONG;
       }
     };
     if (box.kind === 'block') personLines.forEach((lines, i) => drawLines(lines, slotTops[i], slotHeights[i]));

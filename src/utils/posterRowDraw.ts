@@ -3,7 +3,7 @@
 // Cách vẽ ô/nhãn/chân trang như bản theo cành 011 (posterDraw), chỉ khác
 // line: nét mảnh 0,45mm một màu nâu nhạt, nối theo mẹ đứt nét.
 import type { Member } from '../types/genealogy';
-import { posterSizeLabel } from './posterLayout';
+import { posterSizeLabel, HE_SO_CAO_DONG, DEM_DOC_O_MM } from './posterLayout';
 import { ROW_GAPS, type RowLayout } from './posterRowLayout';
 import { POSTER_FONTS } from './posterFonts';
 import { drawGenLabel, drawPosterTitle, type PosterTextSettings } from './posterDraw';
@@ -62,13 +62,13 @@ export function drawRowPoster(
     // Khối cột dọc: chia chiều cao theo nội dung từng người (không chia đều —
     // người có vợ nhiều dòng hơn, chia đều làm chữ tràn đáy ô, vd
     // một ô vợ chồng đời sâu tràn năm 2004 ra ngoài, 14/12).
-    // Phần tự nhiên = tổng dòng + đệm 4mm; chiều cao dư của hàng chia tỉ lệ.
+    // Phần tự nhiên = tổng dòng + đệm dọc trong ô; chiều cao dư của hàng chia tỉ lệ.
     const personLines = box.persons.map((person) => {
       const ids = new Set([person.member.id, ...person.wives.map((w) => w.id)]);
       return box.textLines.filter((l) => ids.has(l.memberId));
     });
     const natural = personLines.map(
-      (lines) => 4 + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0),
+      (lines) => DEM_DOC_O_MM + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0),
     );
     const naturalTotal = natural.reduce((a, b) => a + b, 0) + (box.persons.length - 1) * 2;
     const slotScale = box.kind === 'block' && naturalTotal > 0 ? box.h / naturalTotal : 1;
@@ -99,8 +99,8 @@ export function drawRowPoster(
     // Chữ căn giữa chiều cao ô (ô cùng hàng cao bằng nhau); khối cột dọc
     // chia chiều cao theo nội dung từng người, chữ căn giữa phần của mình.
     const drawLines = (lines: typeof box.textLines, top: number, slotH: number) => {
-      const totalH = lines.reduce((sum, l) => sum + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0);
-      let cursor = top + Math.max(2, (slotH - totalH) / 2);
+      const totalH = lines.reduce((sum, l) => sum + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
+      let cursor = top + Math.max(1.2, (slotH - totalH) / 2);
       for (const line of lines) {
         cursor += line.gapBeforeMm;
         const person = byId.get(line.memberId);
@@ -113,7 +113,7 @@ export function drawRowPoster(
         mmFont(fontSpec.weight, line.fontMm);
         ctx.fillStyle = color;
         ctx.fillText(line.text, box.x + box.w / 2, cursor + line.fontMm * fontSpec.capHeightEm + line.fontMm * 0.12);
-        cursor += (line.lineHeightMm ?? line.fontMm * 1.25);
+        cursor += (line.lineHeightMm ?? line.fontMm * HE_SO_CAO_DONG);
       }
     };
     if (box.kind === 'block') {

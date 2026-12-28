@@ -1,6 +1,6 @@
 // Ô cứng + khoảng hở + đường phối ngẫu + không nét mồ côi (28/12/2026).
 import type { Member } from '../src/types/genealogy';
-import { layoutPoster, posterChosenOptions } from '../src/utils/posterLayout';
+import { layoutPoster, posterChosenOptions, HE_SO_CAO_DONG, DEM_DOC_O_MM } from '../src/utils/posterLayout';
 import { layoutRowPoster, measureRowPoster } from '../src/utils/posterRowLayout';
 import { xepBanInVr6, diLaiLine } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
 let failed = 0, passed = 0;
@@ -47,13 +47,22 @@ for (const h of members.filter((m) => m.vai_tro === 'xuat_dinh' && m.doi <= 5))
 const couples = members.filter((m) => m.vai_tro === 'vo_dau' && m.id_chong).length;
 
 type Seg = { x1: number; y1: number; x2: number; y2: number };
-type Box = { id: string; x: number; y: number; w: number; h: number; doi: number; spouseOf?: string };
-function kiemTra(label: string, boxes: Box[], lines: { segments: Seg[] }[], spouse: Seg[]) {
+type Box = { id: string; x: number; y: number; w: number; h: number; doi: number; spouseOf?: string; textLines: { fontMm: number; gapBeforeMm: number; lineHeightMm?: number }[] };
+function kiemTra(label: string, boxes: Box[], lines: { segments: Seg[]; childIds?: string[] }[], spouse: Seg[]) {
   const early = boxes.filter((b) => b.doi <= 5), late = boxes.filter((b) => b.doi >= 6);
   const same = (a: Box[]) => a.every((b) => Math.abs(b.w - a[0].w) < 0.01 && Math.abs(b.h - a[0].h) < 0.01);
   check(`${label}: ô đời 1–5 cứng một cỡ`, same(early), `${early[0]?.w}x${early[0]?.h}`);
   check(`${label}: ô đời 6+ cứng một cỡ`, same(late), `${late[0]?.w}x${late[0]?.h}`);
   check(`${label}: đời 1–5 ô ngang`, early[0].w > early[0].h);
+  // Thu hẹp chiều cao ô (28/12/2026) ở 240×480: ô ngang 36,3→25,7mm,
+  // ô dọc hẹp 64→43,9mm; khổ 480×960 chữ phóng to nên ô cao hơn tỉ lệ.
+  const tranNgang = label.startsWith('480') ? 32 : 26;
+  const tranDoc = label.startsWith('480') ? 54 : 44;
+  check(`${label}: ô ngang đời 1–5 đã thu hẹp`, early[0].h <= tranNgang, `${early[0].h.toFixed(1)}mm`);
+  check(`${label}: ô dọc đời 6+ đã thu hẹp`, late[0].h <= tranDoc, `${late[0].h.toFixed(1)}mm`);
+  // Chữ không cắt: tổng chiều cao dòng vừa trong ô.
+  const tran = boxes.filter((b) => DEM_DOC_O_MM + b.textLines.reduce((t, l) => t + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0) > b.h + 0.05).length;
+  check(`${label}: chữ vừa trong ô, không cắt`, tran === 0, `${tran} ô tràn`);
   // Khoảng hở: không cặp ô nào chồng/dính; ô cùng hàng cách nhau >=2mm.
   let minGap = Infinity, overlap = 0;
   const sorted = [...boxes].sort((a, b) => a.y - b.y || a.x - b.x);
@@ -82,6 +91,18 @@ function kiemTra(label: string, boxes: Box[], lines: { segments: Seg[] }[], spou
   for (const s of segs) for (const [x, y] of [[s.x1, s.y1], [s.x2, s.y2]] as const)
     if (!inBox(x, y) && !segs.some((o) => o !== s && onSeg(x, y, o))) orphan++;
   check(`${label}: không đầu nét mồ côi`, orphan === 0, `${orphan}/${segs.length * 2}`);
+  // Đường rơi chạm trực tiếp nóc ô con (tâm ô con), không nối vào
+  // đường ngang phối ngẫu của con.
+  const boxById = new Map(boxes.map((b) => [b.id, b]));
+  let dropSai = 0, dropTong = 0;
+  for (const line of lines) for (const id of line.childIds ?? []) {
+    const kid = boxById.get(id); if (!kid) continue;
+    dropTong++;
+    const ok = line.segments.some((sg) => Math.abs(sg.x1 - sg.x2) < 0.01
+      && Math.abs(sg.x1 - (kid.x + kid.w / 2)) < 0.01 && Math.abs(sg.y2 - kid.y) < 0.01);
+    if (!ok) dropSai++;
+  }
+  check(`${label}: đường rơi chạm nóc ô con`, dropTong > 0 && dropSai === 0, `${dropSai}/${dropTong}`);
 }
 for (const [label, w, h] of [['240x480', 4800, 2400], ['480x960', 9600, 4800]] as const) {
   const size = { posterWmm: w, posterHmm: h, moiNguoiMotO: true };
@@ -94,7 +115,7 @@ for (const [label, w, h] of [['240x480', 4800, 2400], ['480x960', 9600, 4800]] a
   if (mr.chosen) { const l = layoutRowPoster(members, mr.chosen); check(`${label}: bản in fits`, l.fits); kiemTra(`${label} bản in`, l.boxes, l.lines, l.spouseSegments); }
   const { layout } = xepBanInVr6(members, size);
   check(`${label}: Vr6 fits`, layout.fits, `${Math.round(layout.needW)}/${Math.round(layout.haveW)}`);
-  kiemTra(`${label} Vr6`, layout.boxes, diLaiLine(layout).map((segments) => ({ segments })), layout.spouseSegments);
+  kiemTra(`${label} Vr6`, layout.boxes, diLaiLine(layout).map((segments, i) => ({ segments, childIds: layout.lines[i].childIds })), layout.spouseSegments);
   console.log(`${label}: ${Date.now() - t0}ms`);
 }
 console.log(`test-o-cung-duong-noi: ${passed} đạt, ${failed} không đạt (${members.length} người)`);
