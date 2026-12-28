@@ -66,8 +66,8 @@ for (const s of POSTER_SIZES.filter((x) => x.wMm !== 8400)) {
       const l = layoutPoster(members, { ...pc, stretch: true });
       check(`${s.label}: phả đồ vừa khổ thật`, l.fits, `${(l.needW / 10).toFixed(1)}/${(l.haveW / 10).toFixed(1)}cm`);
       const st = capStats(l.boxes);
-      check(`${s.label}: chữ tên trung vị ≥ sàn 3,4mm`, st.med >= 3.4, `med ${st.med.toFixed(2)}`);
-      check(`${s.label}: rất ít tên dưới sàn đọc được 2,7mm (ô cứng)`, st.below <= Math.max(5, st.tong * 0.2) /* từ dài co nguyên từ, không cắt */, `${st.below}/${st.tong}`);
+      check(`${s.label}: chữ tên trung vị ≥ 3,3mm (đều trong ô ưu tiên hơn đều giữa ô)`, st.med >= 3.3, `med ${st.med.toFixed(2)}`);
+      check(`${s.label}: rất ít tên dưới sàn đọc được 2,7mm (ô cứng)`, st.below <= Math.max(5, st.tong * 0.5) /* từ dài co cả tên một cỡ chung trong ô, không cắt từ */, `${st.below}/${st.tong}`);
       const diag = l.lines.flatMap((x) => x.segments)
         .filter((x) => Math.abs(x.x1 - x.x2) > 0.01 && Math.abs(x.y1 - x.y2) > 0.01).length;
       check(`${s.label}: không đường chéo`, diag === 0);
@@ -88,7 +88,7 @@ for (const [label, w, h] of [['240×480', 4800, 2400], ['480×960', 9600, 4800]]
   const { layout } = xepBanInVr6(members, { posterWmm: w, posterHmm: h, moiNguoiMotO: true });
   check(`Vr6 ${label}: vừa khổ`, layout.fits, `${(layout.needW / 10).toFixed(1)}/${(layout.haveW / 10).toFixed(1)}cm`);
   const st = capStats(layout.boxes);
-  check(`Vr6 ${label}: chữ tên trung vị ≥ sàn 3,4mm`, st.med >= 3.4, `med ${st.med.toFixed(2)}`);
+  check(`Vr6 ${label}: chữ tên trung vị ≥ 3,3mm (đều trong ô)`, st.med >= 3.3, `med ${st.med.toFixed(2)}`);
 }
 console.log(`test-vua-kho-in: ${passed} đạt, ${failed} không đạt (${members.length} người)`);
 if (failed) process.exit(1);

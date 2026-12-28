@@ -32,7 +32,7 @@ export const AVATAR_WIFE_PX = 24; // ảnh vợ trong ô gia đình
 /** Bề rộng dấu tích "Đã xác nhận" cạnh tên (w-3.5 = 14px + khoảng cách 4px). */
 export const XAC_NHAN_BADGE_PX = 18;
 
-const NAME_FONT = '"Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif';
+const NAME_FONT = '"Barlow Condensed", "Be Vietnam Pro", sans-serif';
 let nameCtx: CanvasRenderingContext2D | null | undefined;
 const nameEmCache = new Map<string, number>();
 
@@ -47,17 +47,17 @@ export function nameWidthEm(name: string): number {
   const key = (name || '').trim();
   const cached = nameEmCache.get(key);
   if (cached) return cached;
-  let em = Math.max(1, key.length) * 0.74;
+  let em = Math.max(1, key.length) * 0.52;
   let fontReady = false;
   try {
     if (nameCtx === undefined) {
       nameCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
     }
     if (nameCtx && key) {
-      nameCtx.font = `700 100px ${NAME_FONT}`;
+      nameCtx.font = `600 100px ${NAME_FONT}`;
       const w = nameCtx.measureText(key).width;
       if (w > 0) em = (w / 100) * 1.04;
-      fontReady = Boolean(document.fonts?.check?.('700 100px "Be Vietnam Pro"', key));
+      fontReady = Boolean(document.fonts?.check?.('600 100px "Barlow Condensed"', key));
     }
   } catch {
     /* giữ ước lượng */
@@ -871,6 +871,37 @@ export function moNhanhCon(
     if (m.id_bo === memberId) next.delete(m.id);
   }
   return next;
+}
+
+/**
+ * Nút "+N con" / "−" (28/12/2026): bật/tắt thu gọn ĐÚNG một người.
+ * Thu gọn chỉ ẩn hậu duệ của người được bấm; cha, ông và anh em giữ
+ * nguyên trạng thái — tuyệt đối không đụng ID nào khác trong tập thu.
+ */
+export function batTatThuNhanh(
+  collapsedIds: Set<string>,
+  memberId: string,
+): Set<string> {
+  const next = new Set(collapsedIds);
+  if (next.has(memberId)) next.delete(memberId);
+  else next.add(memberId);
+  return next;
+}
+
+/**
+ * Neo thẻ vừa bấm thu/xổ giữ nguyên vị trí trên màn hình: bố cục co/dãn
+ * làm cha/ông dịch chỗ (có thể trôi khỏi khung nhìn, trông như bị thu
+ * luôn). Trả độ dịch cần cộng vào transform để tâm thẻ đứng yên.
+ */
+export function dichChuyenNeoThe(
+  tamTruoc: { x: number; y: number },
+  tamSau: { x: number; y: number },
+  scale: number,
+): { dx: number; dy: number } {
+  return {
+    dx: (tamTruoc.x - tamSau.x) * scale,
+    dy: (tamTruoc.y - tamSau.y) * scale,
+  };
 }
 
 export function getDefaultCollapsedIds(members: Member[], rootDoi = 1): Set<string> {

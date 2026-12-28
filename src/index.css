@@ -18,6 +18,11 @@
 }
 
 /* Heritage display font for names / titles (Vietnamese diacritics supported) */
+.font-ho-ten {
+  /* Font họ tên duy nhất mọi ô (28/12/2026), khớp bản in JPEG+PDF. */
+  font-family: 'Barlow Condensed', 'Be Vietnam Pro', sans-serif;
+  font-weight: 600;
+}
 .font-display {
   /* Same readable sans as the login screen (Be Vietnam Pro). The previous
      Playfair Display serif was hard to read at 11–12px on phone cards. */

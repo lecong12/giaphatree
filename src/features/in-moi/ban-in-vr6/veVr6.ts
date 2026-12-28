@@ -32,7 +32,7 @@ export function veBanInVr6(
   ctx.fillRect(0, 0, geom.w, geom.h);
   veKhungIn(ctx, frameImg, geom);
   drawPosterTitle(ctx, members, text, geom, frameImg);
-  veNenHoaVan(ctx, geom); // nền hoa văn mây/sen mờ như gốc
+  veNenHoaVan(ctx, geom, text.nenHoaVanImg); // nền hoa văn asset gốc
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };
@@ -101,6 +101,16 @@ export function veBanInVr6(
     const drawLines = (lines: typeof box.textLines, top: number, slotH: number) => {
       const totalH = lines.reduce((sum, l) => sum + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
       let cursor = top + Math.max(1.2, (slotH - totalH) / 2);
+      // Dòng nào tràn bề ngang thì co CẢ TÊN của người đó một cỡ chung,
+      // không co riêng một dòng làm chữ to chữ nhỏ trong cùng ô.
+      const innerW0 = box.w - 2 * PAD_MM;
+      const heSoTen = new Map<string, number>();
+      for (const l of lines) {
+        if (l.kind !== 'main' && l.kind !== 'wife') continue;
+        const w = textWidthMm(l.text, l.fontMm, { font: layout.font });
+        const hs = w > innerW0 ? innerW0 / w : 1;
+        heSoTen.set(l.memberId, Math.min(heSoTen.get(l.memberId) ?? 1, hs));
+      }
       for (const line of lines) {
         cursor += line.gapBeforeMm;
         const person = byId.get(line.memberId);
@@ -110,10 +120,14 @@ export function veBanInVr6(
           : person?.vai_tro === 'con_gai' ? VR6.textDaughter
           : line.kind === 'life' && person?.vai_tro === 'vo_dau' ? VR6.textWife
           : VR6.textSon;
-        // Chữ dài hơn ô (vd dòng "ĐÃ MẤT" thêm vào) thì thu cỡ cho vừa, không tràn viền.
+        // Tên: áp hệ số chung của cả tên. Dòng phụ dài hơn ô thì thu
+        // cỡ riêng cho vừa, không tràn viền.
         const innerW = box.w - 2 * PAD_MM;
         const w = textWidthMm(line.text, line.fontMm, { font: layout.font });
-        mmFont(fontSpec.weight, w > innerW ? line.fontMm * (innerW / w) : line.fontMm);
+        const hs = (line.kind === 'main' || line.kind === 'wife')
+          ? (heSoTen.get(line.memberId) ?? 1)
+          : (w > innerW ? innerW / w : 1);
+        mmFont(fontSpec.weight, line.fontMm * hs);
         ctx.fillStyle = color;
         ctx.fillText(line.text, box.x + box.w / 2, cursor + line.fontMm * fontSpec.capHeightEm + line.fontMm * 0.12);
         cursor += line.lineHeightMm ?? line.fontMm * HE_SO_CAO_DONG;

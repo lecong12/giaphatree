@@ -25,8 +25,8 @@ export const VR6 = {
   lineColor: '#8a8178',
   boxFill: '#ffffff',
   boxStroke: '#c62828',
-  boxStrokeEarly: 0.8, // đời 1–4
-  boxStrokeLate: 0.6, // đời 5+
+  boxStrokeEarly: 0.5, // đời 1–4, viền mảnh (28/12/2026)
+  boxStrokeLate: 0.4, // đời 5+
   divider: '#d6c7ad',
   badgeFill: '#c8102e',
   badgeRing: '#e8b923',

@@ -410,15 +410,21 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     // Tên dài co chữ vừa ô cứng (vòng co phía dưới), không cắt chữ.
     const docThang = (p: Member) =>
       p.doi >= 6 && o?.oneLineNames !== 'all' && !o?.wideIds?.has(p.id);
-    // Từ quá dài: co riêng dòng đó nhỏ lại vừa bề ngang, hiện nguyên từ
-    // một dòng — tuyệt đối không cắt từ xuống dòng lung tung (THAN/H).
-    const dongTen = (p: Member, text: string, fontMm: number) =>
-      (docThang(p) ? tachTu(text.toUpperCase())
-        : wrapWords(text.toUpperCase(), fontMm, innerW, o))
-        .map((tu) => {
-          const w = textWidthMm(tu, fontMm, o);
-          return { text: tu, fontMm: w > innerW ? fontMm * ((innerW * 0.92) / w) : fontMm };
-        });
+    // Từ quá dài: co CẢ TÊN xuống một cỡ chung cho mọi từ trong ô
+    // (28/12/2026: không chữ to chữ nhỏ ngay trong một ô — LÊ to,
+    // CÔNG nhỏ, ĐA to). Hiện nguyên từ một dòng, không cắt từ xuống
+    // dòng lung tung (THAN/H). Ưu tiên đều chữ trong ô hơn đều giữa
+    // các ô khi tên dài.
+    const dongTen = (p: Member, text: string, fontMm: number) => {
+      const tu = docThang(p) ? tachTu(text.toUpperCase())
+        : wrapWords(text.toUpperCase(), fontMm, innerW, o);
+      let coChung = fontMm;
+      for (const t of tu) {
+        const w = textWidthMm(t, fontMm, o);
+        if (w > innerW) coChung = Math.min(coChung, fontMm * ((innerW * 0.92) / w));
+      }
+      return tu.map((t) => ({ text: t, fontMm: coChung }));
+    };
     if (isStandaloneDau(m)) {
       for (const t of wrapWords('- CHƯA RÕ CHỒNG', fm, innerW, o))
         lines.push({ text: t, fontMm: fm, kind: 'placeholder', memberId: m.id, gapBeforeMm: 0 });
@@ -1278,7 +1284,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     lineGapByDoi: Object.fromEntries(
       Array.from({ length: Math.max(0, maxDoi - minDoi) }, (_, i) => [minDoi + i, lineGapFor(minDoi + i)]),
     ),
-    font: o.font ?? 'bevn',
+    font: o.font ?? 'cond',
     longestWord: longestStdWord(members, o),
     blocking: [...blockingMap.entries()]
       .map(([doi, v]) => ({ doi, count: v.count, mm: v.mm }))
@@ -1416,9 +1422,6 @@ function measurePosterInner(members: Member[], o: PosterLayoutOptions = {}): Pos
   // đệm 1,5mm, làn nhãn 20mm); B gấp đời chặn nhiều nhất + khe line 26mm.
   const alternatives: PosterMeasure['alternatives'] = [];
   const rowDefs: { key: string; label: string; font: PosterFontKey; fold: boolean }[] = [
-    { key: 'bevn', label: 'Be Vietnam Pro + nới mục 4', font: 'bevn', fold: false },
-    { key: 'semi', label: 'Barlow Semi Condensed + nới mục 4', font: 'semi', fold: false },
-    { key: 'semi+B', label: 'Barlow Semi Condensed + nới mục 4 + B (gấp đời chặn nhất)', font: 'semi', fold: true },
     { key: 'cond', label: 'Barlow Condensed + nới mục 4', font: 'cond', fold: false },
     { key: 'cond+B', label: 'Barlow Condensed + nới mục 4 + B (gấp đời chặn nhất)', font: 'cond', fold: true },
   ];
@@ -1534,7 +1537,7 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
   ];
   const density = members.length / ((size.posterWmm ?? 4800) / 1000);
   const tList = [2, 1.4, 1, 0.6, 0.3, 0].filter((t) => density <= 130 || t <= (density > 180 ? 0.6 : 1.4));
-  const hepList = [21, 19, 17, 18, 15, 13.5, 13, 12.5, 12, 11].filter((v) => density <= 130 || v <= (density > 180 ? 13.5 : 15));
+  const hepList = [24, 21, 19, 17, 18, 15, 13.5, 13, 12.5, 12, 11].filter((v) => density <= 130 || v <= (density > 180 ? 17 : 19)); // ô đủ rộng để cả tên một cỡ chung không dưới sàn
   // Loại nhanh khổ chắc chắn không vừa: xếp một lần ở hình học nhỏ
   // nhất (ô hẹp nhất, chữ sàn, khe nhỏ nhất) mà vẫn tràn lề hai phía
   // từ tâm thủy tổ hoặc quá cao thì mọi phương án lớn hơn cũng tràn.
@@ -1621,7 +1624,7 @@ function posterChosenInner(members: Member[], size: PosterLayoutOptions = {}): P
       return { ...growText(members, { ...base, oneLineNames: v }, layoutPoster), stretch: true };
   }
   // Ô ngang đời 1–5, chữ 4 đời đầu to lên, cao ô không đổi.
-  for (const font of ['cond', 'semi'] as const) {
+  for (const font of ['cond'] as const) {
     for (const earlyTextScale of [1.35, 1.3, 1.25, 1.2, 1.15, 1.1, 1]) {
       const o: PosterLayoutOptions = { ...size, font, oneLineNames: 'early', earlyTextScale };
       const l = layoutPoster(members, o);

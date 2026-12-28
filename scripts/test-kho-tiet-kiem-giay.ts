@@ -64,7 +64,7 @@ for (const id of ['150x480', '180x480'] as const) {
     const caps = l.boxes.flatMap((b) => b.textLines
       .filter((x) => x.kind === 'main' || x.kind === 'wife')
       .map((x) => x.fontMm * 0.7)).sort((a, b) => a - b);
-    check(`${s.label}: chữ tên trung vị ≥ sàn 3,4mm`, caps[Math.floor(caps.length / 2)] >= 3.4);
+    check(`${s.label}: chữ tên trung vị ≥ 3,3mm (đều trong ô)`, caps[Math.floor(caps.length / 2)] >= 3.3);
   }
   const mr = measureRowPoster(members, size);
   check(`${s.label}: bản in gia phả có phương án vừa`, mr.chosen !== null);

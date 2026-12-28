@@ -1,7 +1,7 @@
 import { Member } from '../types/genealogy';
 import { layoutPoster, measurePoster, posterChosenOptions, posterGeom, posterSizeLabel, POSTER_MM, POSTER_SIZES, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
-import { drawPoster, duongKhungIn, veKhungIn, type PosterTextSettings } from './posterDraw';
+import { drawPoster, duongKhungIn, veKhungIn, DUONG_NEN_HOA_VAN, type PosterTextSettings } from './posterDraw';
 import { FONT_THUPHAP_B64, FONT_PLAYFAIR_B64, giaiMaB64, napFontChuIn } from './printAssets';
 import { measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
 import { membersForPrint } from './printVisibility';
@@ -1134,8 +1134,14 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
     img.src = '/images/print-frame.webp'; // khung gốc nguyên vẹn, giữ hoa văn cuốn thư
   });
   veKhungIn(ctx, frameImg, geom);
+  const nenHoaVanImg = await new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = DUONG_NEN_HOA_VAN; // asset hoa văn gốc, không tự vẽ
+  });
 
-  drawPoster(ctx, layout, members, frameImg, new Date().toLocaleDateString('vi-VN'), { ...opts, khungCoSanChu: khungInCoSanChu() });
+  drawPoster(ctx, layout, members, frameImg, new Date().toLocaleDateString('vi-VN'), { ...opts, khungCoSanChu: khungInCoSanChu(), nenHoaVanImg });
   return { canvas, label: `Khổ lớn ${sizeLabelOf(opts)} (xếp theo cành, lệnh 011)` };
 }
 
@@ -1214,9 +1220,28 @@ async function chuanBiPdfVector(geom: { w: number; h: number }, text?: PosterTex
       break;
     }
   }
+  let nenHoaVanImg: { jpeg: Uint8Array; width: number; height: number } | null = null;
+  {
+    const img = await new Promise<HTMLImageElement | null>((resolve) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => resolve(null);
+      i.src = DUONG_NEN_HOA_VAN;
+    });
+    if (img) {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext('2d')!.drawImage(img, 0, 0);
+      const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', PRINT_JPEG_QUALITY));
+      c.width = 0;
+      c.height = 0;
+      if (blob) nenHoaVanImg = { jpeg: new Uint8Array(await blob.arrayBuffer()), width: img.naturalWidth, height: img.naturalHeight };
+    }
+  }
   const ke = keHoachTrangPdf(geom.w, geom.h);
   const ctx = new PdfCtx(geom.w, geom.h, fonts, 'Barlow Semi Condensed', ke.tiLe);
-  return { ctx, khung, ghiPdf, ke };
+  return { ctx, khung, nenHoaVanImg, ghiPdf, ke };
 }
 
 /** PDF vector của phả đồ trực quan (xếp theo cành). */
@@ -1224,10 +1249,11 @@ export async function renderPosterPdfVector(allMembers: Member[], opts?: PosterO
   const members = membersForPrint(allMembers);
   const geom = posterGeom(sizeOf(opts));
   const layout = layoutPoster(members, choosePosterOptions(members, opts));
-  const { ctx, khung, ghiPdf, ke } = await chuanBiPdfVector(geom, opts);
+  const { ctx, khung, nenHoaVanImg, ghiPdf, ke } = await chuanBiPdfVector(geom, opts);
   drawPoster(ctx, layout, members, khung, new Date().toLocaleDateString('vi-VN'), {
     ...opts,
     khungCoSanChu: khungInCoSanChu(),
+    nenHoaVanImg,
   });
   const pdf = await ghiPdf(ctx, undefined, `Pha do truc quan ${sizeLabelOf(opts).replace('×', 'x')}`);
   return { pdf, label: `Phả đồ trực quan khổ ${sizeLabelOf(opts)} (PDF vector)`, ke };
@@ -1242,7 +1268,7 @@ export async function renderHardPrintPdfVector(allMembers: Member[], opts?: Post
     import('../features/in-moi/ban-in-vr6/veVr6'),
   ]);
   const layout = xepCoNho(members, opts);
-  const { ctx, khung, ghiPdf, ke } = await chuanBiPdfVector(geom, opts);
+  const { ctx, khung, nenHoaVanImg, ghiPdf, ke } = await chuanBiPdfVector(geom, opts);
   const docTen = (key: string) => {
     try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
   };
@@ -1254,6 +1280,7 @@ export async function renderHardPrintPdfVector(allMembers: Member[], opts?: Post
     nguoiLap: docTen('gia_pha_vr6_nguoi_lap'),
     nguoiThuThap: docTen('gia_pha_vr6_nguoi_thu_thap'),
     ngay: new Date(),
+    nenHoaVanImg,
   });
   const pdf = await ghiPdf(ctx, undefined, `Ban in gia pha ${sizeLabelOf(opts).replace('×', 'x')}`);
   return { pdf, label: `Bản in gia phả khổ ${sizeLabelOf(opts)} (PDF vector)`, ke };

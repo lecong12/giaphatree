@@ -1004,7 +1004,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
     fits: needW <= zone.w + 0.01 && needH <= zone.h + 0.01
       && Math.max(0, ...Object.values(tiersByGap)) <= 14,
     rowWidths, rowCounts, deviation, tiersByGap, crossings, crossingsByGap,
-    font: o.font ?? 'bevn',
+    font: o.font ?? 'cond',
     minMainEm, minSubEm, minMainCap: minMainEm * cap, minSubCap: minSubEm * cap,
     longestWord, groupedRows,
     groupedBlocks: {
@@ -1138,7 +1138,7 @@ const FLOOR_SUB5 = (2.8 / 0.7) * (0.7 / 0.74);
 function measureRowPosterBase(members: Member[], size: RowLayoutOptions = {}): RowMeasure {
   const rows: RowMeasureRow[] = [];
   const toRow = (key: string, label: string, o: RowLayoutOptions, l: RowLayout): RowMeasureRow => ({
-    key, label, font: o.font ?? 'bevn', mainFont5: o.mainFont5, subFont5: o.subFont5,
+    key, label, font: o.font ?? 'cond', mainFont5: o.mainFont5, subFont5: o.subFont5,
     groupLeafRows: Boolean(o.groupLeafRows),
     needWcm: l.needW / 10, haveWcm: l.haveW / 10, needHcm: l.needH / 10, haveHcm: l.haveH / 10,
     fits: l.fits, stdBoxW5: l.stdBoxW5, minMainCap: l.minMainCap, minSubCap: l.minSubCap,
@@ -1155,7 +1155,6 @@ function measureRowPosterBase(members: Member[], size: RowLayoutOptions = {}): R
     }
   }
   const defs: { key: string; label: string; o: RowLayoutOptions }[] = [
-    { key: 'semi', label: 'Barlow Semi Condensed, chữ cao như 011, mỗi người một ô', o: { ...size, font: 'semi' } },
     { key: 'cond', label: 'Barlow Condensed, chữ cao như 011, mỗi người một ô', o: { ...size, font: 'cond' } },
   ];
   for (const d of defs) {

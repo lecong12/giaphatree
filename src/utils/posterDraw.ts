@@ -55,7 +55,12 @@ export interface PosterTextSettings {
   calligraphyLeft?: string; calligraphyRight?: string;
   /** Khung in có sẵn chữ mặc định; chỉ phủ và vẽ lại phần người dùng tùy biến. */
   khungCoSanChu?: boolean;
+  /** Ảnh nền hoa văn gốc (ui-background-pattern.webp của app gốc),
+   *  đã nạp sẵn: HTMLImageElement cho canvas, AnhJpeg cho PDF vector. */
+  nenHoaVanImg?: unknown | null;
 }
+/** Đường dẫn asset nền hoa văn gốc của app gốc. */
+export const DUONG_NEN_HOA_VAN = '/images/ui-background-pattern.webp';
 export const DEFAULT_COUPLET_LEFT = 'Phúc Đức Tổ Tiên Gieo Trồng Từ Kiếp Trước';
 export const DEFAULT_COUPLET_RIGHT = 'Nhân Tâm Con Cháu Bồi Đắp Mãi Về Sau';
 
@@ -363,27 +368,25 @@ export function veKhungIn(ctx: Ctx, frameImg: unknown | null, geom: PosterGeom) 
   veDiemNho(ctx, frameImg, sw, sh, geom);
 }
 
-/** Nền hoa văn giấy (mây/sen mờ như ui-background-pattern gốc) vẽ vector
- *  dưới ô/line cho cả hai bản in — phục hồi 28/12/2026 sau khi các đợt
- *  sửa làm nền trống trơn. Mờ, không che chữ/ô. */
-export function veNenHoaVan(ctx: Ctx, geom: PosterGeom) {
+/** Nền hoa văn giấy: lát đúng asset gốc ui-background-pattern.webp
+ *  (mây/sen nét sạch của app gốc) dưới ô/line cho cả hai bản in.
+ *  Không tự vẽ nét hoa văn. Chưa nạp được asset thì để nền giấy trơn,
+ *  tuyệt đối không thay bằng nét tự chế nguệch ngoạc (28/12/2026). */
+export function veNenHoaVan(ctx: Ctx, geom: PosterGeom, nenImg?: unknown | null) {
+  if (!nenImg) return;
+  const img = nenImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number };
+  const sw = img.naturalWidth || img.width || 0;
+  const sh = img.naturalHeight || img.height || 0;
+  if (!sw || !sh) return;
+  const z = geom.treeZone;
+  const latMm = 340; // một lát asset 340mm: họa tiết mây/sen ~85mm, mờ nhẹ
   ctx.save();
-  ctx.strokeStyle = '#e6d7b4';
-  ctx.lineWidth = 0.35;
-  const buocX = 170, buocY = 115;
-  let hang = 0;
-  for (let y = geom.treeZone.y + 30; y < geom.treeZone.y + geom.treeZone.h; y += buocY, hang++) {
-    for (let x = geom.treeZone.x + 40 + (hang % 2) * buocX / 2; x < geom.treeZone.x + geom.treeZone.w; x += buocX) {
-      // Đám mây xoắn: ba vòng cung nối nhau.
-      ctx.beginPath();
-      ctx.arc(x, y, 13, Math.PI * 0.15, Math.PI * 1.05);
-      ctx.arc(x + 16, y - 4, 10, Math.PI * 0.9, Math.PI * 1.95);
-      ctx.arc(x + 30, y, 8, Math.PI * 1.1, Math.PI * 2.05);
-      ctx.stroke();
-      // Nụ sen nhỏ phía trên mây.
-      ctx.beginPath();
-      ctx.arc(x + 15, y - 16, 5, Math.PI * 0.05, Math.PI * 0.95);
-      ctx.stroke();
+  if ('globalAlpha' in ctx) ctx.globalAlpha = 0.55;
+  for (let y = z.y; y < z.y + z.h; y += latMm) {
+    const dh = Math.min(latMm, z.y + z.h - y);
+    for (let x = z.x; x < z.x + z.w; x += latMm) {
+      const dw = Math.min(latMm, z.x + z.w - x);
+      ctx.drawImage(nenImg, 0, 0, sw * (dw / latMm), sh * (dh / latMm), x, y, dw, dh);
     }
   }
   ctx.restore();
@@ -418,7 +421,7 @@ export function drawPoster(
       ctx.fillRect(geom.treeZone.x - 6, r.y1 - 3, geom.treeZone.w + 12, r.y2 - r.y1 + 6);
     });
   }
-  veNenHoaVan(ctx, geom);
+  veNenHoaVan(ctx, geom, text?.nenHoaVanImg);
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };
@@ -447,7 +450,7 @@ export function drawPoster(
   for (const box of layout.boxes) {
     ctx.fillStyle = nenOTrucQuan(box.member); // trực quan: nền màu nhạt theo vai trò, đã mất xám nhẹ
     ctx.strokeStyle = mauChuTheoVaiTro(box.member.vai_tro);
-    ctx.lineWidth = box.doi <= 4 ? 0.7 : 0.5;
+    ctx.lineWidth = box.doi <= 4 ? 0.45 : 0.35; // viền ô mảnh (28/12/2026)
     ctx.beginPath();
     ctx.rect(box.x, box.y, box.w, box.h);
     ctx.fill();

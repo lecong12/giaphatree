@@ -34,6 +34,8 @@ import {
   fitNameFontSize,
   XAC_NHAN_BADGE_PX,
   getDefaultCollapsedIds,
+  batTatThuNhanh,
+  dichChuyenNeoThe,
   PositionedCard,
   ROOT_SCALE,
   wifeRowHeight,
@@ -168,6 +170,26 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
   );
 
   const [transform, setTransform] = useState({ x: 40, y: 30, scale: 1 });
+  // Neo thẻ vừa bấm thu/xổ: giữ thẻ đứng yên trên màn hình sau khi bố
+  // cục co/dãn, để cha/ông không bị dịch trôi khỏi khung nhìn (trông
+  // như bị thu luôn — lỗi 28/12/2026).
+  const neoTheRef = useRef<{ id: string; tamX: number; tamY: number } | null>(null);
+  useEffect(() => {
+    const neo = neoTheRef.current;
+    if (!neo) return;
+    neoTheRef.current = null;
+    const card = layout.cards.find((c) => c.member.id === neo.id && c.isPrimary);
+    if (!card) return;
+    setTransform((prev) => {
+      const { dx, dy } = dichChuyenNeoThe(
+        { x: neo.tamX, y: neo.tamY },
+        { x: card.x + card.width / 2, y: card.y + card.height / 2 },
+        prev.scale,
+      );
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return prev;
+      return { ...prev, x: prev.x + dx, y: prev.y + dy };
+    });
+  }, [layout]);
   // Lệnh 023: cỡ chữ tên đo bằng phông thật; khi Be Vietnam Pro tải xong (iPhone
   // thường chậm hơn) thì tính lại để tên vừa khung, không bị dấu tích đè.
   const [fontEpoch, setFontEpoch] = useState(0);
@@ -539,13 +561,19 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
   // bấm thu gọn lại (28/12/2026 khôi phục xổ/thu hai chiều).
   const toggleNodeCollapse = useCallback((memberId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    setCollapsedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(memberId)) next.delete(memberId);
-      else next.add(memberId);
-      return next;
-    });
-  }, []);
+    e.preventDefault();
+    // Chỉ bật/tắt đúng người được bấm; neo thẻ đó đứng yên trên màn
+    // hình để cha/ông/anh em không bị bố cục dịch trôi đi.
+    const card = layout.cards.find((c) => c.member.id === memberId && c.isPrimary);
+    if (card) {
+      neoTheRef.current = {
+        id: memberId,
+        tamX: card.x + card.width / 2,
+        tamY: card.y + card.height / 2,
+      };
+    }
+    setCollapsedIds((prev) => batTatThuNhanh(prev, memberId));
+  }, [layout]);
 
   const expandDefaultDoi1To4 = useCallback(() => {
     const baseDoi = focusedRootMember ? focusedRootMember.doi : 1;
@@ -1249,7 +1277,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
             onCompleteConnectToTarget?.(member);
           }
         }}
-        className={`org-card group absolute rounded-xl border-2 shadow-sm flex flex-col justify-between cursor-pointer ${!editableMode && !connectingSource ? 'org-card-zoom' : ''} ${
+        className={`org-card group absolute rounded-xl border shadow-sm flex flex-col justify-between cursor-pointer ${!editableMode && !connectingSource ? 'org-card-zoom' : ''} ${
           roleTheme.border
         } ${roleTheme.bg} ${isDimmed && !onDuongTo ? 'opacity-25' : 'opacity-100'} ${onDuongTo ? 'org-card-duong-to' : ''} ${
           isSelected
@@ -1312,7 +1340,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
               onClick={(e) => e.stopPropagation()}
               className="rounded px-1 min-h-[19px] flex items-center cursor-default select-none"
             >
-              <div className="font-display font-bold leading-[1.45] whitespace-nowrap pt-px text-red-950 text-[12px]">
+              <div className="font-ho-ten font-semibold leading-[1.45] whitespace-nowrap pt-px text-red-950 text-[12px]">
                 - CHƯA RÕ CHỒNG
               </div>
             </div>
@@ -1359,7 +1387,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                   {/* Tên chồng. Không còn chip "Đã mất" — người đã mất có huy
                       hiệu M (anh dặn 11/12 13:45). */}
                   <div
-                    className={`flex items-center justify-center text-center gap-1 min-w-0 font-display font-bold leading-[1.45] pt-px ${roleTheme.nameText}`}
+                    className={`flex items-center justify-center text-center gap-1 min-w-0 font-ho-ten font-semibold leading-[1.45] pt-px ${roleTheme.nameText}`}
                     style={{ fontSize: nameFontSize }}
                     title={member.ho_ten}
                   >
@@ -1415,7 +1443,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1">
-                    <div className="ten-vn text-center font-display font-bold leading-[1.45] pt-px text-sky-950 flex-1"
+                    <div className="ten-vn text-center font-ho-ten font-semibold leading-[1.45] pt-px text-sky-950 flex-1"
                       style={{ fontSize: fitNameFontSize(d.ho_ten, CARD_WIDTH - 24 - (avatarUrls?.get(d.id) ? AVATAR_WIFE_PX + 6 : 0) - (d.trang_thai === 'da_mat' && d.ngay_gio_am ? 58 : 0) - (d.xac_nhan === 'da_xac_nhan' ? XAC_NHAN_BADGE_PX : 0), 11) }}
                       title={d.ho_ten}>{d.ho_ten}</div>
                     {d.trang_thai === 'da_mat' && d.ngay_gio_am && (
@@ -1475,7 +1503,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1">
                   <div
-                    className="ten-vn text-center font-display font-bold leading-[1.45] pt-px text-purple-600 flex-1"
+                    className="ten-vn text-center font-ho-ten font-semibold leading-[1.45] pt-px text-purple-600 flex-1"
                     style={{
                       fontSize: fitNameFontSize(
                         wife.ho_ten,
@@ -1684,6 +1712,8 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
           <button
             type="button"
             data-no-pan="true"
+            onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
             onClick={(e) => onToggleCollapse(member.id, e)}
             className={`absolute left-1/2 -translate-x-1/2 -bottom-3 z-10 px-1.5 py-px rounded-full text-[10px] font-bold shadow-sm border transition cursor-pointer whitespace-nowrap ${
               card.isCollapsed
