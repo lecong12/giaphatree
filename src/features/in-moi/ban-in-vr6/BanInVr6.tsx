@@ -14,7 +14,7 @@ import { xepBanInVr6, VR6 } from './kieuVr6';
 import { veBanInVr6 } from './veVr6';
 import { PdfCtx, docTtf, ghiPdf, type AnhJpeg } from './pdfVector';
 import { ghiChuTiLePdf, keHoachTrangPdf } from '../../../utils/posterPdf';
-import { duongKhungIn, type PosterTextSettings } from '../../../utils/posterDraw';
+import { duongKhungIn, DUONG_NEN_HOA_VAN, type PosterTextSettings } from '../../../utils/posterDraw';
 import { FONT_THUPHAP_B64, FONT_PLAYFAIR_B64, giaiMaB64, napFontChuIn } from '../../../utils/printAssets';
 
 interface Props {
@@ -111,9 +111,10 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
         'HL Thu Phap': docTtf(giaiMaB64(FONT_THUPHAP_B64), 'HLThuPhap'),
       };
       const khung = await taiKhung(text);
+      const nen = await taiAnh(DUONG_NEN_HOA_VAN);
       const ke = keHoachTrangPdf(geom.w, geom.h);
       const ctx = new PdfCtx(geom.w, geom.h, fonts, VR6.uiFamily, ke.tiLe);
-      veBanInVr6(ctx, layout, m, khung ? await khungJpeg(khung.img) : null, text);
+      veBanInVr6(ctx, layout, m, khung ? await khungJpeg(khung.img) : null, { ...text, nenHoaVanImg: nen ? await khungJpeg(nen) : null });
       const pdf = await ghiPdf(ctx, undefined, `Gia pha ${khoLabel.replace('×', 'x')}`);
       const blob = new Blob([pdf as BlobPart], { type: 'application/pdf' });
       const ten = `ban-in-${khoLabel.replace('×', 'x')}-moi.pdf`;
@@ -143,13 +144,14 @@ export function BanInVr6({ members, settings, scope, calligraphyLeft, calligraph
       await document.fonts.load(`600 40px "${VR6.uiFamily}"`);
       await napFontChuIn();
       const khung = await taiKhung(text);
+      const nenHoaVanImg = await taiAnh(DUONG_NEN_HOA_VAN);
       const PX = Math.min(2, 4800 / geom.w); // bề ngang tối đa 4800px: vừa giới hạn canvas của iPhone
       canvas = document.createElement('canvas');
       canvas.width = Math.ceil(geom.w * PX);
       canvas.height = Math.ceil(geom.h * PX);
       const ctx = canvas.getContext('2d')!;
       ctx.scale(PX, PX);
-      veBanInVr6(ctx, layout, m, khung?.img ?? null, text);
+      veBanInVr6(ctx, layout, m, khung?.img ?? null, { ...text, nenHoaVanImg });
       const blob = await new Promise<Blob | null>((r) => canvas!.toBlob(r, 'image/jpeg', 0.9));
       if (!blob || blob.size === 0) throw new Error('Trình duyệt không tạo được ảnh, hãy thử lại.');
       const ten = `ban-in-${khoLabel.replace('×', 'x')}-moi-xem-truoc.jpg`;

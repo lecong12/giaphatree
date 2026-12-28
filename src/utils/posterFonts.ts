@@ -3,6 +3,11 @@
 // (posterLayout) ở cả Node lẫn trình duyệt để chữ không bao giờ rộng hơn ô.
 // Tổng advance >= bề rộng canvas vẽ (kerning chỉ thu hẹp thêm).
 export type PosterFontKey = 'bevn' | 'semi' | 'cond';
+/** Font họ tên DUY NHẤT mọi ô, cả hai bản in JPEG+PDF vector và màn
+ *  hình chính (28/12/2026): Barlow Condensed 600 — đủ dấu tiếng
+ *  Việt, hẹp vừa ô dọc cho họ 1.000 người, không lẫn font. */
+export const FONT_HO_TEN: PosterFontKey = 'cond';
+export const FONT_HO_TEN_FAMILY = 'Barlow Condensed';
 export interface PosterFontSpec {
   family: string;
   weight: number;

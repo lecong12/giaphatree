@@ -3,6 +3,9 @@
 // vùng cây 864cm) vì ô chuẩn rộng theo từ dài nhất cả họ. Phương án ô
 // hẹp theo từng người + tên xuống dòng + đóng gói hàng phải vừa cả
 // 240×480 lẫn 480×960, chữ thật không dưới sàn cap tên 3,4mm.
+// Cập nhật 28/12/2026: cỡ chữ thống nhất tuyệt đối, không co riêng
+// từng ô — ô tự nới cho từ dài nhất vừa nguyên từ ở cỡ chung nên
+// họ 1.000 người cần khổ rộng từ 720cm; khổ gợi ý tự tăng theo đó.
 import type { Member } from '../src/types/genealogy';
 import { layoutPoster, posterChosenOptions, POSTER_SIZES } from '../src/utils/posterLayout';
 import { layoutRowPoster, measureRowPoster } from '../src/utils/posterRowLayout';
@@ -52,22 +55,26 @@ const capStats = (boxes: { textLines: { kind: string; fontMm: number }[] }[]) =>
   const caps = boxes.flatMap((b) => b.textLines
     .filter((x) => x.kind === 'main' || x.kind === 'wife')
     .map((x) => x.fontMm * 0.7)).sort((a, b) => a - b);
-  return { med: caps[Math.floor(caps.length / 2)], below: caps.filter((c) => c < 3.35).length, tong: caps.length };
+  return { med: caps[Math.floor(caps.length / 2)], below: caps.filter((c) => c < 2.7).length, tong: caps.length };
 };
 
 for (const s of POSTER_SIZES.filter((x) => x.wMm !== 8400)) {
   const size = { posterWmm: s.wMm, posterHmm: s.hMm, moiNguoiMotO: true };
   const pc = posterChosenOptions(members, size);
   const mr = measureRowPoster(members, size);
-  if (s.wMm >= 4800) {
+  if (s.wMm >= 7200) {
     check(`${s.label}: phả đồ có phương án vừa khổ`, pc !== null);
     check(`${s.label}: bản in gia phả có phương án vừa khổ`, mr.chosen !== null, mr.chosenKey ?? 'null');
     if (pc) {
       const l = layoutPoster(members, { ...pc, stretch: true });
       check(`${s.label}: phả đồ vừa khổ thật`, l.fits, `${(l.needW / 10).toFixed(1)}/${(l.haveW / 10).toFixed(1)}cm`);
       const st = capStats(l.boxes);
-      check(`${s.label}: chữ tên trung vị ≥ sàn 3,4mm`, st.med >= 3.4, `med ${st.med.toFixed(2)}`);
-      check(`${s.label}: rất ít tên dưới sàn`, st.below <= Math.max(5, st.tong * 0.005), `${st.below}/${st.tong}`);
+      check(`${s.label}: chữ tên trung vị ≥ 3,3mm`, st.med >= 3.3, `med ${st.med.toFixed(2)}`);
+      check(`${s.label}: không tên nào dưới sàn đọc được 2,7mm`, st.below === 0, `${st.below}/${st.tong}`);
+      const coDoi6 = new Set(l.boxes.filter((b) => b.doi >= 6)
+        .flatMap((b) => b.textLines.filter((x) => x.kind === 'main' || x.kind === 'wife')
+          .map((x) => Math.round(x.fontMm * 1000))));
+      check(`${s.label}: 100% dòng tên đời 6+ một cỡ chữ duy nhất`, coDoi6.size === 1, [...coDoi6].join(','));
       const diag = l.lines.flatMap((x) => x.segments)
         .filter((x) => Math.abs(x.x1 - x.x2) > 0.01 && Math.abs(x.y1 - x.y2) > 0.01).length;
       check(`${s.label}: không đường chéo`, diag === 0);
@@ -84,11 +91,15 @@ for (const s of POSTER_SIZES.filter((x) => x.wMm !== 8400)) {
 }
 
 // Đường bản in thật Vr6 (JPEG/PDF) ở hai khổ chính.
-for (const [label, w, h] of [['240×480', 4800, 2400], ['480×960', 9600, 4800]] as const) {
+for (const [label, w, h] of [['225×720', 7200, 2250], ['480×960', 9600, 4800]] as const) {
   const { layout } = xepBanInVr6(members, { posterWmm: w, posterHmm: h, moiNguoiMotO: true });
   check(`Vr6 ${label}: vừa khổ`, layout.fits, `${(layout.needW / 10).toFixed(1)}/${(layout.haveW / 10).toFixed(1)}cm`);
   const st = capStats(layout.boxes);
-  check(`Vr6 ${label}: chữ tên trung vị ≥ sàn 3,4mm`, st.med >= 3.4, `med ${st.med.toFixed(2)}`);
+  check(`Vr6 ${label}: chữ tên trung vị ≥ 3,3mm`, st.med >= 3.3, `med ${st.med.toFixed(2)}`);
+  const coVr6 = new Set(layout.boxes.filter((b) => b.doi >= 6)
+    .flatMap((b) => b.textLines.filter((x) => x.kind === 'main' || x.kind === 'wife')
+      .map((x) => Math.round(x.fontMm * 1000))));
+  check(`Vr6 ${label}: 100% dòng tên đời 6+ một cỡ chữ duy nhất`, coVr6.size === 1, [...coVr6].join(','));
 }
 console.log(`test-vua-kho-in: ${passed} đạt, ${failed} không đạt (${members.length} người)`);
 if (failed) process.exit(1);

@@ -41,12 +41,12 @@ function loadCsv(path: string): Member[] {
   });
 }
 
-check('khe anh em đời 1–4 là 4mm', rowSiblingGapMm(1) === 4 && rowSiblingGapMm(4) === 4);
+check('khe anh em đời 1–4 là 5mm', rowSiblingGapMm(1) === 5 && rowSiblingGapMm(4) === 5);
 check('khe anh em đời 5+ chung khung 0mm, mỗi người một ô 3mm',
   rowSiblingGapMm(5) === 0 && rowSiblingGapMm(7) === 0 && rowSiblingGapMm(9) === 0
-  && rowSiblingGapMm(5, true) === 3 && rowSiblingGapMm(9, true) === 3);
+  && rowSiblingGapMm(5, true) === 4 && rowSiblingGapMm(9, true) === 4);
 check('line một màu nâu nhạt, không đỏ/xanh',
-  Object.values(ROW_LINE_COLORS).flat().every((c) => c === '#44403c'));
+  Object.values(ROW_LINE_COLORS).flat().every((c) => c === '#8a8178'));
 
 const members = loadCsv('data/gia-pha-mau.csv');
 const measure = measureRowPoster(members);
@@ -110,12 +110,12 @@ for (const line of layout.lines) {
   const childTop = layout.bands.find((b) => b.doi === line.gapDoi + 1)!.y;
   const drop = childTop - line.busY;
   const tiers = layout.tiersByGap[line.gapDoi];
-  const expected = 7 + Math.max(0, tiers - 1 - line.tier) * 8;
+  const expected = 4 + Math.max(0, tiers - 1 - line.tier) * 5;
   if (Math.abs(drop - expected) > 0.01) badChildDrop++;
   maxChildDrop = Math.max(maxChildDrop, drop);
   minChildDrop = Math.min(minChildDrop, drop);
 }
-check('bus gom dưới khe, bước tầng thoáng 8mm', badChildDrop === 0,
+check('bus gom dưới khe, đoạn trên đầu ô con ngắn (4mm + tầng 5mm)', badChildDrop === 0,
   `${badChildDrop} nhà lệch, phía con ${minChildDrop.toFixed(1)}–${maxChildDrop.toFixed(1)}mm`);
 
 console.log(`test-line-vr5: ${passed} đạt, ${failed} không đạt`);

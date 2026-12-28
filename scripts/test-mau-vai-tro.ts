@@ -1,4 +1,4 @@
-// Màu vai trò khớp phả đồ bên ngoài: suất đinh đỏ, vợ/con dâu đen, con gái xanh.
+// Màu vai trò khớp phả đồ bên ngoài: suất đinh đỏ, vợ/con dâu tím nhạt, con gái xanh.
 // Một nguồn roleColors dùng chung cho thẻ phả đồ, khung chi tiết, xem theo nhánh.
 import { readFileSync } from 'node:fs';
 import { roleColors } from '../src/utils/roleColors';
@@ -18,7 +18,7 @@ const dau = roleColors('vo_dau');
 const gai = roleColors('con_gai');
 
 kiem('suất đinh đỏ', dinh.headerHex === '#991b1b' && dinh.topBarClass.includes('bg-red-800') && dinh.linkTextClass === 'text-red-800' && dinh.chipClass.includes('border-red-700'));
-kiem('vợ/con dâu đen', dau.headerHex === '#292524' && dau.topBarClass.includes('bg-stone-800') && dau.linkTextClass === 'text-stone-900' && dau.chipClass.includes('border-stone-800'));
+kiem('vợ/con dâu tím nhạt', dau.headerHex === '#9333ea' && dau.topBarClass.includes('bg-purple-600') && dau.linkTextClass === 'text-purple-600' && dau.chipClass.includes('border-purple-600'));
 kiem('con gái xanh', gai.headerHex === '#0369a1' && gai.topBarClass.includes('bg-sky-700') && gai.linkTextClass === 'text-sky-800' && gai.chipClass.includes('border-sky-700'));
 kiem('ba màu khác nhau', new Set([dinh.headerHex, dau.headerHex, gai.headerHex]).size === 3);
 

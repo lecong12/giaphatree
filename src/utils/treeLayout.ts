@@ -13,7 +13,8 @@ export const CARD_HEIGHT = 104; // legacy fallback / default; layout uses family
 // connectors sit below the enlarged card; the renderer draws the card at 1x
 // and scales it with CSS so all inner text stays proportional and crisp.
 export const ROOT_SCALE = 2;
-export const ROOT_DRAGON_H = 40; // scroll-banner strip height in the unscaled card (80px visually); matches the banner image aspect (~4.75:1) so it is not cropped
+// Thẻ thủy tổ không còn dải bảng hai con rồng (28/12/2026): đã có bảng
+// đó phía trên cây, thẻ chỉ còn dải Đời 1 + họ tên như thẻ thường.
 
 export const CARD_HEADER_H = 24; // top bar (py-1 + 10px text)
 export const NAME_LINE_H = 19; // 12px bold, leading 1.4 — roomy so Vietnamese tone marks (dấu) on capitals are never clipped
@@ -31,7 +32,7 @@ export const AVATAR_WIFE_PX = 24; // ảnh vợ trong ô gia đình
 /** Bề rộng dấu tích "Đã xác nhận" cạnh tên (w-3.5 = 14px + khoảng cách 4px). */
 export const XAC_NHAN_BADGE_PX = 18;
 
-const NAME_FONT = '"Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif';
+const NAME_FONT = '"Barlow Condensed", "Be Vietnam Pro", sans-serif';
 let nameCtx: CanvasRenderingContext2D | null | undefined;
 const nameEmCache = new Map<string, number>();
 
@@ -46,17 +47,17 @@ export function nameWidthEm(name: string): number {
   const key = (name || '').trim();
   const cached = nameEmCache.get(key);
   if (cached) return cached;
-  let em = Math.max(1, key.length) * 0.74;
+  let em = Math.max(1, key.length) * 0.52;
   let fontReady = false;
   try {
     if (nameCtx === undefined) {
       nameCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
     }
     if (nameCtx && key) {
-      nameCtx.font = `700 100px ${NAME_FONT}`;
+      nameCtx.font = `600 100px ${NAME_FONT}`;
       const w = nameCtx.measureText(key).width;
       if (w > 0) em = (w / 100) * 1.04;
-      fontReady = Boolean(document.fonts?.check?.('700 100px "Be Vietnam Pro"', key));
+      fontReady = Boolean(document.fonts?.check?.('600 100px "Barlow Condensed"', key));
     }
   } catch {
     /* giữ ước lượng */
@@ -107,7 +108,7 @@ export function familyCardHeight(
 ): number {
   // Con dâu chưa rõ chồng (chốt 13/12): vẫn ô gia đình kiểu
   // con trai — dòng đỏ "- CHƯA RÕ CHỒNG" ở trên (không phải người thật),
-  // con dâu chữ đen ở dưới như dòng vợ. Chiều cao = header + dòng chồng
+  // con dâu chữ tím nhạt ở dưới như dòng vợ. Chiều cao = header + dòng chồng
   // placeholder + dòng con dâu.
   if (isStandaloneDaughterInLaw(primary)) {
     return (
@@ -132,18 +133,25 @@ export function familyCardHeight(
   // Cột phải chuẩn chung: pill giỗ trên (~14px) + huy hiệu dưới (~14px).
   const rightColH =
     primary.trang_thai === 'da_mat' && primary.ngay_gio_am ? 30 : 0;
-  const husbandBlock =
-    Math.max(husbandTextH, hasAvatar ? AVATAR_PRIMARY_PX : 0, rightColH) + ROW_PAD_H;
+  // Khớp DOM thật (28/12/2026): vùng thân thẻ py-1 (8px) + dòng người
+  // chính min-h-[35px]. Tính thiếu làm khối nền xám người đã mất tràn
+  // ra ngoài đáy ô, nhất là khi phóng to thẻ.
+  const husbandBlock = Math.max(
+    35,
+    husbandTextH + 4,
+    hasAvatar ? AVATAR_PRIMARY_PX + 4 : 0,
+    rightColH ? rightColH + 4 : 0,
+  );
   const wivesBlock = wives.reduce(
     (sum, w) => sum + wifeRowHeight(w, compact, Boolean(avatarIds?.has(w.id))),
     0,
   );
   return (
     CARD_HEADER_H +
+    8 +
     husbandBlock +
     wivesBlock +
-    (editableMode ? EDIT_ROW_H : 0) +
-    CARD_BOTTOM_PAD_H
+    (editableMode ? EDIT_ROW_H : 0)
   );
 }
 /**
@@ -240,7 +248,7 @@ export interface PositionedCard {
   descendantCount: number; // total descendants (including spouses of descendants)
   isCollapsed: boolean;
   hasMismatchWithParent: boolean;
-  isFounder: boolean; // true for the Đời 1 founder card (2x size + dragon strip)
+  isFounder: boolean; // true for the Đời 1 founder card (2x size, no dragon strip)
   /** Lệnh 030: id người chính của ô cha (dùng sáng "đường về cụ tổ"). */
   parentCardId?: string;
   /** Bố cục mỗi người một ô: vợ là ô riêng bên phải chồng, nối đường ngang. */
@@ -280,7 +288,7 @@ interface InternalTreeNode {
   directChildrenCount: number;
   descendantCount: number;
   isCollapsed: boolean;
-  cardHeight: number; // familyCardHeight(primary, wives.length, editableMode) — visual height (2x + dragon strip for the founder)
+  cardHeight: number; // familyCardHeight(primary, wives.length, editableMode) — visual height (2x for the founder, no dragon strip)
   cardWidth: number; // visual width (CARD_WIDTH, or 2x for the founder)
   isFounder: boolean; // true for the Đời 1 founder card
   // Relative X of primary card CENTER (`cx`) within this subtree
@@ -486,18 +494,22 @@ export function buildOrgTreeLayout(
     const cardHeight = moiNguoiMotO
       ? Math.max(
           isFounder
-            ? (familyCardHeight(primary, [], editableMode, badgeChars, avatarIds) + ROOT_DRAGON_H) * ROOT_SCALE
+            ? familyCardHeight(primary, [], editableMode, badgeChars, avatarIds) * ROOT_SCALE
             : familyCardHeight(primary, [], editableMode, badgeChars, avatarIds),
-          ...wives.map((w) => familyCardHeight(w, [], editableMode, 0, avatarIds)),
+          // Vợ Cụ Tổ cùng cỡ phóng với chồng, ngang hàng bên cạnh
+          // (28/12/2026), không thẻ nhỏ lệch lên trên.
+          ...wives.map((w) => isFounder
+            ? familyCardHeight(w, [], editableMode, 0, avatarIds) * ROOT_SCALE
+            : familyCardHeight(w, [], editableMode, 0, avatarIds)),
         )
       : isFounder
-        ? (familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds) + ROOT_DRAGON_H) * ROOT_SCALE
+        ? familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds) * ROOT_SCALE
         : mergedDaughters?.length
           ? mergedDaughtersCardHeight(editableMode, avatarIds, [primary, ...mergedDaughters])
           : familyCardHeight(primary, wives, editableMode, badgeChars, avatarIds);
     // Bề rộng cả đơn vị vợ chồng khi mỗi người một ô (chồng + các vợ nối ngang).
     const unitWidth = moiNguoiMotO
-      ? cardWidth + wives.length * (SPOUSE_GAP + CARD_WIDTH)
+      ? cardWidth + wives.length * (SPOUSE_GAP + cardWidth)
       : cardWidth;
     const selfLeft = -unitWidth / 2;
     const selfRight = unitWidth / 2;
@@ -664,7 +676,7 @@ export function buildOrgTreeLayout(
   const emitNode = (node: InternalTreeNode, absCx: number, parentMember?: Member) => {
     const y = levelY[node.depth];
     const unitWidth = moiNguoiMotO
-      ? node.cardWidth + node.wives.length * (SPOUSE_GAP + CARD_WIDTH)
+      ? node.cardWidth + node.wives.length * (SPOUSE_GAP + node.cardWidth)
       : node.cardWidth;
     const primaryX = absCx - unitWidth / 2;
 
@@ -694,25 +706,28 @@ export function buildOrgTreeLayout(
     updateBounds(primaryX, y, node.cardWidth, node.cardHeight);
 
     if (moiNguoiMotO) {
-      // Mỗi vợ một ô riêng bên phải chồng, vợ 1 trước vợ 2, nối đường ngang.
+      // Mỗi vợ một ô riêng bên phải chồng, vợ 1 trước vợ 2, nối đường
+      // ngang. Vợ chồng NGANG HÀNG: cùng y, cùng bề rộng/chiều cao thẻ
+      // (vợ Cụ Tổ cùng cỡ phóng 2x với chồng), đường nối ngang ở giữa
+      // chiều cao thẻ, cùng cao độ hai đầu (28/12/2026).
       let prevRight = primaryX + node.cardWidth;
       node.wives.forEach((wife, wi) => {
         const wx = prevRight + SPOUSE_GAP;
         const wifeCard: PositionedCard = {
-          member: wife, x: wx, y, width: CARD_WIDTH, height: familyCardHeight(wife, [], editableMode, 0, avatarIds),
+          member: wife, x: wx, y, width: node.cardWidth, height: node.cardHeight,
           isPrimary: false, wives: [], childrenCount: 0, descendantCount: 0,
-          isCollapsed: false, hasMismatchWithParent: false, isFounder: false,
+          isCollapsed: false, hasMismatchWithParent: false, isFounder: node.isFounder,
           parentCardId: node.primary.id, moiNguoiMotO,
         };
         cards.push(wifeCard);
         cardById.set(wife.id, wifeCard);
-        updateBounds(wx, y, CARD_WIDTH, wifeCard.height);
+        updateBounds(wx, y, node.cardWidth, wifeCard.height);
         connectors.push({
           id: `spouse-${node.primary.id}-${wife.id}`, kind: 'spouse',
-          x1: prevRight, y1: y + wifeCard.height / 2,
-          x2: wx, y2: y + wifeCard.height / 2,
+          x1: prevRight, y1: y + node.cardHeight / 2,
+          x2: wx, y2: y + node.cardHeight / 2,
         });
-        prevRight = wx + CARD_WIDTH;
+        prevRight = wx + node.cardWidth;
         void wi;
       });
     } else {
@@ -734,7 +749,7 @@ export function buildOrgTreeLayout(
       const childAbsCenters = node.children.map((c) => absCx + c.relCx);
       const personCx = (idx: number) => idx === 0
         ? primaryX + node.cardWidth / 2
-        : primaryX + node.cardWidth + idx * (SPOUSE_GAP + CARD_WIDTH) - CARD_WIDTH / 2;
+        : primaryX + node.cardWidth + idx * (SPOUSE_GAP + node.cardWidth) - node.cardWidth / 2;
       const byMother = new Map<number, number[]>();
       node.children.forEach((child, idx) => {
         let mi = 0;
@@ -837,6 +852,58 @@ export function buildOrgTreeLayout(
  * Open Đời 1 -> Đời 4 (cards at Đời 1..4 are visible),
  * collapse from Đời 5 downwards (so cards at Đời >= 4 have their children collapsed by default).
  */
+/**
+ * Bấm huy hiệu "+N con" (28/12/2026): chỉ xổ con ra, không bao giờ thu
+ * làm trống cây. Đang thu thì mở đời con; đã mở thì mở tiếp đời cháu
+ * (bỏ thu ở các con trực tiếp), mỗi lần bấm xổ thêm một đời.
+ */
+export function moNhanhCon(
+  collapsedIds: Set<string>,
+  memberId: string,
+  members: Member[],
+): Set<string> {
+  const next = new Set(collapsedIds);
+  if (next.has(memberId)) {
+    next.delete(memberId);
+    return next;
+  }
+  for (const m of members) {
+    if (m.id_bo === memberId) next.delete(m.id);
+  }
+  return next;
+}
+
+/**
+ * Nút "+N con" / "−" (28/12/2026): bật/tắt thu gọn ĐÚNG một người.
+ * Thu gọn chỉ ẩn hậu duệ của người được bấm; cha, ông và anh em giữ
+ * nguyên trạng thái — tuyệt đối không đụng ID nào khác trong tập thu.
+ */
+export function batTatThuNhanh(
+  collapsedIds: Set<string>,
+  memberId: string,
+): Set<string> {
+  const next = new Set(collapsedIds);
+  if (next.has(memberId)) next.delete(memberId);
+  else next.add(memberId);
+  return next;
+}
+
+/**
+ * Neo thẻ vừa bấm thu/xổ giữ nguyên vị trí trên màn hình: bố cục co/dãn
+ * làm cha/ông dịch chỗ (có thể trôi khỏi khung nhìn, trông như bị thu
+ * luôn). Trả độ dịch cần cộng vào transform để tâm thẻ đứng yên.
+ */
+export function dichChuyenNeoThe(
+  tamTruoc: { x: number; y: number },
+  tamSau: { x: number; y: number },
+  scale: number,
+): { dx: number; dy: number } {
+  return {
+    dx: (tamTruoc.x - tamSau.x) * scale,
+    dy: (tamTruoc.y - tamSau.y) * scale,
+  };
+}
+
 export function getDefaultCollapsedIds(members: Member[], rootDoi = 1): Set<string> {
   const maxOpenDoi = rootDoi + 3; // e.g., rootDoi=1 -> cards up to Đời 4 are shown; children of Đời 4 (which are Đời 5) are collapsed
   const collapsed = new Set<string>();

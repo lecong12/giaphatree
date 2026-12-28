@@ -3,10 +3,11 @@
 // huy hiệu đời, ô chú thích. Hàm vẽ dùng chung cho canvas trình duyệt và
 // máy ghi PDF vector (pdfVector.ts), không gọi API riêng của canvas.
 import type { Member } from '../../../types/genealogy';
-import { PAD_MM, posterSizeLabel, textWidthMm } from '../../../utils/posterLayout';
+import { PAD_MM, posterSizeLabel, textWidthMm, HE_SO_CAO_DONG, DEM_DOC_O_MM } from '../../../utils/posterLayout';
 import { ROW_GAPS, type RowLayout } from '../../../utils/posterRowLayout';
 import { POSTER_FONTS } from '../../../utils/posterFonts';
-import { drawGenLabel, drawPosterTitle, type PosterTextSettings } from '../../../utils/posterDraw';
+import { drawGenLabel, drawPosterTitle, veNenVaKhung, mauChuTheoVaiTro, type PosterTextSettings } from '../../../utils/posterDraw';
+import { nenOTheoTrangThai } from '../../../utils/trangThaiHienThi';
 import {
   VR6, CHU_THICH, noiDungChuThich, timChoChuThich, xepHuyHieu, diLaiLine,
   type ThongTinChuThich, type ChoChuThich, type HuyHieuDoi,
@@ -23,13 +24,12 @@ export function veBanInVr6(
   members: Member[],
   frameImg: unknown | null,
   text: PosterTextSettings & ThongTinChuThich,
+  opts: { huyHieuSatLeTrai?: boolean } = {},
 ): KetQuaVeVr6 {
   const fontSpec = POSTER_FONTS[layout.font];
   const khung = !!text.khungCoSanChu;
-  ctx.fillStyle = '#f7ead0';
   const geom = layout.geom;
-  ctx.fillRect(0, 0, geom.w, geom.h);
-  if (frameImg) ctx.drawImage(frameImg, 0, 0, geom.w, geom.h);
+  veNenVaKhung(ctx, frameImg, geom, text.nenHoaVanImg); // hoa văn chìm toàn trang dưới khung
   drawPosterTitle(ctx, members, text, geom, frameImg);
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
@@ -51,14 +51,14 @@ export function veBanInVr6(
   }
   ctx.setLineDash([]);
   // Đường ngang nối vợ chồng (mỗi người một ô), vẽ trước ô.
-  ctx.strokeStyle = VR6.lineColor; ctx.lineWidth = VR6.lineWidth; ctx.setLineDash([1.5, 1]); ctx.beginPath();
+  ctx.strokeStyle = VR6.lineColor; ctx.lineWidth = VR6.lineWidth; ctx.setLineDash([]); ctx.beginPath();
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke(); ctx.setLineDash([]);
 
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
-    ctx.fillStyle = VR6.boxFill;
-    ctx.strokeStyle = VR6.boxStroke;
+    ctx.fillStyle = nenOTheoTrangThai(box.member); // đã mất: nền xám nhẹ
+    ctx.strokeStyle = mauChuTheoVaiTro(box.member.vai_tro); // viền cùng màu chữ
     ctx.lineWidth = box.doi <= 4 ? VR6.boxStrokeEarly : VR6.boxStrokeLate;
     ctx.beginPath();
     ctx.rect(box.x, box.y, box.w, box.h);
@@ -69,7 +69,7 @@ export function veBanInVr6(
       return box.textLines.filter((l) => ids.has(l.memberId));
     });
     const natural = personLines.map(
-      (lines) => 4 + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0),
+      (lines) => DEM_DOC_O_MM + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0),
     );
     const naturalTotal = natural.reduce((a, b) => a + b, 0) + (box.persons.length - 1) * 2;
     const slotScale = box.kind === 'block' && naturalTotal > 0 ? box.h / naturalTotal : 1;
@@ -95,9 +95,20 @@ export function veBanInVr6(
     }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
+    ctx.letterSpacing = '0.18px'; // giãn chữ trong ô một tí
     const drawLines = (lines: typeof box.textLines, top: number, slotH: number) => {
-      const totalH = lines.reduce((sum, l) => sum + (l.lineHeightMm ?? l.fontMm * 1.25) + l.gapBeforeMm, 0);
-      let cursor = top + Math.max(2, (slotH - totalH) / 2);
+      const totalH = lines.reduce((sum, l) => sum + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
+      let cursor = top + Math.max(1.2, (slotH - totalH) / 2);
+      // Dòng nào tràn bề ngang thì co CẢ TÊN của người đó một cỡ chung,
+      // không co riêng một dòng làm chữ to chữ nhỏ trong cùng ô.
+      const innerW0 = box.w - 2 * PAD_MM;
+      const heSoTen = new Map<string, number>();
+      for (const l of lines) {
+        if (l.kind !== 'main' && l.kind !== 'wife') continue;
+        const w = textWidthMm(l.text, l.fontMm, { font: layout.font });
+        const hs = w > innerW0 ? innerW0 / w : 1;
+        heSoTen.set(l.memberId, Math.min(heSoTen.get(l.memberId) ?? 1, hs));
+      }
       for (const line of lines) {
         cursor += line.gapBeforeMm;
         const person = byId.get(line.memberId);
@@ -107,22 +118,27 @@ export function veBanInVr6(
           : person?.vai_tro === 'con_gai' ? VR6.textDaughter
           : line.kind === 'life' && person?.vai_tro === 'vo_dau' ? VR6.textWife
           : VR6.textSon;
-        // Chữ dài hơn ô (vd dòng "ĐÃ MẤT" thêm vào) thì thu cỡ cho vừa, không tràn viền.
+        // Tên: áp hệ số chung của cả tên. Dòng phụ dài hơn ô thì thu
+        // cỡ riêng cho vừa, không tràn viền.
         const innerW = box.w - 2 * PAD_MM;
         const w = textWidthMm(line.text, line.fontMm, { font: layout.font });
-        mmFont(fontSpec.weight, w > innerW ? line.fontMm * (innerW / w) : line.fontMm);
+        const hs = (line.kind === 'main' || line.kind === 'wife')
+          ? (heSoTen.get(line.memberId) ?? 1)
+          : (w > innerW ? innerW / w : 1);
+        mmFont(fontSpec.weight, line.fontMm * hs);
         ctx.fillStyle = color;
         ctx.fillText(line.text, box.x + box.w / 2, cursor + line.fontMm * fontSpec.capHeightEm + line.fontMm * 0.12);
-        cursor += line.lineHeightMm ?? line.fontMm * 1.25;
+        cursor += line.lineHeightMm ?? line.fontMm * HE_SO_CAO_DONG;
       }
     };
     if (box.kind === 'block') personLines.forEach((lines, i) => drawLines(lines, slotTops[i], slotHeights[i]));
     else drawLines(box.textLines, box.y, box.h);
+    ctx.letterSpacing = '0px';
     ctx.textAlign = 'left';
   }
 
   // Huy hiệu đời: tròn đỏ viền vàng, chữ "ĐỜI" nhỏ trên số đời to.
-  const huyHieu = xepHuyHieu(layout, khung);
+  const huyHieu = xepHuyHieu(layout, khung, !!opts.huyHieuSatLeTrai);
   layout.labels.forEach((lb, i) => {
     const b = huyHieu[i];
     if (!b) { drawGenLabel(ctx, lb); return; }

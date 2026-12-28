@@ -3,11 +3,14 @@ import type { Member } from '../types/genealogy';
 /**
  * Một nguồn màu vai trò duy nhất, khớp phả đồ bên ngoài:
  * - Suất đinh / Cụ Tổ: đỏ
- * - Vợ / Con dâu: đen
+ * - Vợ / Con dâu: tím nhạt
  * - Con gái: xanh
  * Dùng chung cho thẻ phả đồ và khung chi tiết người (đầu khung, tên bố/mẹ/
  * vợ/chồng, ô con và anh chị em) để hai chỗ không bao giờ lệch màu nhau.
  */
+/** Màu tím nhạt duy nhất cho vợ/dâu ở mọi logic hiển thị (28/12/2026). */
+export const MAU_VO_DAU = '#9333ea';
+
 export interface RoleColors {
   /** Màu nền đặc (đầu khung chi tiết) — đúng màu thanh trên thẻ phả đồ. */
   headerHex: string;
@@ -29,25 +32,25 @@ const ROLE_COLORS: Record<Member['vai_tro'], RoleColors> = {
   xuat_dinh: {
     headerHex: '#991b1b', // red-800
     topBarClass: 'bg-red-800 text-red-50',
-    borderClass: 'border-red-700',
+    borderClass: 'border-red-950', // khớp màu chữ tên
     bgClass: 'bg-gradient-to-b from-red-50 to-white',
     nameTextClass: 'text-red-950',
     linkTextClass: 'text-red-800',
     chipClass: 'border-red-700 bg-red-50 hover:bg-red-100 text-red-950',
   },
   vo_dau: {
-    headerHex: '#292524', // stone-800
-    topBarClass: 'bg-stone-800 text-stone-50',
-    borderClass: 'border-stone-800',
-    bgClass: 'bg-gradient-to-b from-stone-100 to-white',
-    nameTextClass: 'text-stone-900',
-    linkTextClass: 'text-stone-900',
-    chipClass: 'border-stone-800 bg-stone-100 hover:bg-stone-200 text-stone-900',
+    headerHex: '#9333ea', // purple-600 — một mã tím nhạt thống nhất mọi nơi
+    topBarClass: 'bg-purple-600 text-purple-50',
+    borderClass: 'border-purple-600', // khớp màu chữ tên
+    bgClass: 'bg-gradient-to-b from-purple-50 to-white',
+    nameTextClass: 'text-purple-600',
+    linkTextClass: 'text-purple-600',
+    chipClass: 'border-purple-600 bg-purple-50 hover:bg-purple-100 text-purple-600',
   },
   con_gai: {
     headerHex: '#0369a1', // sky-700
     topBarClass: 'bg-sky-700 text-sky-50',
-    borderClass: 'border-sky-700',
+    borderClass: 'border-sky-950', // khớp màu chữ tên
     bgClass: 'bg-gradient-to-b from-sky-50 to-white',
     nameTextClass: 'text-sky-950',
     linkTextClass: 'text-sky-800',

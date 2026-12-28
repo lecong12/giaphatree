@@ -17,15 +17,16 @@ import { posterSizeLabel, duongVuongGoc } from '../../../utils/posterLayout';
 import { chooseRowOptions } from '../../../utils/printExport';
 import { computeDataStats } from '../../../utils/dataRules.mjs';
 import { solarToLunar } from '../../../utils/lunar';
+import { HIEN_CHU_DA_MAT } from '../../../utils/trangThaiHienThi';
 
 /** Màu và nét của kiểu Vr6 (đơn vị mm). Màu chữ theo vai trò giữ như app. */
 export const VR6 = {
   lineWidth: 0.55, // nét nối mảnh một màu nâu nhạt
-  lineColor: '#44403c',
+  lineColor: '#8a8178',
   boxFill: '#ffffff',
   boxStroke: '#c62828',
-  boxStrokeEarly: 0.8, // đời 1–4
-  boxStrokeLate: 0.6, // đời 5+
+  boxStrokeEarly: 0.5, // đời 1–4, viền mảnh (28/12/2026)
+  boxStrokeLate: 0.4, // đời 5+
   divider: '#d6c7ad',
   badgeFill: '#c8102e',
   badgeRing: '#e8b923',
@@ -37,7 +38,7 @@ export const VR6 = {
   legendRing: '#e8b923',
   legendText: '#7f1d1d',
   textSon: '#e60000',
-  textWife: '#1c1917',
+  textWife: '#9333ea', // tím nhạt vợ/dâu, thống nhất MAU_VO_DAU
   textDaughter: '#0000cc',
   /** Chữ badge/chú thích dùng font có sẵn trong app (public/fonts). */
   uiFamily: 'Barlow Semi Condensed',
@@ -60,6 +61,7 @@ const boxesOverlap = (l: RowLayout) => {
  */
 export function chonTuyChonVr6(members: Member[], size: RowLayoutOptions = {}): RowLayoutOptions {
   const base = chooseRowOptions(members, size);
+  if (base.hepOMm) return base; // họ đông: không dò phóng chữ, tránh treo hộp in
   const { stretch: _s, ...o } = base;
   // Bản cũ phóng chữ đời 1–4 tới ×1,35 nhưng giữ khoảng dòng, nên dấu nặng
   // dòng tên chạm dấu dòng dưới. Vr6 hạ còn ×1,15 (dòng thoáng hơn); phần
@@ -108,15 +110,18 @@ export interface HuyHieuDoi { doi: number; cx: number; cy: number; r: number }
  * khoảng lề trái (từ viền hoa văn/cột câu đối tới ô hay line đầu tiên của
  * dải đó). Chỗ quá hẹp (dưới 2×badgeMinR) thì trả null để vẽ nhãn cũ.
  */
-export function xepHuyHieu(layout: RowLayout, khungCoSanChu: boolean): (HuyHieuDoi | null)[] {
-  const dung = vungDaDung(layout, khungCoSanChu);
+export function xepHuyHieu(layout: RowLayout, khungCoSanChu: boolean, satLeTrai = false): (HuyHieuDoi | null)[] {
+  // Bộ tranh (satLeTrai): huy hiệu Đời 1–4 cũng sát lề trái thẳng cột với
+  // Đời 5+ (câu đối đã dịch vào trong), không đẩy sang phải tránh câu đối.
+  const dung = vungDaDung(layout, khungCoSanChu).filter((z) => !satLeTrai
+    || !layout.geom.geminiCam.some((c) => Math.abs(z.x - c.x0) < 0.01 && Math.abs(z.y - c.y0) < 0.01));
   const left0 = VIEN_HOA_VAN_MM * layout.geom.kx + 3;
   // Cột cố định ngay trong viền hoa văn trái (viền ảnh khung đo được x 19–43mm):
   // mọi huy hiệu thẳng một cột như bản mẫu. Dải nào vướng cột chữ câu đối
   // in sẵn trên khung thì đặt sát bên phải cột chữ; vẫn vướng thì tìm chỗ
   // trống gần nhãn cũ.
   const r0 = VR6.badgeMaxR;
-  const cot = [VIEN_HOA_VAN_MM * layout.geom.kx + 3 + r0, ...(khungCoSanChu ? layout.geom.geminiCam.slice(0, 1).map((c) => c.x1 + 3 + r0) : [])];
+  const cot = [VIEN_HOA_VAN_MM * layout.geom.kx + 3 + r0, ...(khungCoSanChu && !satLeTrai ? layout.geom.geminiCam.slice(0, 1).map((c) => c.x1 + 3 + r0) : [])];
   return layout.labels.map((lb) => {
     for (const cx of cot) {
       const o = { x: cx - r0 - 2, y: lb.cy - r0 - 2, w: 2 * r0 + 4, h: 2 * r0 + 4 };
@@ -165,8 +170,8 @@ export function noiDungChuThich(members: Member[], info: ThongTinChuThich = {}):
   out.push({ text: `Tổng số người: ${st.total} · Đã mất: ${st.dead}${st.martyrs ? ` · Liệt sỹ: ${st.martyrs}` : ''}`, color: c });
   out.push({ text: 'Năm sinh, năm mất ghi theo dương lịch; ngày giỗ ghi theo âm lịch', color: c });
   out.push({ text: `Chữ đỏ: con trai (suất đinh) — ${dinh} người`, color: VR6.textSon, swatch: VR6.textSon });
-  out.push({ text: `Chữ đen: con dâu — ${dau} người`, color: VR6.textWife, swatch: VR6.textWife });
-  out.push({ text: `Chữ xanh: con gái — ${gai} người`, color: VR6.textDaughter, swatch: VR6.textDaughter });
+  out.push({ text: `Chữ tím nhạt: vợ/con dâu — ${dau} người`, color: VR6.textWife, swatch: VR6.textWife });
+  out.push({ text: `Chữ xanh dương: con gái — ${gai} người`, color: VR6.textDaughter, swatch: VR6.textDaughter });
   return out;
 }
 
@@ -241,6 +246,9 @@ export function nguoiDaMatChuaCoNam(members: Member[]): Map<string, KieuDaMat> {
 
 /** Bản sao để xếp chỗ: người không có gì được giữ chỗ một dòng (để in "Đã mất"). */
 export function thanhVienDeXep(members: Member[], daMat: Map<string, KieuDaMat>): Member[] {
+  // Tạm ẩn chữ "Đã mất" (HIEN_CHU_DA_MAT=false): không giữ chỗ dòng
+  // chữ nữa, người đã mất phân biệt bằng nền ô xám nhẹ.
+  if (!HIEN_CHU_DA_MAT) return members;
   return members.map((m) => (daMat.get(m.id) === 'khong_co_gi' ? { ...m, ngay_gio_am: MOC_GIU_CHO } : m));
 }
 
@@ -251,10 +259,12 @@ export function apDungDaMat(layout: RowLayout, daMat: Map<string, KieuDaMat>): v
       if (l.kind !== 'life') continue;
       const k = daMat.get(l.memberId);
       if (!k) continue;
-      if (k === 'co_nam_sinh' && /–\s*$/.test(l.text)) l.text = `${l.text} Đã mất`;
+      if (k === 'co_nam_sinh' && /–\s*$/.test(l.text)) {
+        if (HIEN_CHU_DA_MAT) l.text = `${l.text} Đã mất`;
+      }
       // Anh Hán 25/12 "mất thì Giỗ + ngày mất. ko cần chữ Đã mất".
       else if (k === 'co_gio' && /^\d{2}\/\d{2}$/.test(l.text)) l.text = `Giỗ ${l.text}`;
-      else if (k === 'khong_co_gi' && l.text === MOC_GIU_CHO) l.text = "Đã mất";
+      else if (k === 'khong_co_gi' && l.text === MOC_GIU_CHO) l.text = HIEN_CHU_DA_MAT ? "Đã mất" : '';
     }
 }
 
@@ -344,7 +354,7 @@ export function xepBanInVr6(members: Member[], size: RowLayoutOptions = {}): { l
   };
   const lo0 = o.textScale ?? 1;
   let lo = lo0;
-  for (let t = Math.floor(tMax * 100) / 100; t > lo0 + 0.005; t = Math.round((t - 0.02) * 100) / 100) {
+  for (let t = o.hepOMm ? lo0 : Math.floor(tMax * 100) / 100; t > lo0 + 0.005; t = Math.round((t - 0.02) * 100) / 100) {
     if (vua(t)) { lo = t; break; }
   }
   const layout = layoutRowPoster(mx, { ...o, textScale: Math.floor(lo * 100) / 100, wideIds: oNgang });
@@ -364,24 +374,8 @@ export interface DoanLine { x1: number; y1: number; x2: number; y2: number }
 export const LUOC = { cachNocCon: 2.5, toiThieuTuLan: 3.5, doiLanToiDa: 4, canhDayCha: 6 } as const;
 
 export function diLaiLine(layout: RowLayout): DoanLine[][] {
-  // Vuông góc chuẩn phả đồ: từ điểm giữa đoạn vợ chồng thả dọc xuống
-  // mức chung, đi ngang tới trên trung điểm thanh con, dọc xuống chạm
-  // trung điểm. Tuyệt đối không đường chéo.
-  return layout.lines.map((l) => {
-    if (!l.segments.length || !l.childDropXs.length) return l.segments;
-    const top = l.segments[0].y1;
-    const childTop = Math.max(...l.segments.map((s) => Math.max(s.y1, s.y2)));
-    // Thanh ngang con ở giữa khe đời như màn hình chính, không dồn sát
-    // nóc ô con nữa.
-    const parentBox = layout.boxes.find((b) => b.id === l.parentId);
-    const parentBottom = parentBox ? parentBox.y + parentBox.h : top;
-    const luocY = Math.max(top + 3, (parentBottom + childTop) / 2);
-    const x0 = Math.min(...l.childDropXs), x1 = Math.max(...l.childDropXs);
-    const out: DoanLine[] = [
-      ...duongVuongGoc(l.parentDropX, top, (x0 + x1) / 2, luocY, top + (luocY - top) / 2),
-    ];
-    if (x1 - x0 > 0.01) out.push({ x1: x0, y1: luocY, x2: x1, y2: luocY });
-    for (const x of l.childDropXs) out.push({ x1: x, y1: luocY, x2: x, y2: childTop });
-    return out;
-  });
+  // Dùng nguyên đoạn nối của máy bố cục: cha mẹ thẳng xuống trung điểm
+  // thanh con, đường rơi chạm trực tiếp nóc ô con, không vẽ
+  // lại làm nét mồ côi dừng giữa chừng (28/12/2026).
+  return layout.lines.map((l) => l.segments);
 }

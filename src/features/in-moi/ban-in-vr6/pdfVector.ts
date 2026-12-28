@@ -115,6 +115,11 @@ export class PdfCtx {
   font = '10px sans-serif';
   textAlign = 'start';
   textBaseline = 'alphabetic';
+  letterSpacing = '0px';
+  globalAlpha = 1;
+  globalCompositeOperation = 'source-over';
+  private trangThaiDaAp = '';
+  private trangThai = new Map<string, string>(); // khóa alpha|blend -> tên ExtGState
   private out: string[] = [];
   private path: string[] = [];
   private dash = '[] 0 d';
@@ -136,13 +141,14 @@ export class PdfCtx {
     this.out.push(`${num(MM_PT * tiLe)} 0 0 ${num(-MM_PT * tiLe)} 0 ${num(hMm * MM_PT * tiLe)} cm`);
   }
   save() {
-    this.stack.push({ f: this.fillStyle, s: this.strokeStyle, w: this.lineWidth, font: this.font, a: this.textAlign, b: this.textBaseline, d: this.dash });
+    this.stack.push({ f: this.fillStyle, s: this.strokeStyle, w: this.lineWidth, font: this.font, a: this.textAlign, b: this.textBaseline, d: this.dash, ga: this.globalAlpha, gco: this.globalCompositeOperation });
     this.out.push('q');
   }
   restore() {
     const t = this.stack.pop(); if (!t) return;
     this.fillStyle = t.f as string; this.strokeStyle = t.s as string; this.lineWidth = t.w as number;
     this.font = t.font as string; this.textAlign = t.a as string; this.textBaseline = t.b as string; this.dash = t.d as string;
+    this.globalAlpha = t.ga as number; this.globalCompositeOperation = t.gco as string; this.trangThaiDaAp = '';
     this.out.push('Q');
   }
   scale() { /* đã vẽ theo mm */ }
@@ -161,7 +167,17 @@ export class PdfCtx {
   arcTo(x1: number, y1: number) { this.path.push(`${num(x1)} ${num(y1)} l`); }
   closePath() { this.path.push('h'); }
   rect(x: number, y: number, w: number, h: number) { this.path.push(`${num(x)} ${num(y)} ${num(w)} ${num(h)} re`); }
-  arc(cx: number, cy: number, r: number) {
+  arc(cx: number, cy: number, r: number, a0 = 0, a1 = Math.PI * 2) {
+    if (a1 - a0 < Math.PI * 2 - 0.001) {
+      // Cung một phần (hoa văn nền): xấp xỉ bằng đoạn thẳng ngắn.
+      const n = Math.max(4, Math.ceil(Math.abs(a1 - a0) / 0.35));
+      for (let i = 0; i <= n; i++) {
+        const a = a0 + ((a1 - a0) * i) / n;
+        const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+        this.path.push(`${num(x)} ${num(y)} ${i === 0 ? 'm' : 'l'}`);
+      }
+      return;
+    }
     const k = 0.5523 * r;
     this.path.push(
       `${num(cx + r)} ${num(cy)} m`,
@@ -172,13 +188,32 @@ export class PdfCtx {
       'h',
     );
   }
+  /** Áp globalAlpha + blend (multiply) qua ExtGState như canvas:
+   *  hoa văn chìm dưới khung nhân màu, mờ cân đối trong PDF. */
+  private apTrangThai() {
+    const khoa = `${this.globalAlpha}|${this.globalCompositeOperation}`;
+    if (khoa === this.trangThaiDaAp) return;
+    this.trangThaiDaAp = khoa;
+    let ten = this.trangThai.get(khoa);
+    if (!ten) { ten = `GS${this.trangThai.size + 1}`; this.trangThai.set(khoa, ten); }
+    this.out.push(`/${ten} gs`);
+  }
+  trangThaiDung(): Array<[string, string]> {
+    return [...this.trangThai.entries()].map(([khoa, ten]) => {
+      const [a, gco] = khoa.split('|');
+      const bm = gco === 'multiply' ? ' /BM /Multiply' : '';
+      return [ten, `<< /Type /ExtGState /ca ${num(parseFloat(a))} /CA ${num(parseFloat(a))}${bm} >>`] as [string, string];
+    });
+  }
   fill() {
     if (!this.path.length) return;
+    this.apTrangThai();
     const [r, g, b] = mau(this.fillStyle);
     this.out.push(`${num(r)} ${num(g)} ${num(b)} rg`, ...this.path, 'f');
   }
   stroke() {
     if (!this.path.length) return;
+    this.apTrangThai();
     const [r, g, b] = mau(this.strokeStyle);
     const cap = this.lineCap === 'square' ? 2 : this.lineCap === 'round' ? 1 : 0;
     this.out.push(`${num(r)} ${num(g)} ${num(b)} RG ${num(this.lineWidth)} w ${cap} J ${this.dash}`, ...this.path, 'S');
@@ -191,6 +226,7 @@ export class PdfCtx {
   drawImage(img: unknown, ...a9: number[]) {
     const a = img as AnhJpeg;
     if (!a || !(a.jpeg instanceof Uint8Array)) return;
+    this.apTrangThai();
     let i = this.images.indexOf(a);
     if (i < 0) { this.images.push(a); i = this.images.length - 1; }
     if (a9.length === 8) {
@@ -230,15 +266,17 @@ export class PdfCtx {
     const ids = this.glyphs(f, text);
     ids.forEach((g) => f.dung.add(g));
     const upm = f.font.unitsPerEm;
-    const w = (ids.reduce((s, g) => s + f.font.advances[g], 0) / upm) * size;
+    const gian = parseFloat(this.letterSpacing) || 0;
+    const w = (ids.reduce((s, g) => s + f.font.advances[g], 0) / upm) * size + gian * Math.max(0, ids.length - 1);
     const dx = this.textAlign === 'center' ? -w / 2 : this.textAlign === 'right' || this.textAlign === 'end' ? -w : 0;
     const { ascender: a, descender: d } = f.font;
     const dy = this.textBaseline === 'middle' ? (((a + d) / 2) / upm) * size
       : this.textBaseline === 'top' || this.textBaseline === 'hanging' ? (a / upm) * size
       : this.textBaseline === 'bottom' || this.textBaseline === 'ideographic' ? (d / upm) * size : 0;
+    this.apTrangThai();
     const [r, g, b] = mau(this.fillStyle);
     const hex = ids.map((i) => i.toString(16).padStart(4, '0')).join('');
-    this.out.push(`BT ${num(r)} ${num(g)} ${num(b)} rg /${f.key} ${num(size)} Tf 1 0 0 -1 ${num(x + dx)} ${num(y + dy)} Tm <${hex}> Tj ET`);
+    this.out.push(`BT ${num(r)} ${num(g)} ${num(b)} rg /${f.key} ${num(size)} Tf ${num(gian)} Tc 1 0 0 -1 ${num(x + dx)} ${num(y + dy)} Tm <${hex}> Tj ET`);
   }
   noiDung(): string { return this.out.join('\n'); }
   fontDung(): FontDung[] { return [...this.fonts.values()]; }
@@ -316,11 +354,16 @@ export async function ghiPdf(ctx: PdfCtx, nen: NenFn = nenTrinhDuyet, tieuDe = '
     const id = add(streamObj(`/Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`, im.jpeg));
     imgRes.push(`/Im${i + 1} ${id} 0 R`);
   });
+  const gsRes: string[] = [];
+  for (const [ten, dict] of ctx.trangThaiDung()) {
+    const id = add(plainObj(dict));
+    gsRes.push(`/${ten} ${id} 0 R`);
+  }
   const wPt = num(ctx.wMm * ctx.tiLe * MM_PT), hPt = num(ctx.hMm * ctx.tiLe * MM_PT);
   const pagesId = objs.length + 2;
   const pageId = add(plainObj(
     `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${wPt} ${hPt}] /Contents ${contentId} 0 R ` +
-    `/Resources << /Font << ${fontRes.join(' ')} >> /XObject << ${imgRes.join(' ')} >> >> >>`,
+    `/Resources << /Font << ${fontRes.join(' ')} >> /XObject << ${imgRes.join(' ')} >> /ExtGState << ${gsRes.join(' ')} >> >> >>`,
   ));
   add(plainObj(`<< /Type /Pages /Kids [${pageId} 0 R] /Count 1 >>`));
   const catalogId = add(plainObj(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`));
