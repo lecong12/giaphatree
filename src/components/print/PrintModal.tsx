@@ -67,7 +67,7 @@ const PRINT_CHOICES: { id: PrintChoice; title: string; desc: string; fileName: s
   {
     id: 'poster',
     title: 'Xuất phả đồ trực quan',
-    desc: 'Xếp theo cành, ô nền màu theo vai trò, dải đời xen kẽ, có chú thích — xem trực quan',
+    desc: 'Xếp theo cành, ô nền màu theo vai trò, có chú thích — xem trực quan',
     fileName: 'pha-do-truc-quan-120x240.jpg',
   },
 ];

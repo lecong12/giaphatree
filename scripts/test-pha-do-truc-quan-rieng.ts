@@ -1,5 +1,5 @@
 // Phả đồ trực quan hiển thị khác bản in gia phả (28/12/2026): ô nền màu
-// nhạt theo vai trò + dải đời xen kẽ + chú thích; bản in gia phả (Vr6)
+// nhạt theo vai trò + chú thích, không dải nền xen kẽ đời; bản in gia phả (Vr6)
 // giữ nguyên nền trắng ngà/xám, không bị đổi theo.
 import type { Member } from '../src/types/genealogy';
 import { layoutPoster, posterChosenOptions, personTextLines, textWidthMm } from '../src/utils/posterLayout';
@@ -54,7 +54,7 @@ const lp = layoutPoster(members, { ...pc, stretch: true });
 const a = fakeCtx();
 drawPoster(a.ctx, lp, members, null, '28/12/2026');
 check('phả đồ có nền màu theo vai trò', ['#fde8e8', '#e3ebff'].every((c) => a.fills.includes(c)), a.fills.join(','));
-check('phả đồ có dải đời xen kẽ', a.fillRects.some((c) => c === '#efe6cf' || c === '#e7ecf3'));
+check('phả đồ không dải nền xanh xám xen kẽ đời', !a.fillRects.some((c) => c === '#efe6cf' || c === '#e7ecf3'));
 check('phả đồ có chú thích', a.texts.includes('Vợ/dâu') && a.texts.some((t) => t.includes('Đã mất')));
 
 const { layout: lv } = xepBanInVr6(members, { w: 2400, h: 4800 });

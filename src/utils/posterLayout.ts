@@ -106,7 +106,7 @@ export const POSTER_SIZES = [
   // nữa — khổ gợi ý tự tăng tới các khổ này thay vì co chữ từng ô.
   { id: '270x1440', label: '270×1440 cm (tiết kiệm giấy)', wMm: 14400, hMm: 2700 },
   { id: '300x1440', label: '300×1440 cm (tiết kiệm giấy)', wMm: 14400, hMm: 3000 },
-  { id: '270x1680', label: '270×1680 cm (tiết kiệm giấy)', wMm: 16800, hMm: 2700 },
+  // 270×1680 bỏ: đầu trang phóng theo bề rộng, vùng cây quá thấp cho chữ dọc thoáng; dùng 300×1680.
   { id: '300x1680', label: '300×1680 cm (tiết kiệm giấy)', wMm: 16800, hMm: 3000 },
 ] as const;
 export type PosterSizeId = typeof POSTER_SIZES[number]['id'];
@@ -231,7 +231,7 @@ export const O_CUNG_NGANG_W_MM = 52;
 /** Thu hẹp chiều cao ô (28/12/2026): khoảng cách dòng 1,25→1,12 lần cỡ
  *  chữ, đệm dọc trong ô 4→2,4mm, bớt dòng dự trữ thừa. Chữ dài vẫn
  *  xuống dòng/co vừa trong ô, không cắt chữ. */
-export const HE_SO_CAO_DONG = 0.88;
+export const HE_SO_CAO_DONG = 0.98; // giãn chữ theo chiều đứng cho thoáng trong ô dọc (28/12/2026)
 export const DEM_DOC_O_MM = 2.2;
 export const KHE_O_TOI_THIEU_MM = 1.5;
 

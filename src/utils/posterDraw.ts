@@ -180,7 +180,10 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
     // cuốn thư và phần khung còn lại nguyên vẹn ảnh gốc.
     const laPdf = !!(frameImg as { jpeg?: unknown } | null)?.jpeg;
     ctx.save();
-    if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'multiply'; // hoa văn chìm hiện xuyên dải cột
+    // Phủ ĐẶC (source-over) để xóa hẳn câu đối cũ: nhân màu (multiply)
+    // làm chữ cũ hiện xuyên chồng lên câu mới, nền cũ chồng nền mới
+    // (28/12/2026). Dải cột là giấy thật sao chép vùng trống, giữ triện.
+    if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'source-over';
     if (laPdf) {
       ctx.drawImage(
         { jpeg: giaiMaB64(ben === 'trai' ? COT_CAU_DOI_TRAI_B64 : COT_CAU_DOI_PHAI_B64), width: 162, height: 512 },
@@ -386,7 +389,7 @@ export function veNenHoaVan(ctx: Ctx, geom: PosterGeom, nenImg?: unknown | null)
   // (28/12/2026). Vẽ trên nền giấy khung, dưới tiêu đề/ô/đường nối.
   const latMm = 340; // một lát asset 340mm: họa tiết mây/sen ~85mm, mờ nhẹ
   ctx.save();
-  if ('globalAlpha' in ctx) ctx.globalAlpha = 0.5;
+  if ('globalAlpha' in ctx) ctx.globalAlpha = 0.18; // chìm thật nhẹ: không che rồng/cuốn thư/câu đối (28/12/2026)
   for (let y = 0; y < geom.h; y += latMm) {
     const dh = Math.min(latMm, geom.h - y);
     for (let x = 0; x < geom.w; x += latMm) {
@@ -425,23 +428,6 @@ export function drawPoster(
   const geom = layout.geom;
   veNenVaKhung(ctx, frameImg, geom, text?.nenHoaVanImg); // hoa văn chìm toàn trang dưới khung
   drawPosterTitle(ctx, members, text, geom);
-  // Phả đồ trực quan (khác bản in gia phả): dải nền xen kẽ theo đời để
-  // mắt lần theo hàng đời khi xem toàn cảnh, vẽ dưới line và ô.
-  {
-    const theoDoi = new Map<number, { y1: number; y2: number }>();
-    for (const b of layout.boxes) {
-      const r = theoDoi.get(b.doi) ?? { y1: b.y, y2: b.y + b.h };
-      r.y1 = Math.min(r.y1, b.y); r.y2 = Math.max(r.y2, b.y + b.h);
-      theoDoi.set(b.doi, r);
-    }
-    [...theoDoi.entries()].sort((a, b) => a[0] - b[0]).forEach(([doi, r], i) => {
-      if (i % 2 === 0) return;
-      ctx.fillStyle = doi % 2 ? '#efe6cf' : '#e7ecf3';
-      if ('globalAlpha' in ctx) ctx.globalAlpha = 0.55; // hoa văn vẫn hiện xuyên dải đời
-      ctx.fillRect(geom.treeZone.x - 6, r.y1 - 3, geom.treeZone.w + 12, r.y2 - r.y1 + 6);
-      if ('globalAlpha' in ctx) ctx.globalAlpha = 1;
-    });
-  }
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };
@@ -524,8 +510,8 @@ export function drawPoster(
     ctx.textAlign = 'left';
   }
 
-  // Phả đồ trực quan: không huy hiệu/số đời trên đầu ô (khỏi rối,
-  // 28/12/2026); dải đời xen kẽ đã phân biệt hàng đời.
+  // Phả đồ trực quan: không huy hiệu/số đời trên đầu ô, không dải
+  // nền xanh xám xen kẽ đời (khỏi rối, 28/12/2026).
   // Chú thích màu riêng của phả đồ trực quan, góc trái dưới vùng cây.
   {
     const muc: [string, string][] = [

@@ -59,7 +59,7 @@ function kiemTra(label: string, boxes: Box[], lines: { segments: Seg[]; childIds
   // Thu hẹp chiều cao ô (28/12/2026) ở 240×480: ô ngang 36,3→25,7mm,
   // ô dọc hẹp 64→43,9mm; khổ 480×960 chữ phóng to nên ô cao hơn tỉ lệ.
   const tranNgang = label.startsWith('480') ? 32 : 26;
-  const tranDoc = label.startsWith('480') ? 54 : 44;
+  const tranDoc = label.startsWith('480') ? 56 : 46; // giãn chữ dọc cho thoáng (28/12/2026)
   check(`${label}: ô ngang đời 1–5 đã thu hẹp`, early[0].h <= tranNgang, `${early[0].h.toFixed(1)}mm`);
   check(`${label}: ô dọc đời 6+ đã thu hẹp`, late[0].h <= tranDoc, `${late[0].h.toFixed(1)}mm`);
   // Chữ không cắt: tổng chiều cao dòng vừa trong ô.
