@@ -6,7 +6,7 @@ import type { Member } from '../types/genealogy';
 import { posterSizeLabel, HE_SO_CAO_DONG, DEM_DOC_O_MM } from './posterLayout';
 import { ROW_GAPS, type RowLayout } from './posterRowLayout';
 import { POSTER_FONTS } from './posterFonts';
-import { drawGenLabel, drawPosterTitle, type PosterTextSettings } from './posterDraw';
+import { drawGenLabel, drawPosterTitle, mauChuTheoVaiTro, type PosterTextSettings } from './posterDraw';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ctx = any;
@@ -44,16 +44,16 @@ export function drawRowPoster(
   }
   ctx.setLineDash([]);
   // Đường ngang nối vợ chồng (mỗi người một ô), vẽ trước ô.
-  ctx.strokeStyle = '#44403c'; ctx.lineWidth = ROW_GAPS.lineWidth; ctx.setLineDash([]); ctx.beginPath();
+  ctx.strokeStyle = '#8a8178'; ctx.lineWidth = ROW_GAPS.lineWidth; ctx.setLineDash([]); ctx.beginPath();
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke(); ctx.setLineDash([]);
 
-  // Ô: nền trắng ngà đặc, viền đỏ; chồng đỏ, vợ đen, con gái xanh dương.
+  // Ô: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ đen, con gái xanh dương.
   // Ô cùng hàng cao bằng nhau (layout đã cho h = chiều cao hàng).
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
     ctx.fillStyle = '#fffdf5';
-    ctx.strokeStyle = '#b91c1c';
+    ctx.strokeStyle = mauChuTheoVaiTro(box.member.vai_tro);
     ctx.lineWidth = box.doi <= 4 ? 0.7 : 0.5;
     ctx.beginPath();
     ctx.rect(box.x, box.y, box.w, box.h);

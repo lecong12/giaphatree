@@ -18,12 +18,12 @@ function check(name: string, cond: boolean, extra = '') {
 check('nét nối hàng ngang mảnh 0,45mm', ROW_GAPS.lineWidth === 0.45);
 check('nét nối bản in mới mảnh 0,55mm', VR6.lineWidth === 0.55);
 check('một màu xám đen, không tô màu',
-  POSTER_LINE_COLOR === '#44403c'
+  POSTER_LINE_COLOR === '#8a8178'
   && Object.values(ROW_LINE_COLORS).flat().every((c) => c === POSTER_LINE_COLOR)
   && VR6.lineColor === POSTER_LINE_COLOR);
 const draw = readFileSync('src/utils/posterDraw.ts', 'utf8');
 check('phả đồ trực quan nét mảnh xám đen',
-  draw.includes('ctx.lineWidth = 0.55') && draw.includes("ctx.strokeStyle = '#44403c'"));
+  draw.includes('ctx.lineWidth = 0.55') && draw.includes("ctx.strokeStyle = '#8a8178'"));
 
 const nguoi = (p: Partial<Member>): Member =>
   ({

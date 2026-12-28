@@ -233,10 +233,10 @@ export const FONT_MM = {
 } as const;
 export const MIN_GAP_MM = 6; // khoảng cách tối thiểu giữa hai ô kề nhau, cách nhau một chút cho dễ phân biệt
 export const PAD_MM = 1.5; // đệm trong ô mỗi bên (lần 3 mục 4: 2 -> 1,5mm)
-export const MIN_LINE_GAP_MM = 30; // khe line giữa hai đời, đủ xa để phân biệt hàng đời
+export const MIN_LINE_GAP_MM = 14; // khe line giữa hai đời: giảm mạnh 28/12/2026 (30→14), bus giữa khe, đoạn trên đầu ô con ~7mm
 // Trần khe dọc khi dãn kín khổ: khổ lớn không dồn hết chiều cao dư vào
 // khe đời (đời cách nhau quá xa), phần dư để dồn khối cây lên phía trên.
-export const MAX_LINE_GAP_MM = 54;
+export const MAX_LINE_GAP_MM = 18; // trần dãn khe (54→18): không kéo dài đoạn dọc trên đầu ô con
 const FOLD_ROW_GAP_MM = 12; // khe giữa 2 hàng khi gấp một đời (phương án B)
 const LINE_HALF_RESERVE_MM = 2.5; // cột dự trữ cho đường dọc xuyên dải khi gấp
 
@@ -972,7 +972,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
   // Dồn khối cây lên phía trên một chút: chỉ để khoảng trống phía trên
   // bằng ~22% phần dư (không căn giữa hẳn gây trống nóc), phần dư còn
   // lại nằm phía dưới; vẫn cách cuốn thư một khoảng rõ.
-  const oy = zone.y + (o.stretch && fits ? Math.max(0, (zone.h - 30 - needH) * 0.22) : 0);
+  const oy = zone.y + (o.stretch && fits ? Math.min(40, Math.max(0, (zone.h - 30 - needH) * 0.05)) : 0); // dồn cây lên trên, khe ngắn nên không căn giữa
   // Không căn lại riêng ô Cụ Tổ hay hàng đời 2 — điểm giữa đoạn vợ
   // chồng cha mẹ nằm trên trung điểm tâm ô con đầu–con cuối, toàn cây
   // căn giữa vùng cây. Căn lại từng hàng làm lệch cha–con.
@@ -1231,7 +1231,7 @@ export function layoutPoster(members: Member[], o: PosterLayoutOptions = {}): Po
   let cur = layoutOnce(members, { ...o, lineGapMm: lineGap });
   if (!cur.fits) cur = base;
   // Mục 3: chia lại khe dọc từng đời — khe nào có khối kéo đáy xuống sâu
-  // thì nhận đủ để bus cách đáy khối ≥6mm và cách nóc hàng con ≥6mm,
+  // thì nhận đủ để bus cách đáy khối ≥4mm và cách nóc hàng con ≥4mm,
   // phần còn lại chia đều (tổng chiều cao không đổi).
   {
     const dois = cur.bands.filter((b) => b.foldRow === 0).map((b) => b.doi);
@@ -1243,7 +1243,7 @@ export function layoutPoster(members: Member[], o: PosterLayoutOptions = {}): Po
         const band = cur.bands.find((b) => b.doi === d && b.foldRow === 0)!;
         const excess = Math.max(0, ...cur.boxes.filter((b) => b.doi === d)
           .map((b) => b.y + b.h - (band.y + band.h)));
-        required.set(d, Math.max(30, excess + 12));
+        required.set(d, Math.max(MIN_LINE_GAP_MM, excess + 8));
       }
       const reqTotal = [...required.values()].reduce((a, b) => a + b, 0);
       if (reqTotal <= budget + 0.01) {

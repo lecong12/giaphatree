@@ -47,9 +47,9 @@ export const ROW_GAPS = {
   // nhau quá nên nới bước tầng 5mm, 17:54 anh chọn giãn thêm nữa nên
   // bước tầng 7mm, tầng thấp nhất cách nóc ô con 5mm — vẫn gom dưới
   // khe, phần thừa dồn lên đoạn dọc phía bố mẹ.
-  tierStep: 8, // tầng line cách tầng (thoáng, hàng đời phân biệt rõ)
-  tierMargin: 8, // tầng cao nhất cách đáy hàng bố mẹ tối thiểu
-  tierMarginBottom: 7, // tầng thấp nhất cách nóc hàng con
+  tierStep: 5, // tầng line cách tầng (thoáng, hàng đời phân biệt rõ)
+  tierMargin: 4, // tầng cao nhất cách đáy hàng bố mẹ tối thiểu
+  tierMarginBottom: 4, // tầng thấp nhất cách nóc hàng con
   // Nhận xét CL 012 mục 0b: đầu mút cách line nhà khác ≥3mm nên khoảng
   // cách đoạn dọc / đầu đường ngang cùng tầng lấy 3,2mm (lệnh 012 gốc ≥2).
   verticalSep: 3.2, // hai đoạn dọc chồng khoảng cao
@@ -66,7 +66,7 @@ export const rowSiblingGapMm = (doi: number, moiNguoiMotO = false) =>
 
 // Đường nối một màu xám đen trung tính, không tô đỏ/xanh (yêu cầu
 // 27/12/2026); nối theo mẹ vẫn phân biệt bằng nét đứt.
-export const POSTER_LINE_COLOR = '#44403c';
+export const POSTER_LINE_COLOR = '#8a8178';
 export const ROW_LINE_COLORS = {
   red: [POSTER_LINE_COLOR, POSTER_LINE_COLOR],
   green: [POSTER_LINE_COLOR, POSTER_LINE_COLOR],
@@ -804,7 +804,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   // Trần dãn co giãn theo khổ (ky): khổ lớn khe đời dãn tỉ lệ thuận
   // thì cây mới lấp đầy chiều cao, không trống nửa trang như 480×960.
   const surplusPerGap = o.stretch && gapDois.length
-    ? Math.min(45 * geom.ky, Math.max(0, zone.h - 30 - rowsTotalH - gapsNeedTotal) / gapDois.length) : 0; // chừa 30mm đáy
+    ? Math.min(10 * geom.ky, Math.max(0, zone.h - 30 - rowsTotalH - gapsNeedTotal) / gapDois.length) : 0; // chừa 30mm đáy
   const gapHeights: Record<number, number> = {};
   for (const d of gapDois) gapHeights[d] = gapNeed(d) + surplusPerGap;
   const gapH = (doi: number) => gapHeights[doi] ?? gapNeed(doi);

@@ -31,6 +31,11 @@ export function drawGenLabel(ctx: CanvasRenderingContext2D, label: PosterLabel) 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ctx = any;
 
+/** Màu chữ tên theo vai trò; viền ô tô đúng màu này (yêu cầu 28/12/2026). */
+export function mauChuTheoVaiTro(vaiTro: Member['vai_tro'] | undefined): string {
+  return vaiTro === 'con_gai' ? '#0000cc' : vaiTro === 'vo_dau' ? '#1c1917' : '#e60000';
+}
+
 
 // Tiêu đề trên dải chiếu thư đỏ của ảnh nền không chữ: vẽ chữ vàng
 // "GIA PHẢ DÒNG TỘC HỌ <họ của Cụ Tổ>" để bản chia sẻ không trống tên họ.
@@ -295,21 +300,21 @@ export function drawPoster(
       ctx.lineTo(seg.x2, seg.y2);
     }
     ctx.lineWidth = 0.55;
-    ctx.strokeStyle = '#44403c';
+    ctx.strokeStyle = '#8a8178';
     ctx.setLineDash(line.motherLink ? [4, 3] : []);
     ctx.stroke();
   }
   ctx.setLineDash([]);
   // Đường ngang nối vợ chồng (mỗi người một ô), vẽ trước ô.
-  ctx.strokeStyle = '#44403c'; ctx.lineWidth = 0.55; ctx.setLineDash([]); ctx.beginPath();
+  ctx.strokeStyle = '#8a8178'; ctx.lineWidth = 0.55; ctx.setLineDash([]); ctx.beginPath();
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke(); ctx.setLineDash([]);
 
-  // Ô/khối: nền trắng ngà đặc, viền đỏ; chồng đỏ, vợ đen, con gái xanh dương.
+  // Ô/khối: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ đen, con gái xanh dương.
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
     ctx.fillStyle = '#fffdf5';
-    ctx.strokeStyle = '#b91c1c';
+    ctx.strokeStyle = mauChuTheoVaiTro(box.member.vai_tro);
     ctx.lineWidth = box.doi <= 4 ? 0.7 : 0.5;
     ctx.beginPath();
     ctx.rect(box.x, box.y, box.w, box.h);

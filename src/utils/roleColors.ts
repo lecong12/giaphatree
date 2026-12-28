@@ -29,7 +29,7 @@ const ROLE_COLORS: Record<Member['vai_tro'], RoleColors> = {
   xuat_dinh: {
     headerHex: '#991b1b', // red-800
     topBarClass: 'bg-red-800 text-red-50',
-    borderClass: 'border-red-700',
+    borderClass: 'border-red-950', // khớp màu chữ tên
     bgClass: 'bg-gradient-to-b from-red-50 to-white',
     nameTextClass: 'text-red-950',
     linkTextClass: 'text-red-800',
@@ -38,7 +38,7 @@ const ROLE_COLORS: Record<Member['vai_tro'], RoleColors> = {
   vo_dau: {
     headerHex: '#292524', // stone-800
     topBarClass: 'bg-stone-800 text-stone-50',
-    borderClass: 'border-stone-800',
+    borderClass: 'border-stone-900', // khớp màu chữ tên
     bgClass: 'bg-gradient-to-b from-stone-100 to-white',
     nameTextClass: 'text-stone-900',
     linkTextClass: 'text-stone-900',
@@ -47,7 +47,7 @@ const ROLE_COLORS: Record<Member['vai_tro'], RoleColors> = {
   con_gai: {
     headerHex: '#0369a1', // sky-700
     topBarClass: 'bg-sky-700 text-sky-50',
-    borderClass: 'border-sky-700',
+    borderClass: 'border-sky-950', // khớp màu chữ tên
     bgClass: 'bg-gradient-to-b from-sky-50 to-white',
     nameTextClass: 'text-sky-950',
     linkTextClass: 'text-sky-800',

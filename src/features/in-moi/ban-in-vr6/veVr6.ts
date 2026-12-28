@@ -6,7 +6,7 @@ import type { Member } from '../../../types/genealogy';
 import { PAD_MM, posterSizeLabel, textWidthMm, HE_SO_CAO_DONG, DEM_DOC_O_MM } from '../../../utils/posterLayout';
 import { ROW_GAPS, type RowLayout } from '../../../utils/posterRowLayout';
 import { POSTER_FONTS } from '../../../utils/posterFonts';
-import { drawGenLabel, drawPosterTitle, type PosterTextSettings } from '../../../utils/posterDraw';
+import { drawGenLabel, drawPosterTitle, mauChuTheoVaiTro, type PosterTextSettings } from '../../../utils/posterDraw';
 import {
   VR6, CHU_THICH, noiDungChuThich, timChoChuThich, xepHuyHieu, diLaiLine,
   type ThongTinChuThich, type ChoChuThich, type HuyHieuDoi,
@@ -58,7 +58,7 @@ export function veBanInVr6(
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
     ctx.fillStyle = VR6.boxFill;
-    ctx.strokeStyle = VR6.boxStroke;
+    ctx.strokeStyle = mauChuTheoVaiTro(box.member.vai_tro); // viền cùng màu chữ
     ctx.lineWidth = box.doi <= 4 ? VR6.boxStrokeEarly : VR6.boxStrokeLate;
     ctx.beginPath();
     ctx.rect(box.x, box.y, box.w, box.h);
