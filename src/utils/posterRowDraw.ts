@@ -7,6 +7,7 @@ import { posterSizeLabel, HE_SO_CAO_DONG, DEM_DOC_O_MM } from './posterLayout';
 import { ROW_GAPS, type RowLayout } from './posterRowLayout';
 import { POSTER_FONTS } from './posterFonts';
 import { drawGenLabel, drawPosterTitle, veKhungIn, mauChuTheoVaiTro, type PosterTextSettings } from './posterDraw';
+import { nenOTheoTrangThai } from './trangThaiHienThi';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ctx = any;
@@ -52,7 +53,7 @@ export function drawRowPoster(
   // Ô cùng hàng cao bằng nhau (layout đã cho h = chiều cao hàng).
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
-    ctx.fillStyle = '#fffdf5';
+    ctx.fillStyle = nenOTheoTrangThai(box.member); // đã mất: nền xám nhẹ
     ctx.strokeStyle = mauChuTheoVaiTro(box.member.vai_tro);
     ctx.lineWidth = box.doi <= 4 ? 0.7 : 0.5;
     ctx.beginPath();

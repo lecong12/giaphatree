@@ -7,6 +7,7 @@ import { PAD_MM, posterSizeLabel, textWidthMm, HE_SO_CAO_DONG, DEM_DOC_O_MM } fr
 import { ROW_GAPS, type RowLayout } from '../../../utils/posterRowLayout';
 import { POSTER_FONTS } from '../../../utils/posterFonts';
 import { drawGenLabel, drawPosterTitle, veKhungIn, mauChuTheoVaiTro, type PosterTextSettings } from '../../../utils/posterDraw';
+import { nenOTheoTrangThai } from '../../../utils/trangThaiHienThi';
 import {
   VR6, CHU_THICH, noiDungChuThich, timChoChuThich, xepHuyHieu, diLaiLine,
   type ThongTinChuThich, type ChoChuThich, type HuyHieuDoi,
@@ -57,7 +58,7 @@ export function veBanInVr6(
 
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
-    ctx.fillStyle = VR6.boxFill;
+    ctx.fillStyle = nenOTheoTrangThai(box.member); // đã mất: nền xám nhẹ
     ctx.strokeStyle = mauChuTheoVaiTro(box.member.vai_tro); // viền cùng màu chữ
     ctx.lineWidth = box.doi <= 4 ? VR6.boxStrokeEarly : VR6.boxStrokeLate;
     ctx.beginPath();

@@ -41,6 +41,7 @@ import {
 } from '../../utils/treeLayout';
 import { duongToIds, duongToLines, DuongToLine } from '../../utils/duongTo';
 import { roleColors } from '../../utils/roleColors';
+import { HIEN_CHU_DA_MAT, laDaMat, NEN_O_DA_MAT } from '../../utils/trangThaiHienThi';
 import { duongNoiChoCay } from '../../features/xem-cay/duongNoi';
 import { useMoNhanhChoDuongNoi } from '../../features/xem-cay/useDuongNoiTrenCay';
 import { CON_GAI_MOT_O_ONLINE } from '../../features/xem-cay/xemCay';
@@ -1349,6 +1350,8 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
               e.stopPropagation();
               onClickCard(member);
             }}
+            style={laDaMat(member) && selectedMemberId !== member.id && highlightedMemberId !== member.id
+              ? { backgroundColor: NEN_O_DA_MAT } : undefined}
             className={`rounded px-1 py-0.5 min-h-[35px] flex flex-col justify-center cursor-pointer touch-manipulation active:bg-amber-100/80 ${
               selectedMemberId === member.id ? 'bg-amber-100/80' : ''
             } ${highlightedMemberId === member.id ? 'bg-amber-200/70' : ''}`}
@@ -1400,7 +1403,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                       Giỗ {member.ngay_gio_am}
                     </span>
                   )}
-                  <SymbolBadges symbols={primarySymbols} />
+                  <SymbolBadges symbols={primarySymbols} hideDeceased={!HIEN_CHU_DA_MAT} />
                 </div>
               </div>
             </div>
@@ -1414,6 +1417,8 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 key={d.id}
                 data-no-pan="true"
                 onClick={(e) => { e.stopPropagation(); onClickCard(d); }}
+                style={laDaMat(d) && selectedMemberId !== d.id && highlightedMemberId !== d.id
+                  ? { backgroundColor: NEN_O_DA_MAT } : undefined}
                 className={`border-t border-sky-300/70 rounded px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
                   selectedMemberId === d.id ? 'bg-amber-100/80' : ''
                 } ${highlightedMemberId === d.id ? 'bg-amber-200/70' : ''}`}
@@ -1437,7 +1442,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                   <div className="flex items-center justify-between gap-1 text-[10px] leading-[14px] text-stone-600">
                     {(d.nam_sinh || d.ngay_mat) && <span className="truncate-vn">{lifeTextYearsOnly(d, true)}</span>}
                     <span className="flex items-center gap-1 shrink-0 ml-auto">
-                      <SymbolBadges symbols={getPersonSymbols(d, eldestSonIds, directGrandsonIds)} />
+                      <SymbolBadges symbols={getPersonSymbols(d, eldestSonIds, directGrandsonIds)} hideDeceased={!HIEN_CHU_DA_MAT} />
                     </span>
                   </div>
                 </div>
@@ -1463,6 +1468,8 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 }}
                 style={{
                   height: wifeRowHeight(wife, compactWife, Boolean(avatarUrls?.get(wife.id))),
+                  ...(laDaMat(wife) && !wifeSelected && !wifeHighlighted
+                    ? { backgroundColor: NEN_O_DA_MAT } : {}),
                 }}
                 className={`border-t border-stone-300/70 rounded px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
                   wifeSelected ? 'bg-amber-100/80' : ''
@@ -1506,6 +1513,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                   {compactWife && (
                     <SymbolBadges
                       symbols={getPersonSymbols(wife, eldestSonIds, directGrandsonIds)}
+                      hideDeceased={!HIEN_CHU_DA_MAT}
                     />
                   )}
                   {wife.trang_thai === 'da_mat' && wife.ngay_gio_am && (
@@ -1587,6 +1595,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                     <span className="flex items-center gap-1 shrink-0 ml-auto">
                       <SymbolBadges
                         symbols={getPersonSymbols(wife, eldestSonIds, directGrandsonIds)}
+                        hideDeceased={!HIEN_CHU_DA_MAT}
                       />
                     </span>
                   </div>

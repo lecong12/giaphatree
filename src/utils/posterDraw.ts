@@ -5,6 +5,7 @@ import type { Member } from '../types/genealogy';
 import { posterGeom, posterSizeLabel, GEN_LABEL, HE_SO_CAO_DONG, type PosterGeom, type PosterLabel, type PosterLayout } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
 import { anhCotCauDoi, COT_CAU_DOI_TRAI_B64, COT_CAU_DOI_PHAI_B64, giaiMaB64 } from './printAssets';
+import { nenOTheoTrangThai } from './trangThaiHienThi';
 
 /** Nhãn đời ô ngang "ĐỜI N" một dòng, chữ trắng căn giữa nền đỏ (lệnh 023). */
 export function drawGenLabel(ctx: CanvasRenderingContext2D, label: PosterLabel) {
@@ -340,7 +341,7 @@ export function drawPoster(
   // Ô/khối: nền trắng ngà đặc, viền cùng màu chữ: chồng đỏ, vợ đen, con gái xanh dương.
   const byId = new Map(members.map((m) => [m.id, m]));
   for (const box of layout.boxes) {
-    ctx.fillStyle = '#fffdf5';
+    ctx.fillStyle = nenOTheoTrangThai(box.member); // đã mất: nền xám nhẹ
     ctx.strokeStyle = mauChuTheoVaiTro(box.member.vai_tro);
     ctx.lineWidth = box.doi <= 4 ? 0.7 : 0.5;
     ctx.beginPath();

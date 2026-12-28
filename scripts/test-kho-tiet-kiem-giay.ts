@@ -3,11 +3,13 @@
 // ngắn 150×480 (tiết kiệm 37,5% giấy), gợi ý tự động chọn đúng khổ
 // tiết kiệm nhất, khung cắt ở giấy trống giữa trang không bóp méo.
 import type { Member } from '../src/types/genealogy';
-import { layoutPoster, posterChosenOptions, posterGeom, posterSizeById } from '../src/utils/posterLayout';
+import { layoutPoster, personTextLines, posterChosenOptions, posterGeom, posterSizeById } from '../src/utils/posterLayout';
 import { layoutRowPoster, measureRowPoster } from '../src/utils/posterRowLayout';
 import { xepBanInVr6 } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
 import { khoTietKiemNhat } from '../src/utils/printExport';
 import { veKhungIn } from '../src/utils/posterDraw';
+import { HIEN_CHU_DA_MAT, nenOTheoTrangThai, NEN_O_DA_MAT, NEN_O_CON_SONG } from '../src/utils/trangThaiHienThi';
+import { apDungDaMat, nguoiDaMatChuaCoNam, thanhVienDeXep } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
 
 let failed = 0, passed = 0;
 const check = (n: string, c: boolean, x = '') => { if (c) passed++; else { failed++; console.error(`KHÔNG ĐẠT: ${n} ${x}`); } };
@@ -140,6 +142,49 @@ for (const id of ['150x480', '240x480', '480x960'] as const) {
     const tam = (goc[0].x + goc[0].w + goc[1].x) / 2;
     check('gia đình lệch: tâm cặp thủy tổ = tâm trang', Math.abs(tam - 2400) < 0.01, `tam ${tam.toFixed(1)}`);
   }
+}
+
+
+// Tạm ẩn chữ "Đã mất", nền xám nhẹ người đã mất (28/12/2026).
+check('cờ HIEN_CHU_DA_MAT đang tắt', HIEN_CHU_DA_MAT === false);
+check('nền ô đã mất xám nhẹ', nenOTheoTrangThai({ trang_thai: 'da_mat' }) === NEN_O_DA_MAT);
+check('nền ô còn sống trắng ngà', nenOTheoTrangThai({ trang_thai: 'con_song' }) === NEN_O_CON_SONG);
+{
+  const fam2 = [
+    mk({ doi: 6, ho_ten: 'Lê Công Đã Mất', trang_thai: 'da_mat', nam_sinh: '1937', ngay_mat: '' }),
+    mk({ doi: 6, ho_ten: 'Lê Công Không Gì', trang_thai: 'da_mat', nam_sinh: '', ngay_mat: '' }),
+    mk({ doi: 6, ho_ten: 'Lê Công Có Giỗ', trang_thai: 'da_mat', nam_sinh: '', ngay_mat: '', ngay_gio_am: '24/01' }),
+  ];
+  const daMat = nguoiDaMatChuaCoNam(fam2);
+  check('không giữ chỗ dòng Đã mất khi cờ tắt', thanhVienDeXep(fam2, daMat) === fam2);
+  const fakeLayout = {
+    boxes: fam2.map((m) => ({
+      textLines: [{ kind: 'life', memberId: m.id, text: m.id === fam2[0].id ? '1937 –' : m.id === fam2[1].id ? '01/01' : '24/01' }],
+    })),
+  } as never;
+  apDungDaMat(fakeLayout, daMat);
+  const texts = (fakeLayout as { boxes: { textLines: { text: string }[] }[] }).boxes.map((b) => b.textLines[0].text);
+  check('ô in không còn chữ Đã mất', texts.every((t) => !t.includes('Đã mất')), texts.join(' | '));
+  check('dòng năm/giỗ giữ nguyên', texts[0] === '1937 –' && texts[2] === 'Giỗ 24/01', texts.join(' | '));
+}
+
+
+// Ô dọc đời 6+ chữ dọc thống nhất: mỗi từ một dòng (28/12/2026).
+for (const tenDoc of ['Lê Thị Liên', 'Lê Thị Đỗ', 'Lê Thị Trang', 'Lê Công Chúc', 'Nguyễn Thị Thanh Huyền']) {
+  const nguoi = mk({ doi: 8, ho_ten: tenDoc, nam_sinh: '', ngay_mat: '' });
+  const dong = personTextLines(nguoi, [], 30, { moiNguoiMotO: true, hepOMm: 13.5 })
+    .filter((l) => l.kind === 'main').map((l) => l.text);
+  check(`ô dọc "${tenDoc}": mỗi từ một dòng`, JSON.stringify(dong) === JSON.stringify(tenDoc.toUpperCase().split(' ')), dong.join('|'));
+}
+{
+  const nguoi5 = mk({ doi: 5, ho_ten: 'Lê Thị Trang', nam_sinh: '', ngay_mat: '' });
+  const dong5 = personTextLines(nguoi5, [], 60, { moiNguoiMotO: true, oneLineNames: 'early' })
+    .filter((l) => l.kind === 'main').map((l) => l.text);
+  check('ô ngang đời 5 giữ tên ngang', dong5.length === 1, dong5.join('|'));
+  const nguoiRong = mk({ doi: 6, ho_ten: 'Lê Thị Trang', nam_sinh: '', ngay_mat: '' });
+  const dongRong = personTextLines(nguoiRong, [], 60, { moiNguoiMotO: true, wideIds: new Set([nguoiRong.id]) })
+    .filter((l) => l.kind === 'main').map((l) => l.text);
+  check('ô ngang riêng đời 6 giữ tên ngang', dongRong.length === 1, dongRong.join('|'));
 }
 
 console.log(`test-kho-tiet-kiem-giay: ${passed} đạt, ${failed} không đạt`);

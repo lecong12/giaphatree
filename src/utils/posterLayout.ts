@@ -375,14 +375,23 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     const fm = fm0 * scale;
     const fs = fs0 * scale;
     const lines: PosterTextLine[] = [];
+    // Ô dọc đời 6+ chữ dọc thống nhất (28/12/2026): mỗi từ một dòng
+    // dọc từ trên xuống, căn giữa; không ô chữ ngang ô chữ dọc lẫn
+    // lộn. Ô ngang đời 1–5 / ô ngang riêng (wideIds) giữ tên ngang.
+    // Tên dài co chữ vừa ô cứng (vòng co phía dưới), không cắt chữ.
+    const docThang = (p: Member) =>
+      p.doi >= 6 && o?.oneLineNames !== 'all' && !o?.wideIds?.has(p.id);
+    const dongTen = (p: Member, text: string, fontMm: number) =>
+      docThang(p) ? tachTu(text.toUpperCase())
+        : wrapWords(text.toUpperCase(), fontMm, innerW, o);
     if (isStandaloneDau(m)) {
       for (const t of wrapWords('- CHƯA RÕ CHỒNG', fm, innerW, o))
         lines.push({ text: t, fontMm: fm, kind: 'placeholder', memberId: m.id, gapBeforeMm: 0 });
-      wrapWords(m.ho_ten.toUpperCase(), fs, innerW, o).forEach((t, i) =>
+      dongTen(m, m.ho_ten, fs).forEach((t, i) =>
         lines.push({ text: t, fontMm: fs, kind: 'wife', memberId: m.id, gapBeforeMm: i === 0 ? 1 : 0 }));
     } else {
       const kind = o?.moiNguoiMotO && m.vai_tro === 'vo_dau' ? 'wife' : 'main';
-      for (const t of wrapWords(m.ho_ten.toUpperCase(), fm, innerW, o))
+      for (const t of dongTen(m, m.ho_ten, fm))
         lines.push({ text: t, fontMm: fm, kind, memberId: m.id, gapBeforeMm: 0 });
     }
     const pushLife = (p: Member) => {
@@ -393,13 +402,15 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
         lines.push({ text: t, fontMm: fs, kind: 'life', memberId: p.id, gapBeforeMm: i === 0 ? 0.5 : 0 }));
     };
     pushLife(m);
-    if (isMartyr(m)) lines.push({ text: 'LIỆT SỸ', fontMm: fs, kind: 'martyr', memberId: m.id, gapBeforeMm: 0.5 });
+    if (isMartyr(m))
+      dongTen(m, 'LIỆT SỸ', fs).forEach((t, i) =>
+        lines.push({ text: t, fontMm: fs, kind: 'martyr', memberId: m.id, gapBeforeMm: i === 0 ? 0.5 : 0 }));
     const note = husbandNote(m);
     if (note)
-      wrapWords(note.toUpperCase(), fs, innerW, o).forEach((t, i) =>
+      dongTen(m, note, fs).forEach((t, i) =>
         lines.push({ text: t, fontMm: fs, kind: 'note', memberId: m.id, gapBeforeMm: i === 0 ? 0.5 : 0 }));
     for (const wife of wives) {
-      wrapWords(wife.ho_ten.toUpperCase(), fs, innerW, o).forEach((t, i) =>
+      dongTen(wife, wife.ho_ten, fs).forEach((t, i) =>
         lines.push({ text: t, fontMm: fs, kind: 'wife', memberId: wife.id, gapBeforeMm: i === 0 ? 1.5 : 0 }));
       pushLife(wife);
     }

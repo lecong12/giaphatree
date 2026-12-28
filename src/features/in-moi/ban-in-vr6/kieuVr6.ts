@@ -17,6 +17,7 @@ import { posterSizeLabel, duongVuongGoc } from '../../../utils/posterLayout';
 import { chooseRowOptions } from '../../../utils/printExport';
 import { computeDataStats } from '../../../utils/dataRules.mjs';
 import { solarToLunar } from '../../../utils/lunar';
+import { HIEN_CHU_DA_MAT } from '../../../utils/trangThaiHienThi';
 
 /** Màu và nét của kiểu Vr6 (đơn vị mm). Màu chữ theo vai trò giữ như app. */
 export const VR6 = {
@@ -242,6 +243,9 @@ export function nguoiDaMatChuaCoNam(members: Member[]): Map<string, KieuDaMat> {
 
 /** Bản sao để xếp chỗ: người không có gì được giữ chỗ một dòng (để in "Đã mất"). */
 export function thanhVienDeXep(members: Member[], daMat: Map<string, KieuDaMat>): Member[] {
+  // Tạm ẩn chữ "Đã mất" (HIEN_CHU_DA_MAT=false): không giữ chỗ dòng
+  // chữ nữa, người đã mất phân biệt bằng nền ô xám nhẹ.
+  if (!HIEN_CHU_DA_MAT) return members;
   return members.map((m) => (daMat.get(m.id) === 'khong_co_gi' ? { ...m, ngay_gio_am: MOC_GIU_CHO } : m));
 }
 
@@ -252,10 +256,12 @@ export function apDungDaMat(layout: RowLayout, daMat: Map<string, KieuDaMat>): v
       if (l.kind !== 'life') continue;
       const k = daMat.get(l.memberId);
       if (!k) continue;
-      if (k === 'co_nam_sinh' && /–\s*$/.test(l.text)) l.text = `${l.text} Đã mất`;
+      if (k === 'co_nam_sinh' && /–\s*$/.test(l.text)) {
+        if (HIEN_CHU_DA_MAT) l.text = `${l.text} Đã mất`;
+      }
       // Anh Hán 25/12 "mất thì Giỗ + ngày mất. ko cần chữ Đã mất".
       else if (k === 'co_gio' && /^\d{2}\/\d{2}$/.test(l.text)) l.text = `Giỗ ${l.text}`;
-      else if (k === 'khong_co_gi' && l.text === MOC_GIU_CHO) l.text = "Đã mất";
+      else if (k === 'khong_co_gi' && l.text === MOC_GIU_CHO) l.text = HIEN_CHU_DA_MAT ? "Đã mất" : '';
     }
 }
 
