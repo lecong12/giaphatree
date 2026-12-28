@@ -159,6 +159,8 @@ export interface PosterLayoutOptions {
   /** Mỗi người một ô: vợ là ô riêng bên phải chồng (vợ 1 trước vợ 2),
    *  nối đường ngang; không gom anh em không con thành khối dọc. */
   moiNguoiMotO?: boolean;
+  /** Người đời 5+ được ô ngang riêng (tên một dòng) — bản in gia phả Vr6. */
+  wideIds?: ReadonlySet<string>;
 }
 /** Khe ngang giữa ô chồng và ô vợ (mm) khi mỗi người một ô. */
 export const SPOUSE_GAP_MM = 4; // ô vợ cách ô chồng một chút, không dính sát
@@ -425,7 +427,7 @@ export function stdBoxWidth5(members: Member[], o?: PosterLayoutOptions): number
 
 /** Bề rộng ô một người: đời 5+ dùng ô chuẩn; đời 1–4 rộng theo nội dung. */
 export function boxWidthMm(m: Member, wives: Member[], stdW: number, o?: PosterLayoutOptions): number {
-  if (m.doi >= 5) return stdW;
+  if (m.doi >= 5 && !o?.wideIds?.has(m.id)) return stdW;
   const fm = fontMainMm(m.doi, o);
   const fs = fontSubMm(m.doi, o);
   const longestWord = (text: string, f: number) =>
@@ -433,7 +435,7 @@ export function boxWidthMm(m: Member, wives: Member[], stdW: number, o?: PosterL
   // Tên chính tối đa 3 dòng (đời 1–2 tối đa 2 dòng cho cân đối), tên vợ tối đa 2 dòng.
   let inner = Math.max(
     longestWord(m.ho_ten, fm),
-    textWidthMm(m.ho_ten.toUpperCase(), fm, o) / (o?.oneLineNames ? 1 : m.doi <= 2 ? 2 : (o?.earlyNameLines ?? 3)),
+    textWidthMm(m.ho_ten.toUpperCase(), fm, o) / (o?.oneLineNames || o?.wideIds?.has(m.id) ? 1 : m.doi <= 2 ? 2 : (o?.earlyNameLines ?? 3)),
     textWidthMm(posterLifeText(m, true), fs, o), // 028: đo như cũ
   );
   if (isStandaloneDau(m)) inner = Math.max(inner, longestWord('- CHƯA RÕ CHỒNG', fm));
@@ -442,7 +444,8 @@ export function boxWidthMm(m: Member, wives: Member[], stdW: number, o?: PosterL
   if (note) inner = Math.max(inner, longestWord(note, fs), textWidthMm(note, fs, o) / (o?.oneLineNames ? 1 : 2));
   for (const wife of wives)
     inner = Math.max(inner, longestWord(wife.ho_ten, fs), textWidthMm(wife.ho_ten.toUpperCase(), fs, o) / (o?.oneLineNames ? 1 : 2), textWidthMm(posterLifeText(wife, true), fs, o));
-  return Math.ceil((inner + 2 * (o?.padMm ?? PAD_MM)) * 2) / 2;
+  const w = Math.ceil((inner + 2 * (o?.padMm ?? PAD_MM)) * 2) / 2;
+  return m.doi >= 5 ? Math.max(stdW, w) : w;
 }
 
 export function boxHeightMm(m: Member, wives: Member[], _w: number, o?: PosterLayoutOptions): number {

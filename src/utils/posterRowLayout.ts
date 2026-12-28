@@ -1035,7 +1035,7 @@ export function layoutRowPoster(members: Member[], o: RowLayoutOptions = {}): Ro
   // tâm đơn vị con đầu–con cuối, một thanh ngang con ở giữa khe đời, không
   // xếp hàng PAVA lệch tâm và không chia tầng line riêng từng nhà như cũ.
   // Hai bản in vì thế vẽ cây giống hệt nhau, chỉ khác khung/cách vẽ.
-  if (o.moiNguoiMotO && !o.wideIds?.size) {
+  if (o.moiNguoiMotO) {
     const l = layoutPoster(members, o);
     const dois = [...new Set(l.boxes.map((b) => b.doi))].sort((a, b) => a - b);
     const rowWidths: Record<number, number> = {};

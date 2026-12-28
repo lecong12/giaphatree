@@ -7,6 +7,7 @@ import { buildOrgTreeLayout } from '../src/utils/treeLayout';
 import { layoutPoster, posterChosenOptions } from '../src/utils/posterLayout';
 import { layoutRowPoster } from '../src/utils/posterRowLayout';
 import { chooseRowOptions } from '../src/utils/printExport';
+import { xepBanInVr6, diLaiLine } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
 
 let failed = 0, passed = 0;
 const check = (n: string, c: boolean, x = '') => { if (c) passed++; else { failed++; console.error(`KHÔNG ĐẠT: ${n} ${x}`); } };
@@ -113,6 +114,20 @@ for (const [label, wMm, hMm] of [['240×480', 4800, 2400], ['480×960', 9600, 48
   const rel = (lines: { parentId: string; childIds: string[] }[]) =>
     lines.map((l) => `${l.parentId}>${l.childIds.join(',')}`).sort().join('|');
   check(`${label}: hai bản in cùng quan hệ nối cha-con`, rel(poster.lines) === rel(row.lines));
+}
+// Đường bản in gia phả thật (Vr6, có ô ngang wideIds) cũng phải theo
+// cùng máy bố cục: vừa khổ, thứ tự khớp màn hình, bus giữa khe đời.
+{
+  const vr = xepBanInVr6(members, { posterWmm: 4800, posterHmm: 2400, moiNguoiMotO: true }).layout;
+  check('Vr6 240×480: vừa khổ', vr.fits, `${Math.round(vr.needW)}x${Math.round(vr.needH)}`);
+  let orderOk = true;
+  for (const [doi, ids] of screenOrder) {
+    const got = vr.boxes.filter((b) => b.doi === doi).sort((a, b) => a.x - b.x).map((b) => b.id);
+    if (JSON.stringify(got) !== JSON.stringify(ids)) orderOk = false;
+  }
+  check('Vr6: thứ tự người khớp màn hình chính', orderOk);
+  const segs = diLaiLine(vr).flat();
+  check('Vr6: không đường chéo', segs.every((s) => Math.abs(s.x1 - s.x2) < 0.01 || Math.abs(s.y1 - s.y2) < 0.01));
 }
 console.log(`test-in-theo-man-hinh-chinh: ${passed} đạt, ${failed} không đạt (${members.length} người)`);
 if (failed) process.exit(1);

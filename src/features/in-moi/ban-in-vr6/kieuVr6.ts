@@ -369,7 +369,11 @@ export function diLaiLine(layout: RowLayout): DoanLine[][] {
     if (!l.segments.length || !l.childDropXs.length) return l.segments;
     const top = l.segments[0].y1;
     const childTop = Math.max(...l.segments.map((s) => Math.max(s.y1, s.y2)));
-    const luocY = Math.max(top + 3, childTop - LUOC.cachNocCon);
+    // Thanh ngang con ở giữa khe đời như màn hình chính, không dồn sát
+    // nóc ô con nữa.
+    const parentBox = layout.boxes.find((b) => b.id === l.parentId);
+    const parentBottom = parentBox ? parentBox.y + parentBox.h : top;
+    const luocY = Math.max(top + 3, (parentBottom + childTop) / 2);
     const x0 = Math.min(...l.childDropXs), x1 = Math.max(...l.childDropXs);
     const out: DoanLine[] = [
       ...duongVuongGoc(l.parentDropX, top, (x0 + x1) / 2, luocY, top + (luocY - top) / 2),
