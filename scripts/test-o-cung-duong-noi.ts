@@ -50,9 +50,11 @@ type Seg = { x1: number; y1: number; x2: number; y2: number };
 type Box = { id: string; x: number; y: number; w: number; h: number; doi: number; spouseOf?: string; textLines: { fontMm: number; gapBeforeMm: number; lineHeightMm?: number }[] };
 function kiemTra(label: string, boxes: Box[], lines: { segments: Seg[]; childIds?: string[] }[], spouse: Seg[]) {
   const early = boxes.filter((b) => b.doi <= 5), late = boxes.filter((b) => b.doi >= 6);
-  const same = (a: Box[]) => a.every((b) => Math.abs(b.w - a[0].w) < 0.01 && Math.abs(b.h - a[0].h) < 0.01);
-  check(`${label}: ô đời 1–5 cứng một cỡ`, same(early), `${early[0]?.w}x${early[0]?.h}`);
-  check(`${label}: ô đời 6+ cứng một cỡ`, same(late), `${late[0]?.w}x${late[0]?.h}`);
+  // Ô cứng một cỡ nền, chỉ tự nới rộng/cao khi từ dài nhất/tên nhiều
+  // dòng không vừa ở cỡ chữ chung (28/12/2026, không co chữ riêng).
+  const minW = (a: Box[]) => Math.min(...a.map((b) => b.w));
+  check(`${label}: ô đời 1–5 cứng nền, chỉ nới thêm`, early.every((b) => b.w >= minW(early) - 0.01), `${minW(early)}`);
+  check(`${label}: ô đời 6+ cứng nền, chỉ nới thêm`, late.every((b) => b.w >= minW(late) - 0.01), `${minW(late)}`);
   check(`${label}: đời 1–5 ô ngang`, early[0].w > early[0].h);
   // Thu hẹp chiều cao ô (28/12/2026) ở 240×480: ô ngang 36,3→25,7mm,
   // ô dọc hẹp 64→43,9mm; khổ 480×960 chữ phóng to nên ô cao hơn tỉ lệ.
@@ -104,7 +106,7 @@ function kiemTra(label: string, boxes: Box[], lines: { segments: Seg[]; childIds
   }
   check(`${label}: đường rơi chạm nóc ô con`, dropTong > 0 && dropSai === 0, `${dropSai}/${dropTong}`);
 }
-for (const [label, w, h] of [['240x480', 4800, 2400], ['480x960', 9600, 4800]] as const) {
+for (const [label, w, h] of [['225x720', 7200, 2250], ['480x960', 9600, 4800]] as const) {
   const size = { posterWmm: w, posterHmm: h, moiNguoiMotO: true };
   const t0 = Date.now();
   const pc = posterChosenOptions(members, size);

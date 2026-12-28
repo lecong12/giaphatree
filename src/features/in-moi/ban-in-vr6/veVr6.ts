@@ -31,8 +31,8 @@ export function veBanInVr6(
   const geom = layout.geom;
   ctx.fillRect(0, 0, geom.w, geom.h);
   veKhungIn(ctx, frameImg, geom);
+  veNenHoaVan(ctx, geom, text.nenHoaVanImg); // hoa văn gốc trải đều khắp trang, dưới tiêu đề
   drawPosterTitle(ctx, members, text, geom, frameImg);
-  veNenHoaVan(ctx, geom, text.nenHoaVanImg); // nền hoa văn asset gốc
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };

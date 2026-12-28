@@ -52,8 +52,9 @@ const g150 = posterGeom({ posterWmm: 4800, posterHmm: 1500 });
 check('150×480: ky = kx (không bóp méo khung)', g150.ky === g150.kx && g150.titleH === 530, `ky ${g150.ky} titleH ${g150.titleH}`);
 check('150×480: vùng cây cao 87,2cm', Math.abs(g150.treeZone.h - 872) < 1, `${g150.treeZone.h}`);
 
-// Cả hai bản in vừa khổ 150×480 và 180×480.
-for (const id of ['150x480', '180x480'] as const) {
+// Cỡ chữ thống nhất tuyệt đối (28/12/2026): ô tự nới cho từ dài
+// nhất vừa nguyên từ ở cỡ chung nên họ 1.000 người vừa từ 225×720.
+for (const id of ['225x720', '270x720'] as const) {
   const s = posterSizeById(id);
   const size = { posterWmm: s.wMm, posterHmm: s.hMm, moiNguoiMotO: true };
   const pc = posterChosenOptions(members, size);
@@ -73,11 +74,10 @@ for (const id of ['150x480', '180x480'] as const) {
   check(`${s.label}: Vr6 vừa thật`, vr.fits, `cao ${(vr.needH / 10).toFixed(1)}/${(vr.haveH / 10).toFixed(1)}cm`);
 }
 
-// Gợi ý tự động: khổ tiết kiệm nhất cho họ 1.000 người là 150×480.
+// Gợi ý tự động tự tăng khổ: khổ vừa ít giấy nhất là 225×720.
 for (const kind of ['hard', 'poster'] as const) {
   const goiY = khoTietKiemNhat(members, kind);
-  check(`gợi ý ${kind}: 150×480`, goiY?.id === '150x480', goiY?.id ?? 'null');
-  check(`gợi ý ${kind}: tiết kiệm 37,5% so 240×480`, goiY?.tietKiemPct === 37.5, `${goiY?.tietKiemPct}`);
+  check(`gợi ý ${kind}: 225×720`, goiY?.id === '225x720', goiY?.id ?? 'null');
 }
 
 // Vẽ khung khổ ngắn: cắt 2 đoạn, tỉ lệ nguồn/đích đều nhau (không méo),

@@ -378,14 +378,16 @@ export function veNenHoaVan(ctx: Ctx, geom: PosterGeom, nenImg?: unknown | null)
   const sw = img.naturalWidth || img.width || 0;
   const sh = img.naturalHeight || img.height || 0;
   if (!sw || !sh) return;
-  const z = geom.treeZone;
+  // Trải đều khắp bản in: lát kín toàn trang (0..w, 0..h) mọi khổ,
+  // không chỉ vùng cây — lề, đầu trang, chân trang đều có hoa văn
+  // (28/12/2026). Vẽ trên nền giấy khung, dưới tiêu đề/ô/đường nối.
   const latMm = 340; // một lát asset 340mm: họa tiết mây/sen ~85mm, mờ nhẹ
   ctx.save();
-  if ('globalAlpha' in ctx) ctx.globalAlpha = 0.55;
-  for (let y = z.y; y < z.y + z.h; y += latMm) {
-    const dh = Math.min(latMm, z.y + z.h - y);
-    for (let x = z.x; x < z.x + z.w; x += latMm) {
-      const dw = Math.min(latMm, z.x + z.w - x);
+  if ('globalAlpha' in ctx) ctx.globalAlpha = 0.5;
+  for (let y = 0; y < geom.h; y += latMm) {
+    const dh = Math.min(latMm, geom.h - y);
+    for (let x = 0; x < geom.w; x += latMm) {
+      const dw = Math.min(latMm, geom.w - x);
       ctx.drawImage(nenImg, 0, 0, sw * (dw / latMm), sh * (dh / latMm), x, y, dw, dh);
     }
   }
@@ -405,6 +407,7 @@ export function drawPoster(
   const geom = layout.geom;
   ctx.fillRect(0, 0, geom.w, geom.h);
   veKhungIn(ctx, frameImg, geom);
+  veNenHoaVan(ctx, geom, text?.nenHoaVanImg); // hoa văn trải đều khắp trang
   drawPosterTitle(ctx, members, text, geom);
   // Phả đồ trực quan (khác bản in gia phả): dải nền xen kẽ theo đời để
   // mắt lần theo hàng đời khi xem toàn cảnh, vẽ dưới line và ô.
@@ -418,10 +421,11 @@ export function drawPoster(
     [...theoDoi.entries()].sort((a, b) => a[0] - b[0]).forEach(([doi, r], i) => {
       if (i % 2 === 0) return;
       ctx.fillStyle = doi % 2 ? '#efe6cf' : '#e7ecf3';
+      if ('globalAlpha' in ctx) ctx.globalAlpha = 0.55; // hoa văn vẫn hiện xuyên dải đời
       ctx.fillRect(geom.treeZone.x - 6, r.y1 - 3, geom.treeZone.w + 12, r.y2 - r.y1 + 6);
+      if ('globalAlpha' in ctx) ctx.globalAlpha = 1;
     });
   }
-  veNenHoaVan(ctx, geom, text?.nenHoaVanImg);
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };

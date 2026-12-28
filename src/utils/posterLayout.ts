@@ -101,6 +101,13 @@ export const POSTER_SIZES = [
   { id: '270x1140', label: '270×1140 cm (tiết kiệm giấy)', wMm: 11400, hMm: 2700 },
   { id: '270x1200', label: '270×1200 cm (tiết kiệm giấy)', wMm: 12000, hMm: 2700 },
   { id: '300x1200', label: '300×1200 cm (tiết kiệm giấy)', wMm: 12000, hMm: 3000 },
+  // Cỡ chữ thống nhất tuyệt đối (28/12/2026): ô tự nới cho từ dài
+  // nhất vừa nguyên từ ở cỡ chung, họ lệch nhánh cần ngang lớn hơn
+  // nữa — khổ gợi ý tự tăng tới các khổ này thay vì co chữ từng ô.
+  { id: '270x1440', label: '270×1440 cm (tiết kiệm giấy)', wMm: 14400, hMm: 2700 },
+  { id: '300x1440', label: '300×1440 cm (tiết kiệm giấy)', wMm: 14400, hMm: 3000 },
+  { id: '270x1680', label: '270×1680 cm (tiết kiệm giấy)', wMm: 16800, hMm: 2700 },
+  { id: '300x1680', label: '300×1680 cm (tiết kiệm giấy)', wMm: 16800, hMm: 3000 },
 ] as const;
 export type PosterSizeId = typeof POSTER_SIZES[number]['id'];
 export const posterSizeById = (id?: string) => POSTER_SIZES.find((x) => x.id === id) ?? POSTER_SIZES[0];
@@ -418,12 +425,11 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     const dongTen = (p: Member, text: string, fontMm: number) => {
       const tu = docThang(p) ? tachTu(text.toUpperCase())
         : wrapWords(text.toUpperCase(), fontMm, innerW, o);
-      let coChung = fontMm;
-      for (const t of tu) {
-        const w = textWidthMm(t, fontMm, o);
-        if (w > innerW) coChung = Math.min(coChung, fontMm * ((innerW * 0.92) / w));
-      }
-      return tu.map((t) => ({ text: t, fontMm: coChung }));
+      // KHÔNG co riêng từng ô (28/12/2026): mọi ô cùng nhóm đời một cỡ
+      // chữ duy nhất. Từ dài nhất vừa nguyên từ nhờ ô tự nới bề rộng
+      // (boxWidthMm) / khổ gợi ý tự tăng, không phải nhờ thu nhỏ chữ
+      // của riêng ô đó (NGUYỄN THỊ DIỄN nhỏ hơn LÊ THỊ MỸ).
+      return tu.map((t) => ({ text: t, fontMm }));
     };
     if (isStandaloneDau(m)) {
       for (const t of wrapWords('- CHƯA RÕ CHỒNG', fm, innerW, o))
@@ -459,21 +465,10 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     if (early !== 1) for (const l of lines) l.lineHeightMm = (l.fontMm * HE_SO_CAO_DONG) / early;
     return lines;
   };
-  const targetH = boxHeightChuanMm(m, wives, o);
-  const fits = (lines: PosterTextLine[]) =>
-    linesHeightMm(lines) <= targetH + 0.01
-    && lines.every((l) => textWidthMm(l.text, l.fontMm, o) <= innerW + 0.01);
-  const lines = generate(1);
-  if (fits(lines)) return lines;
-  // Chỉ tên cực dài (nhiều dòng hơn sức chứa ô cứng) mới co tối thiểu
-  // vừa đủ; các ô thường giữ nguyên cỡ chữ thống nhất của nhóm đời.
-  let lo = 0.45, hi = 0.98, best: PosterTextLine[] | null = null;
-  for (let i = 0; i < 7; i++) {
-    const mid = (lo + hi) / 2;
-    const cand = generate(mid);
-    if (fits(cand)) { best = cand; lo = mid; } else hi = mid;
-  }
-  return best ?? generate(0.45);
+  // Một cỡ chữ duy nhất cho mọi ô cùng nhóm đời: không vòng co chữ
+  // theo chiều cao nữa. Tên nhiều dòng thì ô tự cao thêm
+  // (boxHeightMm), khổ gợi ý tự tăng theo bố cục thật.
+  return generate(1);
 }
 
 export function buildPosterTree(members: Member[]) {
@@ -533,16 +528,42 @@ export function stdBoxWidth5(members: Member[], o?: PosterLayoutOptions): number
  *  (ô ngang, 28/12/2026). Ô hẹp (hepOMm): đời 6+ rộng theo từ dài nhất
  *  của chính người đó, trần hepOMm, tên xuống nhiều dòng; đời 1–5 ít
  *  người nên ô ngang rộng đủ toàn bộ tên một dòng, không trần hepOMm. */
-export function boxWidthMm(m: Member, _wives: Member[], stdW: number, o?: PosterLayoutOptions): number {
-  // Ô cứng: không đo theo tên của từng người nữa.
-  if (m.doi <= 5) return O_CUNG_NGANG_W_MM;
-  if (o?.wideIds?.has(m.id)) return Math.max(stdW, 48);
-  if (o?.hepOMm) return o.hepOMm;
-  return stdW;
+/** Bề rộng tối thiểu để từ dài nhất trong ô vừa nguyên từ ở cỡ chữ
+ *  chung của nhóm đời (+ đệm hai bên, + khoảng thở giãn chữ). */
+export function beRongVuaTuDaiNhat(m: Member, wives: Member[], o?: PosterLayoutOptions): number {
+  const fm = fontMainMm(m.doi <= 5 ? 5 : 6, o);
+  const fs = fontSubMm(m.doi <= 5 ? 5 : 6, o);
+  let mm = 0;
+  const consider = (t: string, f: number) => { mm = Math.max(mm, textWidthMm(t, f, o)); };
+  const ten = (p: Member, f: number) => { for (const w of tachTu(p.ho_ten.toUpperCase())) consider(w, f); };
+  ten(m, fm);
+  if (isStandaloneDau(m)) for (const w of tachTu('- CHƯA RÕ CHỒNG')) consider(w, fm);
+  for (const part of posterLifeParts(m, true)) consider(part, fs);
+  for (const w of tachTu(husbandNote(m).toUpperCase())) consider(w, fs);
+  if (isMartyr(m)) consider('LIỆT SỸ', fs);
+  for (const wife of wives) {
+    ten(wife, o?.moiNguoiMotO ? fm : fs);
+    for (const part of posterLifeParts(wife, true)) consider(part, fs);
+  }
+  return mm / 0.92 + 2 * (o?.padMm ?? PAD_MM);
 }
 
-export function boxHeightMm(m: Member, wives: Member[], _w: number, o?: PosterLayoutOptions): number {
-  return boxHeightChuanMm(m, wives, o);
+export function boxWidthMm(m: Member, wives: Member[], stdW: number, o?: PosterLayoutOptions): number {
+  // Ô cứng một cỡ, nhưng tự nới rộng khi từ dài nhất không vừa ở cỡ
+  // chữ chung (28/12/2026) — thay vì co chữ riêng của ô đó. Bố cục
+  // thật dùng bề rộng này nên khổ gợi ý tự tăng khi cần.
+  const can = beRongVuaTuDaiNhat(m, wives, o);
+  if (m.doi <= 5) return Math.max(O_CUNG_NGANG_W_MM, can);
+  if (o?.wideIds?.has(m.id)) return Math.max(stdW, 48, can);
+  if (o?.hepOMm) return Math.max(o.hepOMm, can);
+  return Math.max(stdW, can);
+}
+
+export function boxHeightMm(m: Member, wives: Member[], w: number, o?: PosterLayoutOptions): number {
+  const chuan = boxHeightChuanMm(m, wives, o);
+  const innerW = Math.max(1, w - 2 * (o?.padMm ?? PAD_MM));
+  const thuc = linesHeightMm(personTextLines(m, wives, innerW, o)) + 0.3;
+  return Math.max(chuan, thuc);
 }
 
 /** Số cột lá: trước gom và sau gom anh em liền nhau không con thành khối dọc. */
@@ -1508,18 +1529,20 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
   // Chữ thật sau co trong ô: không chấp nhận phương án làm nhiều tên
   // co dưới sàn cap 3,4mm (ô quá hẹp so với cỡ chữ danh nghĩa).
   const chuDat = (l: PosterLayout, o: PosterLayoutOptions) => {
-    // Cỡ chữ đều theo nhóm đời: phương án chỉ đạt khi ≥98% dòng tên giữ
-    // nguyên cỡ danh nghĩa, không chọn chữ lớn rồi co riêng từng ô.
-    let tong = 0, duoi = 0;
-    const danhNghia = fontMainMm(6, o);
-    const danhNghiaVo = fontSubMm(6, o);
+    // Cỡ chữ thống nhất tuyệt đối (28/12/2026): 100% dòng tên cùng
+    // nhóm đời phải đúng một cỡ danh nghĩa; ô tự nới/khổ tự tăng
+    // thay vì co riêng từng ô. Trả tỉ lệ dòng lệch cỡ (phải bằng 0).
+    let tong = 0, lech = 0;
     for (const b of l.boxes)
       for (const x of b.textLines)
         if (x.kind === 'main' || x.kind === 'wife') {
           tong++;
-          if (x.fontMm < 3.86) duoi++; // dưới sàn đọc được cap 2,7mm
+          const nhom = b.doi <= 5 ? 5 : 6;
+          const dung = Math.abs(x.fontMm - fontMainMm(nhom, o)) <= 0.001
+            || Math.abs(x.fontMm - fontSubMm(nhom, o)) <= 0.001;
+          if (!dung) lech++;
         }
-    return tong ? duoi / tong : 0;
+    return tong ? lech / tong : 0;
   };
   // Nhớ kết quả theo mảng thành viên + khổ: hộp thoại in đo nhiều lần.
   const cacheKey = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}`;
@@ -1573,17 +1596,17 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
         const l = layoutPoster(members, o);
         if (l.fits) {
           const score = chuDat(l, o);
-          // Ưu tiên chữ đều nhất; đạt ≤2% dòng co thì chốt ngay.
+          // Chỉ chốt phương án chữ đều 100% một cỡ.
           if (score < bestScore) { bestScore = score; best = o; }
-          if (score <= 0.02) break;
+          if (score === 0) break;
         }
         if (!l.fits && preset === presets[presets.length - 1]
           && (l.leTraiMm < -0.01 || l.lePhaiMm < -0.01))
           hepTranNgang = Math.min(hepTranNgang, hepOMm);
       }
-      if (bestScore <= 0.02) break;
+      if (bestScore === 0) break;
     }
-    if (bestScore <= 0.02) break;
+    if (bestScore === 0) break;
   }
   if (hepCache.size > 8) hepCache.clear();
   hepCache.set(cacheKey, best);

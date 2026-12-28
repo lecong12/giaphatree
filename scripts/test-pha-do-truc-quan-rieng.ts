@@ -64,12 +64,12 @@ check('bản in gia phả giữ nền trắng ngà', b.fills.includes(NEN_O_CON_
 check('bản in gia phả không nền màu trực quan', !b.fills.some((c) => ['#fde8e8', '#e3ebff', '#f1e4fd'].includes(c)));
 check('bản in gia phả không dải đời trực quan', !b.fillRects.some((c) => c === '#efe6cf' || c === '#e7ecf3'));
 
-// Tên dài: nguyên từ một dòng, co chữ vừa ô, không cắt THAN/H.
+// Tên dài: nguyên từ một dòng ở cỡ chữ chung, ô tự nới, không cắt THAN/H.
 const dai = mk({ doi: 7, ho_ten: 'Lê Công Thanhthanhthanh' });
 const dong = personTextLines(dai, [], 12, { moiNguoiMotO: true });
 check('từ dài hiện nguyên một dòng', dong.some((l) => l.text === 'THANHTHANHTHANH'), dong.map((l) => l.text).join('/'));
 check('không từ nào bị tách dòng', !dong.some((l) => l.text === 'THAN' || l.text === 'H'));
-check('dòng dài co chữ vừa bề ngang ô', dong.every((l) => textWidthMm(l.text, l.fontMm) <= 12.01));
+check('dòng dài giữ cỡ chữ chung, không co riêng', dong.filter((l) => l.kind === 'main').every((l) => Math.abs(l.fontMm - dong[0].fontMm) < 0.001));
 
 console.log(`test-pha-do-truc-quan-rieng: ${passed} đạt, ${failed} lỗi`);
 if (failed) process.exit(1);

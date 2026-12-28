@@ -38,14 +38,14 @@ const dai = nguoi({
   ho_ten: 'HOÀNG THỊ ÁNH NGUYỆT MINH CHÂU', vai_tro: 'vo_dau', gioi_tinh: 'nu',
   nam_sinh: '1940', ngay_mat: '1968',
 });
-check('chiều cao ô cố định không theo nội dung',
-  boxHeightMm(ngan, [], innerW + 3) === boxHeightMm(dai, [], innerW + 3)
-  && boxHeightMm(dai, [], innerW + 3) === boxHeightChuanMm(dai, []));
+check('ô tên dài tự cao thêm, ô thường giữ chiều cao chuẩn',
+  boxHeightMm(dai, [], innerW + 3) > boxHeightMm(ngan, [], innerW + 3)
+  && boxHeightMm(ngan, [], innerW + 3) === boxHeightChuanMm(ngan, []));
 const lines = personTextLines(dai, [], innerW, { moiNguoiMotO: true });
 const totalH = DEM_DOC_O_MM + lines.reduce((s, l) => s + (l.lineHeightMm ?? l.fontMm * HE_SO_CAO_DONG) + l.gapBeforeMm, 0);
-check('chữ nhiều co vừa chiều cao ô chuẩn', totalH <= boxHeightChuanMm(dai, []) + 0.01,
-  `${totalH.toFixed(2)} > ${boxHeightChuanMm(dai, []).toFixed(2)}`);
-check('cỡ chữ đã co nhỏ hơn chuẩn', Math.max(...lines.map((l) => l.fontMm)) < fontMainMm(8));
+check('chữ nhiều vừa chiều cao ô đã tự nới', totalH <= boxHeightMm(dai, [], innerW + 3) + 0.01,
+  `${totalH.toFixed(2)} > ${boxHeightMm(dai, [], innerW + 3).toFixed(2)}`);
+check('cỡ chữ giữ nguyên cỡ chung nhóm đời, không co riêng', Math.max(...lines.map((l) => l.fontMm)) === fontMainMm(6));
 check('không dòng nào tràn bề ngang ô',
   lines.every((l) => textWidthMm(l.text, l.fontMm) <= innerW + 0.01));
 check('không cắt chữ', lines.map((l) => l.text).join(' ').includes('HOÀNG')

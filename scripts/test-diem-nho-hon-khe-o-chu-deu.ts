@@ -43,7 +43,7 @@ for (let i = 0; i < 202; i++) {
   members.push(mk({ doi: h.doi, vai_tro: 'vo_dau', gioi_tinh: 'Nu', id_chong: h.id, ho_ten: ten[i % ten.length] }));
 }
 
-for (const [label, w, h] of [['225×1080', 10800, 2250], ['240×480', 4800, 2400]] as const) {
+for (const [label, w, h] of [['225×1080', 10800, 2250], ['225×720', 7200, 2250]] as const) {
   const size = { posterWmm: w, posterHmm: h, moiNguoiMotO: true };
   const pc = posterChosenOptions(members, size);
   check(`${label}: có phương án vừa khổ gợi ý`, pc !== null);
@@ -59,7 +59,7 @@ for (const [label, w, h] of [['225×1080', 10800, 2250], ['240×480', 4800, 2400
     const [mode, modeCount] = [...freq.entries()].sort((a, b) => b[1] - a[1])[0];
     const le = sizes.filter((s) => Math.abs(s - mode) > 0.01).length;
     console.log(`${label} ${nhom}: cỡ chữ chủ đạo ${mode}mm, ${modeCount}/${sizes.length} dòng, ngoại lệ co ${le}`, [...freq.entries()]);
-    check(`${label} ${nhom}: cỡ chữ chủ đạo là nhóm lớn nhất (từ dài co cả tên trong ô)`, modeCount / sizes.length >= 0.35, `${modeCount}/${sizes.length}`);
+    check(`${label} ${nhom}: 100% dòng tên một cỡ chữ duy nhất`, le === 0, `${modeCount}/${sizes.length}`);
   }
   // Khe ngang nhỏ nhất giữa ô cùng hàng đời 6+ phải rõ (≥2mm ở phương án hẹp nhất).
   const late = l.boxes.filter((b) => b.doi >= 6).sort((a, b) => a.y - b.y || a.x - b.x);

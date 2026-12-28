@@ -63,7 +63,7 @@ const nameLineCount = (b: { textLines: { kind: string; memberId: string }[] }) =
     if (l.kind === 'main' || l.kind === 'wife') by.set(l.memberId, (by.get(l.memberId) ?? 0) + 1);
   return Math.max(0, ...by.values());
 };
-for (const [label, w, h] of [['240×480', 4800, 2400], ['480×960', 9600, 4800]] as const) {
+for (const [label, w, h] of [['225×720', 7200, 2250], ['480×960', 9600, 4800]] as const) {
   const size = { posterWmm: w, posterHmm: h, moiNguoiMotO: true };
   const pc = posterChosenOptions(members, size);
   check(`${label}: phả đồ có phương án vừa khổ`, pc !== null);

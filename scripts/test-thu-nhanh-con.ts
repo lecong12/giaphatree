@@ -7,7 +7,7 @@ import {
   dichChuyenNeoThe,
 } from '../src/utils/treeLayout';
 import type { Member } from '../src/types/genealogy';
-import { layoutPoster, posterGeom, posterChosenOptions } from '../src/utils/posterLayout';
+import { layoutPoster, posterGeom, posterChosenOptions, textWidthMm } from '../src/utils/posterLayout';
 import { measureRowPoster } from '../src/utils/posterRowLayout';
 import { veNenHoaVan, DUONG_NEN_HOA_VAN } from '../src/utils/posterDraw';
 import { FONT_HO_TEN, FONT_HO_TEN_FAMILY } from '../src/utils/posterFonts';
@@ -116,12 +116,44 @@ check('font họ tên duy nhất', FONT_HO_TEN === 'cond' && FONT_HO_TEN_FAMILY 
     arc() { calls.push('arc'); }, stroke() { calls.push('stroke'); },
     beginPath() { calls.push('beginPath'); },
   };
-  veNenHoaVan(ctx, posterGeom(), { width: 1024, height: 1024 });
+  const geom = posterGeom({ posterWmm: 4800, posterHmm: 2250 });
+  const lat: number[][] = [];
+  ctx.drawImage = (...a: number[]) => { calls.push('drawImage'); lat.push(a); };
+  veNenHoaVan(ctx, geom, { width: 1024, height: 1024 });
   check('nền lát asset gốc, không tự vẽ nét',
     calls.length > 0 && calls.every((c) => c === 'drawImage'), calls.slice(0, 5).join(','));
+  // Hoa văn trải đều khắp bản in: lát kín toàn trang, chạm cả bốn góc.
+  const phu = (x: number, y: number) => lat.some((a) => a[5] <= x && x < a[5] + a[7] && a[6] <= y && y < a[6] + a[8]);
+  check('hoa văn phủ góc trên-trái và trên-phải', phu(1, 1) && phu(geom.w - 1, 1));
+  check('hoa văn phủ góc dưới-trái và dưới-phải', phu(1, geom.h - 1) && phu(geom.w - 1, geom.h - 1));
+  check('hoa văn phủ lề trái/phải giữa trang', phu(1, geom.h / 2) && phu(geom.w - 1, geom.h / 2));
+  check('hoa văn phủ đầu trang và chân trang giữa', phu(geom.w / 2, 1) && phu(geom.w / 2, geom.h - 1));
   calls.length = 0;
   veNenHoaVan(ctx, posterGeom(), null);
   check('thiếu asset thì không vẽ nét tự chế', calls.length === 0);
+}
+
+// Cỡ chữ thống nhất tuyệt đối (28/12/2026): LÊ THỊ MỸ và vợ
+// NGUYỄN THỊ DIỄN cùng đời 6+ phải đúng một cỡ; ô vợ tự nới rộng
+// cho từ NGUYỄN vừa nguyên từ, không co chữ riêng.
+{
+  const dong: Member[] = [
+    p('T1', 6, '', 1),
+    { ...p('MY', 7, 'T1', 1), ho_ten: 'LÊ THỊ MỸ', vai_tro: 'con_gai', gioi_tinh: 'Nữ' } as Member,
+    { ...p('CHONG', 7, 'T1', 2), ho_ten: 'LÊ CÔNG Y' } as Member,
+    { ...p('DIEN', 7, '', 1), ho_ten: 'NGUYỄN THỊ DIỄN', vai_tro: 'vo_dau', gioi_tinh: 'Nữ', id_chong: 'CHONG' } as Member,
+  ];
+  const o = { font: 'cond' as const, moiNguoiMotO: true, hepOMm: 11, padMm: 0.5, posterWmm: 4800, posterHmm: 2250 };
+  const l = layoutPoster(dong, o);
+  const co = new Set<number>();
+  for (const b of l.boxes) for (const x of b.textLines)
+    if ((x.kind === 'main' || x.kind === 'wife') && b.doi >= 6) co.add(Math.round(x.fontMm * 1000));
+  check('100% dòng tên đời 6+ một cỡ chữ duy nhất', co.size === 1, [...co].join(','));
+  const oVo = l.boxes.find((b) => b.member.id === 'DIEN');
+  check('ô vợ tự nới rộng hơn ô hẹp 11mm', !!oVo && oVo.w > 11, String(oVo?.w));
+  const dongNguyen = oVo?.textLines.find((x) => x.text === 'NGUYỄN');
+  check('từ NGUYỄN nguyên từ vừa trong ô ở cỡ chung',
+    !!oVo && !!dongNguyen && textWidthMm('NGUYỄN', dongNguyen.fontMm, o) <= oVo.w - 1 + 0.01);
 }
 
 console.log(`test-thu-nhanh-con: ${passed} đạt, ${failed} không đạt`);
