@@ -75,7 +75,7 @@ const PRINT_CHOICES: { id: PrintChoice; title: string; desc: string; fileName: s
   {
     id: 'bo-tranh',
     title: 'Bộ tranh theo chi',
-    desc: 'Chia nhiều tờ 120×240: tờ tổng + mỗi chi một tờ, có đường lên tổ — cho họ đông người',
+    desc: 'Chia nhiều tờ 120×240: tờ tổng Đời 1–5 + mỗi phái từ Đời 5 tờ riêng, có đường lên tổ',
     fileName: 'bo-tranh-theo-chi.pdf',
   },
 ];

@@ -133,9 +133,9 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
     <div className="rounded-xl border border-stone-200 bg-white p-3 flex flex-col sm:col-span-2">
       <div className="font-bold text-sm text-stone-800">Bộ tranh theo chi (họ đông người)</div>
       <p className="text-xs text-stone-600 mt-1">
-        Họ quá đông để vừa một tờ 120×240: in một tờ tổng tới đời còn vừa, cộng mỗi chi một tờ có đường lên tổ
-        (các cụ trực hệ từ Đời 1). Chi quá to thì tự chia xuống chi con. Mỗi tờ là một file PDF khổ 120×240, kiểu
-        như Bản in 120×240 mới.
+        Họ quá đông để vừa một tờ 120×240: in một tờ tổng Đời 1–5, rồi mỗi phái từ Đời 5 một hoặc nhiều tờ riêng
+        ghi rõ tên phái, không gộp lẫn phái; tờ nào cũng có đường lên tổ (các cụ trực hệ từ Đời 1). Phái quá to
+        thì tự chia xuống chi con trong phái. Mỗi tờ là một file PDF khổ 120×240, kiểu như Bản in 120×240 mới.
       </p>
       <button type="button" onClick={chia} disabled={busy} className={`mt-2 self-start ${nut}`}>
         <Layers className="w-4 h-4" /> {bo ? 'Chia lại bộ tranh' : 'Chia bộ tranh'}
@@ -151,6 +151,11 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
               ? 'Ai cũng có mặt trên ít nhất một tờ.'
               : `${bo.sot.length} người chưa có trên tờ nào (thường do chưa nối bố): ${bo.sot.slice(0, 20).map((m) => `${tenDep(m)} (Đời ${m.doi})`).join(', ')}${bo.sot.length > 20 ? '…' : ''}`}
           </div>
+          {bo.phai.length > 0 && (
+            <div className="text-sm text-stone-800">
+              Chia theo {bo.phai.length} phái từ Đời 5: {bo.phai.map((p) => `${p.nhan} (${p.soNguoi} người, ${p.soTo} tờ)`).join(' · ')}.
+            </div>
+          )}
           <ol className="text-sm text-stone-700 flex flex-col gap-1">
             {bo.to.map((t, i) => (
               <li key={`${t.tenFile}-${i}`} className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-1">

@@ -113,7 +113,7 @@ for (const t of bo.to) bo10.push(t.thanhVien);
 let khop = 0;
 for (const s of bo10) if (vuaKhoNhanh(s) === (measureRowPoster(s).chosen !== null)) khop++;
 check(`kiểm nhanh khớp measureRowPoster (${khop}/${bo10.length})`, khop === bo10.length && bo10.length >= 10);
-check('timDoiTong = doiTong', timDoiTong(dongIn) === bo.doiTong);
+check('timDoiTong = doiTong (họ giả không chia phái)', timDoiTong(dongIn) === bo.doiTong);
 
 // 4. Xếp chỗ + vẽ một tờ chi bằng kiểu Vr6, có ô phạm vi.
 const toChi = bo.to.find((t) => t.loai === 'chi')!;
@@ -147,6 +147,69 @@ check('vuaKho chặt hơn kiểm nhanh', bo.to.every((t) => vuaKho(t.thanhVien) 
 
 // 6. Không đổi dữ liệu đầu vào.
 check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
+
+
+// 7. Họ chia 4 phái từ Đời 5: tờ tổng 1–5, mỗi phái tờ riêng, không lẫn phái.
+{
+  const mk = (id: string, ten: string, vai: Member['vai_tro'], doi: number, boId = '', chong = '', thuTu = 1): Member => ({
+    id, ho_ten: ten, vai_tro: vai, gioi_tinh: vai === 'vo_dau' ? 'Nu' : 'Nam', doi,
+    id_bo: boId, id_chong: chong, thu_tu: thuTu, trang_thai: 'da_mat', nam_sinh: '', ngay_mat: '',
+    ngay_gio_am: '', thong_tin_chong: '', nghe_nghiep: '', noi_cong_tac: '', hoc_vi: '', hoc_ham: '',
+    giai_thuong: '', so_dien_thoai: '', dia_chi: '', ghi_chu: '', chua_xac_minh: false, id_me: '',
+    biet_danh: '', noi_an_tang: '', link_ban_do: '', version: 1,
+  } as Member);
+  const fam: Member[] = [];
+  let cha = '';
+  for (let d = 1; d <= 4; d++) {
+    fam.push(mk(`A${d}`, `TỔ ĐỜI ${d}`, 'xuat_dinh', d, cha));
+    fam.push(mk(`A${d}V`, `VỢ TỔ ${d}`, 'vo_dau', d, '', `A${d}`));
+    cha = `A${d}`;
+  }
+  const tenPhai = ['PHÚ', 'SINH', 'LẠI', 'NHƠN'];
+  tenPhai.forEach((ten, pi) => {
+    const goc = `P${pi}`;
+    fam.push(mk(goc, `LÊ CÔNG ${ten}`, 'xuat_dinh', 5, cha, '', pi + 1));
+    fam.push(mk(`${goc}V`, `VỢ ${ten}`, 'vo_dau', 5, '', goc));
+    let tang = [goc];
+    for (let d = 6; d <= 9; d++) {
+      const sau: string[] = [];
+      for (const b of tang) for (let k = 1; k <= 3; k++) {
+        const id = `${b}_${k}`;
+        fam.push(mk(id, `LÊ CÔNG ${ten} ${d}-${id.length}-${k}`, 'xuat_dinh', d, b, '', k));
+        if (d <= 8) fam.push(mk(`${id}V`, `VỢ ${ten} ${d}${k}`, 'vo_dau', d, '', id));
+        sau.push(id);
+      }
+      tang = sau;
+    }
+  });
+  // Chi Đời 5 nhỏ dừng ở Đời 6: gắn tờ tổng, không thành phái thứ 5.
+  fam.push(mk('NHO', 'LÊ CÔNG HỒ', 'xuat_dinh', 5, cha, '', 9));
+  fam.push(mk('NHOV', 'VỢ HỒ', 'vo_dau', 5, '', 'NHO'));
+  fam.push(mk('NHO1', 'LÊ CÔNG SỎ', 'xuat_dinh', 6, 'NHO'));
+  const boP = chiaBoTranh(fam);
+  console.log(`  họ 4 phái ${boP.tong} người → ${boP.to.length} tờ, sót ${boP.sot.length}`);
+  check('4 phái: nhận đúng 4 phái Đời 5', boP.phai.length === 4, String(boP.phai.length));
+  check('4 phái: tờ tổng Đời 1–5 kèm chi nhỏ', boP.doiTong === 5 && boP.to[0].loai === 'tong'
+    && boP.to[0].thanhVien.some((m) => m.id === 'NHO1') && boP.to[0].thanhVien.every((m) => m.doi <= 6));
+  check('4 phái: không sót ai', boP.sot.length === 0, boP.sot.map((m) => m.id).join(','));
+  const phaiCua = (m: Member): string => {
+    const byId = new Map(fam.map((x) => [x.id, x]));
+    let cur: Member | undefined = m.vai_tro === 'vo_dau' ? byId.get(m.id_chong) : m;
+    while (cur && cur.doi > 5) cur = byId.get(cur.id_bo);
+    return cur && cur.doi === 5 ? cur.id : '';
+  };
+  let lan = 0;
+  for (const t of boP.to) {
+    if (t.loai === 'tong') continue;
+    if (!t.phaiId || !t.nhan.startsWith('Phái cụ ')) lan++;
+    for (const m of t.thanhVien) if (m.doi > 5 && phaiCua(m) !== t.phaiId) lan++;
+    let ve = true;
+    try { xepTo(t.thanhVien); } catch { ve = false; }
+    if (!ve || !vuaKho(t.thanhVien)) lan++;
+  }
+  check('4 phái: không tờ nào lẫn phái, nhãn rõ Phái, vẽ vừa khổ', lan === 0, String(lan));
+  check('4 phái: mỗi phái có tờ riêng', boP.phai.every((p) => p.soTo >= 1 && p.soNguoi > 100));
+}
 
 console.log(`test-bo-tranh-theo-chi: ${passed} đạt, ${failed} không đạt`);
 if (failed) process.exit(1);
