@@ -11,6 +11,7 @@ import { filterMembersForScope } from '../src/utils/printExport';
 import { tenDep } from '../src/utils/lineage';
 import { chiaBoTranh, duongLenTo, timDoiTong, vuaKho, vuaKhoNhanh, GOP_TOI_DA } from '../src/features/in-moi/bo-tranh-theo-chi/chiaBoTranh';
 import { veTo, xepTo } from '../src/features/in-moi/bo-tranh-theo-chi/veToTranh';
+import { xepHuyHieu } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
 
 let failed = 0, passed = 0;
 function check(name: string, cond: boolean, extra = '') {
@@ -266,6 +267,21 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   const src = readFileSync('src/features/in-moi/bo-tranh-theo-chi/BoTranhTheoChi.tsx', 'utf8');
   check('PDF bộ tranh nhúng HL Thu Phap cho câu đối', src.includes("'HL Thu Phap': docTtf(giaiMaB64(FONT_THUPHAP_B64)"));
   check('PDF bộ tranh nhúng Playfair Display cho tiêu đề', src.includes("'Playfair Display': docTtf(giaiMaB64(FONT_PLAYFAIR_B64)"));
+}
+
+// 10. Huy hiệu Đời 1–4 sát lề trái thẳng cột với Đời 5+, câu đối dịch vào
+// trong + nền hòa màu nền tranh (yêu cầu 28/12/2026).
+{
+  const layout = xepTo(membersForPrint(dong));
+  const hh = xepHuyHieu(layout, true, true).filter((b): b is NonNullable<typeof b> => !!b);
+  check('huy hiệu mọi đời thẳng một cột sát lề trái', hh.length > 4 && hh.every((b) => Math.abs(b.cx - hh[0].cx) < 0.01),
+    hh.map((b) => `${b.doi}:${Math.round(b.cx)}`).join(' '));
+  const srcVe = readFileSync('src/features/in-moi/bo-tranh-theo-chi/veToTranh.ts', 'utf8');
+  check('bộ tranh bật câu đối dịch vào trong + huy hiệu sát lề trái',
+    srcVe.includes('cauDoiDichVaoTrong: true') && srcVe.includes('huyHieuSatLeTrai: true'));
+  const srcDraw = readFileSync('src/utils/posterDraw.ts', 'utf8');
+  check('nền câu đối hòa màu nền tranh, không dải giấy dán', srcDraw.includes('Nền câu đối hòa màu nền tranh'));
+  check('xóa sạch câu đối cũ + triện cũ, chỉ một lớp', srcDraw.includes('xóa SẠCH câu đối cũ'));
 }
 
 console.log(`test-bo-tranh-theo-chi: ${passed} đạt, ${failed} không đạt`);

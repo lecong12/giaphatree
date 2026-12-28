@@ -24,6 +24,7 @@ export function veBanInVr6(
   members: Member[],
   frameImg: unknown | null,
   text: PosterTextSettings & ThongTinChuThich,
+  opts: { huyHieuSatLeTrai?: boolean } = {},
 ): KetQuaVeVr6 {
   const fontSpec = POSTER_FONTS[layout.font];
   const khung = !!text.khungCoSanChu;
@@ -137,7 +138,7 @@ export function veBanInVr6(
   }
 
   // Huy hiệu đời: tròn đỏ viền vàng, chữ "ĐỜI" nhỏ trên số đời to.
-  const huyHieu = xepHuyHieu(layout, khung);
+  const huyHieu = xepHuyHieu(layout, khung, !!opts.huyHieuSatLeTrai);
   layout.labels.forEach((lb, i) => {
     const b = huyHieu[i];
     if (!b) { drawGenLabel(ctx, lb); return; }

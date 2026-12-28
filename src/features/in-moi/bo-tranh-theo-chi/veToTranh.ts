@@ -28,7 +28,7 @@ export function veTo(
   text: PosterTextSettings & ThongTinChuThich,
   nhan: string,
 ): KetQuaVeTo {
-  const kq = veBanInVr6(ctx, layout, thanhVien, frameImg, text);
+  const kq = veBanInVr6(ctx, layout, thanhVien, frameImg, { ...text, cauDoiDichVaoTrong: true }, { huyHieuSatLeTrai: true });
   const dong = [{ text: nhan, color: VR6.legendText, title: true }];
   const cam = [
     ...(kq.chuThich ? [kq.chuThich] : []),

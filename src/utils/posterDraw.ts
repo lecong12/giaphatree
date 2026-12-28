@@ -55,6 +55,9 @@ export interface PosterTextSettings {
   calligraphyLeft?: string; calligraphyRight?: string;
   /** Khung in có sẵn chữ mặc định; chỉ phủ và vẽ lại phần người dùng tùy biến. */
   khungCoSanChu?: boolean;
+  /** Bộ tranh theo chi: câu đối dịch vào trong, nền hòa màu nền tranh
+   *  (không miếng giấy dán), chừa lề trái cho huy hiệu Đời 1–4. */
+  cauDoiDichVaoTrong?: boolean;
   /** Ảnh nền hoa văn gốc (ui-background-pattern.webp của app gốc),
    *  đã nạp sẵn: HTMLImageElement cho canvas, AnhJpeg cho PDF vector. */
   nenHoaVanImg?: unknown | null;
@@ -143,7 +146,7 @@ export function duongKhungIn(_text?: PosterTextSettings, _khungCoSanChu?: boolea
 }
 
 function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom: PosterGeom, frameImg?: unknown | null) {
-  if (!coChuTuyChinh(text)) return;
+  if (!coChuTuyChinh(text) && !text.cauDoiDichVaoTrong) return;
   const tenHo = tenHoTuyChinh(text);
   const cauTraiMoi = cauDoiTuyChinh(text.cau_doi_trai || text.calligraphyLeft, DEFAULT_COUPLET_LEFT);
   const cauPhaiMoi = cauDoiTuyChinh(text.cau_doi_phai || text.calligraphyRight, DEFAULT_COUPLET_RIGHT);
@@ -173,9 +176,10 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
   // Câu đối: bên chưa đổi giữ nguyên thư pháp gốc trong khung. Bên đã
   // đổi: phủ dải cột trống chữ (giữ triện) rồi vẽ câu mới bằng HL Thu
   // phap đúng tâm cột và bước dọc như gốc.
+  const dich = text.cauDoiDichVaoTrong ? 22 : 0; // Bộ tranh: dịch câu đối vào trong, chừa lề trái cho huy hiệu Đời 1–4
   const veCauDoiMoi = (cau: string, ben: 'trai' | 'phai') => {
-    const cxMm = ben === 'trai' ? 98 : 2302;
-    const x0Mm = ben === 'trai' ? 50 : 2255;
+    const cxMm = ben === 'trai' ? 98 + dich : 2302 - dich;
+    const x0Mm = ben === 'trai' ? 50 + dich : 2255 - dich;
     // Chỉ phủ dải cột câu đối trống chữ (giữ triện) lên đúng cột này;
     // cuốn thư và phần khung còn lại nguyên vẹn ảnh gốc.
     const laPdf = !!(frameImg as { jpeg?: unknown } | null)?.jpeg;
@@ -184,7 +188,42 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
     // làm chữ cũ hiện xuyên chồng lên câu mới, nền cũ chồng nền mới
     // (28/12/2026). Dải cột là giấy thật sao chép vùng trống, giữ triện.
     if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'source-over';
-    if (laPdf) {
+    if (dich) {
+      // Nền câu đối hòa màu nền tranh (dải màu chuyển dần theo chiều dọc
+      // như giấy nền khung), không phủ dải giấy sáng như miếng giấy dán.
+      // Phủ rộng hơn cột cũ để xóa hẳn câu đối in sẵn ở vị trí cũ.
+      // Phủ rộng/dài hơn cột cũ (x44–175, y60–435) để xóa SẠCH câu đối cũ
+      // và triện cũ (chữ cuối câu cũ như "Trước" nằm dưới y390 từng sót lộ
+      // rõ dưới câu mới — lỗi 28/12/2026), chỉ còn một lớp chữ mới. Phủ
+      // bằng vệt giấy nền THẬT sao chép từ vùng trống kề bên của chính
+      // khung (cùng màu/vân giấy nền tranh), không dải giấy sáng dán vào;
+      // không có ảnh khung thì dải màu khớp nền.
+      const xA = ben === 'trai' ? 44 : 2400 - 175;
+      const img = frameImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number } | null;
+      const sw = img?.naturalWidth || img?.width || 0;
+      const sh = img?.naturalHeight || img?.height || 0;
+      if (frameImg && sw && sh) {
+        const sxMm = ben === 'trai' ? 50 : 2400 - 181;
+        ctx.drawImage(frameImg,
+          (sxMm / 2400) * sw, (450 / 1200) * sh, (131 / 2400) * sw, (375 / 1200) * sh,
+          xA * kx, 60 * ky, 131 * kx, 375 * ky);
+        // Khung nền được vẽ nhân màu (multiply) với hoa văn nên tối hơn
+        // giấy gốc; nhân vệt sao chép cùng tông để hòa hẳn vào nền tranh.
+        ctx.save();
+        if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = '#f7e7c3';
+        ctx.fillRect(xA * kx, 60 * ky, 131 * kx, 375 * ky);
+        ctx.restore();
+      } else {
+        const mauTren = [240, 211, 154], mauDuoi = [243, 215, 164]; // khớp màu nền tranh đã nhân hoa văn
+        for (let i = 0; i < 15; i++) {
+          const t = i / 14;
+          const c = mauTren.map((v, k) => Math.round(v + (mauDuoi[k] - v) * t));
+          ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+          ctx.fillRect(xA * kx, (60 + i * 25) * ky, 131 * kx, 25.5 * ky);
+        }
+      }
+    } else if (laPdf) {
       ctx.drawImage(
         { jpeg: giaiMaB64(ben === 'trai' ? COT_CAU_DOI_TRAI_B64 : COT_CAU_DOI_PHAI_B64), width: 162, height: 512 },
         x0Mm * kx, 90 * ky, 95 * kx, 300 * ky,
@@ -207,8 +246,8 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
     const y0 = 234 - ((tu.length - 1) * buocMm) / 2;
     tu.forEach((w, i) => ctx.fillText(w, cxMm * kx, (y0 + i * buocMm) * ky));
   };
-  if (cauTraiMoi !== null) veCauDoiMoi(cauTraiMoi, 'trai');
-  if (cauPhaiMoi !== null) veCauDoiMoi(cauPhaiMoi, 'phai');
+  if (cauTraiMoi !== null || dich) veCauDoiMoi(cauTraiMoi ?? DEFAULT_COUPLET_LEFT, 'trai');
+  if (cauPhaiMoi !== null || dich) veCauDoiMoi(cauPhaiMoi ?? DEFAULT_COUPLET_RIGHT, 'phai');
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';

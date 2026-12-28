@@ -110,15 +110,18 @@ export interface HuyHieuDoi { doi: number; cx: number; cy: number; r: number }
  * khoảng lề trái (từ viền hoa văn/cột câu đối tới ô hay line đầu tiên của
  * dải đó). Chỗ quá hẹp (dưới 2×badgeMinR) thì trả null để vẽ nhãn cũ.
  */
-export function xepHuyHieu(layout: RowLayout, khungCoSanChu: boolean): (HuyHieuDoi | null)[] {
-  const dung = vungDaDung(layout, khungCoSanChu);
+export function xepHuyHieu(layout: RowLayout, khungCoSanChu: boolean, satLeTrai = false): (HuyHieuDoi | null)[] {
+  // Bộ tranh (satLeTrai): huy hiệu Đời 1–4 cũng sát lề trái thẳng cột với
+  // Đời 5+ (câu đối đã dịch vào trong), không đẩy sang phải tránh câu đối.
+  const dung = vungDaDung(layout, khungCoSanChu).filter((z) => !satLeTrai
+    || !layout.geom.geminiCam.some((c) => Math.abs(z.x - c.x0) < 0.01 && Math.abs(z.y - c.y0) < 0.01));
   const left0 = VIEN_HOA_VAN_MM * layout.geom.kx + 3;
   // Cột cố định ngay trong viền hoa văn trái (viền ảnh khung đo được x 19–43mm):
   // mọi huy hiệu thẳng một cột như bản mẫu. Dải nào vướng cột chữ câu đối
   // in sẵn trên khung thì đặt sát bên phải cột chữ; vẫn vướng thì tìm chỗ
   // trống gần nhãn cũ.
   const r0 = VR6.badgeMaxR;
-  const cot = [VIEN_HOA_VAN_MM * layout.geom.kx + 3 + r0, ...(khungCoSanChu ? layout.geom.geminiCam.slice(0, 1).map((c) => c.x1 + 3 + r0) : [])];
+  const cot = [VIEN_HOA_VAN_MM * layout.geom.kx + 3 + r0, ...(khungCoSanChu && !satLeTrai ? layout.geom.geminiCam.slice(0, 1).map((c) => c.x1 + 3 + r0) : [])];
   return layout.labels.map((lb) => {
     for (const cx of cot) {
       const o = { x: cx - r0 - 2, y: lb.cy - r0 - 2, w: 2 * r0 + 4, h: 2 * r0 + 4 };
