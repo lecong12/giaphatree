@@ -298,8 +298,19 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
             (4 / 2400) * sw, (Math.min(h, yA + caoCot - sy) / 1200) * sh,
             x * kx, y * ky, w * kx, h * ky);
         });
+        // Nền trang thật là giấy #f7ead0 + hoa văn chìm, khung nhân màu
+        // lên trên; vệt sao chép thô sáng hơn nền đó. Nhân đúng tông
+        // #f7ead0 (mờ mép như lõi) để màu nền câu đối khớp trang in.
+        ctx.save();
+        if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = '#f7ead0';
+        veLoiVaMepMo((alpha, x, y, w, h) => {
+          ctx.globalAlpha = alpha;
+          ctx.fillRect(x * kx, y * ky, w * kx, h * ky);
+        });
+        ctx.restore();
       } else {
-        const mauTren = [247, 228, 189], mauDuoi = [250, 231, 195]; // khớp màu nền tranh đã nhân hoa văn
+        const mauTren = [239, 209, 154], mauDuoi = [243, 212, 160]; // khớp màu nền tranh đã nhân hoa văn
         veLoiVaMepMo((alpha, x, y, w, h) => {
           ctx.globalAlpha = alpha;
           const t = Math.max(0, Math.min(1, (y - yA) / caoCot));
@@ -544,7 +555,7 @@ export function drawPoster(
   const fontSpec = POSTER_FONTS[layout.font];
   const geom = layout.geom;
   veNenVaKhung(ctx, frameImg, geom, text?.nenHoaVanImg); // hoa văn chìm toàn trang dưới khung
-  drawPosterTitle(ctx, members, text, geom);
+  drawPosterTitle(ctx, members, text, geom, frameImg);
   const mmFont = (weight: number, mm: number, family = fontSpec.family) => {
     ctx.font = `${weight} ${mm}px "${family}", "Be Vietnam Pro", sans-serif`;
   };
