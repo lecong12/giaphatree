@@ -12,6 +12,7 @@ import { PdfCtx, docTtf, ghiPdf, type AnhJpeg } from '../ban-in-vr6/pdfVector';
 import { chiaBoTranh, DOI_PHAI_MAC_DINH, nhanKho, type BoTranh, type ToTranh } from './chiaBoTranh';
 import { veTo, xepTo } from './veToTranh';
 import { tenDep } from '../../../utils/lineage';
+import { FONT_THUPHAP_B64, FONT_PLAYFAIR_B64, giaiMaB64 } from '../../../utils/printAssets';
 
 interface Props {
   members: Member[];
@@ -63,6 +64,10 @@ async function taiFont() {
   return {
     'Barlow Condensed': docTtf(cond, 'BarlowCondensed-SemiBold'),
     'Barlow Semi Condensed': docTtf(semi, 'BarlowSemiCondensed-SemiBold'),
+    // Câu đối thư pháp tiếng Việt + tiêu đề cuốn thư: thiếu hai font này
+    // PdfCtx rơi về Barlow, mất nét thư pháp (lỗi người dùng báo 28/12).
+    'Playfair Display': docTtf(giaiMaB64(FONT_PLAYFAIR_B64), 'PlayfairDisplay-ExtraBold'),
+    'HL Thu Phap': docTtf(giaiMaB64(FONT_THUPHAP_B64), 'HLThuPhap'),
   };
 }
 

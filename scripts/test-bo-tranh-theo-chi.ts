@@ -260,5 +260,13 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   check('chọn đời chia 3: tờ nào cũng vẽ được bằng kiểu Vr6', veHet);
 }
 
+// 9. PDF Bộ tranh phải nhúng font thư pháp câu đối + Playfair tiêu đề,
+// thiếu là PdfCtx rơi về Barlow mất nét thư pháp (lỗi 28/12/2026).
+{
+  const src = readFileSync('src/features/in-moi/bo-tranh-theo-chi/BoTranhTheoChi.tsx', 'utf8');
+  check('PDF bộ tranh nhúng HL Thu Phap cho câu đối', src.includes("'HL Thu Phap': docTtf(giaiMaB64(FONT_THUPHAP_B64)"));
+  check('PDF bộ tranh nhúng Playfair Display cho tiêu đề', src.includes("'Playfair Display': docTtf(giaiMaB64(FONT_PLAYFAIR_B64)"));
+}
+
 console.log(`test-bo-tranh-theo-chi: ${passed} đạt, ${failed} không đạt`);
 if (failed) process.exit(1);
