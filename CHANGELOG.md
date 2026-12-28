@@ -1,5 +1,9 @@
 # Nhật ký cập nhật
 
+## Bộ tranh theo chi: hết 3 vệt trắng câu đối bên phải, cuốn thư hai hàng — 28/12/2026
+- Mép ngoài vùng phủ câu đối dừng đúng viền diềm, không phủ mờ tràn lên đường diềm; chỉ mờ mép trong + trên + dưới, dải mờ 64 bước không chồng nhau (trước chồng 0,5mm làm alpha cộng dồn thành vệt sáng, câu đối phải lộ rõ 3 đường màu trắng).
+- Cuốn thư hai hàng: hàng trên "HỌ LÊ CÔNG", hàng dưới phái của tờ (Phái Nhất/Nhì/Ba/Bốn; tờ tổng ghi "TỜ TỔNG"), to rõ lớp trên.
+
 ## Bộ tranh theo chi: chữ họ trên cuốn thư to rõ, nhãn phái gọn — 28/12/2026
 - Chữ tên họ trên cuốn thư (vd "HỌ LÊ CÔNG") phóng to **21,5mm**, giãn ~260mm, nằm lớp trên ở vùng giấy vàng trống dưới "GIA PHẢ DÒNG TỘC", không còn nhỏ/khuất sau tiêu đề gốc.
 - Nhãn phái chỉ còn **Phái Nhất / Phái Nhì / Phái Ba / Phái Bốn** (vd "Phái Bốn (Đời 5 trở xuống)") ở giao diện, nhãn tờ, ô phạm vi trên tranh và dòng tổng kết — bỏ dấu gạch và họ tên cụ đứng đầu phái.

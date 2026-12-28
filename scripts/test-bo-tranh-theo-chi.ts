@@ -285,6 +285,12 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   check('xóa sạch câu đối cũ + triện cũ, chỉ một lớp', srcDraw.includes('xóa SẠCH câu đối cũ'));
   check('mép vùng phủ câu đối mờ dần, không đường biên trắng',
     srcDraw.includes('Mép vùng phủ mờ dần (feather) 16mm') && srcDraw.includes('veLoiVaMepMo'));
+  check('câu đối phải: mép ngoài không phủ mờ lên diềm, dải mờ không chồng nhau (hết 3 vệt trắng)',
+    srcDraw.includes('mép NGOÀI phủ mờ tràn lên đường diềm') && srcDraw.includes('64 bước KHÔNG chồng nhau')
+    && !srcDraw.includes('dai + 0.5'));
+  check('cuốn thư hai hàng: Họ trên, Phái Nhất/Nhì/Ba/Bốn dưới, tờ tổng ghi Tờ tổng',
+    srcVe.includes('dongPhaiCuonThu') && srcVe.includes("nhan.startsWith('Tờ tổng') ? 'Tờ tổng'")
+    && srcDraw.includes('dongPhaiCuonThu') && srcDraw.includes('Hai hàng trên cuốn thư'));
 }
 
 // 11. Khe giữa các ô chữ nhật cách nhau ra một chút (28/12/2026): anh em

@@ -58,6 +58,9 @@ export interface PosterTextSettings {
   /** Bộ tranh theo chi: câu đối dịch vào trong, nền hòa màu nền tranh
    *  (không miếng giấy dán), chừa lề trái cho huy hiệu Đời 1–4. */
   cauDoiDichVaoTrong?: boolean;
+  /** Bộ tranh theo chi: hàng dưới tên họ trên cuốn thư, ghi phái của tờ
+   *  (Phái Nhất/Nhì/Ba/Bốn), tờ tổng ghi "Tờ tổng". */
+  dongPhaiCuonThu?: string;
   /** Ảnh nền hoa văn gốc (ui-background-pattern.webp của app gốc),
    *  đã nạp sẵn: HTMLImageElement cho canvas, AnhJpeg cho PDF vector. */
   nenHoaVanImg?: unknown | null;
@@ -168,18 +171,30 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
       // tới ~260mm, tâm y168,5 nằm trọn vùng giấy trống y155–180,
       // không chạm tiêu đề gốc hay dải đỏ đáy cuốn thư.
       const tiLe = Math.sqrt(kx * ky); // khổ dài: chữ lớn theo khung nhưng không tràn vùng giấy trống
-      const datFont = (sMm: number) => { ctx.font = `800 ${sMm * tiLe}px ${FONT_TIEU_DE}`; };
-      const rongMm = (sMm: number) => { datFont(sMm); return ctx.measureText(dong).width; };
-      let co = 21.5;
-      while (co > 12 && rongMm(co) > 330 * kx) co -= 0.5;
-      let gianMm = 0;
-      const mucTieu = 260 * Math.pow(kx, 0.6);
-      if (dong.length > 1 && rongMm(co) < mucTieu) {
-        gianMm = Math.min((mucTieu - rongMm(co)) / (dong.length - 1) / kx, 0.5 * co * tiLe / kx);
+      const veDong = (chu: string, co0: number, mucTieuMm: number, yMm: number) => {
+        const datFont = (sMm: number) => { ctx.font = `800 ${sMm * tiLe}px ${FONT_TIEU_DE}`; };
+        const rong = (sMm: number) => { datFont(sMm); return ctx.measureText(chu).width; };
+        let co = co0;
+        while (co > 8 && rong(co) > 330 * kx) co -= 0.5;
+        let gianMm = 0;
+        const mucTieu = mucTieuMm * Math.pow(kx, 0.6);
+        if (chu.length > 1 && rong(co) < mucTieu) {
+          gianMm = Math.min((mucTieu - rong(co)) / (chu.length - 1) / kx, 0.5 * co * tiLe / kx);
+        }
+        datFont(co);
+        ctx.fillStyle = '#6d1414';
+        veDongChuUonCong(ctx, chu, 1200 * kx, yMm * ky, geom, gianMm);
+      };
+      const dongPhai = text.dongPhaiCuonThu?.trim();
+      if (dongPhai) {
+        // Hai hàng trên cuốn thư (28/12/2026): hàng trên "HỌ LÊ CÔNG",
+        // hàng dưới phái của tờ đó (Phái Nhất/Nhì/Ba/Bốn; tờ tổng ghi
+        // "TỜ TỔNG"), to rõ lớp trên, nằm trọn giấy trống y155–180.
+        veDong(dong, 12.5, 230, 161);
+        veDong(chuanHoaChuIn(dongPhai), 11, 190, 174);
+      } else {
+        veDong(dong, 21.5, 260, 168.5);
       }
-      datFont(co);
-      ctx.fillStyle = '#6d1414';
-      veDongChuUonCong(ctx, dong, 1200 * kx, 168.5 * ky, geom, gianMm);
     } else {
       const datFont = (sMm: number) => { ctx.font = `800 ${sMm * kx}px ${FONT_TIEU_DE}`; };
       const rongMm = (sMm: number) => { datFont(sMm); return ctx.measureText(dong).width / kx; };
@@ -224,20 +239,38 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
       const img = frameImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number } | null;
       const sw = img?.naturalWidth || img?.width || 0;
       const sh = img?.naturalHeight || img?.height || 0;
-      // Mép vùng phủ mờ dần (feather) 16mm ra ngoài mọi phía, alpha tăng
-      // dần vào lõi: nền câu đối hòa nền tranh liền mạch, không lộ đường
-      // biên trắng dọc ở mép phủ (lỗi người dùng báo 28/12/2026). Lõi
-      // x44–175, y60–435 vẫn phủ đặc 100% xóa sạch câu đối cũ.
-      const MO = 16, BUOC = 8, dai = MO / BUOC;
+      // Mép vùng phủ mờ dần (feather) 16mm, alpha tăng dần vào lõi: nền
+      // câu đối hòa nền tranh liền mạch. Lõi x44–175, y60–435 vẫn phủ đặc
+      // 100% xóa sạch câu đối cũ. Hai lỗi vệt trắng 28/12/2026:
+      // (1) dải mờ chồng nhau 0,5mm làm alpha cộng dồn thành vệt sáng;
+      // (2) mép NGOÀI phủ mờ tràn lên đường diềm (bên phải x2356–2372 đè
+      // lên viền x2357 và diềm x2362+), lộ 3 đường trắng rõ. Nay: dải mờ
+      // 64 bước KHÔNG chồng nhau, mép ngoài dừng đúng viền diềm không phủ
+      // mờ, chỉ mờ mép trong + trên + dưới.
+      const MO = 16, BUOC = 64, dai = MO / BUOC;
       const veLoiVaMepMo = (ve: (alpha: number, x: number, y: number, w: number, h: number) => void) => {
         ve(1, xA, 60, 131, 375);
+        const xTrong = ben === 'trai' ? xA + 131 : xA - MO; // mép hướng vào giữa tranh
         for (let i = 0; i < BUOC; i++) {
-          const aTang = (i + 1) / (BUOC + 1); // ngoài → trong
-          const aGiam = 1 - aTang;
-          ve(aTang, xA - MO + i * dai, 60, dai + 0.5, 375); // mép trái
-          ve(aGiam, xA + 131 + i * dai, 60, dai + 0.5, 375); // mép phải
-          ve(aTang, xA - MO, 60 - MO + i * dai, 131 + 2 * MO, dai + 0.5); // mép trên
-          ve(aGiam, xA - MO, 435 + i * dai, 131 + 2 * MO, dai + 0.5); // mép dưới
+          const t = (i + 0.5) / BUOC;
+          const aTrong = ben === 'trai' ? 1 - t : t; // mờ dần ra xa lõi
+          const aTren = t;
+          const aDuoi = 1 - t;
+          ve(aTrong, xTrong + i * dai, 60, dai, 375); // mép trong
+          ve(aTren, xA, 60 - MO + i * dai, 131, dai); // mép trên (chỉ bề rộng lõi)
+          ve(aDuoi, xA, 435 + i * dai, 131, dai); // mép dưới
+        }
+        // góc trong-trên / trong-dưới: lưới 8×8, alpha nhân hai chiều,
+        // không chồng dải nên không cộng dồn thành vệt sáng.
+        const GOC = 8, daiGoc = MO / GOC;
+        for (let i = 0; i < GOC; i++) {
+          const t = (i + 0.5) / GOC;
+          const aTrong = ben === 'trai' ? 1 - t : t;
+          for (let j = 0; j < GOC; j++) {
+            const s = (j + 0.5) / GOC;
+            ve(aTrong * s, xTrong + i * daiGoc, 60 - MO + j * daiGoc, daiGoc, daiGoc);
+            ve(aTrong * (1 - s), xTrong + i * daiGoc, 435 + j * daiGoc, daiGoc, daiGoc);
+          }
         }
         ctx.globalAlpha = 1;
       };

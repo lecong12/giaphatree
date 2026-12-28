@@ -28,7 +28,12 @@ export function veTo(
   text: PosterTextSettings & ThongTinChuThich,
   nhan: string,
 ): KetQuaVeTo {
-  const kq = veBanInVr6(ctx, layout, thanhVien, frameImg, { ...text, cauDoiDichVaoTrong: true }, { huyHieuSatLeTrai: true });
+  // Hàng dưới tên họ trên cuốn thư: phái của tờ (Phái Nhất/Nhì/Ba/Bốn),
+  // tờ tổng ghi "Tờ tổng", tờ cả họ không ghi hàng phái.
+  const dongPhaiCuonThu = nhan.startsWith('Tờ tổng') ? 'Tờ tổng'
+    : (nhan.match(/^Phái (?:Nhất|Nhì|Ba|Bốn)/)?.[0] ?? nhan.match(/^Phái [^:(]+/)?.[0]?.trim());
+  const kq = veBanInVr6(ctx, layout, thanhVien, frameImg,
+    { ...text, cauDoiDichVaoTrong: true, dongPhaiCuonThu }, { huyHieuSatLeTrai: true });
   const dong = [{ text: nhan, color: VR6.legendText, title: true }];
   const cam = [
     ...(kq.chuThich ? [kq.chuThich] : []),
