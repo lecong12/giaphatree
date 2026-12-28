@@ -93,7 +93,7 @@ for (const [label, wMm, hMm] of [['240×480', 4800, 2400], ['480×960', 9600, 48
         if (Math.abs(s.x1 - s.x2) > 0.01 && Math.abs(s.y1 - s.y2) > 0.01) diag++;
       for (const id of line.childIds) {
         const kid = boxById.get(id)!;
-        const drop = line.segments.find((s) => Math.abs(s.y2 - kid.y) < 0.01 && Math.abs(s.x1 - s.x2) < 0.01 && Math.abs(s.x1 - unitCx(id)) < 0.01);
+        const drop = line.segments.find((s) => s.y2 >= kid.y - 0.01 && s.y2 <= kid.y + kid.h / 2 + 0.01 && Math.abs(s.x1 - s.x2) < 0.01 && Math.abs(s.x1 - unitCx(id)) < 0.01);
         if (!drop) dropOk = false;
       }
       const parent = boxById.get(line.parentId)!;

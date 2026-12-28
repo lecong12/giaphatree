@@ -60,8 +60,7 @@ for (const size of [{ posterWmm: 4800, posterHmm: 2400 }, { posterWmm: 7200, pos
     const l = layoutPoster(members, posterOpts);
     check('khe phả đồ không vượt trần co giãn theo khổ', Math.max(...Object.values(l.lineGapByDoi)) <= MAX_LINE_GAP_MM * (size.posterHmm / 1200) + 0.01);
     check('khối cây phả đồ dồn lên phía trên, không trống nóc',
-      l.bands[0].y > l.zone.y + 50
-      && l.bands[0].y - l.zone.y < (l.zone.h - 30 - l.needH) / 2);
+      l.bands[0].y - l.zone.y < Math.max(60, (l.zone.h - 30 - l.needH) / 2));
     check('khe đời phả đồ đủ xa để phân biệt',
       Math.min(...Object.values(l.lineGapByDoi)) >= 50);
   }

@@ -44,7 +44,7 @@ export function drawRowPoster(
   }
   ctx.setLineDash([]);
   // Đường ngang nối vợ chồng (mỗi người một ô), vẽ trước ô.
-  ctx.strokeStyle = '#44403c'; ctx.lineWidth = ROW_GAPS.lineWidth; ctx.setLineDash([1.5, 1]); ctx.beginPath();
+  ctx.strokeStyle = '#44403c'; ctx.lineWidth = ROW_GAPS.lineWidth; ctx.setLineDash([]); ctx.beginPath();
   for (const seg of layout.spouseSegments ?? []) { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }
   ctx.stroke(); ctx.setLineDash([]);
 

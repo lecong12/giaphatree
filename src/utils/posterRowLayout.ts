@@ -12,7 +12,7 @@ import type { Member } from '../types/genealogy';
 import {
   POSTER_ZONES, POSTER_TITLE_ZONE, POSTER_COUPLET_ZONE, PAD_MM, boxHeightMm, boxWidthMm, buildPosterTree,
   fontMainMm, fontSubMm, isStandaloneDau, personTextLines, posterLifeText, stdBoxWidth5,
-  textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText, SPOUSE_GAP_MM, duongVuongGoc, layoutPoster, chonOHep,
+  textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText, SPOUSE_GAP_MM, duongVuongGoc, layoutPoster, chonOHep, membersSignature,
   type PosterGeom,
   type PosterBox, type PosterLabel, type PosterLayoutOptions, type PosterTextLine,
 } from './posterLayout';
@@ -186,12 +186,8 @@ function pava(groups: Group[], zoneX: number, zoneW: number, houseGap: number = 
 }
 
 /** Lệnh 054: bề rộng ô ngang đời 5+ — tên, tên vợ, dòng năm mỗi thứ một dòng. */
-function wideBoxWidthMm(m: Member, wives: Member[], stdW: number, o: RowLayoutOptions): number {
-  const fm = fontMainMm(m.doi, o), fs = fontSubMm(m.doi, o);
-  let inner = Math.max(textWidthMm(m.ho_ten.toUpperCase(), fm, o), textWidthMm(posterLifeText(m, true), fs, o));
-  for (const w of wives)
-    inner = Math.max(inner, textWidthMm(w.ho_ten.toUpperCase(), fs, o), textWidthMm(posterLifeText(w, true), fs, o));
-  return Math.max(stdW, Math.ceil((inner + 2 * (o.padMm ?? PAD_MM)) * 2) / 2);
+function wideBoxWidthMm(_m: Member, _wives: Member[], stdW: number, _o: RowLayoutOptions): number {
+  return Math.max(stdW, 48); // ô cứng, không giãn theo tên
 }
 
 function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
@@ -245,7 +241,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       return {
         persons: all.map((x) => ({ member: x, wives: [] })),
         kind: 'box', doi: m.doi,
-        w: all.reduce((t, x) => t + personW.get(x.id)!, 0) + (all.length - 1) * (o.spouseGapMm ?? SPOUSE_GAP_MM),
+        w: all.reduce((t, x) => t + personW.get(x.id)!, 0) + (all.length - 1) * Math.max(SPOUSE_GAP_MM, o.spouseGapMm ?? SPOUSE_GAP_MM),
         h: Math.max(...all.map((x) => personH.get(x.id)!)),
         parentId: m.id_bo && main.some((x) => x.id === m.id_bo) ? m.id_bo : null,
         x: 0,
@@ -531,7 +527,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       // đầu; không có vợ thì thả từ tâm ô cha như cũ.
       const personCx = (idx: number) => {
         let x = parent.x;
-        for (let i = 0; i < idx; i++) x += personW.get(parent.persons[i].member.id)! + (o.spouseGapMm ?? SPOUSE_GAP_MM);
+        for (let i = 0; i < idx; i++) x += personW.get(parent.persons[i].member.id)! + Math.max(SPOUSE_GAP_MM, o.spouseGapMm ?? SPOUSE_GAP_MM);
         return x + personW.get(parent.persons[idx].member.id)! / 2;
       };
       const byMother = new Map<number, Unit[]>();
@@ -928,7 +924,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
               spouseOf: i === 0 ? undefined : u.persons[0].member.id,
               textLines: ls, personTops: [bandY.get(doi)!],
             });
-            bx += w + (o.spouseGapMm ?? SPOUSE_GAP_MM);
+            bx += w + Math.max(SPOUSE_GAP_MM, o.spouseGapMm ?? SPOUSE_GAP_MM);
           });
           if (u.persons.length > 1) {
             const y = bandY.get(doi)! + rowH.get(doi)! / 2;
@@ -936,9 +932,9 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
             let edge = u.x + personW.get(u.persons[0].member.id)!;
             for (let i = 1; i < u.persons.length; i++) {
               const w = personW.get(u.persons[i].member.id)!;
-              const cx = edge + (o.spouseGapMm ?? SPOUSE_GAP_MM) + w / 2;
+              const cx = edge + Math.max(SPOUSE_GAP_MM, o.spouseGapMm ?? SPOUSE_GAP_MM) + w / 2;
               spouseSegments.push({ x1: cxPrev, y1: y, x2: cx, y2: y });
-              cxPrev = cx; edge += (o.spouseGapMm ?? SPOUSE_GAP_MM) + w;
+              cxPrev = cx; edge += Math.max(SPOUSE_GAP_MM, o.spouseGapMm ?? SPOUSE_GAP_MM) + w;
             }
           }
           continue;
@@ -1151,6 +1147,16 @@ function measureRowPosterBase(members: Member[], size: RowLayoutOptions = {}): R
     fits: l.fits, stdBoxW5: l.stdBoxW5, minMainCap: l.minMainCap, minSubCap: l.minSubCap,
     crossings: l.crossings,
   });
+  if (members.length > 600 && size.moiNguoiMotO) {
+    const hep = chonOHep(members, size);
+    if (hep) {
+      const lh = layoutRowPoster(members, hep);
+      if (lh.fits) {
+        rows.push(toRow('cond-o-hep', 'Barlow Condensed, ô cứng hẹp theo khổ, mỗi người một ô', hep, lh));
+        return { rows, chosenKey: 'cond-o-hep', chosen: { ...hep, stretch: true } };
+      }
+    }
+  }
   const defs: { key: string; label: string; o: RowLayoutOptions }[] = [
     { key: 'semi', label: 'Barlow Semi Condensed, chữ cao như 011, mỗi người một ô', o: { ...size, font: 'semi' } },
     { key: 'cond', label: 'Barlow Condensed, chữ cao như 011, mỗi người một ô', o: { ...size, font: 'cond' } },
@@ -1205,7 +1211,17 @@ function measureRowPosterBase(members: Member[], size: RowLayoutOptions = {}): R
 /** Lệnh 023 "ô dọc sang ô ngang": sau khi chọn phương án như cũ, thử tên
  *  một dòng (ô ngang) mọi đời, rồi đời 1–5; vẫn vừa khổ thì dùng, không thì
  *  giữ ô cũ. Họ đông (vd 381 người) thường chỉ đời 1–5 được ô ngang. */
+const rowMeasureCache = new Map<string, RowMeasure>();
 export function measureRowPoster(members: Member[], size: RowLayoutOptions = {}): RowMeasure {
+  const ck = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}`;
+  const hit = rowMeasureCache.get(ck);
+  if (hit) return hit;
+  const result = measureRowPosterInner(members, size);
+  if (rowMeasureCache.size > 8) rowMeasureCache.clear();
+  rowMeasureCache.set(ck, result);
+  return result;
+}
+function measureRowPosterInner(members: Member[], size: RowLayoutOptions = {}): RowMeasure {
   const base = measureRowPosterBase(members, size);
   if (!base.chosen || base.chosen.hepOMm) return base;
   const rows = [...base.rows];

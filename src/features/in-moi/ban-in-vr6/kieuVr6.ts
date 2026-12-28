@@ -60,6 +60,7 @@ const boxesOverlap = (l: RowLayout) => {
  */
 export function chonTuyChonVr6(members: Member[], size: RowLayoutOptions = {}): RowLayoutOptions {
   const base = chooseRowOptions(members, size);
+  if (base.hepOMm) return base; // họ đông: không dò phóng chữ, tránh treo hộp in
   const { stretch: _s, ...o } = base;
   // Bản cũ phóng chữ đời 1–4 tới ×1,35 nhưng giữ khoảng dòng, nên dấu nặng
   // dòng tên chạm dấu dòng dưới. Vr6 hạ còn ×1,15 (dòng thoáng hơn); phần
@@ -344,7 +345,7 @@ export function xepBanInVr6(members: Member[], size: RowLayoutOptions = {}): { l
   };
   const lo0 = o.textScale ?? 1;
   let lo = lo0;
-  for (let t = Math.floor(tMax * 100) / 100; t > lo0 + 0.005; t = Math.round((t - 0.02) * 100) / 100) {
+  for (let t = o.hepOMm ? lo0 : Math.floor(tMax * 100) / 100; t > lo0 + 0.005; t = Math.round((t - 0.02) * 100) / 100) {
     if (vua(t)) { lo = t; break; }
   }
   const layout = layoutRowPoster(mx, { ...o, textScale: Math.floor(lo * 100) / 100, wideIds: oNgang });
@@ -364,24 +365,8 @@ export interface DoanLine { x1: number; y1: number; x2: number; y2: number }
 export const LUOC = { cachNocCon: 2.5, toiThieuTuLan: 3.5, doiLanToiDa: 4, canhDayCha: 6 } as const;
 
 export function diLaiLine(layout: RowLayout): DoanLine[][] {
-  // Vuông góc chuẩn phả đồ: từ điểm giữa đoạn vợ chồng thả dọc xuống
-  // mức chung, đi ngang tới trên trung điểm thanh con, dọc xuống chạm
-  // trung điểm. Tuyệt đối không đường chéo.
-  return layout.lines.map((l) => {
-    if (!l.segments.length || !l.childDropXs.length) return l.segments;
-    const top = l.segments[0].y1;
-    const childTop = Math.max(...l.segments.map((s) => Math.max(s.y1, s.y2)));
-    // Thanh ngang con ở giữa khe đời như màn hình chính, không dồn sát
-    // nóc ô con nữa.
-    const parentBox = layout.boxes.find((b) => b.id === l.parentId);
-    const parentBottom = parentBox ? parentBox.y + parentBox.h : top;
-    const luocY = Math.max(top + 3, (parentBottom + childTop) / 2);
-    const x0 = Math.min(...l.childDropXs), x1 = Math.max(...l.childDropXs);
-    const out: DoanLine[] = [
-      ...duongVuongGoc(l.parentDropX, top, (x0 + x1) / 2, luocY, top + (luocY - top) / 2),
-    ];
-    if (x1 - x0 > 0.01) out.push({ x1: x0, y1: luocY, x2: x1, y2: luocY });
-    for (const x of l.childDropXs) out.push({ x1: x, y1: luocY, x2: x, y2: childTop });
-    return out;
-  });
+  // Dùng nguyên đoạn nối của máy bố cục: cha mẹ thẳng xuống trung điểm
+  // thanh con, đường rơi chạm nóc ô/đường phối ngẫu của con, không vẽ
+  // lại làm nét mồ côi dừng giữa chừng (28/12/2026).
+  return layout.lines.map((l) => l.segments);
 }

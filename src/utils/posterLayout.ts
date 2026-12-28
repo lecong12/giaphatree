@@ -175,7 +175,12 @@ export interface PosterLayoutOptions {
   dongGoiHang?: boolean;
 }
 /** Khe ngang giữa ô chồng và ô vợ (mm) khi mỗi người một ô. */
-export const SPOUSE_GAP_MM = 4; // ô vợ cách ô chồng một chút, không dính sát
+export const SPOUSE_GAP_MM = 4; // khoảng hở cứng giữa ô vợ/chồng, đường phối ngẫu hiện rõ trong khe
+/** Kích thước ô cứng (28/12/2026): đời 1–5 ô ngang một cỡ, đời 6+ ô dọc
+ *  một cỡ theo phương án (hepOMm hoặc ô chuẩn); tên dài xuống dòng/co chữ
+ *  trong ô, tên ngắn ô vẫn nguyên cỡ, không co giãn theo độ dài tên. */
+export const O_CUNG_NGANG_W_MM = 52;
+export const KHE_O_TOI_THIEU_MM = 1.5;
 
 /** Đường cha mẹ → con vuông góc chuẩn phả đồ (27/12/2026): từ điểm giữa
  *  đoạn ngang vợ chồng thả dọc xuống một mức chung (elbowY), đi ngang tới
@@ -324,19 +329,18 @@ export interface PosterTextLine {
 /** Chiều cao ô chuẩn cố định (mm): tên 2 dòng + dòng phụ 1 dòng + đệm.
  *  Ô nhiều chữ hơn thì co chữ lại, không nới ô cao thêm (27/12/2026). */
 export function boxHeightChuanMm(m: Member, wives: Member[], o?: PosterLayoutOptions): number {
-  const fm = fontMainMm(m.doi, o);
-  const fs = fontSubMm(m.doi, o);
-  const early = m.doi <= 4 ? (o?.earlyTextScale ?? 1) : 1;
-  const lh = (f: number) => (f * 1.25) / early;
-  // Ô hẹp: tên xuống tới 5 dòng + dòng năm 2 dòng, ô cao thêm thay vì
-  // co chữ dưới sàn; chiều cao khổ in thừa nhiều nên vẫn vừa.
-  if (o?.hepOMm) {
-    // Đời 1–5 ô ngang (tên ít dòng) nên ô thấp hơn đời 6+ ô hẹp nhiều dòng.
-    const nameLines = m.doi >= 6 ? 5 : 2;
-    return 4 + nameLines * lh(fm) + 2 * lh(fs) + 0.5
-      + wives.length * (1.5 + 3 * lh(fs) + 0.5);
-  }
-  return 4 + 2 * lh(fm) + lh(fs) + 0.5 + wives.length * (1.5 + 2 * lh(fs) + 0.5);
+  // Cao cứng theo nhóm đời: mọi ô đời 1–5 bằng nhau, mọi ô đời 6+ bằng
+  // nhau (tính theo cỡ chữ lớn nhất của nhóm), bất kể tên dài/ngắn.
+  const early = m.doi <= 5;
+  const oH = early ? { ...o, textScale: Math.min(1, o?.textScale ?? 1) } : o;
+  const fm = fontMainMm(early ? 1 : 6, oH);
+  const fs = fontSubMm(early ? 1 : 6, oH);
+  const earlyScale = early ? (o?.earlyTextScale ?? 1) : 1;
+  const lh = (f: number) => (f * 1.25) / earlyScale;
+  const nameLines = early ? 2 : (o?.hepOMm ? 7 : 3);
+  const subLines = early || o?.hepOMm ? 2 : 1;
+  return 4 + nameLines * lh(fm) + subLines * lh(fs) + 0.5
+    + wives.length * (1.5 + 3 * lh(fs) + 0.5);
 }
 
 const linesHeightMm = (lines: PosterTextLine[]) =>
@@ -458,48 +462,12 @@ export function stdBoxWidth5(members: Member[], o?: PosterLayoutOptions): number
  *  (ô ngang, 28/12/2026). Ô hẹp (hepOMm): đời 6+ rộng theo từ dài nhất
  *  của chính người đó, trần hepOMm, tên xuống nhiều dòng; đời 1–5 ít
  *  người nên ô ngang rộng đủ toàn bộ tên một dòng, không trần hepOMm. */
-export function boxWidthMm(m: Member, wives: Member[], stdW: number, o?: PosterLayoutOptions): number {
-  if (o?.hepOMm && !o?.wideIds?.has(m.id)) {
-    const fm = fontMainMm(m.doi, o);
-    const fs = fontSubMm(m.doi, o);
-    const longest = (text: string, f: number) =>
-      Math.max(0, ...tachTu(text.toUpperCase()).map((w) => textWidthMm(w, f, o)));
-    let inner = Math.max(longest(m.ho_ten, fm), longest(posterLifeText(m, true), fs));
-    if (m.doi <= 5) inner = Math.max(inner, textWidthMm(m.ho_ten.toUpperCase(), fm, o));
-    if (isStandaloneDau(m)) inner = Math.max(inner, longest('- CHƯA RÕ CHỒNG', fm));
-    if (isMartyr(m)) inner = Math.max(inner, textWidthMm('LIỆT SỸ', fs, o));
-    const note = husbandNote(m);
-    if (note) inner = Math.max(inner, longest(note, fs),
-      m.doi <= 5 ? textWidthMm(note.toUpperCase(), fs, o) / 2 : 0);
-    for (const wife of wives)
-      inner = Math.max(inner, longest(wife.ho_ten, fs), longest(posterLifeText(wife, true), fs),
-        m.doi <= 5 ? textWidthMm(wife.ho_ten.toUpperCase(), fs, o) : 0);
-    const cap = m.doi <= 5 ? Number.POSITIVE_INFINITY : o.hepOMm;
-    const w = Math.ceil((inner + 2 * (o.padMm ?? PAD_MM)) * 2) / 2;
-    return Math.max(8, Math.min(w, cap));
-  }
-  // Đời 5 chỉ ô ngang khi phương án 'early'/'all' được chọn (bộ chọn đã
-  // kiểm vừa khổ); phương án nền giữ ô chuẩn như bản đối lưu.
-  if (m.doi >= 6 && !o?.wideIds?.has(m.id)) return stdW;
-  if (m.doi === 5 && !o?.oneLineNames && !o?.wideIds?.has(m.id)) return stdW;
-  const fm = fontMainMm(m.doi, o);
-  const fs = fontSubMm(m.doi, o);
-  const longestWord = (text: string, f: number) =>
-    Math.max(0, ...text.split(/\s+/).map((w) => textWidthMm(w, f, o)));
-  // Tên chính tối đa 3 dòng (đời 1–2 tối đa 2 dòng cho cân đối), tên vợ tối đa 2 dòng.
-  let inner = Math.max(
-    longestWord(m.ho_ten, fm),
-    textWidthMm(m.ho_ten.toUpperCase(), fm, o) / (o?.oneLineNames || o?.wideIds?.has(m.id) ? 1 : m.doi <= 2 ? 2 : (o?.earlyNameLines ?? 3)),
-    textWidthMm(posterLifeText(m, true), fs, o), // 028: đo như cũ
-  );
-  if (isStandaloneDau(m)) inner = Math.max(inner, longestWord('- CHƯA RÕ CHỒNG', fm));
-  if (isMartyr(m)) inner = Math.max(inner, textWidthMm('LIỆT SỸ', fs, o));
-  const note = husbandNote(m).toUpperCase();
-  if (note) inner = Math.max(inner, longestWord(note, fs), textWidthMm(note, fs, o) / (o?.oneLineNames ? 1 : 2));
-  for (const wife of wives)
-    inner = Math.max(inner, longestWord(wife.ho_ten, fs), textWidthMm(wife.ho_ten.toUpperCase(), fs, o) / (o?.oneLineNames ? 1 : 2), textWidthMm(posterLifeText(wife, true), fs, o));
-  const w = Math.ceil((inner + 2 * (o?.padMm ?? PAD_MM)) * 2) / 2;
-  return m.doi >= 5 ? Math.max(stdW, w) : w;
+export function boxWidthMm(m: Member, _wives: Member[], stdW: number, o?: PosterLayoutOptions): number {
+  // Ô cứng: không đo theo tên của từng người nữa.
+  if (m.doi <= 5) return O_CUNG_NGANG_W_MM;
+  if (o?.wideIds?.has(m.id)) return Math.max(stdW, 48);
+  if (o?.hepOMm) return o.hepOMm;
+  return stdW;
 }
 
 export function boxHeightMm(m: Member, wives: Member[], _w: number, o?: PosterLayoutOptions): number {
@@ -662,7 +630,7 @@ interface Node {
 }
 
 function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
-  const gap = o.gapMm ?? MIN_GAP_MM;
+  const gap = Math.max(KHE_O_TOI_THIEU_MM, o.gapMm ?? MIN_GAP_MM);
   const lineGap = o.lineGapMm ?? MIN_LINE_GAP_MM;
   const lineGapFor = (doi: number) => o.lineGapByDoi?.[doi] ?? lineGap;
   const foldDoi = o.foldDoi ?? null;
@@ -685,7 +653,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     for (const wife of wivesOf.get(m.id) ?? []) {
       const ww = boxWidthMm(wife, [], stdW, o);
       const wh = boxHeightMm(wife, [], ww, o);
-      dx += o.spouseGapMm ?? SPOUSE_GAP_MM;
+      dx += Math.max(SPOUSE_GAP_MM, o.spouseGapMm ?? SPOUSE_GAP_MM);
       unit.push({ member: wife, wives: [], w: ww, h: wh, dx, spouseOf: m.id });
       dx += ww;
     }
@@ -898,7 +866,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
       return idx.length ? (offsets[idx[0]] + offsets[idx[idx.length - 1]]) / 2 : null;
     };
     const unit = node.unit;
-    const spouseGap = o.spouseGapMm ?? SPOUSE_GAP_MM;
+    const spouseGap = Math.max(SPOUSE_GAP_MM, o.spouseGapMm ?? SPOUSE_GAP_MM);
     const minDist = (i: number) => (unit[i - 1].w + unit[i].w) / 2 + spouseGap;
     const centers: number[] = new Array(unit.length).fill(0);
     const midAll = (offsets[0] + offsets[offsets.length - 1]) / 2;
@@ -1120,6 +1088,8 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
       if (Math.min(b.x + b.w, busX1) - Math.max(b.x, busX0) <= 0.01) continue;
       if (b.y + b.h > busY - 6) busY = Math.max(busY, b.y + b.h + 6);
     }
+    // Bus luôn nằm trong khe đời: không lơ lửng dưới nóc ô con hay trên đáy ô cha.
+    busY = Math.max(pBox.y + pBox.h + 2, Math.min(kidTop - 2, busY));
     const parentRowBottom = pBox.y + pBox.h;
     const elbowY = busY > parentRowBottom
       ? parentRowBottom + (busY - parentRowBottom) / 2
@@ -1127,7 +1097,15 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     const segments: PosterLine['segments'] = [
       ...duongVuongGoc(parentCx, parentBottom, busMidX, busY, elbowY),
       ...(busX1 - busX0 > 0.5 ? [{ x1: busX0, y1: busY, x2: busX1, y2: busY }] : []),
-      ...kidBoxes.map((b, i) => ({ x1: kidCxs[i], y1: busY, x2: kidCxs[i], y2: b.y })),
+      // Đường rơi chạm nóc ô con; tâm đơn vị nằm trong khe vợ chồng thì
+      // kéo dài tới đúng đường ngang phối ngẫu, không dừng giữa chừng
+      // thành nét mồ côi (28/12/2026).
+      ...kidBoxes.map((b, i) => {
+        const unit = [b, ...(wivesByHead.get(b.id) ?? [])];
+        const trongO = unit.some((x) => kidCxs[i] >= x.x - 0.01 && kidCxs[i] <= x.x + x.w + 0.01);
+        const y2 = trongO || unit.length === 1 ? b.y : b.y + Math.min(...unit.map((x) => x.h)) / 2;
+        return { x1: kidCxs[i], y1: busY, x2: kidCxs[i], y2 };
+      }),
     ];
     lines.push({
       parentId: pBox.id,
@@ -1314,7 +1292,25 @@ export interface PosterMeasure {
   chosenKey: string | null;
 }
 
+export function membersSignature(members: Member[]): string {
+  let h = members.length;
+  for (const m of members) {
+    const t = `${m.id}|${m.ho_ten}|${m.doi}|${m.id_bo}|${m.id_chong}|${m.id_me}|${m.thu_tu};`;
+    for (let i = 0; i < t.length; i++) h = ((h * 31) + t.charCodeAt(i)) | 0;
+  }
+  return String(h);
+}
+const measureCache = new Map<string, PosterMeasure>();
 export function measurePoster(members: Member[], o: PosterLayoutOptions = {}): PosterMeasure {
+  const ck = `${membersSignature(members)}|${o.posterWmm ?? 0}x${o.posterHmm ?? 0}|${o.moiNguoiMotO ? 1 : 0}`;
+  const hit = measureCache.get(ck);
+  if (hit) return hit;
+  const result = measurePosterInner(members, o);
+  if (measureCache.size > 8) measureCache.clear();
+  measureCache.set(ck, result);
+  return result;
+}
+function measurePosterInner(members: Member[], o: PosterLayoutOptions = {}): PosterMeasure {
   const { main } = buildPosterTree(members);
   const mainByDoi: Record<number, number> = {}, wivesByDoi: Record<number, number> = {};
   for (const m of main) mainByDoi[m.doi] = (mainByDoi[m.doi] ?? 0) + 1;
@@ -1417,29 +1413,30 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
       for (const x of b.textLines)
         if (x.kind === 'main' || x.kind === 'wife') {
           tong++;
-          if (x.fontMm * POSTER_FONTS.cond.capHeightEm < 3.35) duoi++;
+          if (x.fontMm * POSTER_FONTS.cond.capHeightEm < 2.7) duoi++;
         }
-    return duoi <= Math.max(5, tong * 0.005);
+    return duoi <= Math.max(5, tong * 0.02);
   };
   // Nhớ kết quả theo mảng thành viên + khổ: hộp thoại in đo nhiều lần.
-  const cacheKey = `${size.posterWmm ?? 0}x${size.posterHmm ?? 0}`;
-  const cached = hepCache.get(members)?.get(cacheKey);
+  const cacheKey = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}`;
+  const cached = hepCache.get(cacheKey);
   if (cached !== undefined) return cached;
   let best: PosterLayoutOptions | null = null;
   // Chỉ xếp contour nhánh thẳng xuống (không đóng gói hàng): cần thêm
   // phương án đệm/khe nhỏ hơn để vẫn vừa khổ mà chữ không dưới sàn.
   const presets = [
-    { gapMm: 2.5, padMm: 1, spouseGapMm: 2.5 },
-    { gapMm: 1.5, padMm: 1, spouseGapMm: 2.5 },
-    { gapMm: 1.5, padMm: 0.5, spouseGapMm: 2.5 },
-    { gapMm: 1, padMm: 0.5, spouseGapMm: 1.5 },
-    { gapMm: 0.5, padMm: 0.5, spouseGapMm: 1 },
+    { gapMm: 3, padMm: 0.5, spouseGapMm: SPOUSE_GAP_MM },
+    { gapMm: 2, padMm: 0.5, spouseGapMm: SPOUSE_GAP_MM },
+    { gapMm: 1.5, padMm: 0.5, spouseGapMm: SPOUSE_GAP_MM },
   ];
+  const density = members.length / ((size.posterWmm ?? 4800) / 1000);
+  const tList = [2, 1.4, 1, 0.6, 0.3, 0].filter((t) => density <= 130 || t <= (density > 180 ? 0.6 : 1.4));
+  const hepList = [18, 15, 13.5, 13, 12.5, 12, 11].filter((v) => density <= 130 || v <= (density > 180 ? 13.5 : 15));
   outer:
-  for (const t of [2.4, 2, 1.6, 1.45, 1.3, 1.15, 1, 0.8, 0.6, 0.4, 0.2, 0]) {
+  for (const t of tList) {
     const mainFont5 = SAN_MAIN5 + (5.6 - SAN_MAIN5) * t;
     const subFont5 = SAN_SUB5 + (4.2 - SAN_SUB5) * t;
-    for (const hepOMm of [26, 22, 19, 16, 14, 12]) {
+    for (const hepOMm of hepList) {
       for (const preset of presets) {
         const o: PosterLayoutOptions = {
           ...size, font: 'cond', mainFont5, subFont5, hepOMm, ...preset,
@@ -1450,18 +1447,30 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
       }
     }
   }
-  const bySize = hepCache.get(members) ?? new Map<string, PosterLayoutOptions | null>();
-  bySize.set(cacheKey, best);
-  hepCache.set(members, bySize);
+  if (hepCache.size > 8) hepCache.clear();
+  hepCache.set(cacheKey, best);
   return best;
 }
-const hepCache = new WeakMap<Member[], Map<string, PosterLayoutOptions | null>>();
+const hepCache = new Map<string, PosterLayoutOptions | null>();
 
 /** Chọn phương án phả đồ: ưu tiên ô ngang (tên một dòng); họ đông thì
  *  ô ngang đời 1–5 + phóng chữ 4 đời đầu (earlyTextScale, chiều cao ô
  *  giữ nguyên), thử font hẹp dần tới khi vừa khổ. Không vừa thì giữ
  *  phương án cũ đầu tiên vừa (mục 5.3). Null nếu không phương án nào vừa. */
+const chosenCache = new Map<string, PosterLayoutOptions | null>();
 export function posterChosenOptions(members: Member[], size: PosterLayoutOptions = {}): PosterLayoutOptions | null {
+  const ck = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}`;
+  if (chosenCache.has(ck)) return chosenCache.get(ck)!;
+  const result = posterChosenInner(members, size);
+  if (chosenCache.size > 8) chosenCache.clear();
+  chosenCache.set(ck, result);
+  return result;
+}
+function posterChosenInner(members: Member[], size: PosterLayoutOptions = {}): PosterLayoutOptions | null {
+  if (members.length > 600) {
+    const hep = chonOHep(members, size);
+    if (hep) return { ...hep, stretch: true };
+  }
   const m = measurePoster(members, size);
   const row = m.alternatives.find((a) => a.key === m.chosenKey);
   if (!row) {

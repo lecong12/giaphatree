@@ -1090,19 +1090,19 @@ export function choosePosterOptions(allMembers: Member[], opts?: PosterOptions):
 /** Dòng thông tin phương án in cho hộp thoại (không in lên tranh, CL lần 3 mục 3). */
 export function posterPlanInfo(allMembers: Member[], opts?: PosterOptions): string {
   const members = membersForPrint(allMembers);
-  const m = measurePoster(members, sizeOf(opts));
-  const row = m.alternatives.find((a) => a.key === m.chosenKey);
   const cm = (v: number) => v.toFixed(1).replace('.', ',');
   const chosen = posterChosenOptions(members, sizeOf(opts));
+  const m = chosen && !chosen.hepOMm ? measurePoster(members, sizeOf(opts)) : null;
+  const row = m?.alternatives.find((a) => a.key === m.chosenKey);
   if (!chosen) return `Xuất phả đồ trực quan • Chữ: không có phương án vừa khổ ${sizeLabelOf(opts)} ở cỡ chữ tối thiểu.${fittingSizeHint(members, opts)}`;
   if (!row) {
     const l = layoutPoster(members, chosen);
     return `Xuất phả đồ trực quan • Chữ: ${POSTER_FONTS[chosen.font ?? 'cond'].family} • ô hẹp theo khổ, tên xuống dòng • cây rộng ${cm(l.needW / 10)}/${cm(l.haveW / 10)} cm`;
   }
-  const family = POSTER_FONTS[chosen?.font ?? row.font].family;
+  const family = POSTER_FONTS[chosen?.font ?? row!.font].family;
   const early = chosen?.earlyTextScale && chosen.earlyTextScale > 1
     ? ` • ô ngang, chữ đời 1–4 ×${String(chosen.earlyTextScale).replace('.', ',')}` : '';
-  return `Xuất phả đồ trực quan • Chữ: ${family}${early} • cây rộng ${cm(row.needWcm)}/${cm(row.haveWcm)} cm • cao dư ${cm(row.spareHcm)} cm`;
+  return `Xuất phả đồ trực quan • Chữ: ${family}${early} • cây rộng ${cm(row!.needWcm)}/${cm(row!.haveWcm)} cm • cao dư ${cm(row!.spareHcm)} cm`;
 }
 
 /**

@@ -142,11 +142,22 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     () => (open ? countScopeMembers(members, scope) : 0),
     [open, members, scope],
   );
-  const planInfo = useMemo(
-    () => (open ? (printChoice === 'hard' ? hardPrintPlanInfo(members, posterOpts) : posterPlanInfo(members, posterOpts)) : ''),
+  // Tính phương án in rất nặng với họ ~1.000 người: hoãn sau khi hộp đã
+  // hiện để bấm nút In ấn là mở ngay, không treo màn hình (28/12/2026).
+  const [planInfo, setPlanInfo] = useState('');
+  useEffect(() => {
+    if (!open) { setPlanInfo(''); return; }
+    setPlanInfo('Đang tính phương án in…');
+    const id = window.setTimeout(() => {
+      try {
+        setPlanInfo(printChoice === 'hard' ? hardPrintPlanInfo(members, posterOpts) : posterPlanInfo(members, posterOpts));
+      } catch (err) {
+        setPlanInfo(err instanceof Error ? err.message : 'Chưa tính được phương án in.');
+      }
+    }, 60);
+    return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [open, printChoice, members, posterSizeId],
-  );
+  }, [open, printChoice, members, posterSizeId]);
   const choiceInfo = PRINT_CHOICES.find((c) => c.id === printChoice)!;
 
   const loadEditions = useCallback(async () => {
@@ -178,6 +189,8 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     const token = ++renderToken.current;
     setPreviewState({ kind: 'loading' });
     let cancelled = false;
+    const startId = window.setTimeout(() => { if (!cancelled) startPreview(); }, 80);
+    const startPreview = () => {
     (printChoice === 'hard' ? renderHardPrintCanvas : renderPosterCanvas)(
       filterMembersForScope(members, scope),
       { targetWidth: 1200, calligraphyLeft, calligraphyRight, ...posterOpts, ten_ho: settings?.ten_ho, cau_doi_trai: settings?.cau_doi_trai, cau_doi_phai: settings?.cau_doi_phai },
@@ -205,8 +218,10 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           message: err instanceof Error ? err.message : 'Không vẽ được ảnh xem trước.',
         });
       });
+    };
     return () => {
       cancelled = true;
+      window.clearTimeout(startId);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, scope, scopeKind, branchRootId, members, avatarUrls, calligraphyLeft, calligraphyRight, printChoice, posterSizeId]);
