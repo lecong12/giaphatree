@@ -97,4 +97,22 @@ assert.ok(textPdf.includes('PlayfairDisplay-ExtraBold'), 'PDF nhúng Playfair 80
 assert.ok(textPdf.includes('HLThuPhap'), 'PDF nhúng HL Thu Phap');
 assert.ok(!textPdf.includes('Dancing'), 'PDF không còn Dancing Script');
 assert.ok(textPdf.includes(' Tj'), 'PDF có lệnh vẽ chữ vector');
+// Câu đối rỗng = chưa tùy biến: giữ nguyên câu đối gốc trong khung,
+// không phủ dải cột trống thành "biển dán" hai bên (29/12/2026).
+let soLanPhuCot = 0;
+const ctxRong = {
+  ...ctxGhi,
+  drawImage() { soLanPhuCot++; },
+  fillRect() { soLanPhuCot++; },
+  fillText() { soLanPhuCot += 100; },
+};
+drawPosterTitle(
+  ctxRong,
+  [{ id: 'D1', ho_ten: 'LÊ CÔNG TỔ', doi: 1 } as unknown as Member],
+  { cau_doi_trai: '', cau_doi_phai: '  ', khungCoSanChu: true },
+  posterGeom(),
+  { naturalWidth: 4096, naturalHeight: 2048 },
+);
+assert.equal(soLanPhuCot, 0, 'câu đối rỗng không phủ cột, không vẽ lại chữ');
+
 console.log('test-chu-in: đạt');
