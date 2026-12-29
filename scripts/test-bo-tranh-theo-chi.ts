@@ -328,7 +328,7 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
 // dài ra tới khi đường nối thẳng, tuyệt đối không thử ô hẹp 12–18mm.
 {
   const layout = xepTo(toChi.thanhVien, toChi.wMm, toChi.hMm);
-  check('ô ngang đời 5–6 rộng ≥ 48mm, không bó hẹp', beNgangONgangNhoNhat(layout) >= 48,
+  check('ô ngang đời 5–6 rộng ≥ 40mm (ô gọn 29/12/2026), tên một dòng', beNgangONgangNhoNhat(layout) >= 40,
     `minW=${beNgangONgangNhoNhat(layout).toFixed(0)}mm`);
   check('đường nối thẳng sau khi mở ô ngang (lệch ≤ 45mm)', doLechTB(layout) <= 45,
     `lệchTB=${doLechTB(layout).toFixed(1)}mm`);
@@ -354,6 +354,30 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
     check(`tổ tiên đúng tâm cuốn thư: ${t.nhan}`, doLechTamTo(layout, t.wMm) <= 30,
       `lệch=${doLechTamTo(layout, t.wMm).toFixed(0)}mm khổ=${t.wMm}x${t.hMm}`);
   check(`đường nối thẳng trực tiếp, không uốn vuông góc: ${t.nhan}`, layout.lines.every((ln) => ln.segments.every((sg) => sg.y2 > sg.y1)));
+  }
+}
+
+// 16. Thu hẹp bề ngang các ô + đường nối ưu tiên thẳng đứng
+// (29/12/2026): ô gọn bật, đệm 1mm, trần phóng chữ 1,2; ô dọc đời 7+
+// hẹp hơn hẳn bản cũ, lệch tâm cha–con vẫn ≤ 45mm mọi tờ họ giả.
+{
+  check('bộ tranh bật ô gọn + đệm 1mm', (KHE_O_BO_TRANH as any).oGon === true && (KHE_O_BO_TRANH as any).padMm === 1);
+  for (const t of bo.to) {
+    const layout = xepTo(t.thanhVien, t.wMm, t.hMm);
+    const doc = layout.boxes.filter((b) => b.doi >= 7).map((b) => b.w);
+    if (doc.length) check(`ô dọc đời 7+ gọn (họ giả tên dài, ≤ 44mm): ${t.nhan}`, Math.max(...doc) <= 44,
+      `maxW=${Math.max(...doc).toFixed(1)}mm`);
+    // Chuỗi nối dòng phái đầu tờ (đời ≤5, hàng chỉ một ô): thẳng đứng
+    // tuyệt đối dưới cuốn thư, tâm ô = tâm tờ (29/12/2026).
+    for (let d = 1; d <= 5; d++) {
+      const row = layout.boxes.filter((b) => b.doi === d);
+      if (row.length === 1)
+        check(`chuỗi nối dòng đời ${d} đúng tâm tờ: ${t.nhan}`,
+          Math.abs(row[0].x + row[0].w / 2 - t.wMm / 2) <= 2,
+          `cx=${(row[0].x + row[0].w / 2).toFixed(1)} tâm=${t.wMm / 2}`);
+    }
+    check(`đường nối ưu tiên thẳng đứng, lệch ≤ 45mm: ${t.nhan}`, doLechTB(layout) <= 45,
+      `lệchTB=${doLechTB(layout).toFixed(1)}mm`);
   }
 }
 

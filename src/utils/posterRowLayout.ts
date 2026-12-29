@@ -643,7 +643,10 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
           if (con?.length)
             anchors.push({
               x: (tamO(con[0]) + tamO(con[con.length - 1])) / 2,
-              w: 1,
+              // Ưu tiên đường thẳng đứng (29/12/2026): neo cha nặng theo
+              // bề rộng nhóm con — đàn con trải rộng kéo cha ra đúng tâm
+              // nhóm, đường xuống gần thẳng đứng, hạn chế chéo dài.
+              w: con.length === 1 ? 200 : Math.max(1, (tamO(con[con.length - 1]) - tamO(con[0])) / 100),
             });
         }
         // Neo làm con: chỉ ô đầu/cuối nhóm anh em quyết định trung điểm
@@ -651,7 +654,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
         const nhom = nhomCuaO.get(u);
         if (nhom) {
           const { cha, anhEm } = nhom;
-          if (anhEm.length === 1) anchors.push({ x: tamO(cha), w: 1 });
+          if (anhEm.length === 1) anchors.push({ x: tamO(cha), w: 200 }); // một con: thẳng đứng tuyệt đối
           else if (u === anhEm[0])
             anchors.push({ x: 2 * tamO(cha) - tamO(anhEm[anhEm.length - 1]), w: 0.25 });
           else if (u === anhEm[anhEm.length - 1])
@@ -662,7 +665,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
         // nào chỉ có một ô (cụ trực hệ / cụ đứng đầu phái) thì neo CHẶT
         // về tâm trang (tâm cuốn thư), đàn con cháu trải quanh đó; neo
         // nhẹ 0,01 như trước bị nhánh đông kéo tổ tiên lệch tới 858mm.
-        if (doi <= 5 && units.length === 1) anchors.push({ x: geom.w / 2, w: 100 });
+        if (doi <= 5 && units.length === 1) anchors.push({ x: geom.w / 2, w: 10000 });
         if (!anchors.length) anchors.push({ x: tamO(u), w: 0.000001 });
         const tw = anchors.reduce((a, b) => a + b.w, 0);
         return {
@@ -1422,7 +1425,7 @@ function measureRowPosterBase(members: Member[], size: RowLayoutOptions = {}): R
  *  giữ ô cũ. Họ đông (vd 381 người) thường chỉ đời 1–5 được ô ngang. */
 const rowMeasureCache = new Map<string, RowMeasure>();
 export function measureRowPoster(members: Member[], size: RowLayoutOptions = {}): RowMeasure {
-  const ck = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}|khe${size.siblingGapMm ?? 0}/${size.houseGapMinMm ?? 0}/${size.blockGapMm ?? 0}/${size.extraGapMm ?? 0}|thang${size.branchStraight ? 1 : 0}|thangTT${size.duongThangTrucTiep ? 1 : 0}`;
+  const ck = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}|khe${size.siblingGapMm ?? 0}/${size.houseGapMinMm ?? 0}/${size.blockGapMm ?? 0}/${size.extraGapMm ?? 0}|thang${size.branchStraight ? 1 : 0}|thangTT${size.duongThangTrucTiep ? 1 : 0}|gon${size.oGon ? 1 : 0}/${size.padMm ?? ''}`;
   const hit = rowMeasureCache.get(ck);
   if (hit) return hit;
   const result = measureRowPosterInner(members, size);

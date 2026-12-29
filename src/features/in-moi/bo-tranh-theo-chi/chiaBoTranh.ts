@@ -64,10 +64,10 @@ export function vuaKho(ms: Member[], wMm: number = KHO_TO[0].wMm, hMm: number = 
       // Vừa khổ chưa đủ: đường nối phải thẳng xuống nhánh (lệch tâm
       // cha–con trung bình ≤ 45mm; 29/12/2026 anh chấp nhận cây hai
       // bên tâm không cân, miễn tổ tiên luôn giữa và không tràn lề —
-      // không tăng khổ chỉ để cân hai bên) và ô ngang đời 5–6 ≥ 48mm,
+      // không tăng khổ chỉ để cân hai bên) và ô ngang đời 5–6 ≥ 40mm (ô gọn 29/12/2026),
       // không bó hẹp tên xuống nhiều dòng (28/12/2026). Chưa đạt thì
       // khổ tờ tự tăng dài ra, không thu ô lại.
-      ok = doLechTB(layout) <= 45 && beNgangONgangNhoNhat(layout) >= 48
+      ok = doLechTB(layout) <= 45 && beNgangONgangNhoNhat(layout) >= 40
         && doLechTamTo(layout, wMm) <= 30; // tổ tiên đúng tâm dưới cuốn thư, mọi tờ
     } catch {
       ok = false;

@@ -224,6 +224,11 @@ export interface PosterLayoutOptions {
   /** Bề rộng ô ngang đời 1–5 dùng chung cả nhóm (nội bộ, layout tự tính
    *  theo tên dài nhất để họ tên một dòng — 29/12/2026). */
   earlyBoxWmm?: number;
+  /** Bộ tranh (29/12/2026, "thu hẹp bề ngang các ô"): ô gọn — đo từ
+   *  dài nhất có tách ngoặc, đệm/khoảng thở ít hơn, sàn ô ngang thấp
+   *  hơn; họ tên ô ngang vẫn một dòng. Mặc định tắt: hai luồng in
+   *  chính giữ nguyên bề ngang cũ. */
+  oGon?: boolean;
 }
 /** Khe ngang giữa ô chồng và ô vợ (mm) khi mỗi người một ô. */
 export const SPOUSE_GAP_MM = 4.25; // khoảng hở cứng giữa ô vợ/chồng, đường phối ngẫu hiện rõ trong khe
@@ -508,7 +513,7 @@ export function longestStdWord(members: Member[], o?: PosterLayoutOptions) {
     const w = textWidthMm(t, f, o);
     if (w > mm) { mm = w; word = t; }
   };
-  const pieces = (t: string) => (o?.oneLineNames === 'all' ? [t.toUpperCase()] : t.toUpperCase().split(/\s+/));
+  const pieces = (t: string) => (o?.oneLineNames === 'all' ? [t.toUpperCase()] : o?.oGon ? tachTu(t.toUpperCase()) : t.toUpperCase().split(/\s+/));
   for (const m of members) {
     if (m.doi < 5) continue;
     if (m.vai_tro !== 'vo_dau' || isStandaloneDau(m))
@@ -548,7 +553,7 @@ export function beRongVuaTuDaiNhat(m: Member, wives: Member[], o?: PosterLayoutO
     ten(wife, o?.moiNguoiMotO ? fm : fs);
     for (const part of posterLifeParts(wife, true)) consider(part, fs);
   }
-  return mm / 0.92 + 2 * (o?.padMm ?? PAD_MM);
+  return mm / (o?.oGon ? 0.97 : 0.92) + 2 * (o?.padMm ?? PAD_MM);
 }
 
 /** Bề rộng để họ tên (và tên vợ trong ô) nằm MỘT dòng, không xuống
@@ -558,7 +563,7 @@ export function beRongONgangMotDong(m: Member, wives: Member[], o?: PosterLayout
   const fs = fontSubMm(m.doi <= 5 ? 5 : 6, o);
   let mm = textWidthMm(m.ho_ten.toUpperCase(), fm, o);
   for (const wife of wives) mm = Math.max(mm, textWidthMm(wife.ho_ten.toUpperCase(), o?.moiNguoiMotO ? fm : fs, o));
-  return mm / 0.92 + 2 * (o?.padMm ?? PAD_MM) + 2;
+  return mm / (o?.oGon ? 0.97 : 0.92) + 2 * (o?.padMm ?? PAD_MM) + (o?.oGon ? 0.5 : 2);
 }
 
 export function boxWidthMm(m: Member, wives: Member[], stdW: number, o?: PosterLayoutOptions): number {
@@ -569,8 +574,8 @@ export function boxWidthMm(m: Member, wives: Member[], stdW: number, o?: PosterL
   // Ô ngang đời 1–5: kéo rộng đủ họ tên một dòng, mọi ô cùng nhóm một
   // cỡ theo người cần rộng nhất (earlyBoxWmm layout tính), chữ vợ
   // không lấn mép ô (29/12/2026).
-  if (m.doi <= 5) return Math.max(O_CUNG_NGANG_W_MM, can, o?.earlyBoxWmm ?? beRongONgangMotDong(m, wives, o));
-  if (o?.wideIds?.has(m.id)) return Math.max(stdW, 48, can, beRongONgangMotDong(m, wives, o));
+  if (m.doi <= 5) return Math.max(o?.oGon ? 44 : O_CUNG_NGANG_W_MM, can, o?.earlyBoxWmm ?? beRongONgangMotDong(m, wives, o));
+  if (o?.wideIds?.has(m.id)) return Math.max(stdW, o?.oGon ? 40 : 48, can, beRongONgangMotDong(m, wives, o));
   if (o?.hepOMm) return Math.max(o.hepOMm, can);
   return Math.max(stdW, can);
 }

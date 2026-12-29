@@ -33,6 +33,10 @@ export const KHE_O_BO_TRANH = {
   // Đường thẳng trực tiếp cha mẹ → nóc ô con, bỏ uốn vuông góc/bus
   // ngang (29/12/2026). Hai luồng in chính không bật, giữ vuông góc.
   duongThangTrucTiep: true,
+  // Thu hẹp bề ngang các ô (29/12/2026): ô gọn + đệm trong ô 1mm,
+  // trần phóng chữ 1,2 để tờ thưa không phình ô (Phái Nhì từng chữ
+  // hoa 7mm, ô dọc 31,5mm). Họ tên ô ngang vẫn một dòng.
+  oGon: true, padMm: 1,
 } as const;
 
 /** Lệch tâm cha–con trung bình (mm): ≤ 40 là đường nối thẳng xuống nhánh. */
@@ -84,7 +88,7 @@ function chonTuyChonGoc(members: Member[], wMm = 2400, hMm = 1200): RowLayoutOpt
   };
   const t0 = (o.textScale ?? 1) * 1.02;
   if (!ok(t0)) return base;
-  let lo = t0, hi = 2.5;
+  let lo = t0, hi = 1.2; // trần phóng chữ Bộ tranh: ô gọn (29/12/2026)
   if (ok(hi)) lo = hi;
   else for (let i = 0; i < 10; i++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; }
   return { ...o, textScale: Math.floor(lo * 100) / 100, stretch: true };
@@ -100,7 +104,7 @@ export function xepBanInVr6Goc(members: Member[], wMm = 2400, hMm = 1200): { lay
   const oMax = chonTuyChonGoc(mx, wMm, hMm);
   const capCu = layoutRowPoster(mx, measureRowPoster(mx, { posterWmm: wMm, posterHmm: hMm, ...KHE_O_BO_TRANH }).chosen!).minMainCap;
   const capMax = layoutRowPoster(mx, { ...oMax, stretch: false }).minMainCap;
-  const tMax = oMax.textScale ?? 1;
+  const tMax = Math.min(oMax.textScale ?? 1, 1.2); // trần phóng chữ, ô gọn
   const tGiu = Math.max(1, Math.ceil(tMax * (capCu / capMax) * 100 + 1) / 100);
   const o = { ...oMax, textScale: Math.min(tMax, tGiu) };
   // Ô ngang đời 5–6 mở rộng cho thoáng (28/12/2026, người dùng: "ô ngang
