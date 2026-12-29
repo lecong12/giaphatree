@@ -105,9 +105,13 @@ for (const [i, t] of bo.to.entries()) {
   if (t.loai === 'chi' && t.chiIds.length === 1) {
     const dau = dongIn.find((m) => m.id === t.chiIds[0])!;
     const tren = duongLenTo(dongIn, dau.id);
-    check(`tờ ${i + 1}: đường lên tổ đủ Đời 1..${dau.doi - 1}`,
-      tren.length === dau.doi - 1 && tren.every((m, k) => m.doi === k + 1)
-      && tren.every((m) => t.thanhVien.some((x) => x.id === m.id)));
+    const cuTren = tren.filter((m) => m.vai_tro !== 'vo_dau');
+    check(`tờ ${i + 1}: đường lên tổ đủ Đời 1..${dau.doi - 1} kèm vợ các cụ (29/12/2026)`,
+      cuTren.length === dau.doi - 1 && cuTren.every((m, k) => m.doi === k + 1)
+      && tren.every((m) => t.thanhVien.some((x) => x.id === m.id))
+      && cuTren.every((c) => dongIn
+        .filter((m) => m.vai_tro === 'vo_dau' && m.id_chong === c.id)
+        .every((w) => tren.some((x) => x.id === w.id))));
   }
 }
 
@@ -312,6 +316,12 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
     .filter((l) => l.kind === 'wife');
   check('ô ngang vợ nằm ngang một dòng như chồng (29/12/2026)',
     dongVo.length === 1 && dongVo[0].text.replace(/\s+/g, ' ') === 'LÊ THỊ HỘT', JSON.stringify(dongVo));
+  // Vợ đời 1–4 hiện trong ô ngang của chồng, tên rút gọn 3 âm tiết cuối.
+  const cu2 = { id: 'C2', ho_ten: 'Lê Công Nên', doi: 2, vai_tro: 'con_trai' } as unknown as Member;
+  const vo2 = { id: 'V2', ho_ten: 'Hiển tằng tổ tỷ Lê Thị Chuông', doi: 2, vai_tro: 'vo_dau', id_chong: 'C2' } as unknown as Member;
+  const dongVo2 = personTextLines(cu2, [vo2], 80, {}).filter((l) => l.kind === 'wife');
+  check('vợ đời 1–4 hiện trong ô, rút gọn 3 âm tiết, nằm ngang (29/12/2026)',
+    dongVo2.length === 1 && dongVo2[0].text === 'LÊ THỊ CHUÔNG', JSON.stringify(dongVo2));
 }
 
 // 11. Khe giữa các ô chữ nhật cách nhau ra một chút (28/12/2026): anh em

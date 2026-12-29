@@ -439,38 +439,32 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     // dòng lung tung (THAN/H). Ưu tiên đều chữ trong ô hơn đều giữa
     // các ô khi tên dài.
     const dongTen = (p: Member, text: string, fontMm: number, laTen = false) => {
-      let tu = docThang(p) ? tachTu(text.toUpperCase())
+      const tu = docThang(p) ? tachTu(text.toUpperCase())
         : wrapWords(text.toUpperCase(), fontMm, innerW, o);
-      // Ô ngang ít chữ: giãn cách các từ ra cho thoáng (29/12/2026),
-      // giãn vừa trần +30% bề rộng dòng, không rời rạc. Cùng một font,
+      // Giãn cách từ CHỈ ở ô dọc ít chữ (29/12/2026, anh đính chính:
+      // "ai bảo giãn ô ngang này, hãy giãn ô dọc, nhưng khoảng cách
+      // vừa phải thôi"). Ô ngang giữ khoảng cách từ tự nhiên. Ô dọc
+      // tên ≤3 từ cao dòng 1,10× cỡ chữ (so với 0,98 thường), 4 từ
+      // 1,04× — thoáng vừa phải, không cách xa nhau. Cùng một font,
       // một size cho mọi họ tên trong nhóm ô như chốt cũ.
-      if (laTen && !docThang(p) && tu.length === 1) {
-        const cacTu = tu[0].split(' ').filter(Boolean);
-        if (cacTu.length >= 2 && cacTu.length <= 4) {
-          const w = textWidthMm(tu[0], fontMm, o);
-          if (w < innerW * 0.82) {
-            const rongCach = textWidthMm(' ', fontMm, o) || fontMm * 0.2;
-            const them = Math.min(3, Math.floor(
-              (Math.min(innerW * 0.88, w * 1.3) - w) / ((cacTu.length - 1) * rongCach)));
-            if (them > 0) tu = [cacTu.join(' '.repeat(1 + them))];
-          }
-        }
-      }
+      const heSoDoc = laTen && docThang(p)
+        ? (tu.length <= 3 ? 1.10 : tu.length === 4 ? 1.04 : HE_SO_CAO_DONG)
+        : HE_SO_CAO_DONG;
       // KHÔNG co riêng từng ô (28/12/2026): mọi ô cùng nhóm đời một cỡ
       // chữ duy nhất. Từ dài nhất vừa nguyên từ nhờ ô tự nới bề rộng
       // (boxWidthMm) / khổ gợi ý tự tăng, không phải nhờ thu nhỏ chữ
       // của riêng ô đó (NGUYỄN THỊ DIỄN nhỏ hơn LÊ THỊ MỸ).
-      return tu.map((t) => ({ text: t, fontMm }));
+      return tu.map((t) => ({ text: t, fontMm, lineHeightMm: fontMm * heSoDoc }));
     };
     if (isStandaloneDau(m)) {
       for (const t of wrapWords('- CHƯA RÕ CHỒNG', fm, innerW, o))
         lines.push({ text: t, fontMm: fm, kind: 'placeholder', memberId: m.id, gapBeforeMm: 0 });
       dongTen(m, tenHienThiIn(m.ho_ten, m.doi), fs, true).forEach((t, i) =>
-        lines.push({ text: t.text, fontMm: t.fontMm, kind: 'wife', memberId: m.id, gapBeforeMm: i === 0 ? 1 : 0 }));
+        lines.push({ text: t.text, fontMm: t.fontMm, lineHeightMm: t.lineHeightMm, kind: 'wife', memberId: m.id, gapBeforeMm: i === 0 ? 1 : 0 }));
     } else {
       const kind = o?.moiNguoiMotO && m.vai_tro === 'vo_dau' ? 'wife' : 'main';
       for (const t of dongTen(m, tenHienThiIn(m.ho_ten, m.doi), fm, true))
-        lines.push({ text: t.text, fontMm: t.fontMm, kind, memberId: m.id, gapBeforeMm: 0 });
+        lines.push({ text: t.text, fontMm: t.fontMm, lineHeightMm: t.lineHeightMm, kind, memberId: m.id, gapBeforeMm: 0 });
     }
     const pushLife = (p: Member) => {
       const whole = posterLifeText(p);
@@ -482,14 +476,14 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     pushLife(m);
     if (isMartyr(m))
       dongTen(m, 'LIỆT SỸ', fs).forEach((t, i) =>
-        lines.push({ text: t.text, fontMm: t.fontMm, kind: 'martyr', memberId: m.id, gapBeforeMm: 0 }));
+        lines.push({ text: t.text, fontMm: t.fontMm, lineHeightMm: t.lineHeightMm, kind: 'martyr', memberId: m.id, gapBeforeMm: 0 }));
     const note = husbandNote(m);
     if (note)
       dongTen(m, note, fs).forEach((t, i) =>
-        lines.push({ text: t.text, fontMm: t.fontMm, kind: 'note', memberId: m.id, gapBeforeMm: 0 }));
+        lines.push({ text: t.text, fontMm: t.fontMm, lineHeightMm: t.lineHeightMm, kind: 'note', memberId: m.id, gapBeforeMm: 0 }));
     for (const wife of wives) {
       dongTen(wife, tenHienThiIn(wife.ho_ten, wife.doi), fs, true).forEach((t, i) =>
-        lines.push({ text: t.text, fontMm: t.fontMm, kind: 'wife', memberId: wife.id, gapBeforeMm: i === 0 ? 1.5 : 0 }));
+        lines.push({ text: t.text, fontMm: t.fontMm, lineHeightMm: t.lineHeightMm, kind: 'wife', memberId: wife.id, gapBeforeMm: i === 0 ? 1.5 : 0 }));
       pushLife(wife);
     }
     const early = m.doi <= 5 ? (o?.earlyTextScale ?? 1.3) : 1;

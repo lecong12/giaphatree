@@ -33,7 +33,8 @@ const cases: [string, number, string][] = [
 for (const [ten, doi, mong] of cases)
   assert.equal(tenHienThiIn(ten, doi), mong, `${ten} (đời ${doi})`);
 
-// Ô ngang ít chữ: giãn cách từ, cùng một size; tên đã rút gọn trong ô.
+// Ô ngang KHÔNG giãn cách từ (anh đính chính 29/12/2026: giãn ô dọc,
+// khoảng cách vừa phải); tên đã rút gọn trong ô, cùng một size.
 const m = {
   id: 'X1', ho_ten: 'Hiển tằng tổ tỷ Lê Thị Chuông', doi: 5, vai_tro: 'vo_dau',
   id_bo: '', id_me: '', id_chong: 'C1', thu_tu: 1, nam_sinh: '', ngay_mat: '',
@@ -43,6 +44,15 @@ const lines = personTextLines(m, [], 80, { moiNguoiMotO: true });
 const ten = lines.filter((l) => l.kind === 'wife' || l.kind === 'main');
 assert.equal(ten.length, 1, 'tên một dòng');
 assert.ok(ten[0].text.replace(/\s+/g, ' ') === 'LÊ THỊ CHUÔNG', `tên trong ô: ${ten[0].text}`);
-assert.ok(/ {2,}/.test(ten[0].text), 'ô ít chữ được giãn cách từ');
+assert.ok(!/ {2,}/.test(ten[0].text), 'ô ngang không giãn cách từ');
+// Ô dọc ít chữ: giãn cao dòng vừa phải (1,10x cỡ chữ, trần 1,12x).
+const mDoc = { ...m, id: 'X2', ho_ten: 'Lê Công Kỷ', doi: 7, vai_tro: 'con_trai' } as unknown as Member;
+const dongDoc = personTextLines(mDoc, [], 14, { moiNguoiMotO: true })
+  .filter((l) => l.kind === 'main');
+assert.equal(dongDoc.length, 3, 'ô dọc mỗi từ một dòng');
+for (const l of dongDoc) {
+  assert.ok((l.lineHeightMm ?? 0) > l.fontMm * 0.98, 'ô dọc ít chữ được giãn');
+  assert.ok((l.lineHeightMm ?? 0) <= l.fontMm * 1.12, 'giãn vừa phải, không cách xa');
+}
 
 console.log('test-ten-hien-thi-in: đạt');

@@ -186,16 +186,29 @@ export interface BoTranh {
 const doiCua = (ms: Member[]) => ms.reduce((a, m) => Math.max(a, m.doi), 0);
 const tenFileTu = (s: string) => boDau(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/** Các cụ trực hệ từ Đời 1 xuống tới bố của gốc (theo id_bo), không kèm vợ, anh em. */
+/**
+ * Các cụ trực hệ từ Đời 1 xuống tới bố của gốc (theo id_bo), KÈM vợ của
+ * từng cụ (29/12/2026: đời 1–4 ở tờ phái chưa có tên vợ — chuỗi Mao,
+ * Nên, Hạnh, Tống chỉ tên chồng; vợ hiện trong ô ngang của chồng, tên
+ * rút gọn 3 âm tiết cuối, màu tím nhạt như các đời khác). Không kèm
+ * anh em của các cụ.
+ */
 export function duongLenTo(ms: Member[], gocId: string): Member[] {
   const byId = new Map(ms.map((m) => [m.id, m]));
-  const out: Member[] = [];
+  const cu: Member[] = [];
   const seen = new Set<string>([gocId]);
   let p = byId.get(byId.get(gocId)?.id_bo ?? '');
   while (p && !seen.has(p.id)) {
     seen.add(p.id);
-    out.unshift(p);
+    cu.unshift(p);
     p = byId.get(p.id_bo);
+  }
+  const out: Member[] = [];
+  for (const c of cu) {
+    out.push(c);
+    out.push(...ms
+      .filter((m) => m.vai_tro === 'vo_dau' && m.id_chong === c.id)
+      .sort((a, b) => a.thu_tu - b.thu_tu || a.id.localeCompare(b.id)));
   }
   return out;
 }
