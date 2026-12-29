@@ -25,7 +25,7 @@ import { layoutRowPoster } from '../../../utils/posterRowLayout';
 import { membersForPrint } from '../../../utils/printVisibility';
 import { filterMembersForScope } from '../../../utils/printExport';
 import { boDau, tenDep } from '../../../utils/lineage';
-import { xepBanInVr6Goc, doLechTB, beNgangONgangNhoNhat, KHE_O_BO_TRANH } from './xepVr6Goc';
+import { xepBanInVr6Goc, doLechTB, doLechTamTo, beNgangONgangNhoNhat, KHE_O_BO_TRANH } from './xepVr6Goc';
 
 // Sàn chữ của bản in hàng ngang: phải trùng FLOOR_MAIN5 / FLOOR_SUB5 trong
 // posterRowLayout.ts. Test 060 đối chiếu vuaKhoNhanh với measureRowPoster
@@ -62,10 +62,13 @@ export function vuaKho(ms: Member[], wMm: number = KHO_TO[0].wMm, hMm: number = 
     try {
       const { layout } = xepBanInVr6Goc(ms, wMm, hMm);
       // Vừa khổ chưa đủ: đường nối phải thẳng xuống nhánh (lệch tâm
-      // cha–con trung bình ≤ 40mm) và ô ngang đời 5–6 mở rộng ≥ 48mm,
+      // cha–con trung bình ≤ 45mm; 29/12/2026 anh chấp nhận cây hai
+      // bên tâm không cân, miễn tổ tiên luôn giữa và không tràn lề —
+      // không tăng khổ chỉ để cân hai bên) và ô ngang đời 5–6 ≥ 48mm,
       // không bó hẹp tên xuống nhiều dòng (28/12/2026). Chưa đạt thì
       // khổ tờ tự tăng dài ra, không thu ô lại.
-      ok = doLechTB(layout) <= 40 && beNgangONgangNhoNhat(layout) >= 48;
+      ok = doLechTB(layout) <= 45 && beNgangONgangNhoNhat(layout) >= 48
+        && doLechTamTo(layout, wMm) <= 30; // tổ tiên đúng tâm dưới cuốn thư, mọi tờ
     } catch {
       ok = false;
     }
@@ -93,6 +96,9 @@ export const KHO_TO = [
   // Khổ dài cho phái đông: ô ngang mở rộng + đường nối thẳng cần bề dài
   // trải nhánh (Phái Nhất 493 người: 135×420, lệch ~23mm; 28/12/2026).
   { wMm: 3600, hMm: 1350 }, { wMm: 3000, hMm: 1800 }, { wMm: 4200, hMm: 1350 },
+  // Dự phòng khi tờ thật sự tràn lề/lệch quá ngưỡng: 135×480 trước
+  // khổ 240×480 tốn giấy gấp đôi (29/12/2026).
+  { wMm: 4800, hMm: 1350 },
   { wMm: 3600, hMm: 1800 }, { wMm: 3600, hMm: 2400 }, { wMm: 4800, hMm: 2400 },
 ] as const;
 export const nhanKho = (wMm: number, hMm: number) => `${hMm / 10}×${wMm / 10} cm`;

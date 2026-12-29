@@ -30,6 +30,9 @@ export const KHE_O_BO_TRANH = {
   // Đường nối thẳng xuống theo nhánh, không gấp khúc ngang dài
   // (28/12/2026): cha đứng trên tâm nhóm con, không căn giữa từng hàng.
   branchStraight: true,
+  // Đường thẳng trực tiếp cha mẹ → nóc ô con, bỏ uốn vuông góc/bus
+  // ngang (29/12/2026). Hai luồng in chính không bật, giữ vuông góc.
+  duongThangTrucTiep: true,
 } as const;
 
 /** Lệch tâm cha–con trung bình (mm): ≤ 40 là đường nối thẳng xuống nhánh. */
@@ -38,6 +41,15 @@ export const doLechTB = (l: RowLayout): number => {
   return l.lines.reduce((s, ln) => s + Math.abs(
     ln.parentDropX - (Math.min(...ln.childDropXs) + Math.max(...ln.childDropXs)) / 2,
   ), 0) / l.lines.length;
+};
+
+/** Lệch tâm tổ tiên (mm): ô đời nhỏ nhất (người đầu họ) so với tâm
+ *  trang/cuốn thư. Mọi tờ phái + tờ tổng phải ≤ 30mm (29/12/2026). */
+export const doLechTamTo = (l: RowLayout, wMm: number): number => {
+  if (!l.boxes.length) return 0;
+  const minDoi = Math.min(...l.boxes.map((b) => b.doi));
+  return Math.max(...l.boxes.filter((b) => b.doi === minDoi)
+    .map((b) => Math.abs(b.x + b.w / 2 - wMm / 2)));
 };
 
 /** Bề ngang ô nhỏ nhất đời 5–6 (mm): ô ngang mở rộng, không bó hẹp. */

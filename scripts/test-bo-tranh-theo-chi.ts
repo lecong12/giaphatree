@@ -11,7 +11,7 @@ import { filterMembersForScope } from '../src/utils/printExport';
 import { tenDep } from '../src/utils/lineage';
 import { chiaBoTranh, duongLenTo, timDoiTong, vuaKho, vuaKhoNhanh, GOP_TOI_DA } from '../src/features/in-moi/bo-tranh-theo-chi/chiaBoTranh';
 import { veTo, xepTo } from '../src/features/in-moi/bo-tranh-theo-chi/veToTranh';
-import { KHE_O_BO_TRANH, doLechTB, beNgangONgangNhoNhat } from '../src/features/in-moi/bo-tranh-theo-chi/xepVr6Goc';
+import { KHE_O_BO_TRANH, doLechTB, doLechTamTo, beNgangONgangNhoNhat } from '../src/features/in-moi/bo-tranh-theo-chi/xepVr6Goc';
 import { xepHuyHieu } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
 
 let failed = 0, passed = 0;
@@ -129,14 +129,7 @@ const ctx = new Proxy({ measureText: (s: string) => ({ width: s.length * 4 }), f
   set: (o, k, v) => { o[k as string] = v; return true; },
 });
 const kq = veTo(ctx, layout, toChi.thanhVien, null, { khungCoSanChu: false, ngay: new Date(2026, 11, 27) }, toChi.nhan);
-check('vẽ tờ có nhãn phạm vi', chu.includes(toChi.nhan) && !!kq.nhanPhamVi, toChi.nhan);
-if (kq.nhanPhamVi && kq.chuThich) {
-  const a = kq.nhanPhamVi, b = kq.chuThich;
-  check('nhãn phạm vi không đè ô chú thích', !(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
-}
-const deCat = layout.boxes.some((bx) => kq.nhanPhamVi && bx.x < kq.nhanPhamVi.x + kq.nhanPhamVi.w && kq.nhanPhamVi.x < bx.x + bx.w
-  && bx.y < kq.nhanPhamVi.y + kq.nhanPhamVi.h && kq.nhanPhamVi.y < bx.y + bx.h);
-check('nhãn phạm vi không đè ô người', !deCat);
+check('không còn hộp chú thích tên phái ở chân tờ (29/12/2026)', !kq.nhanPhamVi);
 
 // 5. Gộp tờ nhỏ: không còn 2 tờ nhỏ nào gộp chung vừa khổ mà chưa gộp.
 const toNho = bo.to.filter((t) => t.loai !== 'tong' && t.thanhVien.length <= GOP_TOI_DA);
@@ -283,11 +276,10 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   const srcDraw = readFileSync('src/utils/posterDraw.ts', 'utf8');
   check('nền câu đối hòa màu nền tranh, không dải giấy dán', srcDraw.includes('Nền câu đối hòa màu nền tranh'));
   check('xóa sạch câu đối cũ + triện cũ, chỉ một lớp', srcDraw.includes('xóa SẠCH câu đối cũ'));
-  check('mép vùng phủ câu đối mờ dần, không đường biên trắng',
-    srcDraw.includes('Mép vùng phủ mờ dần (feather) 16mm') && srcDraw.includes('veLoiVaMepMo'));
-  check('câu đối phải: mép ngoài không phủ mờ lên diềm, dải mờ không chồng nhau (hết 3 vệt trắng)',
-    srcDraw.includes('mép NGOÀI phủ mờ tràn lên đường diềm') && srcDraw.includes('64 bước KHÔNG chồng nhau')
-    && !srcDraw.includes('dai + 0.5'));
+  check('nền câu đối clone gương giấy sạch, đồng màu liền mạch phóng to (29/12/2026)',
+    srcDraw.includes('CLONE GƯƠNG vùng giấy sạch') && srcDraw.includes('ctx.scale(-1, 1)'));
+  check('hoa văn nhân đúng lưới nền trang lên vùng phủ, không mảng phẳng',
+    srcDraw.includes('nhân hoa văn gốc đúng lưới lát nền'));
   check('cuốn thư hai hàng: Họ trên, Phái Nhất/Nhì/Ba/Bốn dưới, tờ tổng ghi Tờ tổng',
     srcVe.includes('dongPhaiCuonThu') && srcVe.includes("nhan.startsWith('Tờ tổng') ? 'Tờ tổng'")
     && srcDraw.includes('dongPhaiCuonThu') && srcDraw.includes('Hai hàng trên cuốn thư'));
@@ -327,7 +319,7 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
     ln.parentDropX - (Math.min(...ln.childDropXs) + Math.max(...ln.childDropXs)) / 2,
   ));
   const lechTB = lech.reduce((a, b) => a + b, 0) / Math.max(1, lech.length);
-  check('đường nối thẳng nhánh: lệch tâm cha–con trung bình ≤ 40mm', lechTB <= 40,
+  check('đường nối thẳng nhánh: lệch tâm cha–con trung bình ≤ 45mm', lechTB <= 45,
     `lệchTB=${lechTB.toFixed(1)}mm max=${Math.max(...lech).toFixed(0)}mm`);
 }
 
@@ -338,7 +330,7 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   const layout = xepTo(toChi.thanhVien, toChi.wMm, toChi.hMm);
   check('ô ngang đời 5–6 rộng ≥ 48mm, không bó hẹp', beNgangONgangNhoNhat(layout) >= 48,
     `minW=${beNgangONgangNhoNhat(layout).toFixed(0)}mm`);
-  check('đường nối thẳng sau khi mở ô ngang (lệch ≤ 40mm)', doLechTB(layout) <= 40,
+  check('đường nối thẳng sau khi mở ô ngang (lệch ≤ 45mm)', doLechTB(layout) <= 45,
     `lệchTB=${doLechTB(layout).toFixed(1)}mm`);
   const srcXep = readFileSync('src/features/in-moi/bo-tranh-theo-chi/xepVr6Goc.ts', 'utf8');
   check('không còn thử bó ô hẹp 18/16/14/12mm', !srcXep.includes('[18, 16, 14, 12]'));
@@ -352,6 +344,17 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   check('bộ tranh nạp nền hoa sen vàng gốc của app',
     src.includes('DUONG_NEN_HOA_VAN') && src.includes('taiNenHoaVanJpeg'));
   check('bộ tranh truyền nền chìm vào từng tờ PDF', src.includes('nenHoaVanImg,'));
+}
+
+// 15. Tổ tiên đúng tâm dưới cuốn thư mọi tờ (29/12/2026): người đầu họ
+// trên từng tờ phái + tờ tổng không lệch tâm trang quá 30mm.
+{
+  for (const t of bo.to) {
+    const layout = xepTo(t.thanhVien, t.wMm, t.hMm);
+    check(`tổ tiên đúng tâm cuốn thư: ${t.nhan}`, doLechTamTo(layout, t.wMm) <= 30,
+      `lệch=${doLechTamTo(layout, t.wMm).toFixed(0)}mm khổ=${t.wMm}x${t.hMm}`);
+  check(`đường nối thẳng trực tiếp, không uốn vuông góc: ${t.nhan}`, layout.lines.every((ln) => ln.segments.every((sg) => sg.y2 > sg.y1)));
+  }
 }
 
 console.log(`test-bo-tranh-theo-chi: ${passed} đạt, ${failed} không đạt`);

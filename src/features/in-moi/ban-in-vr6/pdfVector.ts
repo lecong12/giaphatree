@@ -151,7 +151,7 @@ export class PdfCtx {
     this.globalAlpha = t.ga as number; this.globalCompositeOperation = t.gco as string; this.trangThaiDaAp = '';
     this.out.push('Q');
   }
-  scale() { /* đã vẽ theo mm */ }
+  scale(x: number, y: number) { this.out.push(`${num(x)} 0 0 ${num(y)} 0 0 cm`); } // lật gương clone giấy câu đối (29/12/2026)
   translate(x: number, y: number) { this.out.push(`1 0 0 1 ${num(x)} ${num(y)} cm`); }
   rotate(goc: number) {
     // Trục y đã lật ở đầu trang (y hướng xuống như canvas) nên ma trận

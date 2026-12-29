@@ -26,7 +26,8 @@ function fakeCtx() {
     font: '', textAlign: '', textBaseline: '', fillStyle: '',
     measureText: (t: string) => ({ width: t.length * 5 }),
     fillText: (t: string) => { texts.push(t); },
-    fillRect: (x: number, y: number, w: number, h: number) => { fills.push([x, y, w, h]); },
+    globalCompositeOperation: 'source-over',
+    fillRect: (x: number, y: number, w: number, h: number) => { if (ctx.globalCompositeOperation !== 'multiply') fills.push([x, y, w, h]); },
     beginPath: () => undefined,
     moveTo: () => undefined,
     lineTo: () => undefined,
@@ -35,6 +36,7 @@ function fakeCtx() {
     save: () => undefined,
     restore: () => undefined,
     translate: () => undefined,
+    scale: () => undefined,
     rotate: () => undefined,
     drawImage: () => undefined,
   };

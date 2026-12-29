@@ -115,4 +115,23 @@ drawPosterTitle(
 );
 assert.equal(soLanPhuCot, 0, 'câu đối rỗng không phủ cột, không vẽ lại chữ');
 
+// Bộ tranh: cụm câu đối dịch xa lề vào trong cả hai bên (29/12/2026):
+// tâm cột trái x144, phải x2256 (trước 120/2280 còn sát diềm/huy hiệu).
+lanVe.length = 0;
+drawPosterTitle(
+  ctxGhi,
+  [{ id: 'D1', ho_ten: 'LÊ CÔNG TỔ', doi: 1 } as unknown as Member],
+  {
+    ten_ho: 'Lê Công',
+    cau_doi_trai: 'Tổ Tông Công Đức Thiên Niên Thịnh',
+    cau_doi_phai: 'Tử Hiếu Tôn Hiền Vạn Đại Vinh',
+    khungCoSanChu: true, cauDoiDichVaoTrong: true,
+  },
+  posterGeom(),
+  { naturalWidth: 4096, naturalHeight: 2048 },
+);
+const cauDoiBoTranh = lanVe.filter((v) => v.font.includes('HL Thu Phap'));
+assert.deepEqual([...new Set(cauDoiBoTranh.map((v) => Math.round(v.x)))].sort((a, b) => a - b), [144, 2256],
+  'bộ tranh: câu đối dịch xa lề cả trái và phải');
+
 console.log('test-chu-in: đạt');

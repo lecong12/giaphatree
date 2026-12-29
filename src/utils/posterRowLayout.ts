@@ -11,7 +11,7 @@
 import type { Member } from '../types/genealogy';
 import {
   POSTER_ZONES, POSTER_TITLE_ZONE, POSTER_COUPLET_ZONE, PAD_MM, boxHeightMm, boxWidthMm, buildPosterTree,
-  fontMainMm, fontSubMm, isStandaloneDau, personTextLines, posterLifeText, stdBoxWidth5,
+  beRongONgangMotDong, fontMainMm, fontSubMm, isStandaloneDau, O_CUNG_NGANG_W_MM, personTextLines, posterLifeText, stdBoxWidth5,
   textWidthMm, treeZone, posterGeom, GEN_LABEL, genLabelHits, genLabelCx, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, growText, SPOUSE_GAP_MM, HE_SO_CAO_DONG, DEM_DOC_O_MM, duongVuongGoc, layoutPoster, chonOHep, membersSignature,
   type PosterGeom,
   type PosterBox, type PosterLabel, type PosterLayoutOptions, type PosterTextLine,
@@ -52,6 +52,12 @@ export interface RowLayoutOptions extends PosterLayoutOptions {
    *  gấp khúc ngang dài) mà chỉ căn giữa toàn cây một lần. Mặc định tắt:
    *  hai luồng in chính xếp y như trước. */
   branchStraight?: boolean;
+  /** Bộ tranh (29/12/2026, "đường nối thì cứ vẽ thẳng xuống chứ uốn
+   *  vuông góc làm gì cho rối"): một đoạn thẳng trực tiếp từ điểm giữa
+   *  cặp vợ chồng (đúng người mẹ) xuống nóc ô từng con, bỏ bus ngang và
+   *  các đoạn uốn vuông góc. Mặc định tắt: hai luồng in chính giữ
+   *  đường vuông góc như trước. */
+  duongThangTrucTiep?: boolean;
 }
 
 export const ROW_GAPS = {
@@ -216,11 +222,17 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   const kheAnhEm = o.siblingGapMm ?? 0;
   const kheKhoi = o.blockGapMm ?? 2;
   const kheNhaMin = Math.max(ROW_GAPS.house, o.houseGapMinMm ?? 0);
+  if (!o.earlyBoxWmm) {
+    let ew = O_CUNG_NGANG_W_MM;
+    for (const m of main) if (m.doi <= 5) ew = Math.max(ew, beRongONgangMotDong(m, motO ? [] : wivesOf.get(m.id) ?? [], o));
+    if (motO) for (const m of members) if (m.doi <= 5 && m.vai_tro === 'vo_dau') ew = Math.max(ew, beRongONgangMotDong(m, [], o));
+    o = { ...o, earlyBoxWmm: Math.ceil(ew * 2) / 2 };
+  }
   const personW = new Map<string, number>();
   const personH = new Map<string, number>();
   for (const m of main) {
     const wives = motO ? [] : wivesOf.get(m.id) ?? [];
-    const w = o.wideIds?.has(m.id) && m.doi >= 5 ? wideBoxWidthMm(m, wives, stdW, o) : boxWidthMm(m, wives, stdW, o);
+    const w = boxWidthMm(m, wives, stdW, o); // ô ngang đời 5–6 cũng rộng đủ tên một dòng (29/12/2026)
     personW.set(m.id, w);
     personH.set(m.id, boxHeightMm(m, wives, w, o));
     if (motO) for (const wife of wivesOf.get(m.id) ?? []) {
@@ -645,8 +657,12 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
           else if (u === anhEm[anhEm.length - 1])
             anchors.push({ x: 2 * tamO(cha) - tamO(anhEm[0]), w: 0.25 });
         }
-        // Gốc cây neo nhẹ về giữa vùng để cả cây không trôi lệch.
-        if (!nhom && doi === dois[0]) anchors.push({ x: zone.x + zone.w / 2, w: 0.01 });
+        // Người đầu họ nằm đúng tâm dưới cuốn thư (29/12/2026, mọi tờ
+        // phái đều lệch tâm tổ tiên): chuỗi đường lên tổ đời 1–5, hàng
+        // nào chỉ có một ô (cụ trực hệ / cụ đứng đầu phái) thì neo CHẶT
+        // về tâm trang (tâm cuốn thư), đàn con cháu trải quanh đó; neo
+        // nhẹ 0,01 như trước bị nhánh đông kéo tổ tiên lệch tới 858mm.
+        if (doi <= 5 && units.length === 1) anchors.push({ x: geom.w / 2, w: 100 });
         if (!anchors.length) anchors.push({ x: tamO(u), w: 0.000001 });
         const tw = anchors.reduce((a, b) => a + b.w, 0);
         return {
@@ -1073,7 +1089,13 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       lines.push({
         parentId: h.parentMember.id,
         childIds: h.childUnits.map((u) => u.persons[0].member.id),
-        segments: [
+        segments: o.duongThangTrucTiep
+          ? h.childDropXs.map((x) => ({
+            x1: h.parentDropX,
+            y1: h.fromSpouse ? top - rowH.get(doi)! / 2 : top,
+            x2: x, y2: childTop,
+          }))
+          : [
           // Vuông góc: từ điểm giữa đoạn ngang vợ chồng thả dọc xuống
           // mức chung giữa khe đời, đi ngang tới trên trung điểm thanh
           // ngang các con, rồi dọc xuống chạm trung điểm. Không chéo.
@@ -1086,7 +1108,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
           ),
           { x1: childBusX0, y1: busY, x2: childBusX1, y2: busY },
           ...h.childDropXs.map((x) => ({ x1: x, y1: busY, x2: x, y2: childTop })),
-        ],
+          ],
         busY, busX0: h.busX0, busX1: h.busX1,
         motherLink: h.motherLink, gapDoi: doi, tier: h.tier,
         color: ROW_LINE_COLORS[familyOf[h.index]][shade[h.index]],
@@ -1400,7 +1422,7 @@ function measureRowPosterBase(members: Member[], size: RowLayoutOptions = {}): R
  *  giữ ô cũ. Họ đông (vd 381 người) thường chỉ đời 1–5 được ô ngang. */
 const rowMeasureCache = new Map<string, RowMeasure>();
 export function measureRowPoster(members: Member[], size: RowLayoutOptions = {}): RowMeasure {
-  const ck = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}|khe${size.siblingGapMm ?? 0}/${size.houseGapMinMm ?? 0}/${size.blockGapMm ?? 0}/${size.extraGapMm ?? 0}|thang${size.branchStraight ? 1 : 0}`;
+  const ck = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}|khe${size.siblingGapMm ?? 0}/${size.houseGapMinMm ?? 0}/${size.blockGapMm ?? 0}/${size.extraGapMm ?? 0}|thang${size.branchStraight ? 1 : 0}|thangTT${size.duongThangTrucTiep ? 1 : 0}`;
   const hit = rowMeasureCache.get(ck);
   if (hit) return hit;
   const result = measureRowPosterInner(members, size);
