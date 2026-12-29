@@ -1,0 +1,89 @@
+// Test luồng in thứ tư "Phả đồ một tờ": phủ đủ người, tổ tiên đúng
+// tâm, màu 4 phái từ đời 5, ô không chồng nhau, PDF vector đúng khổ.
+import { readFileSync } from 'node:fs';
+import type { Member } from '../src/types/genealogy';
+import { KHO_MOT_TO, xepMotTo } from '../src/features/in-moi/pha-do-mot-to/xepMotTo';
+import { veMotTo } from '../src/features/in-moi/pha-do-mot-to/veMotTo';
+import { PdfCtx, docTtf, ghiPdf } from '../src/features/in-moi/ban-in-vr6/pdfVector';
+import { FONT_PLAYFAIR_B64, FONT_THUPHAP_B64, giaiMaB64 } from '../src/utils/printAssets';
+
+let dat = 0, hong = 0;
+const kiem = (ten: string, dk: boolean, them = '') => {
+  if (dk) { dat++; } else { hong++; console.log(`KHÔNG ĐẠT: ${ten} ${them}`); }
+};
+const mk = (id: string, doi: number, id_bo = '', vai_tro: Member['vai_tro'] = 'nam', id_chong = ''): Member => ({
+  id, ho_ten: `Lê Công ${id}`, vai_tro, gioi_tinh: vai_tro === 'vo_dau' ? 'Nu' : 'Nam',
+  doi, id_bo, id_chong, thu_tu: Number(id.replace(/\D/g, '')) || 1, trang_thai: 'da_mat',
+  nam_sinh: '', ngay_mat: '', ngay_gio_am: '', thong_tin_chong: '', nghe_nghiep: '',
+  noi_cong_tac: '', hoc_vi: '', hoc_ham: '', giai_thuong: '', so_dien_thoai: '',
+  dia_chi: '', ghi_chu: '', chua_xac_minh: false, id_me: '', biet_danh: '',
+  noi_an_tang: '', link_ban_do: '', hien_thi_in: true, xac_nhan: 'chua_xac_nhan',
+  xac_nhan_boi: '', xac_nhan_luc: null, version: 1,
+} as Member);
+
+// Cây giả 13 đời: 1-2-3-4 chuỗi, đời 5 có 4 cụ phái, mỗi phái nở đều.
+const ms: Member[] = [];
+let n = 0;
+const them = (doi: number, id_bo = '') => {
+  const id = `n${++n}`;
+  ms.push(mk(id, doi, id_bo));
+  ms.push(mk(`v${n}`, doi, '', 'vo_dau', id));
+  return id;
+};
+let cha = them(1);
+for (let d = 2; d <= 4; d++) cha = them(d, cha);
+let hang = [0, 1, 2, 3].map(() => them(5, cha));
+for (let d = 6; d <= 13; d++) {
+  const moi: string[] = [];
+  for (const c of hang) {
+    const soCon = d <= 9 ? 2 : 1;
+    for (let i = 0; i < soCon; i++) moi.push(them(d, c));
+  }
+  hang = moi;
+}
+ms.push(mk('chua-noi-1', 7, '', 'vo_dau', '')); // vợ chưa rõ chồng
+
+for (const kho of KHO_MOT_TO) {
+  const bc = xepMotTo(ms, kho);
+  kiem(`phủ đủ người ${kho.id}`, bc.tongNguoi === ms.length, `${bc.tongNguoi}/${ms.length}`);
+  kiem(`tổ tiên đúng tâm ${kho.id}`, Math.abs(bc.tamToTienMm - kho.wMm / 2) < 0.01, `${bc.tamToTienMm}`);
+  kiem(`người chưa nối có ô riêng ${kho.id}`, bc.chuaNoi.length === 1);
+  kiem(`đời 1-4 ô ngang ${kho.id}`, bc.o.filter((b) => b.doi <= 4 && !b.chuaNoi).every((b) => b.ngang));
+  kiem(`đời 5+ ô dọc ${kho.id}`, bc.o.filter((b) => b.doi >= 5 && !b.chuaNoi).every((b) => !b.ngang));
+  const phaiDoi5 = new Set(bc.o.filter((b) => b.doi === 5).map((b) => b.phai));
+  kiem(`đủ 4 màu phái ${kho.id}`, phaiDoi5.size === 4, [...phaiDoi5].join(','));
+  kiem(`đời 1-4 không màu phái ${kho.id}`, bc.o.filter((b) => b.doi <= 4).every((b) => b.phai === -1));
+  kiem(`cỡ chữ ô dọc hợp lý ${kho.id}`, bc.coChuDocMm >= 2.4 && bc.coChuDocMm <= 7.5, `${bc.coChuDocMm}`);
+  // Ô cùng hàng không chồng nhau, nằm trong trang.
+  let chong = 0, ngoai = 0;
+  const theoDoi = new Map<number, typeof bc.o>();
+  for (const b of bc.o.filter((x) => !x.chuaNoi)) {
+    if (b.x < 0 || b.x + b.w > kho.wMm || b.y < 0 || b.y + b.h > kho.hMm) ngoai++;
+    const a = theoDoi.get(b.doi) ?? []; a.push(b); theoDoi.set(b.doi, a);
+  }
+  for (const a of theoDoi.values()) {
+    const sx = [...a].sort((x, y) => x.x - y.x);
+    for (let i = 1; i < sx.length; i++) if (sx[i].x < sx[i - 1].x + sx[i - 1].w - 0.01) chong++;
+  }
+  kiem(`ô không chồng nhau ${kho.id}`, chong === 0, `${chong} cặp`);
+  kiem(`ô trong trang ${kho.id}`, ngoai === 0, `${ngoai} ô`);
+}
+
+// PDF vector đúng khổ 150×225, có chữ nhúng font.
+const kho = KHO_MOT_TO.find((x) => x.id === '150x225')!;
+const bc = xepMotTo(ms, kho);
+const fonts = {
+  'Barlow Condensed': docTtf(new Uint8Array(readFileSync('public/fonts/BarlowCondensed-SemiBold.ttf')), 'BarlowCondensed-SemiBold'),
+  'Playfair Display': docTtf(giaiMaB64(FONT_PLAYFAIR_B64), 'PlayfairDisplay-ExtraBold'),
+  'HL Thu Phap': docTtf(giaiMaB64(FONT_THUPHAP_B64), 'HLThuPhap'),
+};
+const ctx = new PdfCtx(kho.wMm, kho.hMm, fonts, 'Barlow Condensed');
+veMotTo(ctx, bc, { nen: null, denLong: null, truc: null });
+const pdf = await ghiPdf(ctx, async (b) => b, 'Pha do mot to test');
+const dau = new TextDecoder().decode(pdf.slice(0, 200000));
+kiem('PDF hợp lệ', dau.startsWith('%PDF-'));
+const mb = /MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(new TextDecoder().decode(pdf));
+kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72 / 25.4) < 1 && Math.abs(Number(mb[2]) - 1500 * 72 / 25.4) < 1, mb?.[0] ?? '');
+
+console.log(`test-pha-do-mot-to: ${dat} đạt, ${hong} không đạt (dữ liệu giả ${ms.length} người)`);
+if (hong) process.exit(1);

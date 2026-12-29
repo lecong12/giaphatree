@@ -1,0 +1,184 @@
+// Luồng in thứ tư "Phả đồ một tờ" (29/12/2026): một tờ ngang toàn họ
+// kiểu mẫu họ Phan Viết. Vợ chồng chung một ô; đời 1-4 ô ngang, đời 5+
+// ô dọc; nền ô tô màu theo 4 phái từ đời 5. File thuần, không phụ
+// thuộc trình duyệt để test chạy bằng Node. Không đụng 3 luồng in cũ.
+import type { Member } from '../../../types/genealogy';
+import { siblingComparator, tenHienThiIn } from '../../../utils/genealogyRules';
+
+export interface KhoMotTo { id: string; label: string; wMm: number; hMm: number }
+export const KHO_MOT_TO: KhoMotTo[] = [
+  { id: '120x180', label: '120×180 cm', wMm: 1800, hMm: 1200 },
+  { id: '150x225', label: '150×225 cm', wMm: 2250, hMm: 1500 },
+  { id: '160x240', label: '160×240 cm', wMm: 2400, hMm: 1600 },
+  { id: '180x270', label: '180×270 cm', wMm: 2700, hMm: 1800 },
+  { id: '200x300', label: '200×300 cm', wMm: 3000, hMm: 2000 },
+  { id: '240x360', label: '240×360 cm', wMm: 3600, hMm: 2400 },
+];
+// Anh Lê chốt 29/12/2026: họ đông nên mặc định khổ lớn 200×300 cm.
+export const KHO_MOT_TO_MAC_DINH = KHO_MOT_TO.find((x) => x.id === '200x300') ?? KHO_MOT_TO[1];
+
+// Màu 4 phái: Nhất hồng, Nhì cam, Ba xanh lá, Bốn xanh dương.
+export const MAU_PHAI = [
+  { ten: 'Phái Nhất', nen: '#fbdfe2', vien: '#b23a48' },
+  { ten: 'Phái Nhì', nen: '#fdebd3', vien: '#c77414' },
+  { ten: 'Phái Ba', nen: '#dff2dc', vien: '#2e7d32' },
+  { ten: 'Phái Bốn', nen: '#dbeafe', vien: '#1d4ed8' },
+];
+
+export interface OMotTo {
+  id: string; // id người chính của ô
+  nguoi: Member;
+  vo: Member[];
+  doi: number;
+  phai: number; // -1 = đời 1-4 chưa chia phái / chưa nối
+  x: number; y: number; w: number; h: number; // mm, x/y góc trên trái
+  cx: number;
+  ngang: boolean;
+  chuaNoi?: boolean;
+  con: OMotTo[];
+  cha: OMotTo | null;
+}
+export interface BoCucMotTo {
+  wMm: number; hMm: number;
+  o: OMotTo[];
+  chuaNoi: OMotTo[];
+  tongNguoi: number;
+  coChuDocMm: number; // cỡ chữ ô dọc đời 5+ (nhỏ nhất của tranh)
+  beRongODocMm: number;
+  tamToTienMm: number; // tâm x ô đời 1, phải = wMm/2
+  maxDoi: number;
+}
+
+interface DonVi { nguoi: Member; vo: Member[]; con: DonVi[]; cha: DonVi | null; slots: number; phai: number }
+
+export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH): BoCucMotTo {
+  const { wMm: W, hMm: H } = kho;
+  const k = H / 1500;
+  const byId = new Map(members.map((m) => [m.id, m]));
+  const cmp = siblingComparator(members);
+  // Đơn vị ô: người chính + vợ (vo_dau có id_chong trỏ đúng). Vợ không
+  // rõ chồng thành ô riêng ở hàng Chưa nối, không bỏ sót ai.
+  const voCua = new Map<string, Member[]>();
+  const le: Member[] = [];
+  for (const m of members) {
+    if (m.vai_tro === 'vo_dau' && m.id_chong && byId.has(m.id_chong) && m.id_chong !== m.id) {
+      const a = voCua.get(m.id_chong) ?? [];
+      a.push(m);
+      voCua.set(m.id_chong, a);
+    } else le.push(m);
+  }
+  for (const a of voCua.values()) a.sort((x, y) => x.thu_tu - y.thu_tu);
+  const donVi = new Map<string, DonVi>();
+  for (const m of le) donVi.set(m.id, { nguoi: m, vo: voCua.get(m.id) ?? [], con: [], cha: null, slots: 1, phai: -1 });
+  const goc: DonVi[] = [];
+  const chuaNoiDv: DonVi[] = [];
+  const minDoi = le.reduce((a, m) => Math.min(a, m.doi || 99), 99);
+  for (const dv of donVi.values()) {
+    const cha = dv.nguoi.id_bo ? donVi.get(dv.nguoi.id_bo) : undefined;
+    if (cha && cha !== dv) { dv.cha = cha; cha.con.push(dv); }
+    else if (dv.nguoi.doi <= minDoi && dv.nguoi.vai_tro !== 'vo_dau') goc.push(dv);
+    else chuaNoiDv.push(dv);
+  }
+  for (const dv of donVi.values()) dv.con.sort((a, b) => cmp(a.nguoi, b.nguoi));
+  goc.sort((a, b) => cmp(a.nguoi, b.nguoi));
+  // Phái: tổ đời 5 của mỗi người (đi ngược id_bo); thứ tự phái theo
+  // thứ tự anh em của các cụ đời 5 (Nhất Phú, Nhì Sinh, Ba Lại, Bốn Nhơn).
+  const cuDoi5 = [...donVi.values()].filter((d) => d.nguoi.doi === 5 && d.cha)
+    .sort((a, b) => cmp(a.nguoi, b.nguoi));
+  const phaiCuaCu = new Map(cuDoi5.map((d, i) => [d.nguoi.id, i % MAU_PHAI.length]));
+  const ganPhai = (dv: DonVi, phai: number) => {
+    dv.phai = dv.nguoi.doi >= 5 ? (phaiCuaCu.get(dv.nguoi.id) ?? phai) : -1;
+    for (const c of dv.con) ganPhai(c, dv.phai);
+  };
+  for (const g of goc) ganPhai(g, -1);
+  // Xếp kín từng hàng đời như mẫu: thứ tự ô trong hàng theo nhánh
+  // (DFS), hàng đông nhất quyết bề rộng ô dọc; cha nối bus ngang tới
+  // các con. Tổ tiên đời 1 đặt đúng tâm trang riêng.
+  const thuTuHang = new Map<DonVi, { i: number; n: number }>();
+  const demHang = new Map<number, number>();
+  const duyet = (dv: DonVi) => {
+    const i = demHang.get(dv.nguoi.doi) ?? 0;
+    demHang.set(dv.nguoi.doi, i + 1);
+    thuTuHang.set(dv, { i, n: 0 });
+    for (const c of dv.con) duyet(c);
+  };
+  for (const g of goc) duyet(g);
+  let tongSlots = 1;
+  for (const [doi, n] of demHang) if (doi >= 5) tongSlots = Math.max(tongSlots, n);
+  for (const [dv, t] of thuTuHang) t.n = demHang.get(dv.nguoi.doi) ?? 1;
+  // Vùng cây giữa hai cột câu đối (cột ở 5,7% và 88,5% bề rộng như Word).
+  const cayX0 = W * 0.115, cayX1 = W * 0.885, cayW = cayX1 - cayX0;
+  const slotW = cayW / tongSlots;
+  const oDocW = Math.max(5.5 * k, Math.min(15 * k, slotW * 0.88));
+  const coChuDoc = Math.max(2.4 * k, Math.min(4.6 * k, oDocW * 0.62));
+  const maxDoi = members.reduce((a, m) => Math.max(a, m.doi || 0), 0);
+  // Hàng đời: đời 1-4 ô ngang thưa phía trên, đời 5+ ô dọc phía dưới.
+  const hangY = (doi: number): { y: number; h: number } => {
+    if (doi <= 4) return { y: H * (0.198 + (doi - 1) * 0.052), h: H * 0.044 };
+    const soHangDoc = Math.max(1, maxDoi - 4);
+    const y0 = H * 0.420, y1 = H * 0.945;
+    const buoc = (y1 - y0) / soHangDoc;
+    return { y: y0 + (doi - 5) * buoc, h: buoc * 0.80 };
+  };
+  const o: OMotTo[] = [];
+  const dat = (dv: DonVi, cha: OMotTo | null): OMotTo => {
+    const doi = dv.nguoi.doi;
+    const { y, h } = hangY(doi);
+    const ngang = doi <= 4;
+    const t = thuTuHang.get(dv) ?? { i: 0, n: 1 };
+    const cx = doi === 1 ? W / 2
+      : doi <= 4 ? W * 0.17 + ((t.i + 0.5) / t.n) * W * 0.66
+      : cayX0 + ((t.i + 0.5) / t.n) * cayW;
+    let w = oDocW;
+    if (ngang) {
+      const co = (doi === 1 ? 15 : doi === 2 ? 13 : doi === 3 ? 12 : doi === 4 ? 11 : 10) * k;
+      const ten = [dv.nguoi, ...dv.vo].map((p) => tenHienThiIn(p.ho_ten, p.doi).toUpperCase());
+      const daiNhat = Math.max(...ten.map((t) => t.length), 1);
+      w = Math.min((W * 0.66) / t.n - 6 * k, Math.max(90 * k, daiNhat * co * 0.46 + 18 * k));
+    }
+    const box: OMotTo = {
+      id: dv.nguoi.id, nguoi: dv.nguoi, vo: dv.vo, doi, phai: dv.phai,
+      x: cx - w / 2, y, w, h, cx, ngang, con: [], cha,
+    };
+    o.push(box);
+    for (const c of dv.con) box.con.push(dat(c, box));
+    return box;
+  };
+  // Đặt cây rồi dịch ngang để tổ tiên đời 1 đúng tâm trang; nếu tràn
+  // vùng cây thì thu slot đều hai phía quanh tâm.
+  const gocO: OMotTo[] = goc.map((g) => dat(g, null));
+  const toTien = gocO[0];
+  if (toTien) {
+    const lech = W / 2 - toTien.cx;
+    const trai = Math.min(...o.map((b) => b.x)) + lech;
+    const phai = Math.max(...o.map((b) => b.x + b.w)) + lech;
+    const vuot = Math.max(cayX0 - trai, phai - cayX1, 0);
+    const tiLe = vuot > 0 ? Math.max(0.5, 1 - vuot / (cayW / 2)) : 1;
+    for (const b of o) {
+      b.cx = W / 2 + (b.cx + lech - W / 2) * tiLe;
+      if (!b.ngang) b.w *= tiLe;
+      b.x = b.cx - b.w / 2;
+    }
+  }
+  // Hàng Chưa nối ở chân tranh, ô ngang nhỏ xếp từ trái.
+  const chuaNoi: OMotTo[] = [];
+  let cxNoi = W * 0.135;
+  for (const dv of chuaNoiDv.sort((a, b) => a.nguoi.doi - b.nguoi.doi || cmp(a.nguoi, b.nguoi))) {
+    const ten = tenHienThiIn(dv.nguoi.ho_ten, dv.nguoi.doi).toUpperCase();
+    const w = Math.max(52 * k, ten.length * 3.4 * k + 12 * k);
+    const box: OMotTo = {
+      id: dv.nguoi.id, nguoi: dv.nguoi, vo: dv.vo, doi: dv.nguoi.doi, phai: -1,
+      x: cxNoi, y: H * 0.952, w, h: H * 0.026, cx: cxNoi + w / 2,
+      ngang: true, chuaNoi: true, con: [], cha: null,
+    };
+    chuaNoi.push(box);
+    o.push(box);
+    cxNoi += w + 6 * k;
+  }
+  const tongNguoi = o.reduce((s, b) => s + 1 + b.vo.length, 0);
+  return {
+    wMm: W, hMm: H, o, chuaNoi, tongNguoi,
+    coChuDocMm: coChuDoc, beRongODocMm: oDocW,
+    tamToTienMm: toTien ? toTien.cx : W / 2, maxDoi,
+  };
+}

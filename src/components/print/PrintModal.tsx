@@ -28,6 +28,7 @@ import {
 import { hiddenPrintRows } from '../../utils/printVisibility';
 import { CacKieuInMoi } from '../../features/in-moi/CacKieuInMoi';
 import { BoTranhTheoChi } from '../../features/in-moi/bo-tranh-theo-chi/BoTranhTheoChi';
+import { PhaDoMotTo } from '../../features/in-moi/pha-do-mot-to/PhaDoMotTo';
 import { POSTER_SIZES, posterSizeById, type PosterSizeId } from '../../utils/posterLayout';
 import { ghiChuTiLePdf } from '../../utils/posterPdf';
 
@@ -58,7 +59,7 @@ interface PrintEdition {
 // Phần in 3 lựa chọn ngang hàng ngay mục 1: bản in gia phả, phả đồ trực
 // quan, Bộ tranh theo chi (28/12/2026: đưa Bộ tranh lên cạnh hai thẻ trên,
 // không để ở mục Kiểu in mới cuối hộp). Lựa chọn 1 được chọn sẵn khi mở.
-type PrintChoice = 'hard' | 'poster' | 'bo-tranh';
+type PrintChoice = 'hard' | 'poster' | 'bo-tranh' | 'pha-do-mot-to';
 const PRINT_CHOICES: { id: PrintChoice; title: string; desc: string; fileName: string }[] = [
   {
     id: 'hard',
@@ -77,6 +78,12 @@ const PRINT_CHOICES: { id: PrintChoice; title: string; desc: string; fileName: s
     title: 'Bộ tranh theo phái',
     desc: 'Chia nhiều tờ 120×240: tờ tổng Đời 1–5 + mỗi phái từ Đời 5 tờ riêng, có đường lên tổ',
     fileName: 'bo-tranh-theo-phai.pdf',
+  },
+  {
+    id: 'pha-do-mot-to',
+    title: 'Phả đồ một tờ',
+    desc: 'Toàn họ một bức tranh ngang: vợ chồng chung ô, màu theo 4 phái, nền cuốn thư rồng chầu',
+    fileName: 'pha-do-mot-to.pdf',
   },
 ];
 
@@ -159,7 +166,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
   const [goiYKho, setGoiYKho] = useState<ReturnType<typeof khoTietKiemNhat>>(null);
   const daChonKhoThuCong = useRef(false);
   useEffect(() => {
-    if (!open || printChoice === 'bo-tranh') { setPlanInfo(''); setGoiYKho(null); return; }
+    if (!open || (printChoice === 'bo-tranh' || printChoice === 'pha-do-mot-to')) { setPlanInfo(''); setGoiYKho(null); return; }
     setPlanInfo('Đang tính phương án in…');
     const id = window.setTimeout(() => {
       try {
@@ -216,7 +223,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
   // Vẽ ảnh xem trước (tỉ lệ nhỏ) mỗi khi phạm vi đổi.
   useEffect(() => { if (open) daChonKhoThuCong.current = false; }, [open]);
   useEffect(() => {
-    if (!open || printChoice === 'bo-tranh') return;
+    if (!open || (printChoice === 'bo-tranh' || printChoice === 'pha-do-mot-to')) return;
     if (scopeKind === 'branch' && !branchRootId) return;
     const token = ++renderToken.current;
     setPreviewState({ kind: 'loading' });
@@ -438,7 +445,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
             </h3>
             <p className="text-sm text-stone-600 mb-3">
               Ảnh đủ đời, nền rồng + chiếu thư, chồng đỏ, vợ tím nhạt,
-              con gái xanh. Chọn một trong ba bản dưới đây để mang ra tiệm in khổ lớn.
+              con gái xanh. Chọn một trong bốn bản dưới đây để mang ra tiệm in khổ lớn.
             </p>
             {onMobile && (
               <div
@@ -448,7 +455,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                 <b>Lưu ý khi xuất trên điện thoại:</b> {MOBILE_EXPORT_WARNING}
               </div>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-3">
               {PRINT_CHOICES.map((opt) => (
                 <button
                   key={opt.id}
@@ -468,6 +475,8 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
             </div>
             {printChoice === 'bo-tranh' ? (
               <BoTranhTheoChi members={members} settings={settings} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} />
+            ) : printChoice === 'pha-do-mot-to' ? (
+              <PhaDoMotTo members={members} settings={settings} />
             ) : (
             <>
             <div className="flex flex-wrap items-center gap-2 text-sm mb-2">
