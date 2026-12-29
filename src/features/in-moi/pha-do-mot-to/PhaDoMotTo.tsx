@@ -38,11 +38,22 @@ async function taiAsset() {
   ]);
   return { nen, denLong, truc };
 }
-async function anhJpeg(img: HTMLImageElement, nenMau?: string): Promise<AnhJpeg> {
+async function anhJpeg(
+  img: HTMLImageElement,
+  nen?: { anh: HTMLImageElement; fx: number; fy: number; fw: number; fh: number } | null,
+): Promise<AnhJpeg> {
   const c = document.createElement('canvas');
   c.width = img.naturalWidth; c.height = img.naturalHeight;
   const ctx = c.getContext('2d')!;
-  if (nenMau) { ctx.fillStyle = nenMau; ctx.fillRect(0, 0, c.width, c.height); }
+  // Lót đúng vùng nền khung tại vị trí đặt ảnh (đèn lồng/trúc PNG
+  // trong suốt, PDF chỉ nhúng JPEG) — trước lót một màu giấy phẳng
+  // nên lộ ô chữ nhật khác tông nền trong PDF thật.
+  if (nen) {
+    ctx.drawImage(nen.anh,
+      nen.fx * nen.anh.naturalWidth, nen.fy * nen.anh.naturalHeight,
+      nen.fw * nen.anh.naturalWidth, nen.fh * nen.anh.naturalHeight,
+      0, 0, c.width, c.height);
+  } else { ctx.fillStyle = '#fbf3cf'; ctx.fillRect(0, 0, c.width, c.height); }
   ctx.drawImage(img, 0, 0);
   const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.92));
   const out = { jpeg: new Uint8Array(await blob!.arrayBuffer()), width: c.width, height: c.height };
@@ -88,10 +99,10 @@ export function PhaDoMotTo({ members, settings }: Props) {
       const [fonts, asset] = await Promise.all([taiFont(), taiAsset()]);
       const anh = {
         nen: asset.nen ? await anhJpeg(asset.nen) : null,
-        // Đèn lồng/trúc PNG trong suốt: PDF chỉ nhúng JPEG nên lót màu
-        // giấy nền khung trước khi đổi, tránh ô trắng.
-        denLong: asset.denLong ? await anhJpeg(asset.denLong, '#fbf3cf') : null,
-        truc: asset.truc ? await anhJpeg(asset.truc, '#fbf3cf') : null,
+        denLong: asset.denLong ? await anhJpeg(asset.denLong,
+          asset.nen ? { anh: asset.nen, fx: 0.076, fy: 0.636, fw: 0.023, fh: 0.087 } : null) : null,
+        truc: asset.truc ? await anhJpeg(asset.truc,
+          asset.nen ? { anh: asset.nen, fx: 0.905, fy: 0.808, fw: 0.052, fh: 0.121 } : null) : null,
       };
       const ctx = new PdfCtx(kho.wMm, kho.hMm, fonts, 'Barlow Condensed');
       veMotTo(ctx, bc, anh, { tenHo: settings?.ten_ho });

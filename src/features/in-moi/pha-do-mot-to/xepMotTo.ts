@@ -107,7 +107,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   for (const [doi, n] of demHang) if (doi >= 5) tongSlots = Math.max(tongSlots, n);
   for (const [dv, t] of thuTuHang) t.n = demHang.get(dv.nguoi.doi) ?? 1;
   // Vùng cây giữa hai cột câu đối (cột ở 5,7% và 88,5% bề rộng như Word).
-  const cayX0 = W * 0.115, cayX1 = W * 0.885, cayW = cayX1 - cayX0;
+  const cayX0 = W * 0.128, cayX1 = W * 0.872, cayW = cayX1 - cayX0;
   const slotW = cayW / tongSlots;
   const oDocW = Math.max(5.5 * k, Math.min(15 * k, slotW * 0.88));
   const coChuDoc = Math.max(2.4 * k, Math.min(4.6 * k, oDocW * 0.62));
@@ -116,9 +116,11 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   const hangY = (doi: number): { y: number; h: number } => {
     // Ô thu gọn một tí theo anh Lê 21:21 (trước: ngang 0,044H, dọc
     // 0,80 bước hàng — hơi dài thừa); vẫn đủ chỗ cho họ tên vợ chồng.
-    if (doi <= 4) return { y: H * (0.198 + (doi - 1) * 0.052) + H * 0.003, h: H * 0.038 };
+    // Đời 1 hạ rõ xuống dưới cuốn thư (anh Lê 21:35: ô thủy tổ
+    // đang chồng/che cuốn thư); các hàng 1-4 giãn đều, cân với vùng cây.
+    if (doi <= 4) return { y: H * (0.228 + (doi - 1) * 0.047), h: H * 0.036 };
     const soHangDoc = Math.max(1, maxDoi - 4);
-    const y0 = H * 0.420, y1 = H * 0.945;
+    const y0 = H * 0.438, y1 = H * 0.905;
     const buoc = (y1 - y0) / soHangDoc;
     return { y: y0 + (doi - 5) * buoc + buoc * 0.15, h: buoc * 0.70 };
   };
@@ -136,7 +138,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
       const co = (doi === 1 ? 15 : doi === 2 ? 13 : doi === 3 ? 12 : doi === 4 ? 11 : 10) * k;
       const ten = [dv.nguoi, ...dv.vo].map((p) => tenHienThiIn(p.ho_ten, p.doi).toUpperCase());
       const daiNhat = Math.max(...ten.map((t) => t.length), 1);
-      w = Math.min((W * 0.66) / t.n - 6 * k, Math.max(80 * k, daiNhat * co * 0.44 + 14 * k));
+      w = Math.min((W * 0.66) / t.n - 6 * k, Math.max(58 * k, daiNhat * co * 0.44 + 14 * k));
     }
     const box: OMotTo = {
       id: dv.nguoi.id, nguoi: dv.nguoi, vo: dv.vo, doi, phai: dv.phai,
@@ -170,7 +172,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     const w = Math.max(52 * k, ten.length * 3.4 * k + 12 * k);
     const box: OMotTo = {
       id: dv.nguoi.id, nguoi: dv.nguoi, vo: dv.vo, doi: dv.nguoi.doi, phai: -1,
-      x: cxNoi, y: H * 0.952, w, h: H * 0.026, cx: cxNoi + w / 2,
+      x: cxNoi, y: H * 0.914, w, h: H * 0.022, cx: cxNoi + w / 2,
       ngang: true, chuaNoi: true, con: [], cha: null,
     };
     chuaNoi.push(box);

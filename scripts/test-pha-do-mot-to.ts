@@ -120,5 +120,17 @@ kiem('PDF hợp lệ', dau.startsWith('%PDF-'));
 const mb = /MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(new TextDecoder().decode(pdf));
 kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72 / 25.4) < 1 && Math.abs(Number(mb[2]) - 1500 * 72 / 25.4) < 1, mb?.[0] ?? '');
 
+// Cân đối tổng thể theo PDF thật anh Lê gửi 21:34-21:35 29/12/2026.
+{
+  const bc2 = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '200x300')!);
+  const to = bc2.o.find((b) => b.doi === 1)!;
+  kiem('ô thủy tổ dưới cuốn thư', to.y >= bc2.hMm * 0.22, `${to.y}`);
+  kiem('hàng cuối không chạm diềm',
+    Math.max(...bc2.o.filter((b) => !b.chuaNoi).map((b) => b.y + b.h)) <= bc2.hMm * 0.92);
+  kiem('ô cây không chồng cột câu đối',
+    bc2.o.filter((b) => !b.chuaNoi).every((b) => b.x >= bc2.wMm * 0.12 && b.x + b.w <= bc2.wMm * 0.88));
+}
+
 console.log(`test-pha-do-mot-to: ${dat} đạt, ${hong} không đạt (dữ liệu giả ${ms.length} người)`);
 if (hong) process.exit(1);
+

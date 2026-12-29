@@ -47,10 +47,10 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
   // đo theo bề rộng thật của từ dài nhất (Hiếu/Thịnh...) để chữ nằm
   // gọn trong cột đỏ, chừa lề trong rõ ràng hai bên (anh Lê 21:18).
   const buoc = (h - 30 * k) / chu.length;
-  let co = Math.min(w * 0.58, buoc * 0.82);
+  let co = Math.min(w * 0.52, buoc * 0.82);
   ctx.font = `${co}px "HL Thu Phap", "Playfair Display", serif`;
   const rongNhat = Math.max(...chu.map((c) => ctx.measureText(c).width));
-  const rongToiDa = w - 22 * k; // lề trong ít nhất 11k mỗi bên cột đỏ
+  const rongToiDa = w - 34 * k; // lề trong ít nhất 17k mỗi bên (nét thư pháp vươn quá bề rộng đo)
   if (rongNhat > rongToiDa) co *= rongToiDa / rongNhat;
   ctx.fillStyle = '#1a120b';
   ctx.font = `${co}px "HL Thu Phap", "Playfair Display", serif`;
@@ -119,12 +119,15 @@ function veO(ctx: Ctx, b: OMotTo, coDoc: number, k: number) {
         .map((t) => ({ t, mau: '#9333ea' }))),
     ];
     const gian = dong.length <= 5 ? 1.10 : 1.04; // ô dọc ít chữ giãn vừa phải
-    const buoc = Math.min(coDoc * 1.5 * gian, (b.h - 4 * k) / Math.max(1, dong.length));
+    // Ô nhiều dòng (nhiều vợ/tên dài): co cỡ chữ chung của cả ô để
+    // chữ không tràn đáy ô; vợ chồng vẫn cùng một cỡ.
+    const coO = Math.min(coDoc, (b.h - 4 * k) / (Math.max(1, dong.length) * 1.08));
+    const buoc = Math.min(coO * 1.5 * gian, (b.h - 4 * k) / Math.max(1, dong.length));
     const y0 = b.y + b.h / 2 - (buoc * dong.length) / 2 + buoc / 2;
     dong.forEach((d, i) => {
-      ctx.font = `600 ${coDoc}px "Barlow Condensed", sans-serif`;
+      ctx.font = `600 ${coO}px "Barlow Condensed", sans-serif`;
       const w = ctx.measureText(d.t).width;
-      const coTu = w > b.w - 1.2 * k ? coDoc * (b.w - 1.2 * k) / w : coDoc;
+      const coTu = w > b.w - 1.2 * k ? coO * (b.w - 1.2 * k) / w : coO;
       ctx.font = `600 ${coTu}px "Barlow Condensed", sans-serif`;
       ctx.fillStyle = d.mau;
       ctx.fillText(d.t, b.cx, y0 + i * buoc);
@@ -164,12 +167,17 @@ export function veMotTo(
   // Tên họ trên mặt cuốn thư, cong nhẹ, đỏ sẫm.
   ctx.fillStyle = '#8b1a1a';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const tenHo = (opts.tenHo?.trim() ? `GIA PHẢ ${opts.tenHo.trim().toUpperCase()}` : 'GIA PHẢ HỌ LÊ CÔNG');
-  chuCong(ctx, tenHo, W / 2, H * 0.148, 27 * k, 6 * k);
-  // Chú thích màu phái góc dưới trái trong diềm.
+  const tenGoc = opts.tenHo?.trim().toUpperCase() ?? '';
+  const tenHo = !tenGoc ? 'GIA PHẢ HỌ LÊ CÔNG'
+    : tenGoc.startsWith('HỌ ') ? `GIA PHẢ ${tenGoc}` : `GIA PHẢ HỌ ${tenGoc}`;
+  // Hạ hàng chữ xuống giữa mặt cuốn thư (anh Lê 21:35: đang cao,
+  // bị mép trên cuốn thư cắt/che).
+  chuCong(ctx, tenHo, W / 2, H * 0.164, 24 * k, 5 * k);
+  // Chú thích màu phái căn giữa chân tranh, trong diềm (trước nằm
+  // ngoài diềm, lệch trái, mất cân đối tổng thể).
   ctx.textAlign = 'left';
   MAU_PHAI.forEach((m, i) => {
-    const x = W * 0.145 + i * W * 0.052, y = H * 0.962;
+    const x = W * 0.5 + (i - 1.5) * W * 0.052 - 20 * k, y = H * 0.924;
     ctx.fillStyle = m.nen;
     ctx.beginPath(); ctx.rect(x, y - 5 * k, 12 * k, 10 * k); ctx.fill();
     ctx.strokeStyle = m.vien; ctx.lineWidth = 0.6 * k; ctx.stroke();
