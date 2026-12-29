@@ -69,6 +69,41 @@ for (const kho of KHO_MOT_TO) {
   kiem(`ô trong trang ${kho.id}`, ngoai === 0, `${ngoai} ô`);
 }
 
+// Chữ câu đối nằm gọn trong cột đỏ, chừa lề hai bên, mọi khổ
+// (anh Lê báo tràn cột 21:18 29/12/2026). Bút giả đo chữ thư pháp
+// rộng 0,62em/ký tự — rộng hơn font thật, kiểm tra phía an toàn.
+const CHU_CAU_DOI = new Set(['Tử', 'Hiếu', 'Tôn', 'Hiền', 'Vạn', 'Đại', 'Vinh',
+  'Tổ', 'Tông', 'Công', 'Đức', 'Thiên', 'Niên', 'Thịnh']);
+for (const kho2 of KHO_MOT_TO) {
+  const ve: { t: string; x: number; w: number }[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const gia: any = {
+    font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '',
+    textAlign: '', textBaseline: '',
+    beginPath() {}, rect() {}, fill() {}, stroke() {}, arc() {},
+    moveTo() {}, lineTo() {}, save() {}, restore() {}, translate() {},
+    rotate() {}, drawImage() {},
+    measureText(t: string) {
+      const co = Number(/([\d.]+)px/.exec(this.font)?.[1] ?? 10);
+      return { width: t.length * co * 0.62 };
+    },
+    fillText(t: string, x: number) {
+      if (CHU_CAU_DOI.has(t)) ve.push({ t, x, w: this.measureText(t).width });
+    },
+  };
+  veMotTo(gia, xepMotTo(ms, kho2), { nen: null, denLong: null, truc: null });
+  const cot = [
+    { x: kho2.wMm * 0.057, w: kho2.wMm * 0.062 },
+    { x: kho2.wMm * 0.885, w: kho2.wMm * 0.062 },
+  ];
+  const le = 8 * (kho2.hMm / 1500); // lề trong tối thiểu mỗi bên
+  const tran = ve.filter((v) => !cot.some((c) =>
+    v.x - v.w / 2 >= c.x + le && v.x + v.w / 2 <= c.x + c.w - le));
+  kiem(`chữ câu đối gọn trong cột đỏ ${kho2.id}`,
+    ve.length === 14 && tran.length === 0,
+    tran.map((v) => v.t).join(','));
+}
+
 // PDF vector đúng khổ 150×225, có chữ nhúng font.
 const kho = KHO_MOT_TO.find((x) => x.id === '150x225')!;
 const bc = xepMotTo(ms, kho);

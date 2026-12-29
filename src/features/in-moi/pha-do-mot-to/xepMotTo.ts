@@ -114,11 +114,13 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   const maxDoi = members.reduce((a, m) => Math.max(a, m.doi || 0), 0);
   // Hàng đời: đời 1-4 ô ngang thưa phía trên, đời 5+ ô dọc phía dưới.
   const hangY = (doi: number): { y: number; h: number } => {
-    if (doi <= 4) return { y: H * (0.198 + (doi - 1) * 0.052), h: H * 0.044 };
+    // Ô thu gọn một tí theo anh Lê 21:21 (trước: ngang 0,044H, dọc
+    // 0,80 bước hàng — hơi dài thừa); vẫn đủ chỗ cho họ tên vợ chồng.
+    if (doi <= 4) return { y: H * (0.198 + (doi - 1) * 0.052) + H * 0.003, h: H * 0.038 };
     const soHangDoc = Math.max(1, maxDoi - 4);
     const y0 = H * 0.420, y1 = H * 0.945;
     const buoc = (y1 - y0) / soHangDoc;
-    return { y: y0 + (doi - 5) * buoc, h: buoc * 0.80 };
+    return { y: y0 + (doi - 5) * buoc + buoc * 0.15, h: buoc * 0.70 };
   };
   const o: OMotTo[] = [];
   const dat = (dv: DonVi, cha: OMotTo | null): OMotTo => {
@@ -134,7 +136,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
       const co = (doi === 1 ? 15 : doi === 2 ? 13 : doi === 3 ? 12 : doi === 4 ? 11 : 10) * k;
       const ten = [dv.nguoi, ...dv.vo].map((p) => tenHienThiIn(p.ho_ten, p.doi).toUpperCase());
       const daiNhat = Math.max(...ten.map((t) => t.length), 1);
-      w = Math.min((W * 0.66) / t.n - 6 * k, Math.max(90 * k, daiNhat * co * 0.46 + 18 * k));
+      w = Math.min((W * 0.66) / t.n - 6 * k, Math.max(80 * k, daiNhat * co * 0.44 + 14 * k));
     }
     const box: OMotTo = {
       id: dv.nguoi.id, nguoi: dv.nguoi, vo: dv.vo, doi, phai: dv.phai,

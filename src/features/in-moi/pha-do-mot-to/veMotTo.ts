@@ -43,9 +43,15 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
       ctx.stroke();
     }
   }
-  // Chữ thư pháp từng chữ một hàng dọc, đen trên đỏ như mẫu.
+  // Chữ thư pháp từng chữ một hàng dọc, đen trên đỏ như mẫu. Cỡ chữ
+  // đo theo bề rộng thật của từ dài nhất (Hiếu/Thịnh...) để chữ nằm
+  // gọn trong cột đỏ, chừa lề trong rõ ràng hai bên (anh Lê 21:18).
   const buoc = (h - 30 * k) / chu.length;
-  const co = Math.min(w * 0.58, buoc * 0.82);
+  let co = Math.min(w * 0.58, buoc * 0.82);
+  ctx.font = `${co}px "HL Thu Phap", "Playfair Display", serif`;
+  const rongNhat = Math.max(...chu.map((c) => ctx.measureText(c).width));
+  const rongToiDa = w - 22 * k; // lề trong ít nhất 11k mỗi bên cột đỏ
+  if (rongNhat > rongToiDa) co *= rongToiDa / rongNhat;
   ctx.fillStyle = '#1a120b';
   ctx.font = `${co}px "HL Thu Phap", "Playfair Display", serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -138,6 +144,15 @@ export function veMotTo(
   ctx.fillStyle = '#fdf6d8';
   ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.fill();
   if (anh.nen) ctx.drawImage(anh.nen, 0, 0, W, H);
+  // Trống đồng chìm lại một tí (anh Lê 21:21): phủ lớp giấy kem mờ
+  // đúng vòng trống đồng giữa nền, vẫn nhận ra họa tiết nhưng không
+  // tranh với cây/chữ; phần nền khác giữ nguyên.
+  ctx.fillStyle = '#fdf6d8';
+  ctx.globalAlpha = 0.18;
+  ctx.beginPath(); ctx.arc(W * 0.5, H * 0.545, W * 0.200, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.34;
+  ctx.beginPath(); ctx.arc(W * 0.5, H * 0.545, W * 0.186, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
   // Câu đối hai bên + đèn lồng + trúc đúng vị trí bản Word.
   cotCauDoi(ctx, W * 0.057, H * 0.222, W * 0.062, H * 0.417, CAU_DOI_TRAI, k);
   cotCauDoi(ctx, W * 0.885, H * 0.228, W * 0.062, H * 0.417, CAU_DOI_PHAI, k);
