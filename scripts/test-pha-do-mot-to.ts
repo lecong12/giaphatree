@@ -135,8 +135,8 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
 // "HỌ LÊ CÔNG"; ô ngang đời 1-4 thu hẹp chiều cao.
 {
   const bc3 = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '200x300')!);
-  kiem('ô ngang đời 1-4 cao 0,030H',
-    bc3.o.filter((b) => b.doi <= 4 && !b.chuaNoi).every((b) => Math.abs(b.h - bc3.hMm * 0.030) < 0.01));
+  kiem('ô ngang đời 1-4 cao 0,026H',
+    bc3.o.filter((b) => b.doi <= 4 && !b.chuaNoi).every((b) => Math.abs(b.h - bc3.hMm * 0.026) < 0.01));
   const chu: string[] = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const gia: any = {

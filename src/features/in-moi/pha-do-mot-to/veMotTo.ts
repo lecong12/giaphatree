@@ -59,20 +59,30 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
 }
 
 function chuCong(ctx: Ctx, text: string, cx: number, cy: number, co: number, cong: number) {
-  // Chữ cong nhẹ theo mặt cuốn thư: từng ký tự xoay theo cung tròn.
+  // Chữ uốn cong nhẹ và đều theo hình cuốn thư (anh Lê 22:19): ký tự
+  // nằm trên một cung tròn thật, cách đều theo chiều dài cung (thêm
+  // giãn chữ đều), mỗi ký tự xoay đúng theo tiếp tuyến của cung tại
+  // tâm của nó — không lệch, không gãy khúc như parabol xấp xỉ cũ.
   ctx.font = `800 ${co}px "Playfair Display", serif`;
-  const rong = [...text].map((c) => ctx.measureText(c).width);
-  const tong = rong.reduce((s, w) => s + w, 0);
-  let x = cx - tong / 2;
-  [...text].forEach((c, i) => {
-    const tam = x + rong[i] / 2;
-    const t = (tam - cx) / (tong / 2 || 1);
+  const kyTu = [...text];
+  const gian = co * 0.06; // giãn chữ đều giữa các ký tự
+  const rong = kyTu.map((c) => ctx.measureText(c).width + gian);
+  const tong = rong.reduce((s, w) => s + w, 0) - gian;
+  // Bán kính cung: độ võng ở hai đầu so với tâm là `cong`.
+  const nua = tong / 2;
+  const R = cong > 0 ? (nua * nua + cong * cong) / (2 * cong) : Infinity;
+  let sCung = -nua; // vị trí dọc cung, 0 ở tâm
+  kyTu.forEach((c, i) => {
+    const tamCung = sCung + rong[i] / 2;
+    const goc = Number.isFinite(R) ? tamCung / R : 0;
+    const x = cx + (Number.isFinite(R) ? R * Math.sin(goc) : tamCung);
+    const y = cy + (Number.isFinite(R) ? R * (1 - Math.cos(goc)) : 0);
     ctx.save();
-    ctx.translate(tam, cy + cong * t * t);
-    ctx.rotate(2 * cong * t / (tong / 2 || 1) * 0.5);
+    ctx.translate(x, y);
+    ctx.rotate(goc);
     ctx.fillText(c, 0, 0);
     ctx.restore();
-    x += rong[i];
+    sCung += rong[i];
   });
 }
 
@@ -90,9 +100,10 @@ function veO(ctx: Ctx, b: OMotTo, coDoc: number, k: number) {
   const mauNguoi = b.nguoi.gioi_tinh === 'Nu' && b.nguoi.vai_tro !== 'vo_dau' ? '#1e40af' : '#991b1b';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (b.ngang) {
-    // Size chữ ô ngang giảm theo anh Lê 21:55 (trước 15/13/12/11).
+    // Size chữ ô ngang giảm theo anh Lê 21:55 (trước 15/13/12/11),
+    // 22:18 giảm thêm theo chiều cao ô thấp hơn.
     const co = b.chuaNoi ? 4.6 * k
-      : (b.doi === 1 ? 12.5 : b.doi === 2 ? 11 : b.doi === 3 ? 10 : b.doi === 4 ? 9.5 : 9) * k;
+      : (b.doi === 1 ? 11.5 : b.doi === 2 ? 10 : b.doi === 3 ? 9.5 : b.doi === 4 ? 9 : 9) * k;
     const dong = [
       { ten: tenHienThiIn(b.nguoi.ho_ten, b.doi).toUpperCase(), mau: mauNguoi },
       ...b.vo.map((v) => ({ ten: tenHienThiIn(v.ho_ten, v.doi).toUpperCase(), mau: '#9333ea' })),

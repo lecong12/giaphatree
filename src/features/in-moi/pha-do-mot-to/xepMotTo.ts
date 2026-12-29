@@ -118,8 +118,9 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     // 0,80 bước hàng — hơi dài thừa); vẫn đủ chỗ cho họ tên vợ chồng.
     // Đời 1 hạ rõ xuống dưới cuốn thư (anh Lê 21:35: ô thủy tổ
     // đang chồng/che cuốn thư); các hàng 1-4 giãn đều, cân với vùng cây.
-    // Chiều cao ô ngang thu hẹp thêm (anh Lê 21:55: 0,036H -> 0,030H).
-    if (doi <= 4) return { y: H * (0.228 + (doi - 1) * 0.047), h: H * 0.030 };
+    // Chiều cao ô ngang thu hẹp thêm (anh Lê 21:55: 0,036H -> 0,030H;
+    // 22:18 giảm thêm một tí nữa: 0,030H -> 0,026H).
+    if (doi <= 4) return { y: H * (0.228 + (doi - 1) * 0.047), h: H * 0.026 };
     const soHangDoc = Math.max(1, maxDoi - 4);
     const y0 = H * 0.438, y1 = H * 0.905;
     const buoc = (y1 - y0) / soHangDoc;
@@ -136,7 +137,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
       : cayX0 + ((t.i + 0.5) / t.n) * cayW;
     let w = oDocW;
     if (ngang) {
-      const co = (doi === 1 ? 12.5 : doi === 2 ? 11 : doi === 3 ? 10 : doi === 4 ? 9.5 : 9) * k;
+      const co = (doi === 1 ? 11.5 : doi === 2 ? 10 : doi === 3 ? 9.5 : doi === 4 ? 9 : 9) * k;
       const ten = [dv.nguoi, ...dv.vo].map((p) => tenHienThiIn(p.ho_ten, p.doi).toUpperCase());
       const daiNhat = Math.max(...ten.map((t) => t.length), 1);
       w = Math.min((W * 0.66) / t.n - 6 * k, Math.max(58 * k, daiNhat * co * 0.44 + 14 * k));
