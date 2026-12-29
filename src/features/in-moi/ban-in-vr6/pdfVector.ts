@@ -101,6 +101,14 @@ function mau(c: string): [number, number, number] {
 
 export interface AnhJpeg { jpeg: Uint8Array; width: number; height: number }
 
+/** Một dải mờ gradient của mặt nạ mềm (SMask): alpha a0 tại (x0,y0)
+ *  chuyển dần tới a1 tại (x1,y1), đơn vị mm như tọa độ vẽ. Nhiều dải
+ *  nhân nhau (mờ đáy + mờ mép trong câu đối, mờ bốn mép cuốn thư) —
+ *  thay cách phủ mờ từng dải 0,5mm chồng nhau gây đường kẻ ngang lộ
+ *  rõ khi phóng to (29/12/2026). */
+export interface DaiMoGradient { x0: number; y0: number; x1: number; y1: number; a0: number; a1: number }
+export interface MatMoGradient { dai: DaiMoGradient[]; bbox: [number, number, number, number] }
+
 interface FontDung { font: TtfFont; key: string; dung: Set<number> }
 
 /**
@@ -119,7 +127,9 @@ export class PdfCtx {
   globalAlpha = 1;
   globalCompositeOperation = 'source-over';
   private trangThaiDaAp = '';
-  private trangThai = new Map<string, string>(); // khóa alpha|blend -> tên ExtGState
+  private trangThai = new Map<string, string>(); // khóa alpha|blend|mặt nạ -> tên ExtGState
+  private matMo: MatMoGradient | null = null;
+  private matMoDung = new Map<string, MatMoGradient>(); // khóa mặt nạ -> định nghĩa
   private out: string[] = [];
   private path: string[] = [];
   private dash = '[] 0 d';
@@ -141,14 +151,15 @@ export class PdfCtx {
     this.out.push(`${num(MM_PT * tiLe)} 0 0 ${num(-MM_PT * tiLe)} 0 ${num(hMm * MM_PT * tiLe)} cm`);
   }
   save() {
-    this.stack.push({ f: this.fillStyle, s: this.strokeStyle, w: this.lineWidth, font: this.font, a: this.textAlign, b: this.textBaseline, d: this.dash, ga: this.globalAlpha, gco: this.globalCompositeOperation });
+    this.stack.push({ f: this.fillStyle, s: this.strokeStyle, w: this.lineWidth, font: this.font, a: this.textAlign, b: this.textBaseline, d: this.dash, ga: this.globalAlpha, gco: this.globalCompositeOperation, mm: this.matMo });
     this.out.push('q');
   }
   restore() {
     const t = this.stack.pop(); if (!t) return;
     this.fillStyle = t.f as string; this.strokeStyle = t.s as string; this.lineWidth = t.w as number;
     this.font = t.font as string; this.textAlign = t.a as string; this.textBaseline = t.b as string; this.dash = t.d as string;
-    this.globalAlpha = t.ga as number; this.globalCompositeOperation = t.gco as string; this.trangThaiDaAp = '';
+    this.globalAlpha = t.ga as number; this.globalCompositeOperation = t.gco as string;
+    this.matMo = (t.mm as MatMoGradient | null) ?? null; this.trangThaiDaAp = '';
     this.out.push('Q');
   }
   scale(x: number, y: number) { this.out.push(`${num(x)} 0 0 ${num(y)} 0 0 cm`); } // lật gương clone giấy câu đối (29/12/2026)
@@ -161,6 +172,15 @@ export class PdfCtx {
     this.out.push(`${num(c)} ${num(-s)} ${num(s)} ${num(c)} 0 0 cm`);
   }
   setLineDash(d: number[]) { this.dash = `[${d.map(num).join(' ')}] 0 d`; }
+  /** Bật mặt nạ mờ gradient (SMask) cho các lệnh vẽ tiếp theo tới khi
+   *  xoaMatMoGradient: vùng phủ câu đối/cuốn thư mờ dần liền mạch ở
+   *  mép, không dải chồng nhau. Tọa độ mm, gốc trên trái như vẽ. */
+  datMatMoGradient(dai: DaiMoGradient[], bbox: [number, number, number, number]) {
+    this.matMo = { dai, bbox };
+    this.matMoDung.set(JSON.stringify(this.matMo), this.matMo);
+    this.trangThaiDaAp = '';
+  }
+  xoaMatMoGradient() { this.matMo = null; this.trangThaiDaAp = ''; }
   beginPath() { this.path = []; }
   moveTo(x: number, y: number) { this.path.push(`${num(x)} ${num(y)} m`); }
   lineTo(x: number, y: number) { this.path.push(`${num(x)} ${num(y)} l`); }
@@ -191,18 +211,22 @@ export class PdfCtx {
   /** Áp globalAlpha + blend (multiply) qua ExtGState như canvas:
    *  hoa văn chìm dưới khung nhân màu, mờ cân đối trong PDF. */
   private apTrangThai() {
-    const khoa = `${this.globalAlpha}|${this.globalCompositeOperation}`;
+    const khoa = `${this.globalAlpha}|${this.globalCompositeOperation}|${this.matMo ? JSON.stringify(this.matMo) : ''}`;
     if (khoa === this.trangThaiDaAp) return;
     this.trangThaiDaAp = khoa;
     let ten = this.trangThai.get(khoa);
     if (!ten) { ten = `GS${this.trangThai.size + 1}`; this.trangThai.set(khoa, ten); }
     this.out.push(`/${ten} gs`);
   }
-  trangThaiDung(): Array<[string, string]> {
+  /** ExtGState đã dùng; dict chứa chỗ {MATMO} để ghiPdf thay bằng
+   *  tham chiếu form SMask tương ứng (null nếu không mặt nạ). */
+  trangThaiDung(): Array<{ ten: string; dict: string; matMo: MatMoGradient | null }> {
     return [...this.trangThai.entries()].map(([khoa, ten]) => {
-      const [a, gco] = khoa.split('|');
+      const [a, gco, mm] = khoa.split('|');
       const bm = gco === 'multiply' ? ' /BM /Multiply' : '';
-      return [ten, `<< /Type /ExtGState /ca ${num(parseFloat(a))} /CA ${num(parseFloat(a))}${bm} >>`] as [string, string];
+      const matMo = mm ? this.matMoDung.get(mm) ?? null : null;
+      const sm = matMo ? ' /SMask << /S /Luminosity /BC [0] /G {MATMO} >>' : '';
+      return { ten, dict: `<< /Type /ExtGState /ca ${num(parseFloat(a))} /CA ${num(parseFloat(a))}${bm}${sm} >>`, matMo };
     });
   }
   fill() {
@@ -233,8 +257,10 @@ export class PdfCtx {
       const [sx, sy, sw, sh, dx, dy, dw, dh] = a9;
       const kx = dw / sw, ky = dh / sh;
       const W = a.width * kx, H = a.height * ky;
+      // dw/dh âm = lật gương ảnh (clone giấy câu đối/cuốn thư) không
+      // cần biến đổi tọa độ, mặt nạ mờ giữ đúng vị trí trang.
       this.out.push(
-        `q ${num(dx)} ${num(dy)} ${num(dw)} ${num(dh)} re W n`
+        `q ${num(Math.min(dx, dx + dw))} ${num(Math.min(dy, dy + dh))} ${num(Math.abs(dw))} ${num(Math.abs(dh))} re W n`
         + ` ${num(W)} 0 0 ${num(-H)} ${num(dx - sx * kx)} ${num(dy - sy * ky + H)} cm /Im${i + 1} Do Q`,
       );
       return;
@@ -355,8 +381,41 @@ export async function ghiPdf(ctx: PdfCtx, nen: NenFn = nenTrinhDuyet, tieuDe = '
     imgRes.push(`/Im${i + 1} ${id} 0 R`);
   });
   const gsRes: string[] = [];
-  for (const [ten, dict] of ctx.trangThaiDung()) {
-    const id = add(plainObj(dict));
+  const matMoId = new Map<string, number>();
+  for (const { ten, dict, matMo } of ctx.trangThaiDung()) {
+    let d = dict;
+    if (matMo) {
+      const khoa = JSON.stringify(matMo);
+      let formId = matMoId.get(khoa);
+      if (!formId) {
+        const shRes: string[] = [];
+        matMo.dai.forEach((g, gi) => {
+          const shId = add(plainObj(
+            `<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [${num(g.x0)} ${num(g.y0)} ${num(g.x1)} ${num(g.y1)}] `
+            + `/Function << /FunctionType 2 /Domain [0 1] /C0 [${num(g.a0)}] /C1 [${num(g.a1)}] /N 1 >> /Extend [true true] >>`,
+          ));
+          shRes.push(`/Sh${gi + 1} ${shId} 0 R`);
+        });
+        const [bx, by, bw, bh] = matMo.bbox;
+        const noiDungMatMo = [
+          `${num(bx)} ${num(by)} ${num(bw)} ${num(bh)} re W n`,
+          '1 g', `${num(bx)} ${num(by)} ${num(bw)} ${num(bh)} re f`,
+          ...matMo.dai.map((_, gi) => `q /GSbm gs /Sh${gi + 1} sh Q`),
+        ].join('\n');
+        const mmBytes = te.encode(noiDungMatMo);
+        const mmZ = await nen(mmBytes);
+        formId = add(streamObj(
+          `/Type /XObject /Subtype /Form /BBox [${num(bx)} ${num(by)} ${num(bx + bw)} ${num(by + bh)}] `
+          + `/Matrix [1 0 0 1 0 0] /Group << /S /Transparency /CS /DeviceGray >> `
+          + `/Resources << /Shading << ${shRes.join(' ')} >> /ExtGState << /GSbm << /Type /ExtGState /BM /Multiply >> >> >>`
+          + (mmZ === mmBytes ? '' : ' /Filter /FlateDecode'),
+          mmZ,
+        ));
+        matMoId.set(khoa, formId);
+      }
+      d = d.replace('{MATMO}', `${formId} 0 R`);
+    }
+    const id = add(plainObj(d));
     gsRes.push(`/${ten} ${id} 0 R`);
   }
   const wPt = num(ctx.wMm * ctx.tiLe * MM_PT), hPt = num(ctx.hMm * ctx.tiLe * MM_PT);

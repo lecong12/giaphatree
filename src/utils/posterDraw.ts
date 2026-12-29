@@ -149,6 +149,59 @@ export function duongKhungIn(_text?: PosterTextSettings, _khungCoSanChu?: boolea
   return ['/images/print-frame-hd.jpg', '/images/print-frame.webp'];
 }
 
+
+/** Một dải mờ của mặt nạ vùng phủ (tọa độ đã nhân kx/ky như lệnh vẽ). */
+interface DaiMo { x0: number; y0: number; x1: number; y1: number; a0: number; a1: number }
+
+/** Vẽ một vùng phủ (nền câu đối, giấy cuốn thư) với mép mờ dần LIỀN
+ *  MẠCH bằng mặt nạ gradient một lớp: canvas vẽ vào canvas phụ rồi
+ *  destination-in gradient, PDF dùng SMask gradient. Cách cũ phủ mờ
+ *  bằng 96 dải 0,5mm chồng nhau để lại đường kẻ ngang lộ rõ và vệt
+ *  dọc ở mép vùng phủ khi phóng to (29/12/2026) — cấm quay lại.
+ *  ctx không hỗ trợ (test ghi lệnh) thì vẽ đặc một lớp, vẫn không dải. */
+function veCoMatMo(
+  ctx: Ctx,
+  rect: { x: number; y: number; w: number; h: number },
+  dai: DaiMo[],
+  ve: (c: Ctx) => void,
+) {
+  if (typeof ctx.datMatMoGradient === 'function') {
+    ctx.datMatMoGradient(dai, [rect.x, rect.y, rect.w, rect.h]);
+    try { ve(ctx); } finally { ctx.xoaMatMoGradient(); }
+    return;
+  }
+  const doc = ctx.canvas?.ownerDocument
+    ?? (typeof document !== 'undefined' ? document : null);
+  if (doc && typeof ctx.createLinearGradient === 'function' && typeof ctx.drawImage === 'function') {
+    const t = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
+    const tiLe = Math.min(Math.max(t?.a || 2, 0.5), 2400 / Math.max(rect.w, rect.h));
+    const phu = doc.createElement('canvas');
+    phu.width = Math.max(1, Math.ceil(rect.w * tiLe));
+    phu.height = Math.max(1, Math.ceil(rect.h * tiLe));
+    const pc = phu.getContext('2d');
+    if (pc) {
+      pc.setTransform(tiLe, 0, 0, tiLe, -rect.x * tiLe, -rect.y * tiLe);
+      ve(pc);
+      pc.setTransform(1, 0, 0, 1, 0, 0);
+      pc.globalCompositeOperation = 'destination-in';
+      for (const d of dai) {
+        const g = pc.createLinearGradient(
+          (d.x0 - rect.x) * tiLe, (d.y0 - rect.y) * tiLe,
+          (d.x1 - rect.x) * tiLe, (d.y1 - rect.y) * tiLe,
+        );
+        g.addColorStop(0, `rgba(0,0,0,${d.a0})`);
+        g.addColorStop(1, `rgba(0,0,0,${d.a1})`);
+        pc.fillStyle = g;
+        pc.fillRect(0, 0, phu.width, phu.height);
+      }
+      ctx.drawImage(phu, rect.x, rect.y, rect.w, rect.h);
+      phu.width = 0; phu.height = 0;
+      return;
+    }
+  }
+  ve(ctx);
+}
+
 function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom: PosterGeom, frameImg?: unknown | null) {
   if (!coChuTuyChinh(text) && !text.cauDoiDichVaoTrong) return;
   const tenHo = tenHoTuyChinh(text);
@@ -172,29 +225,112 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
       // tới ~260mm, tâm y168,5 nằm trọn vùng giấy trống y155–180,
       // không chạm tiêu đề gốc hay dải đỏ đáy cuốn thư.
       const tiLe = Math.sqrt(kx * ky); // khổ dài: chữ lớn theo khung nhưng không tràn vùng giấy trống
-      const veDong = (chu: string, co0: number, mucTieuMm: number, yMm: number) => {
+      const veDong = (chu: string, co0: number, mucTieuMm: number, yMm: number, gianToiDa = 0.5) => {
         const datFont = (sMm: number) => { ctx.font = `800 ${sMm * tiLe}px ${FONT_TIEU_DE}`; };
         const rong = (sMm: number) => { datFont(sMm); return ctx.measureText(chu).width; };
         let co = co0;
-        while (co > 8 && rong(co) > 330 * kx) co -= 0.5;
+        while (co > 8 && rong(co) > 400 * kx) co -= 0.5;
         let gianMm = 0;
         const mucTieu = mucTieuMm * Math.pow(kx, 0.6);
         if (chu.length > 1 && rong(co) < mucTieu) {
-          gianMm = Math.min((mucTieu - rong(co)) / (chu.length - 1) / kx, 0.5 * co * tiLe / kx);
+          gianMm = Math.min((mucTieu - rong(co)) / (chu.length - 1) / kx, gianToiDa * co * tiLe / kx);
         }
         datFont(co);
         ctx.fillStyle = '#6d1414';
         veDongChuUonCong(ctx, chu, 1200 * kx, yMm * ky, geom, gianMm);
       };
       const dongPhai = text.dongPhaiCuonThu?.trim();
+      // Bộ tranh theo phái (29/12/2026): BỎ hẳn chữ in sẵn "GIA PHẢ
+      // DÒNG TỘC" trên cuốn thư, đưa hai hàng "HỌ LÊ CÔNG" + phái của
+      // tờ lên giữa cuốn thư, to rõ trang trọng, cong theo hình cuốn
+      // thư (veDongChuUonCong). Xóa chữ gốc bằng giấy cuốn thư THẬT
+      // clone lật dọc từ dải giấy trống ngay dưới tiêu đề (giữ nguyên
+      // vệt gấp vàng theo chiều ngang, hoa văn/trục/dải đỏ gốc không
+      // chạm), nhân tông + hoa văn như nền câu đối, mép mờ mặt nạ
+      // gradient bốn phía — không miếng dán, không đường kẻ. Chỉ Bộ
+      // tranh; hai luồng in chính giữ nguyên tiêu đề gốc.
+      {
+        const rect = { x: 955 * kx, y: 112 * ky, w: 490 * kx, h: 56 * ky };
+        const daiMo: DaiMo[] = [
+          { x0: rect.x, y0: rect.y, x1: 980 * kx, y1: rect.y, a0: 0, a1: 1 },
+          { x0: 1445 * kx, y0: rect.y, x1: 1420 * kx, y1: rect.y, a0: 0, a1: 1 },
+          { x0: rect.x, y0: rect.y, x1: rect.x, y1: 122 * ky, a0: 0, a1: 1 },
+          { x0: rect.x, y0: 168 * ky, x1: rect.x, y1: 158 * ky, a0: 0, a1: 1 },
+        ];
+        const img = frameImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number } | null;
+        const sw = img?.naturalWidth || img?.width || 0;
+        const sh = img?.naturalHeight || img?.height || 0;
+        const nen = text.nenHoaVanImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number } | null;
+        const nw = nen?.naturalWidth || nen?.width || 0;
+        const nh = nen?.naturalHeight || nen?.height || 0;
+        veCoMatMo(ctx, rect, daiMo, (c) => {
+          c.save();
+          if ('globalCompositeOperation' in c) c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = 1;
+          if (frameImg && sw && sh) {
+            if (typeof c.datMatMoGradient === 'function') {
+              // PDF: lật dọc bằng chiều cao âm, không biến đổi tọa độ.
+              c.drawImage(frameImg,
+                (955 / 2400) * sw, (158 / 1200) * sh,
+                (490 / 2400) * sw, (18 / 1200) * sh,
+                rect.x, 168 * ky, rect.w, -rect.h);
+            } else if (typeof c.scale === 'function' && typeof c.translate === 'function') {
+              c.translate(0, (112 + 168) * ky);
+              c.scale(1, -1);
+              c.drawImage(frameImg,
+                (955 / 2400) * sw, (158 / 1200) * sh,
+                (490 / 2400) * sw, (18 / 1200) * sh,
+                rect.x, rect.y, rect.w, rect.h);
+            } else {
+              c.drawImage(frameImg,
+                (955 / 2400) * sw, (158 / 1200) * sh,
+                (490 / 2400) * sw, (18 / 1200) * sh,
+                rect.x, rect.y, rect.w, rect.h);
+            }
+          } else {
+            c.fillStyle = 'rgb(244,226,150)'; // giấy vàng cuốn thư khi không có ảnh khung
+            c.fillRect(rect.x, rect.y, rect.w, rect.h);
+          }
+          c.restore();
+          c.save();
+          if ('globalCompositeOperation' in c) c.globalCompositeOperation = 'multiply';
+          c.fillStyle = '#f7ead0';
+          c.globalAlpha = 1;
+          c.fillRect(rect.x, rect.y, rect.w, rect.h);
+          if (nen && nw && nh) {
+            c.globalAlpha = 0.18;
+            for (let ty = Math.floor(rect.y / 340) * 340; ty < rect.y + rect.h; ty += 340) {
+              for (let tx = Math.floor(rect.x / 340) * 340; tx < rect.x + rect.w; tx += 340) {
+                c.drawImage(nen, 0, 0, nw, nh, tx, ty, 340, 340);
+              }
+            }
+          }
+          c.restore();
+        });
+      }
       if (dongPhai) {
-        // Hai hàng trên cuốn thư (28/12/2026): hàng trên "HỌ LÊ CÔNG",
-        // hàng dưới phái của tờ đó (Phái Nhất/Nhì/Ba/Bốn; tờ tổng ghi
-        // "TỜ TỔNG"), to rõ lớp trên, nằm trọn giấy trống y155–180.
-        veDong(dong, 12.5, 230, 161);
-        veDong(chuanHoaChuIn(dongPhai), 11, 190, 174);
+        // Hai hàng trên cuốn thư: hàng trên "HỌ LÊ CÔNG" to trang
+        // trọng giữa cuốn thư, hàng dưới phái của tờ đó (Phái
+        // Nhất/Nhì/Ba/Bốn; tờ tổng ghi "TỜ TỔNG"), cong theo cuốn thư.
+        veDong(dong, 20, 340, 140, 0.95);
+        veDong(chuanHoaChuIn(dongPhai), 14.5, 240, 162, 0.8);
+        // Họa tiết trang trí hai bên hàng phái: gạch ngang + viên kim
+        // cương nhỏ, tông nâu vàng hợp cuốn thư, không chạm trục.
+        ctx.save();
+        ctx.fillStyle = '#8a5a1d';
+        for (const ben of [-1, 1]) {
+          const xTrong = (1200 + ben * 150) * kx;
+          const xNgoai = (1200 + ben * 225) * kx;
+          ctx.fillRect(Math.min(xTrong, xNgoai), 161.4 * ky, Math.abs(xNgoai - xTrong), 1.1 * ky);
+          ctx.save();
+          ctx.translate(xNgoai + ben * 8 * kx, 162 * ky);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillRect(-3.2 * kx, -3.2 * ky, 6.4 * kx, 6.4 * ky);
+          ctx.restore();
+        }
+        ctx.restore();
       } else {
-        veDong(dong, 21.5, 260, 168.5);
+        veDong(dong, 22, 340, 148, 0.95);
       }
     } else {
       const datFont = (sMm: number) => { ctx.font = `800 ${sMm * kx}px ${FONT_TIEU_DE}`; };
@@ -243,77 +379,83 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
       const img = frameImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number } | null;
       const sw = img?.naturalWidth || img?.width || 0;
       const sh = img?.naturalHeight || img?.height || 0;
+      const MO_DUOI = 48; // mờ dần đáy vùng phủ 48mm, mặt nạ gradient một lớp
+      const MO_TRONG = dich ? 28 : 0; // mờ mép trong: hết vệt dọc mép phủ (chữ cũ kết thúc trước vùng mờ)
+      const rect = { x: xA * kx, y: yA * ky, w: rongCot * kx, h: (caoCot + MO_DUOI) * ky };
+      const daiMo: DaiMo[] = [
+        { x0: rect.x, y0: (yA + caoCot) * ky, x1: rect.x, y1: (yA + caoCot + MO_DUOI) * ky, a0: 1, a1: 0 },
+      ];
+      if (MO_TRONG) {
+        daiMo.push(ben === 'trai'
+          ? { x0: (xA + rongCot) * kx, y0: rect.y, x1: (xA + rongCot - MO_TRONG) * kx, y1: rect.y, a0: 0, a1: 1 }
+          : { x0: xA * kx, y0: rect.y, x1: (xA + MO_TRONG) * kx, y1: rect.y, a0: 0, a1: 1 });
+      }
       if (frameImg && sw && sh && typeof ctx.translate === 'function' && typeof ctx.scale === 'function') {
-        // Đồng màu liền mạch ở mức phóng to (29/12/2026: vệt giấy kéo
-        // giãn cho vệt ngang, dải mờ từng bước cho sọc dọc ở mép, mảng
-        // phủ phẳng mất hoa văn): CLONE GƯƠNG vùng giấy sạch kề trong
-        // cùng bề rộng/cùng hàng y — vân giấy thật, mép trong khớp từng
-        // điểm ảnh với nền kề, không kéo giãn, không dải mờ. Mép ngoài
-        // sát diềm, mép trên sát viền; chỉ mép dưới mờ dần 48mm bằng
-        // chính bản clone. Sau đó nhân hoa văn gốc đúng lưới lát nền
-        // trang (340mm) lên vùng phủ: hoa văn liền mạch qua mép như
-        // nền ngoài, tông khớp trang in (#f7ead0 + hoa văn, khung nhân
-        // màu). Không mảng phẳng fillRect che hoa văn.
+        // Đồng màu liền mạch ở mức phóng to: CLONE GƯƠNG vùng giấy sạch
+        // kề trong cùng bề rộng/cùng hàng y — vân giấy thật, không kéo
+        // giãn. Toàn bộ vùng phủ (clone + nhân tông giấy nền #f7ead0 +
+        // nhân hoa văn gốc đúng lưới lát nền trang 340mm) vẽ MỘT lớp rồi
+        // mờ mép bằng mặt nạ gradient (veCoMatMo): cách cũ mờ đáy bằng
+        // 96 dải 0,5mm chồng nhau để lại nhiều đường kẻ ngang lộ rõ
+        // ngang mức Đời 4 và vệt dọc ở mép trong vùng phủ cả hai câu
+        // đối khi phóng to (29/12/2026) — sửa tận gốc, không phủ thêm
+        // lớp che. Mép ngoài sát diềm, mép trên sát viền.
         const sx0 = ben === 'trai' ? xA + rongCot : xA - rongCot; // vùng sạch kề trong
-        const veClone = (y: number, h: number, alpha: number) => {
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.translate((2 * xA + rongCot) * kx, 0);
-          ctx.scale(-1, 1);
-          ctx.drawImage(frameImg,
-            (sx0 / 2400) * sw, (y / 1200) * sh,
-            (rongCot / 2400) * sw, (h / 1200) * sh,
-            xA * kx, y * ky, rongCot * kx, h * ky);
-          ctx.restore();
-        };
-        veClone(yA, caoCot, 1);
-        const MO_DUOI = 48, BUOC = 96;
-        for (let i = 0; i < BUOC; i++) {
-          veClone(yA + caoCot + (i * MO_DUOI) / BUOC, MO_DUOI / BUOC, 1 - (i + 0.5) / BUOC);
-        }
-        // Nhân tông giấy nền trang #f7ead0 (như lớp nền dưới khung):
-        // clone thô sáng hơn nền trang; mờ dần ở mép dưới cùng clone.
-        ctx.save();
-        if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'multiply';
-        ctx.fillStyle = '#f7ead0';
-        ctx.globalAlpha = 1;
-        ctx.fillRect(xA * kx, yA * ky, rongCot * kx, caoCot * ky);
-        for (let i = 0; i < BUOC; i++) {
-          ctx.globalAlpha = 1 - (i + 0.5) / BUOC;
-          ctx.fillRect(xA * kx, (yA + caoCot + (i * MO_DUOI) / BUOC) * ky, rongCot * kx, (MO_DUOI / BUOC) * ky);
-        }
-        ctx.restore();
         const nen = text.nenHoaVanImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number } | null;
         const nw = nen?.naturalWidth || nen?.width || 0;
         const nh = nen?.naturalHeight || nen?.height || 0;
-        if (nen && nw && nh) {
-          ctx.save();
-          if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'multiply';
-          const px0 = xA * kx, py0 = yA * ky, px1 = (xA + rongCot) * kx, py1 = (yA + caoCot + MO_DUOI) * ky;
-          for (let ty = Math.floor(py0 / 340) * 340; ty < py1; ty += 340) {
-            for (let tx = Math.floor(px0 / 340) * 340; tx < px1; tx += 340) {
-              const ix0 = Math.max(px0, tx), iy0 = Math.max(py0, ty);
-              const ix1 = Math.min(px1, tx + 340), iy1 = Math.min(py1, ty + 340);
-              if (ix1 <= ix0 || iy1 <= iy0) continue;
-              ctx.globalAlpha = 0.18; // cùng độ chìm hoa văn nền trang
-              ctx.drawImage(nen,
-                ((ix0 - tx) / 340) * nw, ((iy0 - ty) / 340) * nh,
-                ((ix1 - ix0) / 340) * nw, ((iy1 - iy0) / 340) * nh,
-                ix0, iy0, ix1 - ix0, iy1 - iy0);
-            }
+        veCoMatMo(ctx, rect, daiMo, (c) => {
+          c.save();
+          if ('globalCompositeOperation' in c) c.globalCompositeOperation = 'source-over';
+          c.globalAlpha = 1;
+          if (typeof c.datMatMoGradient === 'function') {
+            // PDF: lật gương bằng bề rộng âm, không biến đổi tọa độ để
+            // mặt nạ SMask giữ đúng vị trí trang.
+            c.drawImage(frameImg,
+              (sx0 / 2400) * sw, (yA / 1200) * sh,
+              (rongCot / 2400) * sw, ((caoCot + MO_DUOI) / 1200) * sh,
+              (xA + rongCot) * kx, yA * ky, -rongCot * kx, (caoCot + MO_DUOI) * ky);
+          } else {
+            c.translate((2 * xA + rongCot) * kx, 0);
+            c.scale(-1, 1);
+            c.drawImage(frameImg,
+              (sx0 / 2400) * sw, (yA / 1200) * sh,
+              (rongCot / 2400) * sw, ((caoCot + MO_DUOI) / 1200) * sh,
+              xA * kx, yA * ky, rongCot * kx, (caoCot + MO_DUOI) * ky);
           }
-          ctx.restore();
-        }
+          c.restore();
+          // Nhân tông giấy nền trang #f7ead0 (như lớp nền dưới khung):
+          // clone thô sáng hơn nền trang.
+          c.save();
+          if ('globalCompositeOperation' in c) c.globalCompositeOperation = 'multiply';
+          c.fillStyle = '#f7ead0';
+          c.globalAlpha = 1;
+          c.fillRect(rect.x, rect.y, rect.w, rect.h);
+          c.restore();
+          if (nen && nw && nh) {
+            c.save();
+            if ('globalCompositeOperation' in c) c.globalCompositeOperation = 'multiply';
+            const px0 = rect.x, py0 = rect.y, px1 = rect.x + rect.w, py1 = rect.y + rect.h;
+            // Lát nguyên ô 340mm không cắt mảnh tại mép vùng phủ:
+            // cắt mảnh để lại khe ngang tại biên ô lát (y340) khi
+            // phóng to; phần thừa ngoài vùng phủ bị mặt nạ triệt tiêu.
+            for (let ty = Math.floor(py0 / 340) * 340; ty < py1; ty += 340) {
+              for (let tx = Math.floor(px0 / 340) * 340; tx < px1; tx += 340) {
+                c.globalAlpha = 0.18; // cùng độ chìm hoa văn nền trang
+                c.drawImage(nen, 0, 0, nw, nh, tx, ty, 340, 340);
+              }
+            }
+            c.restore();
+          }
+        });
       } else {
-        const mauTren = [239, 209, 154], mauDuoi = [243, 212, 160]; // khớp màu nền tranh đã nhân hoa văn
-        for (let i = 0; i < 48; i++) {
-          const y = yA + (i * caoCot) / 48;
-          const t = i / 47;
-          const c = mauTren.map((v, k) => Math.round(v + (mauDuoi[k] - v) * t));
-          ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
-          ctx.globalAlpha = 1;
-          ctx.fillRect(xA * kx, y * ky, rongCot * kx, (caoCot / 48 + 0.5) * ky);
-        }
+        // Không có ảnh khung: một lớp màu khớp nền + mặt nạ mờ mép,
+        // không dải màu từng bước gây đường kẻ ngang.
+        veCoMatMo(ctx, rect, daiMo, (c) => {
+          c.fillStyle = 'rgb(241,211,157)'; // khớp màu nền tranh đã nhân hoa văn
+          c.globalAlpha = 1;
+          c.fillRect(rect.x, rect.y, rect.w, rect.h);
+        });
       }
       ctx.globalAlpha = 1;
     }

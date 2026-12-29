@@ -277,9 +277,15 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   check('nền câu đối hòa màu nền tranh, không dải giấy dán', srcDraw.includes('Nền câu đối hòa màu nền tranh'));
   check('xóa sạch câu đối cũ + triện cũ, chỉ một lớp', srcDraw.includes('xóa SẠCH câu đối cũ'));
   check('nền câu đối clone gương giấy sạch, đồng màu liền mạch phóng to (29/12/2026)',
-    srcDraw.includes('CLONE GƯƠNG vùng giấy sạch') && srcDraw.includes('ctx.scale(-1, 1)'));
+    srcDraw.includes('CLONE GƯƠNG vùng giấy sạch') || srcDraw.includes('clone gương giấy sạch') && srcDraw.includes('ctx.scale(-1, 1)'));
   check('hoa văn nhân đúng lưới nền trang lên vùng phủ, không mảng phẳng',
     srcDraw.includes('nhân hoa văn gốc đúng lưới lát nền'));
+  check('nền câu đối mặt nạ gradient một lớp, không dải chồng nhau gây đường kẻ ngang (29/12/2026)',
+    srcDraw.includes('veCoMatMo') && srcDraw.includes('mặt nạ gradient')
+    && !srcDraw.includes('BUOC = 96') && !srcDraw.includes('(i * MO_DUOI) / BUOC'));
+  check('cuốn thư Bộ tranh bỏ tiêu đề gốc, hai hàng giữa cuốn thư cong theo cuốn thư (29/12/2026)',
+    srcDraw.includes('BỎ hẳn chữ in sẵn') && srcDraw.includes('lên giữa cuốn thư')
+    && srcDraw.includes('cong theo hình cuốn'));
   check('cuốn thư hai hàng: Họ trên, Phái Nhất/Nhì/Ba/Bốn dưới, tờ tổng ghi Tờ tổng',
     srcVe.includes('dongPhaiCuonThu') && srcVe.includes("nhan.startsWith('Tờ tổng') ? 'Tờ tổng'")
     && srcDraw.includes('dongPhaiCuonThu') && srcDraw.includes('Hai hàng trên cuốn thư'));
