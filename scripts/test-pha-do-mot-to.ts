@@ -156,6 +156,51 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
   kiem('cuốn thư chỉ ghi HỌ LÊ CÔNG', chu.join('') === 'HỌ LÊ CÔNG', chu.join(''));
 }
 
+
+// Anh Lê 23:07 29/12/2026: mỗi phái nằm gọn dải dọc của phái đó từ
+// đời 5 xuống, hàng thưa không lấn vùng phái khác.
+for (const kho4 of KHO_MOT_TO) {
+  const bc4 = xepMotTo(ms, kho4);
+  const dai = new Map(bc4.daiPhai.map((d) => [d.phai, d]));
+  kiem(`đủ 4 dải phái ${kho4.id}`, bc4.daiPhai.length === 4);
+  kiem(`dải phái không chồng ${kho4.id}`,
+    bc4.daiPhai.every((d, i) => i === 0 || d.x0 >= bc4.daiPhai[i - 1].x1));
+  const lan = bc4.o.filter((b) => b.doi >= 5 && b.phai >= 0 && !b.chuaNoi)
+    .filter((b) => { const d = dai.get(b.phai); return !d || b.x < d.x0 - 0.01 || b.x + b.w > d.x1 + 0.01; });
+  kiem(`ô đời 5+ gọn trong dải phái ${kho4.id}`, lan.length === 0, `${lan.length} ô lấn`);
+}
+{
+  // Cây lệch: phái đầu đông, phái cuối chỉ còn 1 người ở đời 13 —
+  // người đó phải nằm trong dải phái cuối, không qua vùng phái khác.
+  const lech: Member[] = [];
+  let m = 0;
+  const them2 = (doi: number, id_bo = '') => {
+    const id = `m${++m}`;
+    lech.push(mk(id, doi, id_bo));
+    lech.push(mk(`w${m}`, doi, '', 'vo_dau', id));
+    return id;
+  };
+  let cha2 = them2(1);
+  for (let d = 2; d <= 4; d++) cha2 = them2(d, cha2);
+  const cu5 = [0, 1, 2, 3].map(() => them2(5, cha2));
+  let hangA = [cu5[0]];
+  for (let d = 6; d <= 10; d++) {
+    const moi: string[] = [];
+    for (const c of hangA) { moi.push(them2(d, c)); moi.push(them2(d, c)); }
+    hangA = moi;
+  }
+  let cuoi = cu5[3];
+  for (let d = 6; d <= 13; d++) cuoi = them2(d, cuoi);
+  const bc5 = xepMotTo(lech, KHO_MOT_TO.find((x) => x.id === '200x300')!);
+  const oCuoi = bc5.o.find((b) => b.id === cuoi)!;
+  const daiCuoi = bc5.daiPhai.find((d) => d.phai === oCuoi.phai)!;
+  kiem('hàng dưới cùng thưa vẫn trong dải phái của mình',
+    !!daiCuoi && oCuoi.x >= daiCuoi.x0 - 0.01 && oCuoi.x + oCuoi.w <= daiCuoi.x1 + 0.01,
+    `ô ${oCuoi.x.toFixed(0)}-${(oCuoi.x + oCuoi.w).toFixed(0)} dải ${daiCuoi?.x0.toFixed(0)}-${daiCuoi?.x1.toFixed(0)}`);
+  kiem('dải phái đông rộng hơn dải phái thưa',
+    (bc5.daiPhai[0].x1 - bc5.daiPhai[0].x0) > (bc5.daiPhai[3].x1 - bc5.daiPhai[3].x0));
+}
+
 console.log(`test-pha-do-mot-to: ${dat} đạt, ${hong} không đạt (dữ liệu giả ${ms.length} người)`);
 if (hong) process.exit(1);
 

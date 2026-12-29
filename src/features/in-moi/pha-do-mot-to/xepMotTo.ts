@@ -47,6 +47,7 @@ export interface BoCucMotTo {
   beRongODocMm: number;
   tamToTienMm: number; // tâm x ô đời 1, phải = wMm/2
   maxDoi: number;
+  daiPhai: { phai: number; x0: number; x1: number }[]; // dải dọc riêng từng phái từ đời 5
 }
 
 interface DonVi { nguoi: Member; vo: Member[]; con: DonVi[]; cha: DonVi | null; slots: number; phai: number }
@@ -96,19 +97,53 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   // các con. Tổ tiên đời 1 đặt đúng tâm trang riêng.
   const thuTuHang = new Map<DonVi, { i: number; n: number }>();
   const demHang = new Map<number, number>();
+  // Thứ tự trong (phái, đời) để xếp ô đời 5+ gọn trong dải phái.
+  const thuTuPhai = new Map<DonVi, { i: number; n: number }>();
+  const demPhaiDoi = new Map<string, number>();
   const duyet = (dv: DonVi) => {
     const i = demHang.get(dv.nguoi.doi) ?? 0;
     demHang.set(dv.nguoi.doi, i + 1);
     thuTuHang.set(dv, { i, n: 0 });
+    if (dv.nguoi.doi >= 5 && dv.phai >= 0) {
+      const khoa = `${dv.phai}-${dv.nguoi.doi}`;
+      const j = demPhaiDoi.get(khoa) ?? 0;
+      demPhaiDoi.set(khoa, j + 1);
+      thuTuPhai.set(dv, { i: j, n: 0 });
+    }
     for (const c of dv.con) duyet(c);
   };
   for (const g of goc) duyet(g);
-  let tongSlots = 1;
-  for (const [doi, n] of demHang) if (doi >= 5) tongSlots = Math.max(tongSlots, n);
   for (const [dv, t] of thuTuHang) t.n = demHang.get(dv.nguoi.doi) ?? 1;
+  for (const [dv, t] of thuTuPhai) t.n = demPhaiDoi.get(`${dv.phai}-${dv.nguoi.doi}`) ?? 1;
   // Vùng cây giữa hai cột câu đối (cột ở 5,7% và 88,5% bề rộng như Word).
   const cayX0 = W * 0.128, cayX1 = W * 0.872, cayW = cayX1 - cayX0;
-  const slotW = cayW / tongSlots;
+  // Anh Lê 23:07 29/12/2026: mỗi phái một dải dọc riêng từ đời 5,
+  // con cháu không lấn vùng phái khác (hàng thưa trước đây trải kín
+  // trang nên ô hàng dưới cùng nằm qua vùng phái khác). Bề rộng dải
+  // tỉ lệ nhu cầu đời đông nhất của phái, chừa khe nhỏ giữa các dải.
+  const nhuCau = MAU_PHAI.map((_, phai) => {
+    let m = 0;
+    for (const [khoa, n] of demPhaiDoi) if (khoa.startsWith(`${phai}-`)) m = Math.max(m, n);
+    return m;
+  });
+  const phaiCoMat = nhuCau.map((n, phai) => ({ n, phai })).filter((x) => x.n > 0);
+  const kheDai = phaiCoMat.length > 1 ? Math.min(14 * k, cayW * 0.008) : 0;
+  const tongNhuCau = phaiCoMat.reduce((a, x) => a + x.n, 0) || 1;
+  const daiPhai: BoCucMotTo['daiPhai'] = [];
+  {
+    let x = cayX0;
+    const khaDung = cayW - kheDai * Math.max(0, phaiCoMat.length - 1);
+    for (const { n, phai } of phaiCoMat) {
+      const rong = khaDung * n / tongNhuCau;
+      daiPhai.push({ phai, x0: x, x1: x + rong });
+      x += rong + kheDai;
+    }
+  }
+  const daiCua = new Map(daiPhai.map((d) => [d.phai, d]));
+  // Bề rộng slot ô dọc theo dải chật nhất (band/đời đông nhất của phái).
+  let slotW = cayW;
+  for (const d of daiPhai) slotW = Math.min(slotW, (d.x1 - d.x0) / Math.max(1, nhuCau[d.phai]));
+  if (!daiPhai.length) slotW = cayW;
   const oDocW = Math.max(5.5 * k, Math.min(15 * k, slotW * 0.88));
   const coChuDoc = Math.max(2.4 * k, Math.min(4.6 * k, oDocW * 0.62));
   const maxDoi = members.reduce((a, m) => Math.max(a, m.doi || 0), 0);
@@ -132,8 +167,11 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     const { y, h } = hangY(doi);
     const ngang = doi <= 4;
     const t = thuTuHang.get(dv) ?? { i: 0, n: 1 };
+    const dai = doi >= 5 ? daiCua.get(dv.phai) : undefined;
+    const tp = thuTuPhai.get(dv);
     const cx = doi === 1 ? W / 2
       : doi <= 4 ? W * 0.17 + ((t.i + 0.5) / t.n) * W * 0.66
+      : dai && tp ? dai.x0 + ((tp.i + 0.5) / tp.n) * (dai.x1 - dai.x0)
       : cayX0 + ((t.i + 0.5) / t.n) * cayW;
     let w = oDocW;
     if (ngang) {
@@ -161,8 +199,8 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     const vuot = Math.max(cayX0 - trai, phai - cayX1, 0);
     const tiLe = vuot > 0 ? Math.max(0.5, 1 - vuot / (cayW / 2)) : 1;
     for (const b of o) {
+      if (!b.ngang) continue; // ô dọc khóa trong dải phái, không dịch
       b.cx = W / 2 + (b.cx + lech - W / 2) * tiLe;
-      if (!b.ngang) b.w *= tiLe;
       b.x = b.cx - b.w / 2;
     }
   }
@@ -185,6 +223,6 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   return {
     wMm: W, hMm: H, o, chuaNoi, tongNguoi,
     coChuDocMm: coChuDoc, beRongODocMm: oDocW,
-    tamToTienMm: toTien ? toTien.cx : W / 2, maxDoi,
+    tamToTienMm: toTien ? toTien.cx : W / 2, maxDoi, daiPhai,
   };
 }
