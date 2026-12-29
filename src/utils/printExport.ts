@@ -28,6 +28,7 @@ import {
   SYMBOL_LEGEND,
   isStandaloneDaughterInLaw,
   normalizeHoTen,
+  tenHienThiIn,
 } from './genealogyRules';
 
 /** Tải module động (chunk) an toàn sau deploy: trang đang mở từ bản cũ
@@ -620,7 +621,7 @@ function drawFamilyCard(
   }
   ctx.fillStyle = theme.nameText;
   ctx.textBaseline = 'top';
-  const primaryName = standalone ? '- CHƯA RÕ CHỒNG' : normalizeHoTen(m.ho_ten);
+  const primaryName = standalone ? '- CHƯA RÕ CHỒNG' : normalizeHoTen(tenHienThiIn(m.ho_ten, m.doi));
   fitNameFont(ctx, primaryName, nameMaxW, 12, k);
   ctx.fillText(primaryName, x + padX + avatarSpace, nameTop + 1 * k);
   if (gioText) {
@@ -674,8 +675,8 @@ function drawFamilyCard(
     ctx.fillStyle = COLORS.wifeName;
     ctx.textBaseline = 'top';
     // Tên vợ 1 dòng, chữ tự thu nhỏ (TÊN KHÔNG XUỐNG DÒNG).
-    fitNameFont(ctx, normalizeHoTen(wife.ho_ten), wifeNameMaxW, 11, k);
-    ctx.fillText(normalizeHoTen(wife.ho_ten), x + padX + wifeAvatarSpace, wifeNameTop + 1 * k);
+    fitNameFont(ctx, normalizeHoTen(tenHienThiIn(wife.ho_ten, wife.doi)), wifeNameMaxW, 11, k);
+    ctx.fillText(normalizeHoTen(tenHienThiIn(wife.ho_ten, wife.doi)), x + padX + wifeAvatarSpace, wifeNameTop + 1 * k);
     if (wGio) {
       drawGioPill(ctx, wGio, x + w - padX - wGioW, wifeNameTop, k, false);
     }

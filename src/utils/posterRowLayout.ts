@@ -17,7 +17,7 @@ import {
   type PosterBox, type PosterLabel, type PosterLayoutOptions, type PosterTextLine,
 } from './posterLayout';
 import { POSTER_FONTS, type PosterFontKey } from './posterFonts';
-import { siblingComparator } from './genealogyRules';
+import { siblingComparator, tenHienThiIn } from './genealogyRules';
 
 export { textWidthMm, POSTER_ZONES, POSTER_TITLE_ZONE, POSTER_COUPLET_ZONE, KHUNG_IN_CO_SAN_CHU, POSTER_KHUNG_GEMINI_CAM, genLabelHits, genLabelCx, growText, posterGeom };
 export type { PosterGeom };
@@ -1203,7 +1203,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
   for (const m of members) {
     if (m.doi < 5) continue;
     const f = m.vai_tro === 'vo_dau' && !isStandaloneDau(m) ? minSubEm : minMainEm;
-    for (const w of m.ho_ten.toUpperCase().split(/\s+/)) {
+    for (const w of tenHienThiIn(m.ho_ten, m.doi).toUpperCase().split(/\s+/)) {
       const mm = textWidthMm(w, f, o);
       if (mm > longestWord.mm) longestWord = { word: w, mm };
     }

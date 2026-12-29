@@ -9,7 +9,7 @@
 // File này chỉ tính toán (không React), test chạy thẳng bằng Node.
 
 import type { Member } from '../../types/genealogy';
-import { chiNam, siblingComparator } from '../../utils/genealogyRules';
+import { chiNam, siblingComparator, tenHienThiIn } from '../../utils/genealogyRules';
 import { membersForPrint } from '../../utils/printVisibility';
 
 export interface PhaKyNguoi {
@@ -95,7 +95,7 @@ const isMartyr = (m: Member) => String(m.ghi_chu || '').toUpperCase().includes('
 function nguoi(m: Member): PhaKyNguoi {
   return {
     id: m.id,
-    hoTen: String(m.ho_ten || '').trim(),
+    hoTen: tenHienThiIn(m.ho_ten, m.doi),
     bietDanh: String(m.biet_danh || '').trim(),
     namSinh: chiNam(m.nam_sinh),
     namMat: chiNam(m.ngay_mat),
@@ -170,7 +170,7 @@ export function buildPhaKy(allMembers: Member[], opts?: { tenHo?: string }): Pha
   for (const m of [...coMuc].sort(bySibling)) if (!thuTuCanh.has(m.id)) thuTuCanh.set(m.id, thuTuCanh.size);
 
   const lienKet = (m: Member | undefined | null): PhaKyLienKet | null =>
-    m ? { id: m.id, hoTen: String(m.ho_ten || '').trim(), coMuc: coMucRieng(m, byId) } : null;
+    m ? { id: m.id, hoTen: tenHienThiIn(m.ho_ten, m.doi), coMuc: coMucRieng(m, byId) } : null;
 
   const theoDoi = new Map<number, Member[]>();
   for (const m of coMuc) {

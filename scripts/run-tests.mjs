@@ -58,6 +58,7 @@ const tsTests = [
   'scripts/test-khoang-cach-doi.ts',
   'scripts/test-pdf-ban-in.ts',
   'scripts/test-chu-in.ts',
+  'scripts/test-ten-hien-thi-in.ts',
   'scripts/test-khong-hien-mau.ts',
   'scripts/test-duong-noi-o-co-dinh.ts',
   'scripts/test-noi-vo-chong-con.ts',

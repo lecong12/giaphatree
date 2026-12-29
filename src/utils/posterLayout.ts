@@ -5,7 +5,7 @@
 // khối dọc; khối nằm trong dải đời của nó nếu vừa, chỉ kéo xuống dải dưới
 // khi cao hơn dải, và contour của khối tính ở mọi đời mà nó chiếm.
 import type { Member } from '../types/genealogy';
-import { siblingComparator } from './genealogyRules';
+import { siblingComparator, tenHienThiIn } from './genealogyRules';
 import { POSTER_FONTS, type PosterFontKey } from './posterFonts';
 
 export type { PosterFontKey };
@@ -438,9 +438,24 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     // CÔNG nhỏ, ĐA to). Hiện nguyên từ một dòng, không cắt từ xuống
     // dòng lung tung (THAN/H). Ưu tiên đều chữ trong ô hơn đều giữa
     // các ô khi tên dài.
-    const dongTen = (p: Member, text: string, fontMm: number) => {
-      const tu = docThang(p) ? tachTu(text.toUpperCase())
+    const dongTen = (p: Member, text: string, fontMm: number, laTen = false) => {
+      let tu = docThang(p) ? tachTu(text.toUpperCase())
         : wrapWords(text.toUpperCase(), fontMm, innerW, o);
+      // Ô ngang ít chữ: giãn cách các từ ra cho thoáng (29/12/2026),
+      // giãn vừa trần +30% bề rộng dòng, không rời rạc. Cùng một font,
+      // một size cho mọi họ tên trong nhóm ô như chốt cũ.
+      if (laTen && !docThang(p) && tu.length === 1) {
+        const cacTu = tu[0].split(' ').filter(Boolean);
+        if (cacTu.length >= 2 && cacTu.length <= 4) {
+          const w = textWidthMm(tu[0], fontMm, o);
+          if (w < innerW * 0.82) {
+            const rongCach = textWidthMm(' ', fontMm, o) || fontMm * 0.2;
+            const them = Math.min(3, Math.floor(
+              (Math.min(innerW * 0.88, w * 1.3) - w) / ((cacTu.length - 1) * rongCach)));
+            if (them > 0) tu = [cacTu.join(' '.repeat(1 + them))];
+          }
+        }
+      }
       // KHÔNG co riêng từng ô (28/12/2026): mọi ô cùng nhóm đời một cỡ
       // chữ duy nhất. Từ dài nhất vừa nguyên từ nhờ ô tự nới bề rộng
       // (boxWidthMm) / khổ gợi ý tự tăng, không phải nhờ thu nhỏ chữ
@@ -450,11 +465,11 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     if (isStandaloneDau(m)) {
       for (const t of wrapWords('- CHƯA RÕ CHỒNG', fm, innerW, o))
         lines.push({ text: t, fontMm: fm, kind: 'placeholder', memberId: m.id, gapBeforeMm: 0 });
-      dongTen(m, m.ho_ten, fs).forEach((t, i) =>
+      dongTen(m, tenHienThiIn(m.ho_ten, m.doi), fs, true).forEach((t, i) =>
         lines.push({ text: t.text, fontMm: t.fontMm, kind: 'wife', memberId: m.id, gapBeforeMm: i === 0 ? 1 : 0 }));
     } else {
       const kind = o?.moiNguoiMotO && m.vai_tro === 'vo_dau' ? 'wife' : 'main';
-      for (const t of dongTen(m, m.ho_ten, fm))
+      for (const t of dongTen(m, tenHienThiIn(m.ho_ten, m.doi), fm, true))
         lines.push({ text: t.text, fontMm: t.fontMm, kind, memberId: m.id, gapBeforeMm: 0 });
     }
     const pushLife = (p: Member) => {
@@ -473,7 +488,7 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
       dongTen(m, note, fs).forEach((t, i) =>
         lines.push({ text: t.text, fontMm: t.fontMm, kind: 'note', memberId: m.id, gapBeforeMm: 0 }));
     for (const wife of wives) {
-      dongTen(wife, wife.ho_ten, fs).forEach((t, i) =>
+      dongTen(wife, tenHienThiIn(wife.ho_ten, wife.doi), fs, true).forEach((t, i) =>
         lines.push({ text: t.text, fontMm: t.fontMm, kind: 'wife', memberId: wife.id, gapBeforeMm: i === 0 ? 1.5 : 0 }));
       pushLife(wife);
     }
@@ -525,9 +540,9 @@ export function longestStdWord(members: Member[], o?: PosterLayoutOptions) {
   for (const m of members) {
     if (m.doi < 5) continue;
     if (m.vai_tro !== 'vo_dau' || isStandaloneDau(m))
-      for (const w of pieces(m.ho_ten)) consider(w, fontMainMm(5, o));
+      for (const w of pieces(tenHienThiIn(m.ho_ten, m.doi))) consider(w, fontMainMm(5, o));
     if (m.vai_tro === 'vo_dau')
-      for (const w of pieces(m.ho_ten)) consider(w, fontSubMm(5, o));
+      for (const w of pieces(tenHienThiIn(m.ho_ten, m.doi))) consider(w, fontSubMm(5, o));
     for (const part of o?.oneLineNames === 'all' ? [posterLifeText(m, true)] : posterLifeParts(m, true)) if (part) consider(part, fontSubMm(5, o)); // 028: đo như cũ
     for (const w of husbandNote(m).toUpperCase().split(/\s+/)) if (w) consider(w, fontSubMm(5, o));
     if (isMartyr(m)) consider('LIỆT SỸ', fontSubMm(5, o));
@@ -551,7 +566,7 @@ export function beRongVuaTuDaiNhat(m: Member, wives: Member[], o?: PosterLayoutO
   const fs = fontSubMm(m.doi <= 5 ? 5 : 6, o);
   let mm = 0;
   const consider = (t: string, f: number) => { mm = Math.max(mm, textWidthMm(t, f, o)); };
-  const ten = (p: Member, f: number) => { for (const w of tachTu(p.ho_ten.toUpperCase())) consider(w, f); };
+  const ten = (p: Member, f: number) => { for (const w of tachTu(tenHienThiIn(p.ho_ten, p.doi).toUpperCase())) consider(w, f); };
   ten(m, fm);
   if (isStandaloneDau(m)) for (const w of tachTu('- CHƯA RÕ CHỒNG')) consider(w, fm);
   for (const part of posterLifeParts(m, true)) consider(part, fs);
@@ -569,8 +584,8 @@ export function beRongVuaTuDaiNhat(m: Member, wives: Member[], o?: PosterLayoutO
 export function beRongONgangMotDong(m: Member, wives: Member[], o?: PosterLayoutOptions): number {
   const fm = fontMainMm(m.doi <= 5 ? 5 : 6, o);
   const fs = fontSubMm(m.doi <= 5 ? 5 : 6, o);
-  let mm = textWidthMm(m.ho_ten.toUpperCase(), fm, o);
-  for (const wife of wives) mm = Math.max(mm, textWidthMm(wife.ho_ten.toUpperCase(), o?.moiNguoiMotO ? fm : fs, o));
+  let mm = textWidthMm(tenHienThiIn(m.ho_ten, m.doi).toUpperCase(), fm, o);
+  for (const wife of wives) mm = Math.max(mm, textWidthMm(tenHienThiIn(wife.ho_ten, wife.doi).toUpperCase(), o?.moiNguoiMotO ? fm : fs, o));
   return mm / (o?.oGon ? 0.97 : 0.92) + 2 * (o?.padMm ?? PAD_MM) + (o?.oGon ? 0.5 : 2);
 }
 

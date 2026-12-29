@@ -1,0 +1,48 @@
+// Test tên hiển thị khi in (29/12/2026): đời 1–5 chỉ 3 âm tiết cuối,
+// bỏ tiền tố Hiển/Tùng…; đời 6+ bỏ chính thất/thứ thất/vợ cả/vợ thứ…;
+// ngoại lệ Lê HVVD / Lê Hữu vị Vô danh giữ nguyên; tên dài không tiền
+// tố giữ đủ, không cắt mất chữ tên thật.
+import assert from 'node:assert';
+import { tenHienThiIn } from '../src/utils/genealogyRules';
+import { personTextLines } from '../src/utils/posterLayout';
+import type { Member } from '../src/types/genealogy';
+
+const cases: [string, number, string][] = [
+  ['Hiển tằng tổ tỷ Lê Thị Chuông', 5, 'Lê Thị Chuông'],
+  ['Hiển Cao Cao Tổ Tỷ Lê Thị Chít', 3, 'Lê Thị Chít'],
+  ['Hiển cao Tổ khảo thiếp Nguyễn Thị Cựu', 4, 'Nguyễn Thị Cựu'],
+  ['Tùng tằng Tổ khảo thiếp Lê Thị Thúi', 5, 'Lê Thị Thúi'],
+  ['Hiển Tổ Cô Lê Thị Lựu', 5, 'Lê Thị Lựu'],
+  ['Lê HVVD', 4, 'Lê HVVD'],
+  ['Lê hữu vị vô danh', 3, 'Lê hữu vị vô danh'],
+  ['Lê Thị Yêm hồi tôn', 5, 'Lê Thị Yêm hồi tôn'],
+  ['Lê Công Phú', 5, 'Lê Công Phú'],
+  ['Chính thất Nguyễn Thị Kiều', 7, 'Nguyễn Thị Kiều'],
+  ['chính thất Nguyễn Thị Vói', 7, 'Nguyễn Thị Vói'],
+  ['Thứ thất Nguyễn Thị Hường', 9, 'Nguyễn Thị Hường'],
+  ['Kế thất Hoàng Thị Thử', 8, 'Hoàng Thị Thử'],
+  ['Thứ thiếp Nguyễn Thị Lành', 6, 'Nguyễn Thị Lành'],
+  ['Thiếp Nguyễn Thị Tánh', 6, 'Nguyễn Thị Tánh'],
+  ['Vợ cả Nguyễn Thị A', 8, 'Nguyễn Thị A'],
+  ['Vợ thứ 2 Nguyễn Thị B', 8, 'Nguyễn Thị B'],
+  ['Hiển Tổ thúc Lê Công Tín', 6, 'Lê Công Tín'],
+  ['Hiển tổ thúc tỷ Bùi Thị Phúc', 6, 'Bùi Thị Phúc'],
+  ['Lê Công Lượng (con Thị Ngõ)', 7, 'Lê Công Lượng (con Thị Ngõ)'],
+  ['Vợ ông Khoái Mẹ ông Danh', 9, 'Vợ ông Khoái Mẹ ông Danh'],
+];
+for (const [ten, doi, mong] of cases)
+  assert.equal(tenHienThiIn(ten, doi), mong, `${ten} (đời ${doi})`);
+
+// Ô ngang ít chữ: giãn cách từ, cùng một size; tên đã rút gọn trong ô.
+const m = {
+  id: 'X1', ho_ten: 'Hiển tằng tổ tỷ Lê Thị Chuông', doi: 5, vai_tro: 'vo_dau',
+  id_bo: '', id_me: '', id_chong: 'C1', thu_tu: 1, nam_sinh: '', ngay_mat: '',
+  ngay_gio_am: '', trang_thai: 'da_mat', ghi_chu: '', thong_tin_chong: '',
+} as unknown as Member;
+const lines = personTextLines(m, [], 80, { moiNguoiMotO: true });
+const ten = lines.filter((l) => l.kind === 'wife' || l.kind === 'main');
+assert.equal(ten.length, 1, 'tên một dòng');
+assert.ok(ten[0].text.replace(/\s+/g, ' ') === 'LÊ THỊ CHUÔNG', `tên trong ô: ${ten[0].text}`);
+assert.ok(/ {2,}/.test(ten[0].text), 'ô ít chữ được giãn cách từ');
+
+console.log('test-ten-hien-thi-in: đạt');

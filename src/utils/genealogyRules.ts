@@ -22,6 +22,47 @@ export function applyHoTenUpper<T extends { ho_ten?: string }>(m: T): T {
   return ho_ten === m.ho_ten ? m : { ...m, ho_ten };
 }
 
+/**
+ * Tên hiển thị khi in (anh chốt 29/12/2026, áp dụng mọi luồng in):
+ * - Đời 1–5: bỏ tiền tố xưng hô (Hiển cao/tổ/tỷ…, Tùng…) và chỉ hiện
+ *   3 âm tiết cuối, vd "Hiển tằng tổ tỷ Lê Thị Chuông" → "Lê Thị Chuông".
+ * - Đời 6+: bỏ tiền tố chính thất/thứ thất/kế thất/thiếp/vợ cả/vợ thứ
+ *   (kể cả Hiển/Tùng… như đời đầu) trước họ tên, phần tên còn lại giữ đủ.
+ * - Ngoại lệ giữ nguyên: "Lê HVVD", "Lê Hữu vị Vô danh".
+ * - Tên dài không có tiền tố xưng hô thì giữ nguyên, không cắt mất chữ
+ *   tên thật (vd "Lê Thị Yêm hồi tôn").
+ * Chỉ đổi cách hiển thị khi in, không sửa dữ liệu gốc.
+ */
+export function tenHienThiIn(hoTen: unknown, doi?: number): string {
+  const goc = String(hoTen ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
+  if (!goc) return goc;
+  const boDau = (w: string) => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+  const tu = goc.split(' ');
+  const kd = tu.map(boDau);
+  if (kd.join(' ') === 'le hvvd' || kd.join(' ') === 'le huu vi vo danh') return goc;
+  // Từ xưng hô đi sau Hiển/Tùng: cao, tằng, tổ, thúc, cô/cố, tỷ, khảo…
+  const xungHo = new Set(['cao', 'tang', 'to', 'thuc', 'co', 'ty', 'khao', 'thiep', 'ke', 'thu', 'chinh', 'that', 'phu', 'mau', 'ba', 'ong']);
+  let i = 0;
+  let coTienTo = false;
+  for (;;) {
+    const a = kd[i], b = kd[i + 1];
+    if ((a === 'chinh' || a === 'thu' || a === 'ke') && (b === 'that' || b === 'thiep')) { i += 2; coTienTo = true; }
+    else if (a === 'thiep' && tu.length - i >= 3) { i += 1; coTienTo = true; }
+    else if (a === 'vo' && ['ca', 'thu', 'hai', 'ba', 'tu', 'nam', 'sau', 'bay', 'tam', 'chin', 'muoi'].includes(b ?? '')) {
+      i += 2; coTienTo = true;
+      if (b === 'thu' && /^\d+$/.test(kd[i] ?? '')) i += 1; // "vợ thứ 2"
+    } else if (a === 'hien' || a === 'tung') {
+      i += 1; coTienTo = true;
+      while (i < tu.length - 2 && xungHo.has(kd[i])) i += 1;
+    } else break;
+    if (tu.length - i < 2) { i = 0; coTienTo = false; break; } // không cắt còn <2 âm tiết
+  }
+  let con = tu.slice(i);
+  if (coTienTo && (doi ?? 99) <= 5 && con.length > 3) con = con.slice(-3);
+  return con.join(' ');
+}
+
 /** Bỏ dấu tiếng Việt để tìm kiếm không dấu (dùng chung tìm kiếm chính + đề xuất). */
 export function normalizeVi(value: string): string {
   return String(value ?? '')

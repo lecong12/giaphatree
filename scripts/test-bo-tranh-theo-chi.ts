@@ -311,7 +311,7 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   const dongVo = personTextLines(chong, [vo], 80, { wideIds: new Set(['C1']) })
     .filter((l) => l.kind === 'wife');
   check('ô ngang vợ nằm ngang một dòng như chồng (29/12/2026)',
-    dongVo.length === 1 && dongVo[0].text === 'LÊ THỊ HỘT', JSON.stringify(dongVo));
+    dongVo.length === 1 && dongVo[0].text.replace(/\s+/g, ' ') === 'LÊ THỊ HỘT', JSON.stringify(dongVo));
 }
 
 // 11. Khe giữa các ô chữ nhật cách nhau ra một chút (28/12/2026): anh em
