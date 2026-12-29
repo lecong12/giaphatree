@@ -66,5 +66,8 @@ const voDai = { ...vo, ho_ten: 'Nguyễn Thị Thanh Huyền Diệu Hương Gian
 const dongDai = personTextLines(chong, [voDai], 40, {});
 const fVoDai = dongDai.find((l) => l.kind === 'wife')!.fontMm;
 assert.ok(fVoDai < fChong, 'tên vợ quá dài co nhỏ vừa ô');
+// Khoảng cách dòng chồng–vợ 3,2mm (29/12/2026: tăng thêm, hai dòng sát quá).
+assert.equal(dongVC.find((l) => l.kind === 'wife')!.gapBeforeMm, 3.2,
+  'khoảng cách dòng chồng–vợ phải 3,2mm');
 
 console.log('test-ten-hien-thi-in: đạt');

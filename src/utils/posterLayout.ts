@@ -404,7 +404,7 @@ export function boxHeightChuanMm(m: Member, wives: Member[], o?: PosterLayoutOpt
   // một dòng vợ, không tính 3 dòng dọc như ô dọc.
   const voMotDong = early || o?.oneLineNames === 'all' || !!o?.wideIds?.has(m.id);
   return DEM_DOC_O_MM + nameLines * lh(fm) + subLines * lh(fs) + 0.3 + (o?.hepOMm ? 0 : 0.8) + (early ? 2.4 : 0)
-    + wives.length * (1.8 + (voMotDong ? 1 : 3) * lh(fs) + 0.3);
+    + wives.length * (3.5 + (voMotDong ? 1 : 3) * lh(fs) + 0.3);
 }
 
 const linesHeightMm = (lines: PosterTextLine[]) =>
@@ -491,9 +491,11 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     if (note)
       dongTen(m, note, fs).forEach((t, i) =>
         lines.push({ text: t.text, fontMm: t.fontMm, lineHeightMm: t.lineHeightMm, kind: 'note', memberId: m.id, gapBeforeMm: 0 }));
+    // Khoảng cách dòng chồng–vợ tăng 1,5→3,2mm (29/12/2026: hai
+    // dòng sát nhau quá), mọi luồng in ô chung vợ chồng.
     for (const wife of wives) {
       dongTen(wife, tenHienThiIn(wife.ho_ten, wife.doi), fm, true).forEach((t, i) =>
-        lines.push({ text: t.text, fontMm: t.fontMm, lineHeightMm: t.lineHeightMm, kind: 'wife', memberId: wife.id, gapBeforeMm: i === 0 ? 1.5 : 0 }));
+        lines.push({ text: t.text, fontMm: t.fontMm, lineHeightMm: t.lineHeightMm, kind: 'wife', memberId: wife.id, gapBeforeMm: i === 0 ? 3.2 : 0 }));
       pushLife(wife);
     }
     const early = m.doi <= 5 ? (o?.earlyTextScale ?? 1.3) : 1;
