@@ -297,6 +297,14 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   check('cuốn thư không biến dạng: clone lát gương đúng tỉ lệ, tọa độ theo tỉ lệ khung (29/12/2026)',
     srcDraw.includes('đúng gradient') && srcDraw.includes('const kY = geom.h >= geom.w / 2')
     && !srcDraw.includes('rect.x, 168 * ky, rect.w, -rect.h'));
+  // Cuốn thư giống gốc, không phình giữa, không vệt trắng miếng dán hai
+  // mép: Bộ tranh nạp asset khung trống chữ khôi phục ngoại tuyến và
+  // tắt mảng giấy phủ xóa tiêu đề lúc chạy (29/12/2026).
+  const srcBoTranh = readFileSync('src/features/in-moi/bo-tranh-theo-chi/BoTranhTheoChi.tsx', 'utf8');
+  check('cuốn thư giống gốc: asset trống chữ, không mảng phủ phình giữa/vệt trắng hai mép (29/12/2026)',
+    srcBoTranh.includes('KHUNG_CUON_THU_TRONG_B64')
+    && srcVe.includes('khungCuonThuTrong: true')
+    && srcDraw.includes('if (!text.khungCuonThuTrong)'));
   // Ô ngang: họ tên chồng nằm ngang thì vợ cũng nằm ngang một dòng.
   const chong = { id: 'C1', ho_ten: 'Hiển Tổ Thúc Lê Công Đại', doi: 6, vai_tro: 'con_trai' } as unknown as Member;
   const vo = { id: 'V1', ho_ten: 'Lê Thị Hột', doi: 6, vai_tro: 'vo_dau', id_chong: 'C1' } as unknown as Member;

@@ -33,7 +33,7 @@ export function veTo(
   const dongPhaiCuonThu = nhan.startsWith('Tờ tổng') ? 'Tờ tổng'
     : (nhan.match(/^Phái (?:Nhất|Nhì|Ba|Bốn)/)?.[0] ?? nhan.match(/^Phái [^:(]+/)?.[0]?.trim());
   const kq = veBanInVr6(ctx, layout, thanhVien, frameImg,
-    { ...text, cauDoiDichVaoTrong: true, dongPhaiCuonThu }, { huyHieuSatLeTrai: true });
+    { ...text, cauDoiDichVaoTrong: true, dongPhaiCuonThu, khungCuonThuTrong: true }, { huyHieuSatLeTrai: true });
   // Bỏ hộp chú thích tên phái ở chân tờ (29/12/2026): tên phái đã ghi
   // ở hàng dưới cuốn thư; nhãn danh sách tờ trong giao diện giữ nguyên.
   return { layout, chuThich: kq.chuThich, nhanPhamVi: null };

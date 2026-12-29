@@ -60,6 +60,11 @@ export interface PosterTextSettings {
   /** Bộ tranh theo chi: hàng dưới tên họ trên cuốn thư, ghi phái của tờ
    *  (Phái Nhất/Nhì/Ba/Bốn), tờ tổng ghi "Tờ tổng". */
   dongPhaiCuonThu?: string;
+  /** Khung đã trống chữ cuốn thư sẵn (asset khungCuonThuTrong.ts
+   *  khôi phục từ khung gốc, hình cuốn thư nguyên vẹn): không phủ mảng
+   *  giấy xóa tiêu đề nữa — mảng phủ từng làm phình đoạn giữa và lộ vệt
+   *  trắng miếng dán hai mép cuốn thư (29/12/2026). */
+  khungCuonThuTrong?: boolean;
   /** Ảnh nền hoa văn gốc (ui-background-pattern.webp của app gốc),
    *  đã nạp sẵn: HTMLImageElement cho canvas, AnhJpeg cho PDF vector. */
   nenHoaVanImg?: unknown | null;
@@ -249,14 +254,15 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
       // Bộ tranh theo phái (29/12/2026): BỎ hẳn chữ in sẵn "GIA PHẢ
       // DÒNG TỘC" trên cuốn thư, đưa hai hàng "HỌ LÊ CÔNG" + phái của
       // tờ lên giữa cuốn thư, to rõ trang trọng, cong theo hình cuốn
-      // thư (veDongChuUonCong). Xóa chữ gốc bằng giấy đúng gradient
-      // asset gốc + clone giấy thật mờ lấy vân (không kéo giãn clone
-      // đặc làm giấy cuốn thư bẹp/biến dạng — 29/12/2026), hoa
-      // văn/trục/dải đỏ gốc
-      // không chạm, mép mờ mặt nạ gradient bốn phía — không miếng
-      // dán, không đường kẻ. Chỉ Bộ tranh; hai luồng in chính giữ
-      // nguyên tiêu đề gốc.
-      {
+      // thư (veDongChuUonCong). Khung Bộ tranh nạp asset
+      // khungCuonThuTrong.ts: khung gốc 4096×2048 khôi phục
+      // ngoại tuyến đúng gradient giấy cuốn thư, hình cuốn thư/trục/
+      // hoa văn/dải đỏ nguyên vẹn đúng tỉ lệ gốc, không phình đoạn
+      // giữa. Mảng giấy phủ xóa chữ lúc chạy từng làm phình giữa và
+      // lộ vệt trắng miếng dán cả hai mép cuốn thư (29/12/2026) nên
+      // chỉ còn là dự phòng khi khung chưa trống chữ. Chỉ Bộ tranh;
+      // hai luồng in chính giữ nguyên tiêu đề gốc.
+      if (!text.khungCuonThuTrong) {
         const rect = { x: 980 * kx, y: 112 * kY, w: 440 * kx, h: 56 * kY };
         const daiMo: DaiMo[] = [
           { x0: rect.x, y0: rect.y, x1: 1005 * kx, y1: rect.y, a0: 0, a1: 1 },
@@ -335,21 +341,8 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
         // tiêu 185/125mm, chữ vẫn to rõ giữa cuốn thư.
         veDong(dong, 20, 185, 140, 0.16);
         veDong(chuanHoaChuIn(dongPhai), 14.5, 125, 162, 0.16);
-        // Họa tiết trang trí hai bên hàng phái: gạch ngang + viên kim
-        // cương nhỏ, tông nâu vàng hợp cuốn thư, không chạm trục.
-        ctx.save();
-        ctx.fillStyle = '#8a5a1d';
-        for (const ben of [-1, 1]) {
-          const xTrong = (1200 + ben * 85) * kx;
-          const xNgoai = (1200 + ben * 155) * kx;
-          ctx.fillRect(Math.min(xTrong, xNgoai), 161.4 * kY, Math.abs(xNgoai - xTrong), 1.1 * kY);
-          ctx.save();
-          ctx.translate(xNgoai + ben * 8 * kx, 162 * kY);
-          ctx.rotate(Math.PI / 4);
-          ctx.fillRect(-3.2 * kx, -3.2 * kY, 6.4 * kx, 6.4 * kY);
-          ctx.restore();
-        }
-        ctx.restore();
+        // Chỉ hai hàng chữ sạch trên cuốn thư: bỏ họa tiết gạch ngang
+        // + hình thoi hai bên hàng phái (29/12/2026).
       } else {
         veDong(dong, 22, 200, 148, 0.16);
       }

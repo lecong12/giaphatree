@@ -27,7 +27,10 @@ const KEY_LAP = 'gia_pha_vr6_nguoi_lap';
 // Đời bắt đầu chia chi họ chọn (rỗng = tự động), lưu trên máy.
 const KEY_DOI_CHIA = 'gia_pha_bo_tranh_doi_chia';
 const KEY_THU = 'gia_pha_vr6_nguoi_thu_thap';
-const KHUNG = ['/images/print-frame-hd.jpg', '/images/print-frame.webp'];
+// Khung trống chữ cuốn thư nhúng base64 (khungCuonThuTrong.ts, khôi
+// phục từ khung gốc, hình nguyên vẹn): Bộ tranh bỏ tiêu đề "GIA PHẢ
+// DÒNG TỘC" mà không phủ mảng giấy lúc chạy — mảng phủ làm phình đoạn
+// giữa, vệt trắng miếng dán hai mép cuốn thư.
 const mb = (n: number) => `${(n / 1048576).toFixed(1).replace('.', ',')}MB`;
 const doi = () => new Promise<void>((r) => setTimeout(r, 30)); // nhường giao diện vẽ chữ "Đang…"
 
@@ -50,11 +53,15 @@ async function anhJpeg(img: HTMLImageElement): Promise<AnhJpeg> {
   return out;
 }
 async function taiKhungJpeg(): Promise<AnhJpeg | null> {
-  for (const src of KHUNG) {
-    const img = await taiAnh(src);
-    if (img) return anhJpeg(img);
+  const { KHUNG_CUON_THU_TRONG_B64 } = await import('../../../utils/khungCuonThuTrong');
+  const blob = new Blob([giaiMaB64(KHUNG_CUON_THU_TRONG_B64) as BlobPart], { type: 'image/webp' });
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await taiAnh(url);
+    return img ? await anhJpeg(img) : null;
+  } finally {
+    URL.revokeObjectURL(url);
   }
-  return null;
 }
 /** Nền chìm hoa sen vàng như app (29/12/2026): cùng asset hoa văn gốc
  *  của hai bản in chính, lát mờ dưới khung cho từng tờ Bộ tranh. */
