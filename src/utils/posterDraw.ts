@@ -224,7 +224,13 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
       // đề). Cỡ 21,5mm (khổ dài phóng theo √(kx·ky) cùng khung), giãn chữ
       // tới ~260mm, tâm y168,5 nằm trọn vùng giấy trống y155–180,
       // không chạm tiêu đề gốc hay dải đỏ đáy cuốn thư.
-      const tiLe = Math.sqrt(kx * ky); // khổ dài: chữ lớn theo khung nhưng không tràn vùng giấy trống
+      // Khung vẽ không biến dạng: khổ ngắn (h < w/2) khung phóng đều
+      // theo bề rộng kx cả hai chiều (veKhungIn cắt giấy trống giữa
+      // trang), nên tọa độ/cỡ chữ cuốn thư cũng theo kx; dùng ky ở
+      // khổ như Phái Nhất 135×360 làm chữ/clone lệch khỏi cuốn thư
+      // gốc, trông như cuốn thư biến dạng (29/12/2026).
+      const kY = geom.h >= geom.w / 2 - 0.01 ? ky : kx;
+      const tiLe = kY;
       const veDong = (chu: string, co0: number, mucTieuMm: number, yMm: number, gianToiDa = 0.5) => {
         const datFont = (sMm: number) => { ctx.font = `800 ${sMm * tiLe}px ${FONT_TIEU_DE}`; };
         const rong = (sMm: number) => { datFont(sMm); return ctx.measureText(chu).width; };
@@ -237,25 +243,26 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
         }
         datFont(co);
         ctx.fillStyle = '#6d1414';
-        veDongChuUonCong(ctx, chu, 1200 * kx, yMm * ky, geom, gianMm);
+        veDongChuUonCong(ctx, chu, 1200 * kx, yMm * kY, { ...geom, ky: kY }, gianMm);
       };
       const dongPhai = text.dongPhaiCuonThu?.trim();
       // Bộ tranh theo phái (29/12/2026): BỎ hẳn chữ in sẵn "GIA PHẢ
       // DÒNG TỘC" trên cuốn thư, đưa hai hàng "HỌ LÊ CÔNG" + phái của
       // tờ lên giữa cuốn thư, to rõ trang trọng, cong theo hình cuốn
-      // thư (veDongChuUonCong). Xóa chữ gốc bằng giấy cuốn thư THẬT
-      // clone lật dọc từ dải giấy trống ngay dưới tiêu đề (giữ nguyên
-      // vệt gấp vàng theo chiều ngang, hoa văn/trục/dải đỏ gốc không
-      // chạm), nhân tông + hoa văn như nền câu đối, mép mờ mặt nạ
-      // gradient bốn phía — không miếng dán, không đường kẻ. Chỉ Bộ
-      // tranh; hai luồng in chính giữ nguyên tiêu đề gốc.
+      // thư (veDongChuUonCong). Xóa chữ gốc bằng giấy đúng gradient
+      // asset gốc + clone giấy thật mờ lấy vân (không kéo giãn clone
+      // đặc làm giấy cuốn thư bẹp/biến dạng — 29/12/2026), hoa
+      // văn/trục/dải đỏ gốc
+      // không chạm, mép mờ mặt nạ gradient bốn phía — không miếng
+      // dán, không đường kẻ. Chỉ Bộ tranh; hai luồng in chính giữ
+      // nguyên tiêu đề gốc.
       {
-        const rect = { x: 955 * kx, y: 112 * ky, w: 490 * kx, h: 56 * ky };
+        const rect = { x: 980 * kx, y: 112 * kY, w: 440 * kx, h: 56 * kY };
         const daiMo: DaiMo[] = [
-          { x0: rect.x, y0: rect.y, x1: 980 * kx, y1: rect.y, a0: 0, a1: 1 },
-          { x0: 1445 * kx, y0: rect.y, x1: 1420 * kx, y1: rect.y, a0: 0, a1: 1 },
-          { x0: rect.x, y0: rect.y, x1: rect.x, y1: 122 * ky, a0: 0, a1: 1 },
-          { x0: rect.x, y0: 168 * ky, x1: rect.x, y1: 158 * ky, a0: 0, a1: 1 },
+          { x0: rect.x, y0: rect.y, x1: 1005 * kx, y1: rect.y, a0: 0, a1: 1 },
+          { x0: 1420 * kx, y0: rect.y, x1: 1395 * kx, y1: rect.y, a0: 0, a1: 1 },
+          { x0: rect.x, y0: rect.y, x1: rect.x, y1: 122 * kY, a0: 0, a1: 1 },
+          { x0: rect.x, y0: 168 * kY, x1: rect.x, y1: 158 * kY, a0: 0, a1: 1 },
         ];
         const img = frameImg as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number } | null;
         const sw = img?.naturalWidth || img?.width || 0;
@@ -268,25 +275,37 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
           if ('globalCompositeOperation' in c) c.globalCompositeOperation = 'source-over';
           c.globalAlpha = 1;
           if (frameImg && sw && sh) {
+            // Giấy cuốn thư đo trên asset gốc: giữa vàng (242,218,128),
+            // hai mép nhạt dần (250,239,210). Vẽ dải dọc chuyển màu
+            // đúng gradient đó rồi phủ clone giấy thật mờ 0,25 lấy vân
+            // — không kéo giãn clone đặc làm bẹp giấy, không lát gương
+            // lặp vệt gấp thành đường ngang (29/12/2026).
+            const mauGiua = [242, 218, 128], mauMep = [250, 239, 210];
+            const soDai = 49, daiW = rect.w / soDai;
+            for (let i = 0; i < soDai; i++) {
+              const u = Math.abs((i + 0.5) / soDai - 0.5) * 2; // 0 giữa, 1 mép
+              const t = Math.pow(u, 2.2);
+              const mau = mauGiua.map((v, k) => Math.round(v + (mauMep[k] - v) * t));
+              c.fillStyle = `rgb(${mau[0]},${mau[1]},${mau[2]})`;
+              c.fillRect(rect.x + i * daiW, rect.y, daiW + 0.5, rect.h);
+            }
+            c.globalAlpha = 0.25;
             if (typeof c.datMatMoGradient === 'function') {
-              // PDF: lật dọc bằng chiều cao âm, không biến đổi tọa độ.
               c.drawImage(frameImg,
-                (955 / 2400) * sw, (158 / 1200) * sh,
-                (490 / 2400) * sw, (18 / 1200) * sh,
-                rect.x, 168 * ky, rect.w, -rect.h);
+                (980 / 2400) * sw, (158 / 1200) * sh,
+                (440 / 2400) * sw, (18 / 1200) * sh,
+                rect.x, rect.y + rect.h, rect.w, -rect.h);
             } else if (typeof c.scale === 'function' && typeof c.translate === 'function') {
-              c.translate(0, (112 + 168) * ky);
+              c.save();
+              c.translate(0, 2 * rect.y + rect.h);
               c.scale(1, -1);
               c.drawImage(frameImg,
-                (955 / 2400) * sw, (158 / 1200) * sh,
-                (490 / 2400) * sw, (18 / 1200) * sh,
+                (980 / 2400) * sw, (158 / 1200) * sh,
+                (440 / 2400) * sw, (18 / 1200) * sh,
                 rect.x, rect.y, rect.w, rect.h);
-            } else {
-              c.drawImage(frameImg,
-                (955 / 2400) * sw, (158 / 1200) * sh,
-                (490 / 2400) * sw, (18 / 1200) * sh,
-                rect.x, rect.y, rect.w, rect.h);
+              c.restore();
             }
+            c.globalAlpha = 1;
           } else {
             c.fillStyle = 'rgb(244,226,150)'; // giấy vàng cuốn thư khi không có ảnh khung
             c.fillRect(rect.x, rect.y, rect.w, rect.h);
@@ -294,9 +313,8 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
           c.restore();
           c.save();
           if ('globalCompositeOperation' in c) c.globalCompositeOperation = 'multiply';
-          c.fillStyle = '#f7ead0';
-          c.globalAlpha = 1;
-          c.fillRect(rect.x, rect.y, rect.w, rect.h);
+          // Không phủ tông kem phẳng lên giấy clone (làm bẹp vệt gấp
+          // vàng gốc); chỉ nhân hoa văn chìm như nền trang.
           if (nen && nw && nh) {
             c.globalAlpha = 0.18;
             for (let ty = Math.floor(rect.y / 340) * 340; ty < rect.y + rect.h; ty += 340) {
@@ -312,25 +330,28 @@ function veChuTuyChinhTrenKhungCoSanChu(ctx: Ctx, text: PosterTextSettings, geom
         // Hai hàng trên cuốn thư: hàng trên "HỌ LÊ CÔNG" to trang
         // trọng giữa cuốn thư, hàng dưới phái của tờ đó (Phái
         // Nhất/Nhì/Ba/Bốn; tờ tổng ghi "TỜ TỔNG"), cong theo cuốn thư.
-        veDong(dong, 20, 340, 140, 0.95);
-        veDong(chuanHoaChuIn(dongPhai), 14.5, 240, 162, 0.8);
+        // Giãn chữ vừa tự nhiên (29/12/2026: giãn tới 340/240mm làm
+        // ký tự cách nhau xa quá): trần giãn 0,16 cỡ chữ, bề rộng mục
+        // tiêu 185/125mm, chữ vẫn to rõ giữa cuốn thư.
+        veDong(dong, 20, 185, 140, 0.16);
+        veDong(chuanHoaChuIn(dongPhai), 14.5, 125, 162, 0.16);
         // Họa tiết trang trí hai bên hàng phái: gạch ngang + viên kim
         // cương nhỏ, tông nâu vàng hợp cuốn thư, không chạm trục.
         ctx.save();
         ctx.fillStyle = '#8a5a1d';
         for (const ben of [-1, 1]) {
-          const xTrong = (1200 + ben * 150) * kx;
-          const xNgoai = (1200 + ben * 225) * kx;
-          ctx.fillRect(Math.min(xTrong, xNgoai), 161.4 * ky, Math.abs(xNgoai - xTrong), 1.1 * ky);
+          const xTrong = (1200 + ben * 85) * kx;
+          const xNgoai = (1200 + ben * 155) * kx;
+          ctx.fillRect(Math.min(xTrong, xNgoai), 161.4 * kY, Math.abs(xNgoai - xTrong), 1.1 * kY);
           ctx.save();
-          ctx.translate(xNgoai + ben * 8 * kx, 162 * ky);
+          ctx.translate(xNgoai + ben * 8 * kx, 162 * kY);
           ctx.rotate(Math.PI / 4);
-          ctx.fillRect(-3.2 * kx, -3.2 * ky, 6.4 * kx, 6.4 * ky);
+          ctx.fillRect(-3.2 * kx, -3.2 * kY, 6.4 * kx, 6.4 * kY);
           ctx.restore();
         }
         ctx.restore();
       } else {
-        veDong(dong, 22, 340, 148, 0.95);
+        veDong(dong, 22, 200, 148, 0.16);
       }
     } else {
       const datFont = (sMm: number) => { ctx.font = `800 ${sMm * kx}px ${FONT_TIEU_DE}`; };

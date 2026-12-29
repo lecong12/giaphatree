@@ -13,6 +13,7 @@ import { chiaBoTranh, duongLenTo, timDoiTong, vuaKho, vuaKhoNhanh, GOP_TOI_DA } 
 import { veTo, xepTo } from '../src/features/in-moi/bo-tranh-theo-chi/veToTranh';
 import { KHE_O_BO_TRANH, doLechTB, doLechTamTo, beNgangONgangNhoNhat } from '../src/features/in-moi/bo-tranh-theo-chi/xepVr6Goc';
 import { xepHuyHieu } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
+import { personTextLines } from '../src/utils/posterLayout';
 
 let failed = 0, passed = 0;
 function check(name: string, cond: boolean, extra = '') {
@@ -289,6 +290,20 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   check('cuốn thư hai hàng: Họ trên, Phái Nhất/Nhì/Ba/Bốn dưới, tờ tổng ghi Tờ tổng',
     srcVe.includes('dongPhaiCuonThu') && srcVe.includes("nhan.startsWith('Tờ tổng') ? 'Tờ tổng'")
     && srcDraw.includes('dongPhaiCuonThu') && srcDraw.includes('Hai hàng trên cuốn thư'));
+  check('cuốn thư giãn chữ vừa tự nhiên, ký tự không cách nhau xa (29/12/2026)',
+    srcDraw.includes('veDong(dong, 20, 185, 140, 0.16)')
+    && srcDraw.includes('veDong(chuanHoaChuIn(dongPhai), 14.5, 125, 162, 0.16)')
+    && !srcDraw.includes('veDong(dong, 20, 340'));
+  check('cuốn thư không biến dạng: clone lát gương đúng tỉ lệ, tọa độ theo tỉ lệ khung (29/12/2026)',
+    srcDraw.includes('đúng gradient') && srcDraw.includes('const kY = geom.h >= geom.w / 2')
+    && !srcDraw.includes('rect.x, 168 * ky, rect.w, -rect.h'));
+  // Ô ngang: họ tên chồng nằm ngang thì vợ cũng nằm ngang một dòng.
+  const chong = { id: 'C1', ho_ten: 'Hiển Tổ Thúc Lê Công Đại', doi: 6, vai_tro: 'con_trai' } as unknown as Member;
+  const vo = { id: 'V1', ho_ten: 'Lê Thị Hột', doi: 6, vai_tro: 'vo_dau', id_chong: 'C1' } as unknown as Member;
+  const dongVo = personTextLines(chong, [vo], 80, { wideIds: new Set(['C1']) })
+    .filter((l) => l.kind === 'wife');
+  check('ô ngang vợ nằm ngang một dòng như chồng (29/12/2026)',
+    dongVo.length === 1 && dongVo[0].text === 'LÊ THỊ HỘT', JSON.stringify(dongVo));
 }
 
 // 11. Khe giữa các ô chữ nhật cách nhau ra một chút (28/12/2026): anh em

@@ -400,8 +400,11 @@ export function boxHeightChuanMm(m: Member, wives: Member[], o?: PosterLayoutOpt
   const lh = (f: number) => (f * HE_SO_CAO_DONG) / earlyScale;
   const nameLines = early ? 3 : (o?.hepOMm ? (fm <= 5.9 ? 7 : 5) : 3);
   const subLines = early ? 1 : (o?.hepOMm ? 2 : 1);
+  // Vợ trong ô ngang nằm ngang một dòng (29/12/2026) nên chỉ tính
+  // một dòng vợ, không tính 3 dòng dọc như ô dọc.
+  const voMotDong = early || o?.oneLineNames === 'all' || !!o?.wideIds?.has(m.id);
   return DEM_DOC_O_MM + nameLines * lh(fm) + subLines * lh(fs) + 0.3 + (o?.hepOMm ? 0 : 0.8) + (early ? 2.4 : 0)
-    + wives.length * (1.8 + 3 * lh(fs) + 0.3);
+    + wives.length * (1.8 + (voMotDong ? 1 : 3) * lh(fs) + 0.3);
 }
 
 const linesHeightMm = (lines: PosterTextLine[]) =>
@@ -423,8 +426,13 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     // dọc từ trên xuống, căn giữa; không ô chữ ngang ô chữ dọc lẫn
     // lộn. Ô ngang đời 1–5 / ô ngang riêng (wideIds) giữ tên ngang.
     // Tên dài co chữ vừa ô cứng (vòng co phía dưới), không cắt chữ.
+    // Ô ngang (đời 1–5 / ô ngang riêng wideIds / tên một dòng mọi
+    // đời): họ tên chồng nằm ngang thì tên vợ trong ô cũng nằm ngang
+    // một dòng luôn (29/12/2026: vợ "LÊ THỊ HỘT" bị xếp dọc từng chữ
+    // trong ô ngang vì wideIds chỉ chứa id chồng, đời vợ ≥6).
+    const oNgang = m.doi <= 5 || o?.oneLineNames === 'all' || !!o?.wideIds?.has(m.id);
     const docThang = (p: Member) =>
-      p.doi >= 6 && o?.oneLineNames !== 'all' && !o?.wideIds?.has(p.id);
+      p.doi >= 6 && !oNgang && !o?.wideIds?.has(p.id);
     // Từ quá dài: co CẢ TÊN xuống một cỡ chung cho mọi từ trong ô
     // (28/12/2026: không chữ to chữ nhỏ ngay trong một ô — LÊ to,
     // CÔNG nhỏ, ĐA to). Hiện nguyên từ một dòng, không cắt từ xuống
