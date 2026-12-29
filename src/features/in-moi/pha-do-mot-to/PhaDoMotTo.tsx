@@ -14,6 +14,7 @@ import { veMotTo } from './veMotTo';
 
 interface Props { members: Member[]; settings?: AppSettings }
 const KEY_KHO = 'gia_pha_mot_to_kho';
+const bcCache = new WeakMap<Member[], Map<string, ReturnType<typeof xepMotTo>>>();
 const mb = (n: number) => `${(n / 1048576).toFixed(1).replace('.', ',')}MB`;
 const doi = () => new Promise<void>((r) => setTimeout(r, 30));
 
@@ -25,7 +26,15 @@ function taiAnh(src: string): Promise<HTMLImageElement | null> {
     img.src = src;
   });
 }
-async function taiAsset() {
+// Đệm asset + bố cục theo dữ liệu/khổ (anh Lê 22:41: chuyển qua
+// chuyển lại giữa các luồng in hay treo trang — mỗi lần vào lại thẻ
+// này trước đây giải mã lại nền base64 lớn và xếp lại cây từ đầu).
+let assetCache: ReturnType<typeof taiAssetGoc> | null = null;
+function taiAsset() {
+  assetCache ??= taiAssetGoc().catch((e) => { assetCache = null; throw e; });
+  return assetCache;
+}
+async function taiAssetGoc() {
   const { NEN_MOT_TO_WEBP_B64, DEN_LONG_PNG_B64, TRUC_PNG_B64 } = await import('./nenMotTo');
   const tuB64 = async (b64: string, type: string) => {
     const url = URL.createObjectURL(new Blob([giaiMaB64(b64) as BlobPart], { type }));
@@ -76,19 +85,28 @@ export function PhaDoMotTo({ members, settings }: Props) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const thanhVien = useMemo(() => membersForPrint(members), [members]);
-  const bc = useMemo(() => xepMotTo(thanhVien, kho), [thanhVien, kho]);
+  const bc = useMemo(() => {
+    let theoKho = bcCache.get(members);
+    if (!theoKho) { theoKho = new Map(); bcCache.set(members, theoKho); }
+    let hit = theoKho.get(kho.id);
+    if (!hit) { hit = xepMotTo(membersForPrint(members), kho); theoKho.set(kho.id, hit); }
+    return hit;
+  }, [members, kho]);
 
   useEffect(() => {
     let huy = false;
+    setMsg((m) => (m.startsWith('Đã tải') || m.startsWith('Không') ? m : 'Đang vẽ xem trước…'));
     (async () => {
       const [asset] = await Promise.all([taiAsset(), napFontChuIn().catch(() => undefined)]);
+      // Nhường luồng chính một nhịp để chuyển thẻ hiện ngay, rồi mới vẽ.
+      await doi();
       if (huy || !canvasRef.current) return;
       const c = canvasRef.current;
       c.width = 1500; c.height = 1000;
       const ctx = c.getContext('2d')!;
       ctx.scale(1500 / kho.wMm, 1000 / kho.hMm);
       veMotTo(ctx, bc, asset, { tenHo: settings?.ten_ho });
+      if (!huy) setMsg((m) => (m === 'Đang vẽ xem trước…' ? '' : m));
     })();
     return () => { huy = true; };
   }, [bc, kho, settings?.ten_ho]);
@@ -100,7 +118,7 @@ export function PhaDoMotTo({ members, settings }: Props) {
       const anh = {
         nen: asset.nen ? await anhJpeg(asset.nen) : null,
         denLong: asset.denLong ? await anhJpeg(asset.denLong,
-          asset.nen ? { anh: asset.nen, fx: 0.076, fy: 0.636, fw: 0.023, fh: 0.087 } : null) : null,
+          asset.nen ? { anh: asset.nen, fx: 0.071, fy: 0.636, fw: 0.023, fh: 0.087 } : null) : null,
         truc: asset.truc ? await anhJpeg(asset.truc,
           asset.nen ? { anh: asset.nen, fx: 0.905, fy: 0.808, fw: 0.052, fh: 0.121 } : null) : null,
       };

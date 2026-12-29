@@ -47,10 +47,11 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
   // đo theo bề rộng thật của từ dài nhất (Hiếu/Thịnh...) để chữ nằm
   // gọn trong cột đỏ, chừa lề trong rõ ràng hai bên (anh Lê 21:18).
   const buoc = (h - 30 * k) / chu.length;
-  let co = Math.min(w * 0.52, buoc * 0.82);
+  // Chữ thu nhỏ thêm một mức rõ rệt (anh Lê 22:37: vẫn còn hơi to).
+  let co = Math.min(w * 0.44, buoc * 0.70);
   ctx.font = `${co}px "HL Thu Phap", "Playfair Display", serif`;
   const rongNhat = Math.max(...chu.map((c) => ctx.measureText(c).width));
-  const rongToiDa = w - 34 * k; // lề trong ít nhất 17k mỗi bên (nét thư pháp vươn quá bề rộng đo)
+  const rongToiDa = w - 26 * k; // lề trong ít nhất 13k mỗi bên (nét thư pháp vươn quá bề rộng đo)
   if (rongNhat > rongToiDa) co *= rongToiDa / rongNhat;
   ctx.fillStyle = '#1a120b';
   ctx.font = `${co}px "HL Thu Phap", "Playfair Display", serif`;
@@ -168,12 +169,14 @@ export function veMotTo(
   ctx.globalAlpha = 0.34;
   ctx.beginPath(); ctx.arc(W * 0.5, H * 0.545, W * 0.186, 0, Math.PI * 2); ctx.fill();
   ctx.globalAlpha = 1;
-  // Câu đối hai bên + đèn lồng + trúc đúng vị trí bản Word.
-  cotCauDoi(ctx, W * 0.057, H * 0.222, W * 0.062, H * 0.417, CAU_DOI_TRAI, k);
-  cotCauDoi(ctx, W * 0.885, H * 0.228, W * 0.062, H * 0.417, CAU_DOI_PHAI, k);
+  // Câu đối hai bên + đèn lồng + trúc. Bề ngang cột giảm bớt
+  // (anh Lê 22:38: 0,062W -> 0,051W, giữ mép ngoài hai bên như cũ),
+  // đèn lồng căn giữa theo cột mới.
+  cotCauDoi(ctx, W * 0.057, H * 0.222, W * 0.051, H * 0.417, CAU_DOI_TRAI, k);
+  cotCauDoi(ctx, W * 0.896, H * 0.228, W * 0.051, H * 0.417, CAU_DOI_PHAI, k);
   if (anh.denLong) {
-    ctx.drawImage(anh.denLong, W * 0.076, H * 0.636, W * 0.023, H * 0.087);
-    ctx.drawImage(anh.denLong, W * 0.904, H * 0.642, W * 0.023, H * 0.087);
+    ctx.drawImage(anh.denLong, W * 0.071, H * 0.636, W * 0.023, H * 0.087);
+    ctx.drawImage(anh.denLong, W * 0.910, H * 0.642, W * 0.023, H * 0.087);
   }
   if (anh.truc) ctx.drawImage(anh.truc, W * 0.905, H * 0.808, W * 0.052, H * 0.121);
   // Tên họ trên mặt cuốn thư, cong nhẹ, đỏ sẫm.

@@ -92,9 +92,10 @@ for (const kho2 of KHO_MOT_TO) {
     },
   };
   veMotTo(gia, xepMotTo(ms, kho2), { nen: null, denLong: null, truc: null });
+  // Cột hẹp lại theo anh Lê 22:38 (0,062W -> 0,051W, giữ mép ngoài).
   const cot = [
-    { x: kho2.wMm * 0.057, w: kho2.wMm * 0.062 },
-    { x: kho2.wMm * 0.885, w: kho2.wMm * 0.062 },
+    { x: kho2.wMm * 0.057, w: kho2.wMm * 0.051 },
+    { x: kho2.wMm * 0.896, w: kho2.wMm * 0.051 },
   ];
   const le = 8 * (kho2.hMm / 1500); // lề trong tối thiểu mỗi bên
   const tran = ve.filter((v) => !cot.some((c) =>

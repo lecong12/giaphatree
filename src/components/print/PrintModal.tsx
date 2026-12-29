@@ -101,6 +101,18 @@ function formatMb(bytes: number): string {
   return `${(bytes / 1048576).toFixed(1).replace('.', ',')}MB`;
 }
 
+// Đệm phương án in + ảnh xem trước theo dữ liệu/luồng/khổ (anh Lê
+// 22:41: chuyển qua chuyển lại giữa các luồng in hay treo trang vì
+// tính lại nặng đồng bộ mỗi lần). Chỉ đệm kết quả, không đổi cách
+// tính hay kết quả in của ba luồng cũ.
+const planCache = new WeakMap<object, Map<string, { plan: string; goiY: ReturnType<typeof khoTietKiemNhat>; khoId: string }>>();
+const previewCache = new WeakMap<object, Map<string, { canvas: HTMLCanvasElement; width: number; height: number; peopleCount: number }>>();
+function cacheTheoMembers<T>(cache: WeakMap<object, Map<string, T>>, members: object) {
+  let m = cache.get(members);
+  if (!m) { m = new Map(); cache.set(members, m); }
+  return m;
+}
+
 export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdmin, editorName = '', onEditorNameChange, onLogFinalExport, onOpenMember }: Props) {
   const [scopeKind] = useState<PrintScopeKind>('poster');
   const [printChoice, setPrintChoice] = useState<PrintChoice>('hard');
@@ -167,6 +179,13 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
   const daChonKhoThuCong = useRef(false);
   useEffect(() => {
     if (!open || (printChoice === 'bo-tranh' || printChoice === 'pha-do-mot-to')) { setPlanInfo(''); setGoiYKho(null); return; }
+    const khoaPlan = `${printChoice}|${posterSizeId}`;
+    const daTinh = cacheTheoMembers(planCache, members).get(khoaPlan);
+    if (daTinh) {
+      setGoiYKho(daTinh.goiY); setPlanInfo(daTinh.plan);
+      if (daTinh.khoId !== posterSizeId) setPosterSizeId(daTinh.khoId as PosterSizeId);
+      return;
+    }
     setPlanInfo('Đang tính phương án in…');
     const id = window.setTimeout(() => {
       try {
@@ -188,7 +207,9 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           try { localStorage.setItem('gia_pha_kho_in', goiY.id); } catch { /* bỏ qua */ }
         }
         const optsHieuLuc = { posterWmm: khoHieuLuc.wMm, posterHmm: khoHieuLuc.hMm };
-        setPlanInfo(printChoice === 'hard' ? hardPrintPlanInfo(members, optsHieuLuc) : posterPlanInfo(members, optsHieuLuc));
+        const plan = printChoice === 'hard' ? hardPrintPlanInfo(members, optsHieuLuc) : posterPlanInfo(members, optsHieuLuc);
+        cacheTheoMembers(planCache, members).set(khoaPlan, { plan, goiY, khoId: khoHieuLuc.id });
+        setPlanInfo(plan);
       } catch (err) {
         setPlanInfo(err instanceof Error ? err.message : 'Chưa tính được phương án in.');
       }
@@ -226,6 +247,22 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     if (!open || (printChoice === 'bo-tranh' || printChoice === 'pha-do-mot-to')) return;
     if (scopeKind === 'branch' && !branchRootId) return;
     const token = ++renderToken.current;
+    const khoaPreview = [printChoice, posterSizeId, scopeKind, branchRootId, oneGenDoi,
+      calligraphyLeft, calligraphyRight, settings?.ten_ho ?? '', settings?.cau_doi_trai ?? '',
+      settings?.cau_doi_phai ?? ''].join('|');
+    const daVe = cacheTheoMembers(previewCache, members).get(khoaPreview);
+    if (daVe) {
+      const idVe = window.setTimeout(() => {
+        if (token !== renderToken.current) return;
+        const canvas = previewRef.current;
+        if (canvas) {
+          canvas.width = daVe.width; canvas.height = daVe.height;
+          canvas.getContext('2d')?.drawImage(daVe.canvas, 0, 0);
+        }
+        setPreviewState({ kind: 'ready', width: daVe.width, height: daVe.height, people: daVe.peopleCount });
+      }, 0);
+      return () => window.clearTimeout(idVe);
+    }
     setPreviewState({ kind: 'loading' });
     let cancelled = false;
     const startId = window.setTimeout(() => { if (!cancelled) startPreview(); }, 80);
@@ -240,6 +277,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
       peopleCount: filterMembersForScope(members, scope).length,
     }))
       .then((res) => {
+        cacheTheoMembers(previewCache, members).set(khoaPreview, res);
         if (cancelled || token !== renderToken.current) return;
         const canvas = previewRef.current;
         if (canvas) {
