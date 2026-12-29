@@ -90,8 +90,9 @@ function veO(ctx: Ctx, b: OMotTo, coDoc: number, k: number) {
   const mauNguoi = b.nguoi.gioi_tinh === 'Nu' && b.nguoi.vai_tro !== 'vo_dau' ? '#1e40af' : '#991b1b';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (b.ngang) {
+    // Size chữ ô ngang giảm theo anh Lê 21:55 (trước 15/13/12/11).
     const co = b.chuaNoi ? 4.6 * k
-      : (b.doi === 1 ? 15 : b.doi === 2 ? 13 : b.doi === 3 ? 12 : b.doi === 4 ? 11 : 10) * k;
+      : (b.doi === 1 ? 12.5 : b.doi === 2 ? 11 : b.doi === 3 ? 10 : b.doi === 4 ? 9.5 : 9) * k;
     const dong = [
       { ten: tenHienThiIn(b.nguoi.ho_ten, b.doi).toUpperCase(), mau: mauNguoi },
       ...b.vo.map((v) => ({ ten: tenHienThiIn(v.ho_ten, v.doi).toUpperCase(), mau: '#9333ea' })),
@@ -168,11 +169,12 @@ export function veMotTo(
   ctx.fillStyle = '#8b1a1a';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const tenGoc = opts.tenHo?.trim().toUpperCase() ?? '';
-  const tenHo = !tenGoc ? 'GIA PHẢ HỌ LÊ CÔNG'
-    : tenGoc.startsWith('HỌ ') ? `GIA PHẢ ${tenGoc}` : `GIA PHẢ HỌ ${tenGoc}`;
+  // Bỏ chữ "GIA PHẢ" trước tên họ (anh Lê 21:55): chỉ "HỌ LÊ CÔNG".
+  const tenHo = !tenGoc ? 'HỌ LÊ CÔNG'
+    : tenGoc.startsWith('HỌ ') ? tenGoc : `HỌ ${tenGoc}`;
   // Hạ hàng chữ xuống giữa mặt cuốn thư (anh Lê 21:35: đang cao,
   // bị mép trên cuốn thư cắt/che).
-  chuCong(ctx, tenHo, W / 2, H * 0.164, 24 * k, 5 * k);
+  chuCong(ctx, tenHo, W / 2, H * 0.164, 29 * k, 5 * k);
   // Chú thích màu phái căn giữa chân tranh, trong diềm (trước nằm
   // ngoài diềm, lệch trái, mất cân đối tổng thể).
   ctx.textAlign = 'left';

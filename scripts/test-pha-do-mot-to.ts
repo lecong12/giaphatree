@@ -131,6 +131,30 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
     bc2.o.filter((b) => !b.chuaNoi).every((b) => b.x >= bc2.wMm * 0.12 && b.x + b.w <= bc2.wMm * 0.88));
 }
 
+// Anh Lê 21:55-22:01 29/12/2026: cuốn thư bỏ "GIA PHẢ" chỉ còn
+// "HỌ LÊ CÔNG"; ô ngang đời 1-4 thu hẹp chiều cao.
+{
+  const bc3 = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '200x300')!);
+  kiem('ô ngang đời 1-4 cao 0,030H',
+    bc3.o.filter((b) => b.doi <= 4 && !b.chuaNoi).every((b) => Math.abs(b.h - bc3.hMm * 0.030) < 0.01));
+  const chu: string[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const gia: any = {
+    font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '',
+    textAlign: '', textBaseline: '', globalAlpha: 1,
+    beginPath() {}, rect() {}, fill() {}, stroke() {}, arc() {},
+    moveTo() {}, lineTo() {}, save() {}, restore() {}, translate() {},
+    rotate() {}, drawImage() {},
+    measureText(t: string) {
+      const co = Number(/([\d.]+)px/.exec(this.font)?.[1] ?? 10);
+      return { width: t.length * co * 0.62 };
+    },
+    fillText(t: string) { if (t.length === 1) chu.push(t); },
+  };
+  veMotTo(gia, bc3, { nen: null, denLong: null, truc: null });
+  kiem('cuốn thư chỉ ghi HỌ LÊ CÔNG', chu.join('') === 'HỌ LÊ CÔNG', chu.join(''));
+}
+
 console.log(`test-pha-do-mot-to: ${dat} đạt, ${hong} không đạt (dữ liệu giả ${ms.length} người)`);
 if (hong) process.exit(1);
 
