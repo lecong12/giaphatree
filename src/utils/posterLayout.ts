@@ -439,8 +439,18 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
     // dòng lung tung (THAN/H). Ưu tiên đều chữ trong ô hơn đều giữa
     // các ô khi tên dài.
     const dongTen = (p: Member, text: string, fontMm: number, laTen = false) => {
+      // Cỡ chữ họ tên vợ bằng chồng (29/12/2026); chỉ khi tên quá dài
+      // không vừa bề ngang ô ở cỡ chung mới co nhỏ riêng tên đó vừa
+      // một dòng (ô ngang) / vừa từ dài nhất (ô dọc), sàn 0,55×.
+      let f = fontMm;
+      if (laTen && innerW > 0) {
+        const can = docThang(p)
+          ? Math.max(...tachTu(text.toUpperCase()).map((t) => textWidthMm(t, f, o)), 0)
+          : textWidthMm(text.toUpperCase(), f, o);
+        if (can > innerW) f = Math.max(f * 0.55, (f * innerW) / can);
+      }
       const tu = docThang(p) ? tachTu(text.toUpperCase())
-        : wrapWords(text.toUpperCase(), fontMm, innerW, o);
+        : wrapWords(text.toUpperCase(), f, innerW, o);
       // Giãn cách từ CHỈ ở ô dọc ít chữ (29/12/2026, anh đính chính:
       // "ai bảo giãn ô ngang này, hãy giãn ô dọc, nhưng khoảng cách
       // vừa phải thôi"). Ô ngang giữ khoảng cách từ tự nhiên. Ô dọc
@@ -454,12 +464,12 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
       // chữ duy nhất. Từ dài nhất vừa nguyên từ nhờ ô tự nới bề rộng
       // (boxWidthMm) / khổ gợi ý tự tăng, không phải nhờ thu nhỏ chữ
       // của riêng ô đó (NGUYỄN THỊ DIỄN nhỏ hơn LÊ THỊ MỸ).
-      return tu.map((t) => ({ text: t, fontMm, lineHeightMm: fontMm * heSoDoc }));
+      return tu.map((t) => ({ text: t, fontMm: f, lineHeightMm: f * heSoDoc }));
     };
     if (isStandaloneDau(m)) {
       for (const t of wrapWords('- CHƯA RÕ CHỒNG', fm, innerW, o))
         lines.push({ text: t, fontMm: fm, kind: 'placeholder', memberId: m.id, gapBeforeMm: 0 });
-      dongTen(m, tenHienThiIn(m.ho_ten, m.doi), fs, true).forEach((t, i) =>
+      dongTen(m, tenHienThiIn(m.ho_ten, m.doi), fm, true).forEach((t, i) =>
         lines.push({ text: t.text, fontMm: t.fontMm, lineHeightMm: t.lineHeightMm, kind: 'wife', memberId: m.id, gapBeforeMm: i === 0 ? 1 : 0 }));
     } else {
       const kind = o?.moiNguoiMotO && m.vai_tro === 'vo_dau' ? 'wife' : 'main';
@@ -482,7 +492,7 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
       dongTen(m, note, fs).forEach((t, i) =>
         lines.push({ text: t.text, fontMm: t.fontMm, lineHeightMm: t.lineHeightMm, kind: 'note', memberId: m.id, gapBeforeMm: 0 }));
     for (const wife of wives) {
-      dongTen(wife, tenHienThiIn(wife.ho_ten, wife.doi), fs, true).forEach((t, i) =>
+      dongTen(wife, tenHienThiIn(wife.ho_ten, wife.doi), fm, true).forEach((t, i) =>
         lines.push({ text: t.text, fontMm: t.fontMm, lineHeightMm: t.lineHeightMm, kind: 'wife', memberId: wife.id, gapBeforeMm: i === 0 ? 1.5 : 0 }));
       pushLife(wife);
     }
@@ -536,7 +546,7 @@ export function longestStdWord(members: Member[], o?: PosterLayoutOptions) {
     if (m.vai_tro !== 'vo_dau' || isStandaloneDau(m))
       for (const w of pieces(tenHienThiIn(m.ho_ten, m.doi))) consider(w, fontMainMm(5, o));
     if (m.vai_tro === 'vo_dau')
-      for (const w of pieces(tenHienThiIn(m.ho_ten, m.doi))) consider(w, fontSubMm(5, o));
+      for (const w of pieces(tenHienThiIn(m.ho_ten, m.doi))) consider(w, fontMainMm(5, o)); // tên vợ cỡ bằng chồng
     for (const part of o?.oneLineNames === 'all' ? [posterLifeText(m, true)] : posterLifeParts(m, true)) if (part) consider(part, fontSubMm(5, o)); // 028: đo như cũ
     for (const w of husbandNote(m).toUpperCase().split(/\s+/)) if (w) consider(w, fontSubMm(5, o));
     if (isMartyr(m)) consider('LIỆT SỸ', fontSubMm(5, o));
@@ -567,7 +577,7 @@ export function beRongVuaTuDaiNhat(m: Member, wives: Member[], o?: PosterLayoutO
   for (const w of tachTu(husbandNote(m).toUpperCase())) consider(w, fs);
   if (isMartyr(m)) consider('LIỆT SỸ', fs);
   for (const wife of wives) {
-    ten(wife, o?.moiNguoiMotO ? fm : fs);
+    ten(wife, fm);
     for (const part of posterLifeParts(wife, true)) consider(part, fs);
   }
   return mm / (o?.oGon ? 0.97 : 0.92) + 2 * (o?.padMm ?? PAD_MM);
@@ -577,9 +587,8 @@ export function beRongVuaTuDaiNhat(m: Member, wives: Member[], o?: PosterLayoutO
  *  dòng (29/12/2026: "kéo rộng ô ngang ra để khỏi xuống dòng"). */
 export function beRongONgangMotDong(m: Member, wives: Member[], o?: PosterLayoutOptions): number {
   const fm = fontMainMm(m.doi <= 5 ? 5 : 6, o);
-  const fs = fontSubMm(m.doi <= 5 ? 5 : 6, o);
   let mm = textWidthMm(tenHienThiIn(m.ho_ten, m.doi).toUpperCase(), fm, o);
-  for (const wife of wives) mm = Math.max(mm, textWidthMm(tenHienThiIn(wife.ho_ten, wife.doi).toUpperCase(), o?.moiNguoiMotO ? fm : fs, o));
+  for (const wife of wives) mm = Math.max(mm, textWidthMm(tenHienThiIn(wife.ho_ten, wife.doi).toUpperCase(), fm, o));
   return mm / (o?.oGon ? 0.97 : 0.92) + 2 * (o?.padMm ?? PAD_MM) + (o?.oGon ? 0.5 : 2);
 }
 

@@ -55,4 +55,16 @@ for (const l of dongDoc) {
   assert.ok((l.lineHeightMm ?? 0) <= l.fontMm * 1.12, 'giãn vừa phải, không cách xa');
 }
 
+// Cỡ chữ họ tên vợ bằng chồng (29/12/2026); tên vợ quá dài mới co nhỏ.
+const chong = { ...m, id: 'C1', ho_ten: 'Lê Công Hạnh', doi: 3, vai_tro: 'con_trai', id_chong: '' } as unknown as Member;
+const vo = { ...m, id: 'V1', ho_ten: 'Hiển Cao Cao Tổ Tỷ Lê Thị Chít', doi: 3 } as unknown as Member;
+const dongVC = personTextLines(chong, [vo], 80, {});
+const fChong = dongVC.find((l) => l.kind === 'main')!.fontMm;
+const fVo = dongVC.find((l) => l.kind === 'wife')!.fontMm;
+assert.equal(fVo, fChong, `cỡ chữ vợ ${fVo} phải bằng chồng ${fChong}`);
+const voDai = { ...vo, ho_ten: 'Nguyễn Thị Thanh Huyền Diệu Hương Giang' } as unknown as Member;
+const dongDai = personTextLines(chong, [voDai], 40, {});
+const fVoDai = dongDai.find((l) => l.kind === 'wife')!.fontMm;
+assert.ok(fVoDai < fChong, 'tên vợ quá dài co nhỏ vừa ô');
+
 console.log('test-ten-hien-thi-in: đạt');

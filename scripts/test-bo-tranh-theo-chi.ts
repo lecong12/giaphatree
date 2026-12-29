@@ -221,7 +221,7 @@ check('dữ liệu mẫu không bị sửa', JSON.stringify(mau) === goc);
   check('4 phái: tổng 5 tờ (1 tổng + 4 phái)', boP.to.length === 5, String(boP.to.length));
   check('4 phái: tên/thứ tự Nhất Phú → Nhì Sinh → Ba Lại → Bốn Nhơn',
     boP.phai.map((p) => p.nhan).join('|') === 'Phái Nhất|Phái Nhì|Phái Ba|Phái Bốn'
-    && boP.to.slice(1).map((t) => t.nhan).join('|') === 'Phái Nhất (Đời 5 trở xuống)|Phái Nhì (Đời 5 trở xuống)|Phái Ba (Đời 5 trở xuống)|Phái Bốn (Đời 5 trở xuống)',
+    && boP.to.slice(1).map((t) => t.nhan).join('|') === 'Phái Nhất|Phái Nhì|Phái Ba|Phái Bốn',
     boP.to.map((t) => t.nhan).join(' | '));
   check('4 phái: tờ nào cũng có khổ ghi rõ', boP.to.every((t) => t.wMm >= 2400 && t.hMm >= 1200));
   // Tự động trên cùng họ: vẫn phủ đủ người (kể cả người chưa nối có thể sót

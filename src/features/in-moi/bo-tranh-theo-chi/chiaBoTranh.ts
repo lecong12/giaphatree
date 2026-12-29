@@ -112,7 +112,7 @@ export const DOI_PHAI_MAC_DINH = 5;
  * Tên gọi và thứ tự phái của họ Lê Công (28/12/2026): Phái Nhất là cụ
  * Lê Công Phú, Phái Nhì cụ Lê Công Sinh, Phái Ba cụ Lê Công Lại,
  * Phái Bốn cụ Lê Công Nhơn. Tờ phái xếp đúng thứ tự này, nhãn CHỈ ghi
- * "Phái Nhất (Đời 5 trở xuống)" — không dấu gạch, không họ tên cụ đứng
+ * "Phái Nhất" — không dấu gạch, không họ tên cụ đứng, không cụm "(Đời 5 trở xuống)" (bỏ hẳn 29/12/2026)
  * đầu phái (28/12/2026). Họ khác / cụ khác giữ nhãn "Phái <tên>"
  * và thứ tự anh em như cũ.
  */
@@ -300,9 +300,9 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
   const themChi = (r: Member | null, nhom: Member[], thanhVien: Member[], phai: Member | null = null, kho: Readonly<{ wMm: number; hMm: number }> = KHO_TO[0]) => {
     const dau = nhom[0];
     const gocNhan = phai && nhom.length === 1 && dau.id === phai.id
-      ? `${nhanPhai(phai)} (Đời ${doiChia} trở xuống)`
+      ? nhanPhai(phai)
       : nhom.length === 1
-        ? `Phái ${tenDep(dau)} (Đời ${dau.doi} trở xuống)`
+        ? `Phái ${tenDep(dau)}`
         : `Con cháu cụ ${tenDep(r)}: ${nhom.length} phái từ Đời ${dau.doi}`;
     const nhan = phai && dau.id !== phai.id ? `${nhanPhai(phai)}: ${gocNhan}` : gocNhan;
     const tenGoc = nhom.length === 1
@@ -346,7 +346,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
           cuoi.thanhVien = tv;
           cuoi.chiIds = [...cuoi.chiIds];
           if (nhomCuoi.length === 1) {
-            cuoi.nhan = `${phai ? `${nhanPhai(phai)}: ` : ''}Phái ${tenDep(nhomCuoi[0])} (Đời ${nhomCuoi[0].doi} trở xuống) và anh chị em`;
+            cuoi.nhan = `${phai ? `${nhanPhai(phai)}: ` : ''}Phái ${tenDep(nhomCuoi[0])} và anh chị em`;
             cuoi.gocId = r.id;
           }
           return;
