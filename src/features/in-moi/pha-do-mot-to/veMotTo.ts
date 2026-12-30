@@ -13,15 +13,17 @@ const CAU_DOI_TRAI = ['Tử', 'Hiếu', 'Tôn', 'Hiền', 'Vạn', 'Đại', 'Vi
 const CAU_DOI_PHAI = ['Tổ', 'Tông', 'Công', 'Đức', 'Thiên', 'Niên', 'Thịnh'];
 
 function tuaRua(ctx: Ctx, x: number, y: number, w: number, h: number, k: number) {
-  const vang = '#ffcd3c', vangNhat = '#ffe9a8';
+  const vang = '#ffcd3c';
   // Tua rua vàng dưới trục dưới, như đầu dải vải treo (07:42).
   // Anh Lê 07:53 30/12/2026: dải tua rua phải phủ đều hết chiều
   // ngang tấm vải — sợi dày, đều, kín từ mép trái tới mép phải,
   // không hở hai mép, có dải đầu tua chạy suốt bề ngang.
-  ctx.fillStyle = '#d97706';
+  // Anh Lê 08:03 30/12/2026: bỏ thanh trắng nằm ngang giữa dải tua
+  // (dải sáng #ffe9a8 cũ) — đầu tua vàng sậm/đỏ hài hòa tấm nhung.
+  ctx.fillStyle = '#991b1b';
   ctx.beginPath(); ctx.rect(x, y + h - 0.5 * k, w, 2.2 * k); ctx.fill();
-  ctx.fillStyle = vangNhat;
-  ctx.beginPath(); ctx.rect(x, y + h - 0.5 * k, w, 0.7 * k); ctx.fill();
+  ctx.fillStyle = '#b45309';
+  ctx.beginPath(); ctx.rect(x, y + h + 0.9 * k, w, 0.8 * k); ctx.fill();
   const soSoi = Math.max(24, Math.round(w / (1.35 * k)));
   ctx.lineCap = 'round';
   for (let i = 0; i <= soSoi; i++) {
