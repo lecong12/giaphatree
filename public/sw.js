@@ -1,3 +1,4 @@
+// Lệnh 060b: v3 dọn bộ nhớ đệm cũ (vỏ index.html cũ trỏ tới JS đã xóa -> màn trắng khi offline).
 const CACHE_NAME = 'gia-pha-mau-v3';
 const APP_SHELL = [
   '/',
@@ -38,27 +39,19 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          // Lệnh 060b: lưu luôn bản mới làm vỏ dự phòng /index.html, để offline
+          // không lấy vỏ cũ từ lúc cài Service Worker (trỏ tới JS đã xóa).
+          if (res.ok) {
+            const clone = res.clone();
+            const vo = res.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(request, clone);
+              cache.put('/index.html', vo);
+            });
+          }
           return res;
         })
-        .catch(() => caches.match('/index.html'))
-    );
-    return;
-  }
-
-  // File JS/CSS có hash trong tên (/assets/...): network-first để sau
-  // deploy không trả chunk cũ đã bị xóa trên máy chủ; mất mạng mới
-  // dùng bản đã lưu.
-  if (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) {
-    event.respondWith(
-      fetch(request)
-        .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          return res;
-        })
-        .catch(() => caches.match(request))
+        .catch(() => caches.match(request).then((r) => r || caches.match('/index.html')))
     );
     return;
   }

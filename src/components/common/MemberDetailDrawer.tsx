@@ -15,6 +15,7 @@ import type { MemberChangesResult } from '../../hooks/useGenealogyStore';
 import type { PhanThemChiTiet } from '../../features/xem-cay/useXemCay';
 import { moveWifeInOrder } from '../../utils/wifeOrder';
 import { roleColors } from '../../utils/roleColors';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 interface Props {
   member: Member | null;
@@ -312,14 +313,7 @@ export function MemberDetailDrawer({
       >
         {/* Lệnh 027: khung 3 phần. Đầu (tên) và chân (xác nhận + nút) cố định, chỉ phần giữa cuộn. */}
         <div data-vung="dau" className="shrink-0 relative z-20 px-5 py-5 pr-16 text-white shadow-md" style={{ background: avatarColor }}>
-          <button
-            type="button"
-            className="absolute top-3 right-3 z-10 w-11 h-11 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/40 text-white cursor-pointer"
-            onClick={onClose}
-            aria-label="Đóng"
-          >
-            <X className="w-6 h-6" />
-          </button>
+          <NutDongTron onClick={onClose} className="absolute top-3 right-3 z-10" />
           <div className="flex items-center gap-3">
             {avatarUrl ? (
               <button

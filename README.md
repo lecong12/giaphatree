@@ -19,6 +19,11 @@ quá nhỏ.
 
 ## Ảnh chụp màn hình (dữ liệu giả họ Mẫu)
 
+Menu trượt trên điện thoại (từ v1.6.2): mọi chức năng nằm trong nút ☰,
+mỗi mục có tên dễ đọc; màn nào cũng có nút X tròn to góc trên phải để về cây:
+
+![Menu trượt họ Mẫu](docs/menu-truot-mau.png)
+
 Cây gia phả mở hết 9 đời:
 
 ![Cây gia phả họ Mẫu](docs/cay-gia-pha-mau.png)
@@ -236,6 +241,12 @@ theo bản Supabase, chỉ cần thấy đủ 2 email và vai trò `admin`/`memb
 7. Từ v1.3.0: sau khi cập nhật, Admin bấm **Sao lưu** (mục "Vận hành và sao
    lưu") để có ngay một bản đầy đủ. Muốn có nút lên Drive thì thêm
    `VITE_GOOGLE_CLIENT_ID` rồi Redeploy (không bắt buộc).
+8. Từ v1.6.1: chỉ lấy code mới rồi Redeploy, không SQL, không thêm biến.
+   Máy nào đã mở app trước đây có thể còn giữ bản cũ một lượt: tải lại trang
+   (Ctrl+Shift+R trên máy tính, hoặc đóng hẳn app rồi mở lại trên điện thoại).
+9. Từ v1.6.2: chỉ lấy code mới rồi Redeploy, không SQL, không thêm biến.
+   Các nút ở thanh đầu chuyển vào nút ☰ (menu trượt), Xác nhận và Thêm người
+   vẫn nằm ngoài. Mở app thấy giao diện cũ thì tải lại trang một lần như bước 8.
 
 **Cài mới từ đầu:** chỉ chạy `supabase/schema.sql` (đã gộp đủ 0001–0004),
 không chạy thêm migration. **Bản cũ nâng cấp:** không chạy lại `schema.sql`,

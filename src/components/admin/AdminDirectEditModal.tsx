@@ -1,7 +1,7 @@
 import { HelpButton } from '../modals/Guide';
 import { TRO_GIUP_THEO_O } from '../../content/huongDan';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Save, Trash2, X } from 'lucide-react';
+import { Save, Trash2 } from 'lucide-react';
 import { CSV_COLUMNS, CsvColumnKey, FIELD_LABELS, Member, vaiTroHienThi, isHiddenProfileField, isContactField, showsContactInfo, showsHusbandInfo } from '../../types/genealogy';
 import { applyHoTenUpper, identityChangeWarnings, isRootRoleGenderChange, kiemNam } from '../../utils/genealogyRules';
 import { OrderNumberInput } from '../common/OrderNumberInput';
@@ -21,6 +21,7 @@ import { ChangeContextFields } from './ChangeContextFields';
 import { canSaveWithChangeContext } from '../../utils/changeLog';
 import { newBlockingIssues } from '../../utils/dataRules.mjs';
 import { DataRuleGate, allBypassed, bypassNoteFromReasons } from './DataRuleGate';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 interface AdminDirectEditModalProps {
   open: boolean;
@@ -421,13 +422,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
               Chỉnh sửa đầy đủ thông tin • Có nút Hoàn tác
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <NutDongTron onClick={onClose} />
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">

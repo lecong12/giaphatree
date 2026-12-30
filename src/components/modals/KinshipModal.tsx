@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Users, X } from 'lucide-react';
+import { ArrowLeftRight, Users } from 'lucide-react';
 import { Member } from '../../types/genealogy';
 import { calculateVietnameseKinship } from '../../utils/genealogyRules';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 interface KinshipModalProps {
   open: boolean;
@@ -99,13 +100,7 @@ export const KinshipModal: React.FC<KinshipModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <NutDongTron onClick={onClose} />
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4">

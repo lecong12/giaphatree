@@ -16,7 +16,6 @@ import {
   LogOut,
   Smartphone,
   Upload,
-  X,
 } from 'lucide-react';
 import { Member, MemberChange, PendingRequest, UserRole } from '../../types/genealogy';
 import { CompareChangesModal } from '../admin/CompareChangesModal';
@@ -29,6 +28,7 @@ import {
   MemberChangesResult,
   VersionConflictError,
 } from '../../hooks/useGenealogyStore';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 interface LoginModalProps {
   open: boolean;
@@ -78,13 +78,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             <KeyRound className="w-5 h-5 text-amber-300" />
             <h2 className="font-bold text-base">Đăng Nhập Phân Quyền Gia Phả</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <NutDongTron onClick={onClose} />
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
@@ -338,13 +332,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           <div>
             <h2 className="font-bold text-base">Xuất nhập file dữ liệu</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <NutDongTron onClick={onClose} />
         </div>
 
         <div className="p-5 space-y-4 text-xs max-h-[calc(100dvh-9rem)] overflow-y-auto">
@@ -497,13 +485,7 @@ export const PwaInstallModal: React.FC<PwaInstallModalProps> = ({
             <Smartphone className="w-5 h-5 text-amber-300" />
             <h2 className="font-bold text-base">Cài Đặt Ứng Dụng Gia Phả Ra Màn Hình Chính</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <NutDongTron onClick={onClose} />
         </div>
 
         <div className="p-5 space-y-3.5 text-xs text-stone-700">

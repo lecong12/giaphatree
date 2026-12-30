@@ -1,5 +1,23 @@
 # Nhật ký cập nhật
 
+## v1.6.2 — 30/12/2026 (Menu trượt gọn cho trang chính, nút X tròn to ở mọi màn)
+- **Thanh đầu trang chính gọn lại**: chỉ còn nút **☰ Menu**, huy hiệu, tên gia phả, nút sổ xuống và 2 nút luôn hiện **Xác nhận: x / tổng** (mọi người) và **Thêm người** (chỉ Thành viên). Admin có việc chờ duyệt thì nút ☰ hiện số đỏ.
+- Bấm **☰**: menu trượt từ trái, rộng 2/3 màn hình (máy tính 360px). Mỗi mục có tên và một dòng giải thích, chia nhóm **Màn hình** (Admin: Sơ đồ gia phả chính, Sửa thông tin & Nối nhánh), **Xem** (Lọc người trên cây, Lịch giỗ âm lịch, Thống kê dòng họ, Tra xưng hô), **Xác nhận & đóng góp**, **In & xuất**, **Quản trị** (Admin: Duyệt đề xuất, Đổi mật khẩu, Lịch sử thay đổi), **Khác** (Hướng dẫn, Cài app, Tài khoản). Đóng menu bằng bấm nền tối, vuốt sang trái, nút X hoặc chọn một mục.
+- Bấm nút sổ xuống ở thanh đầu: chỉ còn giải thích **màu thẻ** (Cụ Tổ / Suất đinh đỏ, Vợ / Con dâu đen, Con gái xanh) và **ký hiệu** (M, sao, hoa đỏ, hoa xanh, ?).
+- **Nút X tròn to (48px) ở góc trên bên phải mọi màn chức năng**: Lịch giỗ, Thống kê, Tra xưng hô, Xác nhận, Tiến độ xác nhận, Đề xuất / Thêm người, In ấn, Duyệt / Đổi mật khẩu, Đăng nhập, Xuất nhập dữ liệu, Cài app, Lịch sử thay đổi, Admin sửa trực tiếp, thông tin một người. Thêm X cho Hướng dẫn dùng app, tab Sửa thông tin & Nối nhánh và thanh Lọc (trước đây không có). Bấm X là đóng màn, về cây gia phả.
+- **Không thêm, không bớt chức năng**: mỗi mục gọi đúng chức năng nút cũ, mục chỉ Admin vẫn chỉ Admin thấy.
+- Code mới nằm riêng ở `src/features/menu-truot/`; `App.tsx` bỏ các nút cũ ở thanh đầu (mỏng đi khoảng 330 dòng), các hộp chỉ đổi đúng nút đóng sang `NutDongTron`.
+- Chỉ đổi code, **không có migration, không đổi dữ liệu, không thêm biến Vercel, không thêm gói npm**.
+- Nâng cấp từ v1.6.1: lấy code mới, Redeploy. Họ đã sửa giao diện thanh đầu theo ý riêng thì so lại trước khi lấy `src/App.tsx`.
+
+## v1.6.1 — 27/12/2026 (Sửa lỗi hiện họ Mẫu khi đã có dữ liệu, màn trắng khi mất mạng)
+- **Không còn hiện họ "Mẫu"** khi app đã nối Supabase: trước đây lúc mới mở, hoặc khi chưa tải được dữ liệu (mạng chậm, project Supabase tạm dừng), app hiện 44 người họ Mẫu thay cho họ mình. Nay app hiện màn **"Đang tải dữ liệu gia phả…"** cho tới khi có dữ liệu thật.
+- Tải không được thì hiện màn **"Chưa tải được dữ liệu gia phả"** có nút **Thử lại** và cách xử lý: kiểm mạng; project Supabase đang Paused thì Admin bấm Restore; mới cài thì kiểm đã chạy `supabase/schema.sql` và 2 biến `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Có mạng lại thì app tự tải lại sau khoảng 2 giây.
+- **Không còn màn trắng khi mở app lúc mất mạng**: Service Worker lưu vỏ app mới nhất mỗi lần mở có mạng (đổi tên bộ nhớ đệm sang `-v3`), mất mạng thì dùng vỏ đó; trang cũng có sẵn chữ chờ tĩnh trước khi app chạy.
+- App **chưa nối Supabase** (chưa đặt biến) vẫn hiện họ Mẫu để xem thử như cũ. Project mới cài, bảng còn trống vẫn hiện họ Mẫu và nút nạp thành viên mẫu như cũ.
+- Code mới nằm riêng ở `src/features/tai-du-lieu/`; `App.tsx` thêm 2 dòng, `useGenealogyStore.ts` sửa 2 dòng, `public/sw.js` và `index.html` sửa nhỏ.
+- Chỉ đổi code, **không có migration, không đổi dữ liệu, không thêm biến Vercel, không thêm gói npm**.
+- Nâng cấp từ v1.6.0: lấy code mới, Redeploy. Lần đầu mở sau khi cập nhật, trình duyệt có thể còn giữ bản cũ một lượt: tải lại trang (Ctrl+Shift+R trên máy tính) là dùng bản mới.
 ## Bộ tranh theo chi: hết 3 vệt trắng câu đối bên phải, cuốn thư hai hàng — 28/12/2026
 - Mép ngoài vùng phủ câu đối dừng đúng viền diềm, không phủ mờ tràn lên đường diềm; chỉ mờ mép trong + trên + dưới, dải mờ 64 bước không chồng nhau (trước chồng 0,5mm làm alpha cộng dồn thành vệt sáng, câu đối phải lộ rõ 3 đường màu trắng).
 - Cuốn thư hai hàng: hàng trên "HỌ LÊ CÔNG", hàng dưới phái của tờ (Phái Nhất/Nhì/Ba/Bốn; tờ tổng ghi "TỜ TỔNG"), to rõ lớp trên.

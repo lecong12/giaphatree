@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, CheckCircle2, Lock, Search, Send, UserPlus, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Lock, Search, Send, UserPlus } from 'lucide-react';
 import { PasswordInput } from '../common/PasswordInput';
 import { UpdateGuide } from './UpdateGuide';
 import { HelpButton } from './Guide';
@@ -29,6 +29,7 @@ import {
   isContactField,
   showsContactInfo,
 } from '../../types/genealogy';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 interface ProposalModalProps {
   open: boolean;
@@ -492,13 +493,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
               )}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <NutDongTron onClick={onClose} />
         </div>
 
         {/* If currently Guest -> Prompt for Member Password */}

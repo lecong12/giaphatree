@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, Printer, Download, Search, BookOpen, Image as ImageIcon, EyeOff, ChevronDown } from 'lucide-react';
+import { Printer, Download, Search, BookOpen, Image as ImageIcon, EyeOff, ChevronDown } from 'lucide-react';
 import type { AppSettings, Member } from '../../types/genealogy';
 import { checkStatsConsistency, computeDataStats } from '../../utils/dataRules.mjs';
 import { supabase } from '../../lib/supabase';
@@ -34,6 +34,7 @@ import { ghiChuTiLePdf } from '../../utils/posterPdf';
 import { huyTinhIn, LOI_HUY, tinhInTrongWorker } from './printWorkerClient';
 import type { PosterLayout } from '../../utils/posterLayout';
 import type { RowLayout } from '../../utils/posterRowLayout';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 interface Props {
   open: boolean;
@@ -501,14 +502,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           <h2 className="flex items-center gap-2 font-bold text-lg text-red-900">
             <Printer className="w-5 h-5" /> In ấn gia phả
           </h2>
-          <button
-            type="button"
-            className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-600 cursor-pointer"
-            onClick={onClose}
-            aria-label="Đóng"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <NutDongTron onClick={onClose} nen="sang" />
         </div>
 
         <div className="p-5 space-y-6">

@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { X, BarChart3 } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
 import { computeStatistics } from '../../utils/statistics';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 interface Props {
   open: boolean;
@@ -36,14 +37,7 @@ export function StatisticsModal({ open, onClose, members }: Props) {
           <h2 className="flex items-center gap-2 font-bold text-lg text-red-900">
             <BarChart3 className="w-5 h-5" /> Thống kê gia phả
           </h2>
-          <button
-            type="button"
-            className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-600 cursor-pointer"
-            onClick={onClose}
-            aria-label="Đóng"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <NutDongTron onClick={onClose} nen="sang" />
         </div>
         <div className="p-5">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

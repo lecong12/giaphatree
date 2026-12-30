@@ -65,7 +65,8 @@ check('bấm thẻ tiêu thụ cờ kéo', /dragStateRef\.current\.moved = false
 // Hướng dẫn lần đầu: ghi đã xem ngay khi tự mở; nút Hướng dẫn có cả khi thu gọn.
 const app = readFileSync('src/App.tsx', 'utf8');
 check('hướng dẫn ghi đã xem ngay khi tự mở', /!guideSeen\(\)\) \{\s*\n\s*markGuideSeen\(\);\s*\n\s*setGuideOpen\(true\);/.test(app));
-check('nút Hướng dẫn khi thu gọn', /headerCollapsed && \(\s*\n\s*<button[\s\S]{0,200}setGuideOpen\(true\)/.test(app));
+// Lệnh 062: nút Hướng dẫn nằm trong menu trượt; nút Menu luôn hiện cả khi thu gọn.
+check('Hướng dẫn mở được khi thu gọn (qua menu)', app.includes("case 'huong-dan': setGuideOpen(true)") && /\{\/\* Lệnh 062[^\n]*\*\/\}\s*\n\s*<MenuTrangChinh /.test(app));
 
 console.log(`test-mo-phan-024: ${passed} đạt, ${failed} không đạt`);
 if (failed) process.exit(1);

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Search, ShieldCheck, X } from 'lucide-react';
+import { Search, ShieldCheck } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
 import { confirmerLabel, untickNote } from '../../utils/confirmation';
 import { isPrintVisible } from '../../utils/printVisibility';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 interface Props {
   open: boolean;
@@ -53,14 +54,7 @@ export function ConfirmationListModal({ open, members, onOpenMember, onClose, on
             <ShieldCheck className="w-5 h-5 text-emerald-700" />
             Xác nhận: {confirmed.length} / {visibleMembers.length}
           </h2>
-          <button
-            type="button"
-            aria-label="Đóng"
-            onClick={onClose}
-            className="w-12 h-12 shrink-0 flex items-center justify-center rounded-xl bg-stone-100 hover:bg-stone-200 cursor-pointer"
-          >
-            <X className="w-7 h-7" />
-          </button>
+          <NutDongTron onClick={onClose} nen="sang" />
         </div>
 
         <div className="px-4 pt-3 space-y-2">

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { History, RotateCcw, X } from 'lucide-react';
+import { History, RotateCcw } from 'lucide-react';
 import {
   CHANGE_SOURCE_LABELS,
   ChangeSource,
@@ -15,6 +15,7 @@ import {
   formatChangeValue,
 } from '../../utils/changeLog';
 import type { MemberChangesResult } from '../../hooks/useGenealogyStore';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 export function formatChangeTime(iso: string): string {
   const d = new Date(iso);
@@ -232,14 +233,7 @@ export const ChangeHistoryModal: React.FC<ModalProps> = ({
               Nhật ký sửa kể cả Admin — tối đa 200 dòng mới nhất theo bộ lọc
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
-            aria-label="Đóng"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <NutDongTron onClick={onClose} />
         </div>
 
         <div className="px-5 py-3 border-b border-stone-200 bg-white flex flex-wrap items-end gap-2 text-xs">

@@ -14,17 +14,21 @@ function check(name: string, cond: boolean, extra = '') {
   }
 }
 
-// 1. Nút "Thêm người" trên màn chính (cả khi thu gọn và khi mở thanh trên).
+// 1. Nút "Thêm người" trên màn chính. Lệnh 062 (30/12/2026, anh Hán): mọi nút
+// đầu trang vào menu trượt; nút Menu luôn hiện (cả khi thu gọn), mục "Thêm người"
+// chỉ Thành viên thấy và mở thẳng bước thêm người qua form đề xuất.
 const app = readFileSync('src/App.tsx', 'utf8');
-const nut = app.split('data-testid="nut-them-nguoi"');
-check('có 2 nút Thêm người (thu gọn + mở)', nut.length === 3, String(nut.length - 1));
-for (let i = 0; i < nut.length - 1; i++) {
-  const truoc = nut[i].slice(-400);
-  const sau = nut[i + 1].slice(0, 300);
-  check(`nút ${i + 1} chỉ cho Thành viên`, /store\.role === 'member'/.test(truoc));
-  check(`nút ${i + 1} mở thẳng bước thêm người`, /startWithAdd: true/.test(sau));
-  check(`nút ${i + 1} đi qua form đề xuất (chờ Admin duyệt)`, /setProposalState\(/.test(sau));
-}
+const duLieuMenu = readFileSync('src/features/menu-truot/duLieuMenu.ts', 'utf8');
+check('menu có mục Thêm người chỉ cho Thành viên', /if \(thanhVien\) \{[\s\S]{0,300}ma: 'them-nguoi'/.test(duLieuMenu));
+const caseThem = app.slice(app.indexOf("case 'them-nguoi':"), app.indexOf("case 'them-nguoi':") + 200);
+check('mục Thêm người mở thẳng bước thêm người', /startWithAdd: true/.test(caseThem));
+check('mục Thêm người đi qua form đề xuất (chờ Admin duyệt)', /setProposalState\(/.test(caseThem));
+check('nút Menu nằm ngoài điều kiện thu gọn', /\{\/\* Lệnh 062[^\n]*\*\/\}\s*\n\s*<MenuTrangChinh /.test(app));
+// Anh Hán 30/12 "Để 2 nút ở ngoài": nút Thêm người nằm sẵn trên thanh đầu (cả khi thu gọn).
+const ngoai = readFileSync('src/features/menu-truot/NutNgoaiMenu.tsx', 'utf8');
+check('nút Thêm người ngoài menu chỉ cho Thành viên', /dauVao\.vaiTro === 'member' && \(\s*\n\s*<button[\s\S]{0,120}data-testid="nut-them-nguoi"/.test(ngoai));
+check('nút Thêm người ngoài menu mở mục them-nguoi', ngoai.includes("onChon('them-nguoi')"));
+check('App gắn nút ngoài menu không phụ thuộc thu gọn', /\{\/\* Lệnh 062[^\n]*\*\/\}\s*\n\s*<NutNgoaiMenu /.test(app));
 check('ProposalModal nhận startWithAdd', /startWithAdd=\{proposalState\.startWithAdd === true\}/.test(app));
 const form = readFileSync('src/components/modals/ProposalModal.tsx', 'utf8');
 check('form có 3 cách thêm', ['Thêm con mới', 'Thêm vợ', 'Thêm con dâu chưa rõ chồng'].every((t) => form.includes(t)));

@@ -7,7 +7,6 @@ import {
   Lock,
   Trash2,
   ShieldCheck,
-  X,
   XCircle,
 } from 'lucide-react';
 import {
@@ -23,6 +22,7 @@ import { disputesForMember } from '../../utils/confirmation';
 import { decodeWifeOrder, WIFE_ORDER_CHANGE_FIELD, WIFE_ORDER_REQUEST_TYPE } from '../../utils/wifeOrder';
 import type { DoiMatKhauTarget } from '../../utils/matKhau';
 import { ChangePasswordForm } from './ChangePasswordForm';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 interface ApprovalQueueModalProps {
   open: boolean;
@@ -169,13 +169,7 @@ export const ApprovalQueueModal: React.FC<ApprovalQueueModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 cursor-pointer touch-manipulation"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <NutDongTron onClick={onClose} />
         </div>
 
         {/* Navigation Tabs */}

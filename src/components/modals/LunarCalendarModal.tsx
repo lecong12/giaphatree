@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, ChevronDown, ChevronUp, Flame, Search, X } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronUp, Flame, Search } from 'lucide-react';
 import { Member } from '../../types/genealogy';
 import { buildLunarAnniversaryCalendar, LUNAR_MONTH_NAMES } from '../../utils/genealogyRules';
 import type { GioRemindDays } from '../../utils/gioReminder';
 import { GioReminderPanel } from '../common/GioReminderPanel';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 interface LunarCalendarModalProps {
   open: boolean;
@@ -66,13 +67,7 @@ export const LunarCalendarModal: React.FC<LunarCalendarModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <NutDongTron onClick={onClose} />
         </div>
 
         {/* Filter Bar */}

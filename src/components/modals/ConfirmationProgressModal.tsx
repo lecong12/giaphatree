@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, List, ShieldCheck, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, List, ShieldCheck } from 'lucide-react';
 import type { Member, MemberConfirmation, PendingRequest } from '../../types/genealogy';
 import { XAC_NHAN_LABELS } from '../../types/genealogy';
 import {
@@ -13,6 +13,7 @@ import { confirmationStatusBadgeClass } from '../common/ConfirmationPage';
 import { chiNam } from '../../utils/genealogyRules';
 import { isPrintVisible } from '../../utils/printVisibility';
 import { XAC_NHAN_NOT_ACTIVATED_MSG } from '../../hooks/useGenealogyStore';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 interface Props {
   open: boolean;
@@ -236,9 +237,7 @@ export function ConfirmationProgressModal({
           <h2 className="flex items-center gap-2 font-bold text-lg text-red-900">
             <ShieldCheck className="w-5 h-5" /> Tiến độ xác nhận cả họ
           </h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="p-1.5 rounded-lg hover:bg-stone-100 cursor-pointer">
-            <X className="w-5 h-5" />
-          </button>
+          <NutDongTron onClick={onClose} nen="sang" />
         </div>
 
         <div className="p-3 sm:p-5 space-y-5 text-sm">

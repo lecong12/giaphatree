@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { HelpCircle, X } from 'lucide-react';
 import { AI_DIEN_PHAN_NAO, HUONG_DAN_LAN_DAU, TRO_GIUP, type TroGiupKey } from '../../content/huongDan';
+import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
 export const GUIDE_SEEN_KEY = 'gia_pha_huong_dan_lan_dau_v1';
 
@@ -104,9 +105,12 @@ export const GuideModal: React.FC<{ onClose: () => void; showProcess?: boolean }
         <span className="text-base text-stone-500">
           Bước {step + 1}/{total}
         </span>
-        <button type="button" onClick={close} className="text-base font-semibold text-stone-600 underline cursor-pointer min-h-[44px] px-2">
-          Bỏ qua
-        </button>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={close} className="text-base font-semibold text-stone-600 underline cursor-pointer min-h-[44px] px-2">
+            Bỏ qua
+          </button>
+          <NutDongTron onClick={close} nen="sang" />
+        </div>
       </div>
       <div className="mt-1 flex gap-1.5" aria-hidden>
         {HUONG_DAN_LAN_DAU.map((_, i) => (
