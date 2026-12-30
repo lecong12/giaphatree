@@ -46,7 +46,7 @@ function tuaRua(ctx: Ctx, x: number, y: number, w: number, h: number, k: number)
 function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: string[], k: number) {
   // Tấm câu đối vẽ lại cầu kỳ hơn (anh Lê 30/12/2026: bản cũ đơn
   // giản quá): viền vàng hai lớp, hồi văn chạy dọc hai mép, họa tiết
-  // góc mây/sen cách điệu, nền đỏ vân gấm chìm, trục vàng có núm hai
+  // góc mây/sen cách điệu, nền đỏ vân gấm chìm, trục vàng trơn có núm hai
   // đầu. Chỉ dùng nét thẳng/cung tròn để PDF vector vẽ được y hệt
   // canvas. Bề ngang cột + cỡ chữ giữ nguyên chốt trước.
   const vang = '#ffcd3c', vangDam = '#c87814', vangNhat = '#ffe9a8';
@@ -63,26 +63,32 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
   ctx.beginPath(); ctx.arc(x + w / 2, y - 11 * k, 2.6 * k, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = vang;
   ctx.beginPath(); ctx.arc(x + w / 2, y - 11 * k, 1.1 * k, 0, Math.PI * 2); ctx.fill();
-  // Trục vàng trên/dưới: thân trục có gờ, núm tròn hai đầu, vân xoắn.
+  // Trục vàng trên/dưới: thân trục có gờ, núm tròn hai đầu.
   for (const by of [y, y + h - 7 * k]) {
     ctx.fillStyle = '#f5a623';
     ctx.beginPath(); ctx.rect(x - 3 * k, by, w + 6 * k, 7 * k); ctx.fill();
-    ctx.fillStyle = vangNhat;
+    ctx.fillStyle = '#ffd76a';
     ctx.beginPath(); ctx.rect(x - 3 * k, by + 1 * k, w + 6 * k, 1.6 * k); ctx.fill();
     ctx.strokeStyle = vangDam; ctx.lineWidth = 0.7 * k;
     ctx.beginPath(); ctx.rect(x - 3 * k, by, w + 6 * k, 7 * k); ctx.stroke();
-    ctx.lineWidth = 0.55 * k;
-    ctx.beginPath();
-    for (let vx = x - 1 * k; vx < x + w + 2 * k; vx += 6 * k) {
-      ctx.moveTo(vx, by + 6.4 * k); ctx.lineTo(vx + 3 * k, by + 0.6 * k);
-    }
-    ctx.stroke();
+    // Anh Lê 08:15 30/12/2026: bỏ các nét gạch xiên (vân xoắn cũ)
+    // trên trục vàng — trục để trơn vàng, chỉ vệt sáng ngang.
+    // Anh Lê 08:19 30/12/2026: bỏ chấm đỏ ở hai đầu trục; đầu trục
+    // bo tròn phình nhẹ có khấc cổ kiểu dùi trống, cả trên lẫn dưới.
     for (const nx of [x - 5.5 * k, x + w + 5.5 * k]) {
+      const huong = nx < x ? -1 : 1;
+      // Cổ khấc: đoạn thắt nhỏ nối thân trục với đầu tròn.
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath(); ctx.arc(nx - huong * 3.4 * k, by + 3.5 * k, 2.5 * k, 0, Math.PI * 2); ctx.fill();
+      // Đầu tròn phình nhẹ kiểu dùi trống.
       ctx.fillStyle = '#f5a623';
-      ctx.beginPath(); ctx.arc(nx, by + 3.5 * k, 4.2 * k, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(nx, by + 3.5 * k, 4.6 * k, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = vangDam; ctx.lineWidth = 0.7 * k; ctx.stroke();
-      ctx.fillStyle = '#b91c1c';
-      ctx.beginPath(); ctx.arc(nx, by + 3.5 * k, 1.7 * k, 0, Math.PI * 2); ctx.fill();
+      // Khấc cổ: vòng rãnh vàng sậm quanh đầu tròn, không chấm đỏ.
+      ctx.lineWidth = 0.8 * k;
+      ctx.beginPath(); ctx.arc(nx, by + 3.5 * k, 2.9 * k, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = vangNhat;
+      ctx.beginPath(); ctx.arc(nx - 1.2 * k, by + 2.1 * k, 1.1 * k, 0, Math.PI * 2); ctx.fill();
     }
   }
   tuaRua(ctx, x, y, w, h, k);
