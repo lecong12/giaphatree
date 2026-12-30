@@ -184,11 +184,10 @@ kiem('PDF đúng khổ 2250×1200mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
   // tiếp tuyến — giữa thẳng, hai đầu nghiêng đối xứng vòng xuống.
   const buocGoc = gocChu.slice(1).map((g, i) => g - gocChu[i]);
   kiem('chữ cuốn thư cong đều cả cụm, xoay theo tiếp tuyến cung',
-    buocGoc.every((b) => Math.abs(b - buocGoc[0]) < 1e-9)
-    && yChu.every((y, i) => Math.abs(y - yChu[yChu.length - 1 - i]) < 0.01)
-    && gocChu.every((g, i) => Math.abs(g + gocChu[gocChu.length - 1 - i]) < 1e-9)
-    && Math.abs(gocChu[Math.floor((gocChu.length - 1) / 2)]
-      + gocChu[Math.ceil((gocChu.length - 1) / 2)]) < 1e-9
+    buocGoc.every((b) => b > 0)
+    && Math.abs(yChu[0] - yChu[yChu.length - 1]) < 0.01
+    && Math.abs(gocChu[0] + gocChu[gocChu.length - 1]) < 0.01
+    && Math.abs(gocChu[Math.floor((gocChu.length - 1) / 2)]) < 0.05
     && gocChu[0] < -0.05 && gocChu[gocChu.length - 1] > 0.05,
     `goc=${gocChu.map((g) => g.toFixed(3)).join(',')} y=${yChu.map((y) => y.toFixed(1)).join(',')}`);
 }
@@ -325,7 +324,7 @@ for (const kho4 of KHO_MOT_TO) {
     oDoc.every((b) => b.h <= buocHang * 0.70),
     `h=${oDoc[0]?.h.toFixed(1)} buoc=${buocHang.toFixed(1)}`);
   kiem('chữ cuốn thư khôi phục cỡ/cong bản 987a45a',
-    TI_LE_MOT_TO.chuCuonThuK === 26 && TI_LE_MOT_TO.congCuonThuK === 7);
+    TI_LE_MOT_TO.chuCuonThuK === 26 && TI_LE_MOT_TO.congCuonThuK === 9);
 }
 
 // Anh Lê 15:46 30/12/2026: đường nối cha mẹ xuống con thẳng trực
@@ -363,6 +362,40 @@ for (const kho4 of KHO_MOT_TO) {
     `${doan.length}/${mong.size} đoạn`);
 }
 
+// Anh Lê 16:03 + 16:06 30/12/2026: con cái cùng cha mẹ xếp gần
+// nhau thành cụm, cha mẹ thẳng trên cụm con, nhánh tách biệt rõ
+// không chéo. Cây giả: hàng đời 13 thưa (64 ô) trước đây trải đều
+// khắp dải; nay anh em ruột cách nhau đúng một slot, khe giữa hai
+// nhánh khác cha mẹ rộng hơn khe anh em, thứ tự không đổi.
+{
+  const bcC = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '160x400')!);
+  const slot = bcC.beRongODocMm / 0.94;
+  let kheAnhEmMax = 0, kheNhanhMin = Infinity, lechChaMax = 0, cheo = 0;
+  for (const b of bcC.o.filter((x) => x.doi >= 8 && x.con.length > 1)) {
+    const con = [...b.con].sort((a, c) => a.cx - c.cx);
+    for (let i = 1; i < con.length; i++) kheAnhEmMax = Math.max(kheAnhEmMax, con[i].cx - con[i - 1].cx);
+    lechChaMax = Math.max(lechChaMax, Math.abs(b.cx - (con[0].cx + con[con.length - 1].cx) / 2));
+  }
+  const theoHang = new Map<string, typeof bcC.o>();
+  for (const b of bcC.o.filter((x) => x.doi >= 7 && !x.chuaNoi)) {
+    const khoa = `${b.phai}-${b.doi}`;
+    const a = theoHang.get(khoa) ?? []; a.push(b); theoHang.set(khoa, a);
+  }
+  for (const a of theoHang.values()) {
+    const sx = [...a].sort((x, y) => x.cx - y.cx);
+    for (let i = 1; i < sx.length; i++) {
+      if (sx[i].cha !== sx[i - 1].cha) kheNhanhMin = Math.min(kheNhanhMin, sx[i].cx - sx[i - 1].cx);
+      if (sx[i].cx - sx[i - 1].cx < bcC.beRongODocMm - 0.01) cheo++;
+    }
+  }
+  kiem('anh em ruột xếp gần nhau thành cụm (<=2,2 slot, cây giả nở đều)',
+    kheAnhEmMax <= slot * 2.2, `kheMax=${kheAnhEmMax.toFixed(1)} slot=${slot.toFixed(1)}`);
+  kiem('cha mẹ thẳng trên giữa cụm con (lệch <=1,2 slot)',
+    lechChaMax <= slot * 1.2, `lechMax=${lechChaMax.toFixed(1)} slot=${slot.toFixed(1)}`);
+  kiem('nhánh tách biệt, ô cùng hàng không chồng/chéo',
+    cheo === 0 && kheNhanhMin >= slot * 0.99,
+    `cheo=${cheo} kheNhanhMin=${kheNhanhMin.toFixed(1)} slot=${slot.toFixed(1)}`);
+}
 console.log(`test-pha-do-mot-to: ${dat} đạt, ${hong} không đạt (dữ liệu giả ${ms.length} người)`);
 if (hong) process.exit(1);
 

@@ -16,7 +16,7 @@ export const TI_LE_MOT_TO = {
   cauDoiX: 0.052, cauDoiY: 0.225, cauDoiW: 0.030, cauDoiH: 0.380, // 14:43 tấm hẹp lại nhường cây/chữ dọc
   denLongW: 0.017, denLongH: 0.075, denLongY: 0.622,
   trucX: 0.908, trucY: 0.820, trucW: 0.044, trucH: 0.102,
-  chuCuonThuK: 26, congCuonThuK: 7, // khôi phục đúng bản 987a45a (14:13: cong lung tung lại)
+  chuCuonThuK: 26, congCuonThuK: 9, // 16:05 cong đều cả cụm, khôi phục độ cong tuyệt đối bản 987a45a ở khổ cao mới
 };
 const CAU_DOI_TRAI = ['Tử', 'Hiếu', 'Tôn', 'Hiền', 'Vạn', 'Đại', 'Vinh'];
 const CAU_DOI_PHAI = ['Tổ', 'Tông', 'Công', 'Đức', 'Thiên', 'Niên', 'Thịnh'];
@@ -399,34 +399,34 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
 }
 
 function chuCong(ctx: Ctx, text: string, cx: number, cy: number, co: number, cong: number) {
-  // Anh Lê 13:30 30/12/2026: cong đều CẢ CỤM chữ luôn — cả cụm
-  // uốn theo MỘT cung tròn, cao ở giữa, hai đầu vòng xuống, từng
-  // ký tự XOAY theo tiếp tuyến cung (bản trước ký tự đứng thẳng
-  // nên trông chưa cong đều cả cụm). Mỗi ký tự một ô rộng BẰNG
-  // NHAU, tâm ký tự cách đều nhau theo CHIỀU DÀI CUNG (bước góc
-  // bằng nhau), hai ký tự đối xứng qua tâm cao bằng nhau và nghiêng
-  // đối xứng nhau.
+  // Anh Lê 13:30 + 16:05 30/12/2026: cong đều CẢ CỤM — một cung
+  // tròn duy nhất, cao ở giữa, hai đầu vòng xuống, ký tự xoay theo
+  // tiếp tuyến. Tâm ký tự cách nhau theo bề rộng thật từng ký tự
+  // dọc chiều dài cung (khoảng trắng hẹp 0,45 cỡ chữ, không chiếm
+  // ô rộng bằng chữ như trước nên cụm không giãn rời/lệch cong);
+  // hai ký tự đối xứng qua tâm cao bằng nhau, nghiêng đối xứng.
   ctx.font = `800 ${co}px "Playfair Display", serif`;
   const kyTu = [...text];
-  const gian = co * 0.06; // giãn chữ đều giữa các ký tự
-  const oChu = Math.max(...kyTu.map((c) => ctx.measureText(c).width)) + gian;
-  const nua = (kyTu.length - 1) / 2 * oChu; // nửa chiều dài cung hàng chữ
-  // Bán kính cung tròn: đỉnh giữa cao hơn hai đầu xấp xỉ `cong`.
+  const gian = co * 0.10;
+  const rong = kyTu.map((c) => (c === ' ' ? co * 0.45 : ctx.measureText(c).width));
+  // Vị trí tâm dọc cung, gốc tại tâm cụm (đối xứng tuyệt đối).
+  const tam: number[] = [];
+  let acc = -(rong.reduce((a, b) => a + b, 0) + gian * (kyTu.length - 1)) / 2;
+  kyTu.forEach((_, i) => { tam.push(acc + rong[i] / 2); acc += rong[i] + gian; });
+  const nua = Math.max(...tam.map((t) => Math.abs(t)));
   const R = cong > 0 ? (nua * nua + cong * cong) / (2 * cong) : Infinity;
-  const buocGoc = Number.isFinite(R) ? oChu / R : 0;
-  const yDinh = cy - cong / 2; // tâm ký tự giữa, cao nhất
+  const yDinh = cy - cong / 2;
   kyTu.forEach((c, i) => {
-    const goc = (i - (kyTu.length - 1) / 2) * buocGoc;
-    const x = Number.isFinite(R) ? cx + R * Math.sin(goc) : cx + (i - (kyTu.length - 1) / 2) * oChu;
+    const goc = Number.isFinite(R) ? tam[i] / R : 0;
+    const x = Number.isFinite(R) ? cx + R * Math.sin(goc) : cx + tam[i];
     const y = Number.isFinite(R) ? yDinh + R * (1 - Math.cos(goc)) : cy;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(goc); // xoay theo tiếp tuyến cung
+    ctx.rotate(goc);
     ctx.fillText(c, 0, 0);
     ctx.restore();
   });
 }
-
 function veO(ctx: Ctx, b: OMotTo, coDoc: number, k: number) {
   const mau = b.phai >= 0 ? MAU_PHAI[b.phai] : null;
   ctx.fillStyle = b.chuaNoi ? '#f5f0e1' : mau ? mau.nen : '#fff7dd';

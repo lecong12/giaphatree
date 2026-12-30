@@ -314,6 +314,59 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
       b.x = b.cx - b.w / 2;
     }
   }
+  // Anh Lê 16:03 + 16:06 30/12/2026: con cái cùng cha mẹ xếp
+  // GẦN nhau thành cụm, đường nối cha mẹ thẳng xuống cụm con;
+  // các nhánh tách biệt rõ, nhánh nào ra nhánh đó, không lẫn/chéo
+  // sang nhánh khác. Cách xếp cũ trải đều từng hàng theo số ô
+  // nên hàng thưa anh em ruột bị giãn xa khắp dải. Nay kéo cụm
+  // con về dưới cha mẹ + căn cha mẹ giữa cụm con, lặp nhiều vòng;
+  // thứ tự trái->phải trong hàng giữ nguyên DFS (không chéo
+  // nhánh), khoảng cách tối thiểu một slot, giữa hai nhánh khác
+  // cha mẹ chừa khe rộng hơn khi hàng còn chỗ trống.
+  {
+    const daiTheoId = new Map([...donVi.values()].map((dv) => [dv.nguoi.id, dv.dai]));
+    const oDoc = o.filter((b) => b.doi >= 6 && daiTheoId.get(b.id) !== undefined && daiTheoId.get(b.id)! >= 0);
+    const hang = new Map<string, OMotTo[]>();
+    for (const b of oDoc) {
+      const khoa = `${daiTheoId.get(b.id)}-${b.doi}`;
+      const a = hang.get(khoa) ?? []; a.push(b); hang.set(khoa, a);
+    }
+    for (const a of hang.values()) a.sort((x, y) => x.cx - y.cx);
+    const kheNhanh = new Map<string, number>();
+    for (const [khoa, a] of hang) {
+      const dai = daiCua.get(Number(khoa.split('-')[0]));
+      if (!dai) continue;
+      const soBien = a.filter((b, i) => i > 0 && b.cha !== a[i - 1].cha).length;
+      const thua = (dai.x1 - dai.x0) - a.length * slotW;
+      kheNhanh.set(khoa, soBien > 0 && thua > 0 ? Math.min(slotW * 0.6, thua / soBien) : 0);
+    }
+    const gianCach = (khoa: string, a: OMotTo, b: OMotTo) =>
+      slotW + (a.cha !== b.cha ? (kheNhanh.get(khoa) ?? 0) : 0);
+    const giaiHang = (khoa: string, a: OMotTo[]) => {
+      const dai = daiCua.get(Number(khoa.split('-')[0]));
+      if (!dai || !a.length) return;
+      const lo = dai.x0 + slotW / 2, hi = dai.x1 - slotW / 2;
+      for (let vong = 0; vong < 4; vong++) {
+        a[0].cx = Math.max(a[0].cx, lo);
+        for (let i = 1; i < a.length; i++) a[i].cx = Math.max(a[i].cx, a[i - 1].cx + gianCach(khoa, a[i - 1], a[i]));
+        a[a.length - 1].cx = Math.min(a[a.length - 1].cx, hi);
+        for (let i = a.length - 2; i >= 0; i--) a[i].cx = Math.min(a[i].cx, a[i + 1].cx - gianCach(khoa, a[i], a[i + 1]));
+      }
+      for (const b of a) b.x = b.cx - b.w / 2;
+    };
+    const giuaCon = (b: OMotTo) => (b.con[0].cx + b.con[b.con.length - 1].cx) / 2;
+    for (let vong = 0; vong < 80; vong++) {
+      // Trên xuống: cụm con dịch về thẳng dưới cha mẹ.
+      for (const b of o.filter((x) => x.doi >= 5 && x.con.length)) {
+        const lech = (b.cx - giuaCon(b)) * 0.85;
+        for (const c of b.con) if (c.doi >= 6) c.cx += lech;
+      }
+      for (const [khoa, a] of hang) giaiHang(khoa, a);
+      // Dưới lên: cha mẹ (đời 6+) căn giữa cụm con của mình.
+      for (const b of oDoc.filter((x) => x.con.length)) b.cx += (giuaCon(b) - b.cx) * 0.85;
+      for (const [khoa, a] of hang) giaiHang(khoa, a);
+    }
+  }
   // Hàng Chưa nối ở chân tranh, ô ngang nhỏ xếp từ trái.
   const chuaNoi: OMotTo[] = [];
   let cxNoi = W * 0.135;
