@@ -12,6 +12,35 @@ export interface AnhMotTo { nen: unknown | null; denLong: unknown | null; truc: 
 const CAU_DOI_TRAI = ['Tử', 'Hiếu', 'Tôn', 'Hiền', 'Vạn', 'Đại', 'Vinh'];
 const CAU_DOI_PHAI = ['Tổ', 'Tông', 'Công', 'Đức', 'Thiên', 'Niên', 'Thịnh'];
 
+function tuaRua(ctx: Ctx, x: number, y: number, w: number, h: number, k: number) {
+  const vang = '#ffcd3c', vangNhat = '#ffe9a8';
+  // Tua rua vàng dưới trục dưới, như đầu dải vải treo (07:42).
+  // Anh Lê 07:53 30/12/2026: dải tua rua phải phủ đều hết chiều
+  // ngang tấm vải — sợi dày, đều, kín từ mép trái tới mép phải,
+  // không hở hai mép, có dải đầu tua chạy suốt bề ngang.
+  ctx.fillStyle = '#d97706';
+  ctx.beginPath(); ctx.rect(x, y + h - 0.5 * k, w, 2.2 * k); ctx.fill();
+  ctx.fillStyle = vangNhat;
+  ctx.beginPath(); ctx.rect(x, y + h - 0.5 * k, w, 0.7 * k); ctx.fill();
+  const soSoi = Math.max(24, Math.round(w / (1.35 * k)));
+  ctx.lineCap = 'round';
+  for (let i = 0; i <= soSoi; i++) {
+    const tx = x + w * i / soSoi;
+    const dai = (8.5 + 1.6 * Math.sin(i * 1.7)) * k;
+    ctx.strokeStyle = i % 2 ? '#d97706' : '#f5a623';
+    ctx.lineWidth = 0.95 * k;
+    ctx.beginPath();
+    ctx.moveTo(tx, y + h + 1.2 * k); ctx.lineTo(tx, y + h + dai);
+    ctx.stroke();
+  }
+  ctx.fillStyle = vang;
+  ctx.beginPath();
+  for (let i = 0; i <= soSoi; i += 2) {
+    ctx.arc(x + w * i / soSoi, y + h + 1.6 * k, 0.8 * k, 0, Math.PI * 2);
+  }
+  ctx.fill();
+}
+
 function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: string[], k: number) {
   // Tấm câu đối vẽ lại cầu kỳ hơn (anh Lê 30/12/2026: bản cũ đơn
   // giản quá): viền vàng hai lớp, hồi văn chạy dọc hai mép, họa tiết
@@ -54,20 +83,7 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
       ctx.beginPath(); ctx.arc(nx, by + 3.5 * k, 1.7 * k, 0, Math.PI * 2); ctx.fill();
     }
   }
-  // Tua rua vàng dưới trục dưới, như đầu dải vải treo (07:42).
-  ctx.strokeStyle = '#d97706'; ctx.lineWidth = 0.65 * k; ctx.lineCap = 'round';
-  ctx.beginPath();
-  for (let tx = x + 3 * k; tx <= x + w - 3 * k; tx += 2.6 * k) {
-    const dai = (7 + 2.2 * Math.sin(tx / k * 1.7)) * k;
-    ctx.moveTo(tx, y + h + 0.5 * k); ctx.lineTo(tx, y + h + dai);
-  }
-  ctx.stroke();
-  ctx.fillStyle = vang;
-  ctx.beginPath();
-  for (let tx = x + 3 * k; tx <= x + w - 3 * k; tx += 5.2 * k) {
-    ctx.arc(tx, y + h + 1.2 * k, 0.85 * k, 0, Math.PI * 2);
-  }
-  ctx.fill();
+  tuaRua(ctx, x, y, w, h, k);
   // Thân tấm: đỏ sẫm ngoài, đỏ tươi trong, vân gấm kim cương chìm.
   const thanY = y + 7 * k, thanH = h - 14 * k;
   ctx.fillStyle = '#c40f18';
@@ -297,6 +313,10 @@ export function veMotTo(
     ctx.drawImage(anh.denLong, W * 0.071, H * 0.636, W * 0.023, H * 0.087);
     ctx.drawImage(anh.denLong, W * 0.910, H * 0.642, W * 0.023, H * 0.087);
   }
+  // Vẽ lại tua rua đè lên đèn lồng: dải tua phải phủ đều kín hết
+  // chiều ngang tấm vải, không bị đèn che hở đoạn giữa (07:53).
+  tuaRua(ctx, W * 0.057, H * 0.222, W * 0.051, H * 0.417, k);
+  tuaRua(ctx, W * 0.896, H * 0.228, W * 0.051, H * 0.417, k);
   if (anh.truc) ctx.drawImage(anh.truc, W * 0.905, H * 0.808, W * 0.052, H * 0.121);
   // Tên họ trên mặt cuốn thư, cong nhẹ, đỏ sẫm.
   ctx.fillStyle = '#8b1a1a';
