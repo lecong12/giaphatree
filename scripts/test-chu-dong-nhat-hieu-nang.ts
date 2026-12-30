@@ -6,7 +6,7 @@
 import type { Member } from '../src/types/genealogy';
 import { layoutPoster } from '../src/utils/posterLayout';
 import { xepBanInVr6 } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
-import { xepMotTo, KHO_MOT_TO_MAC_DINH } from '../src/features/in-moi/pha-do-mot-to/xepMotTo';
+import { xepMotTo, KHO_MOT_TO_MAC_DINH, tachTenDoc } from '../src/features/in-moi/pha-do-mot-to/xepMotTo';
 import { veMotTo } from '../src/features/in-moi/pha-do-mot-to/veMotTo';
 import { tachTu, textWidthMm } from '../src/utils/posterLayout';
 import { tenHienThiIn } from '../src/utils/genealogyRules';
@@ -56,10 +56,16 @@ const oDoc = bc.o.filter((b) => !b.ngang);
 const maxTu = Math.max(...oDoc.map((b) => [b.nguoi, ...b.vo]
   .flatMap((p) => tachTu(tenHienThiIn(p.ho_ten, p.doi))).length));
 check('ô nhiều vợ có mặt trong dữ liệu thử', maxTu >= 12, `maxTu=${maxTu}`);
-const caoO = oDoc[0].h;
-check('cỡ chữ dọc vừa chiều cao ô nhiều từ nhất',
-  bc.coChuDocMm * 1.08 * maxTu <= caoO - 4 * (bc.hMm / 1500) + 0.01,
-  `co=${bc.coChuDocMm.toFixed(2)} maxTu=${maxTu} caoO=${caoO.toFixed(1)}`);
+// 15:12 30/12/2026: ô dọc cao theo số từ, không còn cao đều —
+// kiểm từng ô: bước dòng của ô đó >= 1,05 cỡ chữ chung (không tràn).
+const oTran = oDoc.filter((b) => {
+  const soTu = [b.nguoi, ...b.vo]
+    .reduce((s, p) => s + tachTenDoc(p.ho_ten, p.doi).length, 0);
+  return (b.h - 4 * (bc.hMm / 1500)) / soTu < bc.coChuDocMm * 1.05;
+});
+check('cỡ chữ dọc vừa chiều cao từng ô theo số từ',
+  oTran.length === 0,
+  `co=${bc.coChuDocMm.toFixed(2)} maxTu=${maxTu} oTran=${oTran.length}`);
 const tuDaiNhat = Math.max(...oDoc.flatMap((b) => [b.nguoi, ...b.vo]
   .flatMap((p) => tachTu(tenHienThiIn(p.ho_ten, p.doi).toUpperCase()))
   .map((t) => textWidthMm(t, bc.coChuDocMm, { font: 'cond' }))));

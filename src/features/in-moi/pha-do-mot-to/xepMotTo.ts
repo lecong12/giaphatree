@@ -21,11 +21,16 @@ export const KHO_MOT_TO: KhoMotTo[] = [
   // Anh Lê 14:42-14:43 30/12/2026: chữ ô dọc quá nhỏ, phải gần
   // tương đương ô ngang — tăng bề rộng mặc định, giữ chiều cao
   // đã thu hẹp tương đối (176x400 thay 160x300).
+  // Anh Lê 15:12 30/12/2026: ô dọc còn cao quá, giảm tiếp — ô cao
+  // theo số từ thực tế (xem caoODocTheoTu) nên khoảng trống dôi ra
+  // nén chiều cao trang: mặc định 176 -> 160cm cao, rộng giữ 400.
+  { id: '160x400', label: '160×400 cm', wMm: 4000, hMm: 1600 },
   { id: '176x400', label: '176×400 cm', wMm: 4000, hMm: 1760 },
   { id: '192x440', label: '192×440 cm', wMm: 4400, hMm: 1920 },
 ];
-// Mặc định 176×400 cm: rộng tăng để chữ ô dọc to gần ô ngang.
-export const KHO_MOT_TO_MAC_DINH = KHO_MOT_TO.find((x) => x.id === '176x400') ?? KHO_MOT_TO[1];
+// Mặc định 160×400 cm: rộng 400 để chữ ô dọc to gần ô ngang,
+// cao nén còn 160 vì ô dọc nay cao theo số từ, hết thừa chiều cao.
+export const KHO_MOT_TO_MAC_DINH = KHO_MOT_TO.find((x) => x.id === '160x400') ?? KHO_MOT_TO[1];
 
 // Màu 4 phái: Nhất hồng, Nhì cam, Ba xanh lá, Bốn xanh dương.
 export const MAU_PHAI = [
@@ -50,6 +55,16 @@ export const coChuNgangK = (doi: number) => CO_CHU_NGANG_K[Math.min(Math.max(doi
 export const tachTenDoc = (hoTen: string, doi: number): string[] =>
   tachTu(tenHienThiIn(hoTen, doi)
     .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toUpperCase());
+
+// Chiều cao ô dọc THEO SỐ TỪ thực tế (anh Lê 15:12 30/12/2026:
+// ô 3 từ "CU CON LONG" cao 73mm thừa trống, còn cao quá, giảm
+// tiếp rõ rệt, giữ chữ to 3,93mm gần ô ngang). Trước đây mọi ô
+// dọc cao đều 0,68 bước hàng bất kể ít/nhiều chữ. Nay bước dòng
+// 1,22 cỡ chữ chung + lề trên/dưới 4k, sàn tương đương 3,6 từ để
+// ô 1-3 từ vẫn là hình chữ nhật đứng, trần là cao tối đa của hàng
+// (ô 12 từ, 3 vợ, vẫn đủ chỗ, không tràn chữ, không co chữ riêng).
+export const caoODocTheoTu = (soTu: number, coChuDoc: number, k: number, caoToiDa: number): number =>
+  Math.min(caoToiDa, Math.max(3.6, soTu) * coChuDoc * 1.22 + 4 * k);
 
 export interface OMotTo {
   id: string; // id người chính của ô
@@ -221,7 +236,9 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     for (const t of tu) maxTuRong = Math.max(maxTuRong, textWidthMm(t, 1, { font: 'cond' }));
   }
   const maxDoiSom = members.reduce((a, m) => Math.max(a, m.doi || 0), 0);
-  const caoODoc = ((H * 0.915 - H * 0.425) / Math.max(1, maxDoiSom - 5)) * 0.68;
+  // Trần chiều cao ô dọc 0,64 bước hàng (15:12: ô cao theo số từ,
+  // trần chỉ còn là giới hạn cho ô nhiều từ nhất khi tính cỡ chữ).
+  const caoODoc = ((H * 0.915 - H * 0.425) / Math.max(1, maxDoiSom - 5)) * 0.64;
   const coChuDoc = Math.min(
     6.2 * k, oDocW * 0.72,
     (caoODoc - 4 * k) / (maxTu * 1.08),
@@ -242,16 +259,19 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     const soHangDoc = Math.max(1, maxDoi - 5);
     const y0 = H * 0.425, y1 = H * 0.915;
     const buoc = (y1 - y0) / soHangDoc;
-    // Anh Lê 14:19 rút mạnh ô đứng (0,52 bước hàng), nhưng 14:42
-    // chữ dọc quá nhỏ khó đọc phải tăng mạnh — ưu tiên chữ đọc rõ:
-    // ô cao 0,68 bước hàng để chứa 12 từ (ô 3 vợ) ở cỡ chữ lớn.
-    return { y: y0 + (doi - 6) * buoc + buoc * 0.16, h: buoc * 0.68 };
+    // Anh Lê 15:12: ô dọc cao theo số từ (caoODocTheoTu ở dat),
+    // h ở đây chỉ là trần 0,64 bước hàng cho ô nhiều từ nhất.
+    return { y: y0 + (doi - 6) * buoc + buoc * 0.16, h: buoc * 0.64 };
   };
   const o: OMotTo[] = [];
   const dat = (dv: DonVi, cha: OMotTo | null): OMotTo => {
     const doi = dv.nguoi.doi;
-    const { y, h } = hangY(doi);
+    const { y, h: hTran } = hangY(doi);
     const ngang = doi <= 5;
+    // Ô dọc cao theo số từ chồng+vợ (15:12), ô ngang giữ nguyên.
+    const h = ngang ? hTran : caoODocTheoTu(
+      [dv.nguoi, ...dv.vo].reduce((s, p) => s + tachTenDoc(p.ho_ten, p.doi).length, 0),
+      coChuDoc, k, hTran);
     const t = thuTuHang.get(dv) ?? { i: 0, n: 1 };
     const dai = doi >= 5 ? daiCua.get(dv.dai) : undefined;
     const tp = thuTuPhai.get(dv);

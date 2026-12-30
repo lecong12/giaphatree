@@ -339,10 +339,32 @@ if (hong) process.exit(1);
   kiem('tách tên dính NguyễnThị thành hai từ',
     tachTenDoc('NguyễnThị Vy', 6).join(' ') === 'NGUYỄN THỊ VY',
     tachTenDoc('NguyễnThị Vy', 6).join(' '));
-  kiem('khổ mặc định rộng 400 cao 176', KHO_MOT_TO_MAC_DINH.id === '176x400');
+  kiem('khổ mặc định rộng 400 cao 160', KHO_MOT_TO_MAC_DINH.id === '160x400');
   const bc7 = xepMotTo(ms, KHO_MOT_TO_MAC_DINH);
   const ngang5 = coChuNgangK(5) * (bc7.hMm / 1500);
   kiem('chữ dọc tăng mạnh, gần tương đương ô ngang đời 5 (>=65%)',
     bc7.coChuDocMm >= ngang5 * 0.65,
     `doc=${bc7.coChuDocMm.toFixed(2)} ngang5=${ngang5.toFixed(2)}`);
+  // Anh Lê 15:12 30/12/2026: ô dọc còn cao quá (ô 3 từ cao 73mm),
+  // giảm tiếp rõ rệt, giữ chữ to. Ô cao theo số từ: ô ít từ thấp
+  // hẳn, ô nhiều vợ cao hơn nhưng vẫn dưới trần hàng, không tràn
+  // chữ (bước dòng >= 1,08 cỡ chữ chung), chữ dọc không bị thu.
+  const { caoODocTheoTu } = await import('../src/features/in-moi/pha-do-mot-to/xepMotTo');
+  const k7 = bc7.hMm / 1500;
+  const buoc7 = (bc7.hMm * 0.915 - bc7.hMm * 0.425) / 8;
+  kiem('ô dọc 3 từ thấp rõ rệt (<=24mm ở mặc định, trước 73mm)',
+    caoODocTheoTu(3, 3.93, k7, buoc7 * 0.64) <= 24,
+    `${caoODocTheoTu(3, 3.93, k7, buoc7 * 0.64).toFixed(1)}mm`);
+  kiem('ô dọc 12 từ đủ chỗ, dưới trần hàng',
+    caoODocTheoTu(12, 3.93, k7, buoc7 * 0.64) >= 12 * 3.93 * 1.08
+    && caoODocTheoTu(12, 3.93, k7, buoc7 * 0.64) <= buoc7 * 0.64,
+    `${caoODocTheoTu(12, 3.93, k7, buoc7 * 0.64).toFixed(1)}mm tran=${(buoc7 * 0.64).toFixed(1)}`);
+  const oDoc7 = bc7.o.filter((b) => !b.ngang);
+  kiem('mọi ô dọc không tràn chữ, cao <= trần 0,64 bước hàng',
+    oDoc7.every((b) => {
+      const soTu = [b.nguoi, ...b.vo]
+        .reduce((s, p) => s + tachTenDoc(p.ho_ten, p.doi).length, 0);
+      return b.h <= buoc7 * 0.64 + 0.01
+        && (b.h - 4 * k7) / soTu >= bc7.coChuDocMm * 1.08;
+    }));
 }

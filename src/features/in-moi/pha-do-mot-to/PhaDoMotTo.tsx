@@ -13,7 +13,9 @@ import { KHO_MOT_TO, KHO_MOT_TO_MAC_DINH, xepMotTo, type KhoMotTo } from './xepM
 import { veMotTo } from './veMotTo';
 
 interface Props { members: Member[]; settings?: AppSettings }
-const KEY_KHO = 'gia_pha_mot_to_kho';
+// v2 (15:12 30/12/2026): khổ mặc định nén 176x400 -> 160x400,
+// đổi khóa để khổ cũ đã lưu không đè mặc định mới.
+const KEY_KHO = 'gia_pha_mot_to_kho_v2';
 const bcCache = new WeakMap<Member[], Map<string, ReturnType<typeof xepMotTo>>>();
 const mb = (n: number) => `${(n / 1048576).toFixed(1).replace('.', ',')}MB`;
 const doi = () => new Promise<void>((r) => setTimeout(r, 30));
