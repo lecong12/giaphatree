@@ -118,9 +118,9 @@ export function PhaDoMotTo({ members, settings }: Props) {
       const anh = {
         nen: asset.nen ? await anhJpeg(asset.nen) : null,
         denLong: asset.denLong ? await anhJpeg(asset.denLong,
-          asset.nen ? { anh: asset.nen, fx: 0.071, fy: 0.636, fw: 0.023, fh: 0.087 } : null) : null,
+          asset.nen ? { anh: asset.nen, fx: 0.066, fy: 0.622, fw: 0.020, fh: 0.075 } : null) : null,
         truc: asset.truc ? await anhJpeg(asset.truc,
-          asset.nen ? { anh: asset.nen, fx: 0.905, fy: 0.808, fw: 0.052, fh: 0.121 } : null) : null,
+          asset.nen ? { anh: asset.nen, fx: 0.908, fy: 0.820, fw: 0.044, fh: 0.102 } : null) : null,
       };
       const ctx = new PdfCtx(kho.wMm, kho.hMm, fonts, 'Barlow Condensed');
       veMotTo(ctx, bc, anh, { tenHo: settings?.ten_ho });

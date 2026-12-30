@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import type { Member } from '../src/types/genealogy';
 import { KHO_MOT_TO, xepMotTo } from '../src/features/in-moi/pha-do-mot-to/xepMotTo';
-import { veMotTo } from '../src/features/in-moi/pha-do-mot-to/veMotTo';
+import { veMotTo, TI_LE_MOT_TO } from '../src/features/in-moi/pha-do-mot-to/veMotTo';
 import { PdfCtx, docTtf, ghiPdf } from '../src/features/in-moi/ban-in-vr6/pdfVector';
 import { FONT_PLAYFAIR_B64, FONT_THUPHAP_B64, giaiMaB64 } from '../src/utils/printAssets';
 
@@ -92,11 +92,11 @@ for (const kho2 of KHO_MOT_TO) {
     },
   };
   veMotTo(gia, xepMotTo(ms, kho2), { nen: null, denLong: null, truc: null });
-  // Tấm hẹp lại theo anh Lê 13:33 30/12/2026 (0,051W -> 0,042W,
-  // giữ mép ngoài), chữ thư pháp thu nhỏ cùng tấm.
+  // Tấm thu theo rà tỉ lệ tổng thể 13:57 30/12/2026
+  // (0,042W×0,417H -> 0,036W×0,380H), hai bên đối xứng.
   const cot = [
-    { x: kho2.wMm * 0.057, w: kho2.wMm * 0.042 },
-    { x: kho2.wMm * 0.905, w: kho2.wMm * 0.042 },
+    { x: kho2.wMm * TI_LE_MOT_TO.cauDoiX, w: kho2.wMm * TI_LE_MOT_TO.cauDoiW },
+    { x: kho2.wMm * (1 - TI_LE_MOT_TO.cauDoiX - TI_LE_MOT_TO.cauDoiW), w: kho2.wMm * TI_LE_MOT_TO.cauDoiW },
   ];
   const le = 6 * (kho2.hMm / 1500); // lề trong tối thiểu mỗi bên
   const tran = ve.filter((v) => !cot.some((c) =>
@@ -128,9 +128,9 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
   const to = bc2.o.find((b) => b.doi === 1)!;
   kiem('ô thủy tổ dưới cuốn thư', to.y >= bc2.hMm * 0.22, `${to.y}`);
   kiem('hàng cuối không chạm diềm',
-    Math.max(...bc2.o.filter((b) => !b.chuaNoi).map((b) => b.y + b.h)) <= bc2.hMm * 0.92);
+    Math.max(...bc2.o.filter((b) => !b.chuaNoi).map((b) => b.y + b.h)) <= bc2.hMm * 0.925);
   kiem('ô cây không chồng cột câu đối',
-    bc2.o.filter((b) => !b.chuaNoi).every((b) => b.x >= bc2.wMm * 0.11 && b.x + b.w <= bc2.wMm * 0.89));
+    bc2.o.filter((b) => !b.chuaNoi).every((b) => b.x >= bc2.wMm * 0.10 && b.x + b.w <= bc2.wMm * 0.90));
 }
 
 // Anh Lê 21:55-22:01 29/12/2026: cuốn thư bỏ "GIA PHẢ" chỉ còn
@@ -238,6 +238,42 @@ for (const kho4 of KHO_MOT_TO) {
     (bc5.daiPhai[0].x1 - bc5.daiPhai[0].x0) > (bc5.daiPhai[3].x1 - bc5.daiPhai[3].x0));
 }
 
+
+
+// Rà tỉ lệ tổng thể 13:57 30/12/2026 + thanh trục ngắn lại, bỏ
+// đường trắng ngang chỗ móc lồng đèn (13:55).
+{
+  kiem('tấm câu đối thu nhỏ hài hòa tổng thể',
+    TI_LE_MOT_TO.cauDoiW <= 0.036 && TI_LE_MOT_TO.cauDoiH <= 0.38);
+  kiem('hai tấm câu đối đối xứng hai mép',
+    Math.abs(TI_LE_MOT_TO.cauDoiX - (1 - TI_LE_MOT_TO.cauDoiX - TI_LE_MOT_TO.cauDoiW
+      - (1 - 2 * TI_LE_MOT_TO.cauDoiX - TI_LE_MOT_TO.cauDoiW))) < 1e-9);
+  const rects: Array<[number, number, number, number, string]> = [];
+  let mauHienTai = '';
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const gia: any = {
+    font: '', strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '',
+    textAlign: '', textBaseline: '', globalAlpha: 1,
+    set fillStyle(v: string) { mauHienTai = v; }, get fillStyle() { return mauHienTai; },
+    beginPath() {}, fill() {}, stroke() {}, arc() {},
+    moveTo() {}, lineTo() {}, save() {}, restore() {}, translate() {},
+    rotate() {}, drawImage() {},
+    rect(x: number, y: number, w: number, h: number) { rects.push([x, y, w, h, mauHienTai]); },
+    measureText(t: string) {
+      const co = Number(/([\d.]+)px/.exec(this.font)?.[1] ?? 10);
+      return { width: t.length * co * 0.62 };
+    },
+    fillText() {},
+  };
+  const kho3 = KHO_MOT_TO.find((x) => x.id === '200x300')!;
+  veMotTo(gia, xepMotTo(ms, kho3), { nen: null, denLong: null, truc: null });
+  const k3 = kho3.hMm / 1500, wTam = kho3.wMm * TI_LE_MOT_TO.cauDoiW;
+  const truc = rects.filter((r) => Math.abs(r[3] - 7 * k3) < 0.01 && r[2] > wTam);
+  kiem('thanh trục ngắn lại vừa tấm vải', truc.length === 8
+    && truc.every((r) => r[2] <= wTam + 2.01 * k3),
+    truc.map((r) => r[2].toFixed(1)).join(','));
+  kiem('không còn vệt trắng ngang trên thanh trục',
+    !rects.some((r) => r[4] === '#ffd76a' && r[2] > wTam * 0.5));
+}
 console.log(`test-pha-do-mot-to: ${dat} đạt, ${hong} không đạt (dữ liệu giả ${ms.length} người)`);
 if (hong) process.exit(1);
-

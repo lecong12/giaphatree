@@ -123,10 +123,10 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   for (const g of goc) duyet(g);
   for (const [dv, t] of thuTuHang) t.n = demHang.get(dv.nguoi.doi) ?? 1;
   for (const [dv, t] of thuTuPhai) t.n = demPhaiDoi.get(`${dv.phai}-${dv.nguoi.doi}`) ?? 1;
-  // Vùng cây giữa hai tấm câu đối. Tấm thu hẹp 0,051W -> 0,042W
-  // (anh Lê 13:33 30/12/2026), cây dùng phần ngang dôi ra:
-  // 0,128–0,872W -> 0,118–0,882W, vẫn chừa khe với mép trong tấm.
-  const cayX0 = W * 0.118, cayX1 = W * 0.882, cayW = cayX1 - cayX0;
+  // Vùng cây giữa hai tấm câu đối. Rà tỉ lệ tổng thể 13:57
+  // 30/12/2026: tấm câu đối thu 0,042W -> 0,036W, cây mở rộng
+  // 0,118–0,882W -> 0,108–0,892W, vẫn chừa khe với mép trong tấm.
+  const cayX0 = W * 0.108, cayX1 = W * 0.892, cayW = cayX1 - cayX0;
   // Anh Lê 23:07 29/12/2026: mỗi phái một dải dọc riêng từ đời 5,
   // con cháu không lấn vùng phái khác (hàng thưa trước đây trải kín
   // trang nên ô hàng dưới cùng nằm qua vùng phái khác). Bề rộng dải
@@ -180,7 +180,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     for (const t of tu) maxTuRong = Math.max(maxTuRong, textWidthMm(t, 1, { font: 'cond' }));
   }
   const maxDoiSom = members.reduce((a, m) => Math.max(a, m.doi || 0), 0);
-  const caoODoc = ((H * 0.905 - H * 0.448) / Math.max(1, maxDoiSom - 5)) * 0.70;
+  const caoODoc = ((H * 0.915 - H * 0.425) / Math.max(1, maxDoiSom - 5)) * 0.70;
   const coChuDoc = Math.min(
     4.6 * k, oDocW * 0.62,
     (caoODoc - 4 * k) / (maxTu * 1.08),
@@ -197,9 +197,9 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     // 22:18 giảm thêm một tí nữa: 0,030H -> 0,026H).
     // Chiều cao ô ngang thu theo cỡ chữ mới (12:02: 0,026H -> 0,017H),
     // vẫn đủ 3 dòng họ tên (chồng + 2 vợ) ở cỡ 6k.
-    if (doi <= 5) return { y: H * (0.228 + (doi - 1) * 0.042), h: H * 0.017 };
+    if (doi <= 5) return { y: H * (0.230 + (doi - 1) * 0.039), h: H * 0.017 };
     const soHangDoc = Math.max(1, maxDoi - 5);
-    const y0 = H * 0.448, y1 = H * 0.905;
+    const y0 = H * 0.425, y1 = H * 0.915;
     const buoc = (y1 - y0) / soHangDoc;
     return { y: y0 + (doi - 6) * buoc + buoc * 0.15, h: buoc * 0.70 };
   };

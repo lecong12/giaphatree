@@ -10,6 +10,15 @@ import { MAU_PHAI, coChuNgangK, type BoCucMotTo, type OMotTo } from './xepMotTo'
 type Ctx = any;
 export interface AnhMotTo { nen: unknown | null; denLong: unknown | null; truc: unknown | null }
 
+// Tỉ lệ tổng thể (anh Lê 13:57 30/12/2026: xem xét toàn bộ chi
+// tiết, chỉnh cho phù hợp tranh 1 tờ hơn 1.000 người — trang trí
+// không lấn át cây, hai bên đối xứng tuyệt đối).
+export const TI_LE_MOT_TO = {
+  cauDoiX: 0.058, cauDoiY: 0.225, cauDoiW: 0.036, cauDoiH: 0.380,
+  denLongW: 0.020, denLongH: 0.075, denLongY: 0.622,
+  trucX: 0.908, trucY: 0.820, trucW: 0.044, trucH: 0.102,
+  chuCuonThuK: 24, congCuonThuK: 6,
+};
 const CAU_DOI_TRAI = ['Tử', 'Hiếu', 'Tôn', 'Hiền', 'Vạn', 'Đại', 'Vinh'];
 const CAU_DOI_PHAI = ['Tổ', 'Tông', 'Công', 'Đức', 'Thiên', 'Niên', 'Thịnh'];
 
@@ -66,12 +75,13 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
   ctx.beginPath(); ctx.arc(x + w / 2, y - 11 * k, 1.1 * k, 0, Math.PI * 2); ctx.fill();
   // Trục vàng trên/dưới: thân trục có gờ, núm tròn hai đầu.
   for (const by of [y, y + h - 7 * k]) {
+    // Thanh trục ngắn lại vừa chiều rộng tấm vải (anh Lê 13:55
+    // 30/12/2026: trục nhô dài quá hai bên mép vải) và bỏ vệt sáng
+    // trắng ngang trên thân trục chỗ móc lồng đèn — trục vàng trơn.
     ctx.fillStyle = '#f5a623';
-    ctx.beginPath(); ctx.rect(x - 3 * k, by, w + 6 * k, 7 * k); ctx.fill();
-    ctx.fillStyle = '#ffd76a';
-    ctx.beginPath(); ctx.rect(x - 3 * k, by + 1 * k, w + 6 * k, 1.6 * k); ctx.fill();
+    ctx.beginPath(); ctx.rect(x - 1 * k, by, w + 2 * k, 7 * k); ctx.fill();
     ctx.strokeStyle = vangDam; ctx.lineWidth = 0.7 * k;
-    ctx.beginPath(); ctx.rect(x - 3 * k, by, w + 6 * k, 7 * k); ctx.stroke();
+    ctx.beginPath(); ctx.rect(x - 1 * k, by, w + 2 * k, 7 * k); ctx.stroke();
     // Anh Lê 08:15 30/12/2026: bỏ các nét gạch xiên (vân xoắn cũ)
     // trên trục vàng — trục để trơn vàng, chỉ vệt sáng ngang.
     // Anh Lê 08:19 30/12/2026: bỏ chấm đỏ ở hai đầu trục; đầu trục
@@ -80,12 +90,12 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
     // thân trục thon vào khấc cổ rồi phình đầu tròn như dùi trống
     // nằm ngang, không vòng tròn đồng tâm nhìn từ đầu trục.
     for (const huong of [-1, 1] as const) {
-      const bx = huong < 0 ? x - 3 * k : x + w + 3 * k; // chân đầu trục
+      const bx = huong < 0 ? x - 1 * k : x + w + 1 * k; // chân đầu trục
       const cy = by + 3.5 * k;
       // Biên dạng nửa trên: [ra ngoài, nửa cao] từ chân tới mũi.
       const bien: Array<[number, number]> = [
-        [0, 3.5], [1.6, 3.1], [3.0, 2.3], [4.2, 2.6], [5.6, 4.0],
-        [7.2, 4.7], [8.8, 4.1], [10.0, 2.6], [10.7, 0.9], [11.0, 0],
+        [0, 3.5], [1.1, 3.1], [2.0, 2.3], [2.9, 2.6], [3.8, 4.0],
+        [4.9, 4.7], [6.0, 4.1], [6.8, 2.6], [7.3, 0.9], [7.5, 0],
       ];
       ctx.fillStyle = '#f5a623';
       ctx.strokeStyle = vangDam; ctx.lineWidth = 0.7 * k; ctx.lineJoin = 'round';
@@ -99,15 +109,15 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
       });
       ctx.lineTo(bx, cy - 3.5 * k); ctx.fill(); ctx.stroke();
       // Vệt sáng dọc thân đầu trục + rãnh khấc cổ nhìn ngang.
-      ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 1.1 * k; ctx.lineCap = 'round';
+      ctx.strokeStyle = '#ffbe45'; ctx.lineWidth = 1.1 * k; ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(bx + huong * 4.6 * k, cy - 2.2 * k);
-      ctx.lineTo(bx + huong * 8.6 * k, cy - 2.6 * k);
+      ctx.moveTo(bx + huong * 3.2 * k, cy - 2.2 * k);
+      ctx.lineTo(bx + huong * 5.9 * k, cy - 2.6 * k);
       ctx.stroke();
       ctx.strokeStyle = vangDam; ctx.lineWidth = 0.8 * k;
       ctx.beginPath();
-      ctx.moveTo(bx + huong * 3.1 * k, cy - 2.3 * k);
-      ctx.lineTo(bx + huong * 3.1 * k, cy + 2.3 * k);
+      ctx.moveTo(bx + huong * 2.1 * k, cy - 2.3 * k);
+      ctx.lineTo(bx + huong * 2.1 * k, cy + 2.3 * k);
       ctx.stroke();
     }
   }
@@ -258,7 +268,7 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
   const buoc = (h - 30 * k) / chu.length;
   // Chữ thu nhỏ thêm (anh Lê 13:33 30/12/2026: size chữ câu đối
   // vẫn quá to so với tổng thể, thu cùng bề ngang tấm).
-  let co = Math.min(w * 0.40, buoc * 0.62);
+  let co = Math.min(w * 0.34, buoc * 0.55);
   ctx.font = `${co}px "HL Thu Phap", "Playfair Display", serif`;
   const rongNhat = Math.max(...chu.map((c) => ctx.measureText(c).width));
   const rongToiDa = w - 22 * k; // lề trong ít nhất 11k mỗi bên (nét thư pháp vươn quá bề rộng đo)
@@ -377,22 +387,25 @@ export function veMotTo(
   ctx.globalAlpha = 0.34;
   ctx.beginPath(); ctx.arc(W * 0.5, H * 0.545, W * 0.186, 0, Math.PI * 2); ctx.fill();
   ctx.globalAlpha = 1;
-  // Câu đối hai bên + đèn lồng + trúc. Bề ngang tấm thu nhỏ thêm
-  // (anh Lê 13:33 30/12/2026: khổ tấm và chữ câu đối vẫn quá to so
-  // với tổng thể — 0,051W -> 0,042W, giữ mép ngoài hai bên như cũ,
-  // phần ngang dôi ra nhường cho vùng cây ở xepMotTo), đèn lồng
-  // căn giữa theo cột mới.
-  cotCauDoi(ctx, W * 0.057, H * 0.222, W * 0.042, H * 0.417, CAU_DOI_TRAI, k);
-  cotCauDoi(ctx, W * 0.905, H * 0.228, W * 0.042, H * 0.417, CAU_DOI_PHAI, k);
+  // Câu đối hai bên + đèn lồng + trúc: rà tỉ lệ tổng thể 13:57
+  // 30/12/2026 — tấm 0,042W×0,417H -> 0,036W×0,380H, chữ thư pháp
+  // thu theo, hai tấm đối xứng tuyệt đối (trước lệch y hai bên),
+  // phần ngang/dọc dôi ra nhường cho vùng cây ở xepMotTo.
+  const tl = TI_LE_MOT_TO;
+  const cdTraiX = W * tl.cauDoiX, cdPhaiX = W * (1 - tl.cauDoiX - tl.cauDoiW);
+  cotCauDoi(ctx, cdTraiX, H * tl.cauDoiY, W * tl.cauDoiW, H * tl.cauDoiH, CAU_DOI_TRAI, k);
+  cotCauDoi(ctx, cdPhaiX, H * tl.cauDoiY, W * tl.cauDoiW, H * tl.cauDoiH, CAU_DOI_PHAI, k);
   if (anh.denLong) {
-    ctx.drawImage(anh.denLong, W * 0.0665, H * 0.636, W * 0.023, H * 0.087);
-    ctx.drawImage(anh.denLong, W * 0.9145, H * 0.642, W * 0.023, H * 0.087);
+    // Đèn lồng căn giữa tấm câu đối, hai bên đối xứng, nhỏ lại
+    // tương đối tấm vải mới.
+    ctx.drawImage(anh.denLong, cdTraiX + W * (tl.cauDoiW - tl.denLongW) / 2, H * tl.denLongY, W * tl.denLongW, H * tl.denLongH);
+    ctx.drawImage(anh.denLong, cdPhaiX + W * (tl.cauDoiW - tl.denLongW) / 2, H * tl.denLongY, W * tl.denLongW, H * tl.denLongH);
   }
   // Vẽ lại tua rua đè lên đèn lồng: dải tua phải phủ đều kín hết
   // chiều ngang tấm vải, không bị đèn che hở đoạn giữa (07:53).
-  tuaRua(ctx, W * 0.057, H * 0.222, W * 0.042, H * 0.417, k);
-  tuaRua(ctx, W * 0.905, H * 0.228, W * 0.042, H * 0.417, k);
-  if (anh.truc) ctx.drawImage(anh.truc, W * 0.905, H * 0.808, W * 0.052, H * 0.121);
+  tuaRua(ctx, cdTraiX, H * tl.cauDoiY, W * tl.cauDoiW, H * tl.cauDoiH, k);
+  tuaRua(ctx, cdPhaiX, H * tl.cauDoiY, W * tl.cauDoiW, H * tl.cauDoiH, k);
+  if (anh.truc) ctx.drawImage(anh.truc, W * tl.trucX, H * tl.trucY, W * tl.trucW, H * tl.trucH);
   // Tên họ trên mặt cuốn thư, cong nhẹ, đỏ sẫm.
   ctx.fillStyle = '#e30613'; // đỏ tươi thắm (anh Lê 10:54 30/12/2026)
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -407,7 +420,7 @@ export function veMotTo(
   // Anh Lê 13:30 30/12/2026: cong đều cả cụm luôn — cả cụm theo
   // một cung tròn đỉnh giữa cao hơn hai đầu 7k, ký tự xoay theo
   // tiếp tuyến, vẫn đỏ tươi thắm, giữa mặt thư.
-  chuCong(ctx, tenHo, W / 2, H * 0.164, 26 * k, 7 * k);
+  chuCong(ctx, tenHo, W / 2, H * 0.164, tl.chuCuonThuK * k, tl.congCuonThuK * k);
   // Chú thích màu phái căn giữa chân tranh, trong diềm (trước nằm
   // ngoài diềm, lệch trái, mất cân đối tổng thể).
   ctx.textAlign = 'left';
