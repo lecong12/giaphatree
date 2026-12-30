@@ -328,6 +328,41 @@ for (const kho4 of KHO_MOT_TO) {
     TI_LE_MOT_TO.chuCuonThuK === 26 && TI_LE_MOT_TO.congCuonThuK === 7);
 }
 
+// Anh Lê 15:46 30/12/2026: đường nối cha mẹ xuống con thẳng trực
+// tiếp, bỏ bẻ góc vuông qua bus ngang. Ghi mọi đoạn vẽ bằng màu
+// đường nối #8a8178: mỗi đoạn phải nối đúng đáy ô cha -> nóc ô con.
+{
+  const bcN = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '160x400')!);
+  const doan: Array<[number, number, number, number]> = [];
+  let diem: [number, number] = [0, 0];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const gia: any = {
+    font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '',
+    textAlign: '', textBaseline: '', globalAlpha: 1,
+    beginPath() {}, rect() {}, fill() {}, stroke() {}, arc() {},
+    moveTo(x: number, y: number) { diem = [x, y]; },
+    lineTo(x: number, y: number) {
+      if (this.strokeStyle === '#8a8178') doan.push([diem[0], diem[1], x, y]);
+      diem = [x, y];
+    },
+    save() {}, restore() {}, translate() {}, rotate() {}, drawImage() {},
+    measureText(t: string) {
+      const co = Number(/([\d.]+)px/.exec(this.font)?.[1] ?? 10);
+      return { width: t.length * co * 0.62 };
+    },
+    fillText() {},
+  };
+  veMotTo(gia, bcN, { nen: null, denLong: null, truc: null });
+  const mong = new Set<string>();
+  for (const b of bcN.o) for (const c of b.con) {
+    mong.add([b.cx, b.y + b.h, c.cx, c.y].map((v) => v.toFixed(3)).join(','));
+  }
+  kiem('đường nối thẳng trực tiếp cha->con, không bus bẻ góc',
+    doan.length === mong.size
+    && doan.every((d) => mong.has(d.map((v) => v.toFixed(3)).join(','))),
+    `${doan.length}/${mong.size} đoạn`);
+}
+
 console.log(`test-pha-do-mot-to: ${dat} đạt, ${hong} không đạt (dữ liệu giả ${ms.length} người)`);
 if (hong) process.exit(1);
 
@@ -352,8 +387,11 @@ if (hong) process.exit(1);
   const { caoODocTheoTu } = await import('../src/features/in-moi/pha-do-mot-to/xepMotTo');
   const k7 = bc7.hMm / 1500;
   const buoc7 = (bc7.hMm * 0.915 - bc7.hMm * 0.425) / 8;
-  kiem('ô dọc 3 từ thấp rõ rệt (<=24mm ở mặc định, trước 73mm)',
-    caoODocTheoTu(3, 3.93, k7, buoc7 * 0.64) <= 24,
+  // Anh Lê 15:47 30/12/2026: ô dọc rút ngắn quá, cao hơn một tí
+  // (đệm trên/dưới chữ) — ô 3 từ khoảng 26mm, vẫn thấp hơn hẳn 73mm cũ.
+  kiem('ô dọc 3 từ cao hơn một tí (24-30mm ở mặc định, trước 73mm)',
+    caoODocTheoTu(3, 3.93, k7, buoc7 * 0.64) > 24
+    && caoODocTheoTu(3, 3.93, k7, buoc7 * 0.64) <= 30,
     `${caoODocTheoTu(3, 3.93, k7, buoc7 * 0.64).toFixed(1)}mm`);
   kiem('ô dọc 12 từ đủ chỗ, dưới trần hàng',
     caoODocTheoTu(12, 3.93, k7, buoc7 * 0.64) >= 12 * 3.93 * 1.08

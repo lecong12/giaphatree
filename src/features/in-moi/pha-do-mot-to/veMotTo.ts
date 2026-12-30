@@ -554,22 +554,17 @@ export function veMotTo(
     ctx.font = `600 ${8.5 * k}px "Barlow Condensed", sans-serif`;
     ctx.fillText('Chưa nối:', bc.chuaNoi[0].x - 34 * k, bc.chuaNoi[0].y + bc.chuaNoi[0].h / 2);
   }
-  // Đường nối: từ đáy ô cha xuống bus ngang rồi xuống nóc từng ô con;
-  // một con thì thẳng đứng tuyệt đối. Mảnh, xám ấm nhạt.
+  // Đường nối: thẳng trực tiếp từ đáy ô cha tới nóc từng ô con,
+  // không bẻ góc vuông qua bus ngang (anh Lê 15:46 30/12/2026).
+  // Mảnh, xám ấm nhạt.
   ctx.strokeStyle = '#8a8178';
   ctx.lineWidth = 0.45 * k;
   ctx.lineCap = 'butt';
   for (const b of bc.o) {
     if (!b.con.length) continue;
     const yDay = b.y + b.h;
-    const yBus = yDay + (Math.min(...b.con.map((c) => c.y)) - yDay) / 2;
     ctx.beginPath();
-    ctx.moveTo(b.cx, yDay);
-    ctx.lineTo(b.cx, yBus);
-    const trai = Math.min(b.cx, ...b.con.map((c) => c.cx));
-    const phai = Math.max(b.cx, ...b.con.map((c) => c.cx));
-    if (phai > trai) { ctx.moveTo(trai, yBus); ctx.lineTo(phai, yBus); }
-    for (const c of b.con) { ctx.moveTo(c.cx, yBus); ctx.lineTo(c.cx, c.y); }
+    for (const c of b.con) { ctx.moveTo(b.cx, yDay); ctx.lineTo(c.cx, c.y); }
     ctx.stroke();
   }
   for (const b of bc.o) veO(ctx, b, bc.coChuDocMm, k);

@@ -60,11 +60,13 @@ export const tachTenDoc = (hoTen: string, doi: number): string[] =>
 // ô 3 từ "CU CON LONG" cao 73mm thừa trống, còn cao quá, giảm
 // tiếp rõ rệt, giữ chữ to 3,93mm gần ô ngang). Trước đây mọi ô
 // dọc cao đều 0,68 bước hàng bất kể ít/nhiều chữ. Nay bước dòng
-// 1,22 cỡ chữ chung + lề trên/dưới 4k, sàn tương đương 3,6 từ để
+// 1,34 cỡ chữ chung + lề trên/dưới 7k, sàn tương đương 3,6 từ để
 // ô 1-3 từ vẫn là hình chữ nhật đứng, trần là cao tối đa của hàng
 // (ô 12 từ, 3 vợ, vẫn đủ chỗ, không tràn chữ, không co chữ riêng).
+// Anh Lê 15:47 30/12/2026: ô dọc rút ngắn quá, cho cao hơn một tí
+// (tăng đệm trên/dưới chữ 1,22->1,34, lề 4k->7k), giữ chữ to.
 export const caoODocTheoTu = (soTu: number, coChuDoc: number, k: number, caoToiDa: number): number =>
-  Math.min(caoToiDa, Math.max(3.6, soTu) * coChuDoc * 1.22 + 4 * k);
+  Math.min(caoToiDa, Math.max(3.6, soTu) * coChuDoc * 1.34 + 7 * k);
 
 export interface OMotTo {
   id: string; // id người chính của ô
