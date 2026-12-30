@@ -396,6 +396,53 @@ for (const kho4 of KHO_MOT_TO) {
     cheo === 0 && kheNhanhMin >= slot * 0.99,
     `cheo=${cheo} kheNhanhMin=${kheNhanhMin.toFixed(1)} slot=${slot.toFixed(1)}`);
 }
+
+// Anh Lê 16:33 30/12/2026 nguyên tắc nhất quán: đường nối cha
+// mẹ xuống con cái ưu tiên đường thẳng. Cha mẹ căn giữa cụm con,
+// con một thẳng đứng, anh em sát, khe chi rộng hơn khe anh em
+// nhưng chỉ một tí (~1,35 slot, không đẩy cụm con xa cha mẹ).
+{
+  const bcT = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '176x480')!);
+  const slotT = bcT.beRongODocMm / 0.94;
+  const loiCan: number[] = [];
+  let motCon = 0, motThang = 0;
+  for (const b of bcT.o.filter((x) => x.doi >= 5)) {
+    if (b.con.length > 1) {
+      loiCan.push(Math.abs(b.cx
+        - (b.con[0].cx + b.con[b.con.length - 1].cx) / 2));
+    }
+    if (b.con.length === 1) {
+      motCon++;
+      if (Math.abs(b.con[0].cx - b.cx) < 2) motThang++;
+    }
+  }
+  loiCan.sort((a, b) => a - b);
+  const trungViCan = loiCan[Math.floor(loiCan.length / 2)];
+  kiem('cha mẹ căn giữa cụm con (lỗi trung vị <=1 slot)',
+    trungViCan <= slotT, `trungVi=${trungViCan.toFixed(1)} slot=${slotT.toFixed(1)}`);
+  kiem('con một thẳng đứng dưới cha mẹ (>=50%)',
+    motCon > 0 && motThang / motCon >= 0.5, `${motThang}/${motCon}`);
+  const kheA: number[] = [], kheN: number[] = [];
+  const hangT = new Map<string, typeof bcT.o>();
+  for (const b of bcT.o.filter((x) => x.doi >= 6 && !x.chuaNoi)) {
+    const khoa = `${b.phai}-${b.doi}`;
+    const a = hangT.get(khoa) ?? []; a.push(b); hangT.set(khoa, a);
+  }
+  for (const a of hangT.values()) {
+    const sx = [...a].sort((x, y) => x.cx - y.cx);
+    for (let i = 1; i < sx.length; i++) {
+      (sx[i].cha === sx[i - 1].cha ? kheA : kheN).push(sx[i].cx - sx[i - 1].cx);
+    }
+  }
+  const trungVi = (a: number[]) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  kiem('anh em sát nhau, khe chi rộng hơn một tí',
+    trungVi(kheN) > trungVi(kheA)
+    && trungVi(kheN) <= trungVi(kheA) * 1.5 + slotT * 0.5,
+    `anhEm=${trungVi(kheA).toFixed(1)} chi=${trungVi(kheN).toFixed(1)} slot=${slotT.toFixed(1)}`);
+  const oDoi3 = bcT.o.find((b) => b.doi === 3)!;
+  kiem('chuỗi thủy tổ đời 1-2-3 thẳng đứng đúng tâm',
+    Math.abs(oDoi3.cx - bcT.wMm / 2) < 1, `${oDoi3.cx.toFixed(1)}`);
+}
 console.log(`test-pha-do-mot-to: ${dat} đạt, ${hong} không đạt (dữ liệu giả ${ms.length} người)`);
 if (hong) process.exit(1);
 
