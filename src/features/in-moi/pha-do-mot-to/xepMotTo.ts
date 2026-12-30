@@ -4,19 +4,23 @@
 // thuộc trình duyệt để test chạy bằng Node. Không đụng 3 luồng in cũ.
 import type { Member } from '../../../types/genealogy';
 import { siblingComparator, tenHienThiIn } from '../../../utils/genealogyRules';
+import { boDau, tenDep } from '../../../utils/lineage';
 import { tachTu, textWidthMm } from '../../../utils/posterLayout';
 
 export interface KhoMotTo { id: string; label: string; wMm: number; hMm: number }
 export const KHO_MOT_TO: KhoMotTo[] = [
-  { id: '120x180', label: '120×180 cm', wMm: 1800, hMm: 1200 },
-  { id: '150x225', label: '150×225 cm', wMm: 2250, hMm: 1500 },
-  { id: '160x240', label: '160×240 cm', wMm: 2400, hMm: 1600 },
-  { id: '180x270', label: '180×270 cm', wMm: 2700, hMm: 1800 },
-  { id: '200x300', label: '200×300 cm', wMm: 3000, hMm: 2000 },
-  { id: '240x360', label: '240×360 cm', wMm: 3600, hMm: 2400 },
+  // Anh Lê 14:20 30/12/2026: thu hẹp chiều cao toàn trang rõ rệt,
+  // giữ bề rộng — tỉ lệ 3:2 -> 15:8 (cao giảm 20%), mặc định
+  // 300x160cm thay 300x200cm, các khổ chọn thấp tương ứng.
+  { id: '96x180', label: '96×180 cm', wMm: 1800, hMm: 960 },
+  { id: '120x225', label: '120×225 cm', wMm: 2250, hMm: 1200 },
+  { id: '128x240', label: '128×240 cm', wMm: 2400, hMm: 1280 },
+  { id: '144x270', label: '144×270 cm', wMm: 2700, hMm: 1440 },
+  { id: '160x300', label: '160×300 cm', wMm: 3000, hMm: 1600 },
+  { id: '192x360', label: '192×360 cm', wMm: 3600, hMm: 1920 },
 ];
-// Anh Lê chốt 29/12/2026: họ đông nên mặc định khổ lớn 200×300 cm.
-export const KHO_MOT_TO_MAC_DINH = KHO_MOT_TO.find((x) => x.id === '200x300') ?? KHO_MOT_TO[1];
+// Mặc định khổ lớn 160×300 cm (rộng 300, cao thu 200 -> 160).
+export const KHO_MOT_TO_MAC_DINH = KHO_MOT_TO.find((x) => x.id === '160x300') ?? KHO_MOT_TO[1];
 
 // Màu 4 phái: Nhất hồng, Nhì cam, Ba xanh lá, Bốn xanh dương.
 export const MAU_PHAI = [
@@ -58,7 +62,7 @@ export interface BoCucMotTo {
   daiPhai: { phai: number; x0: number; x1: number }[]; // dải dọc riêng từng phái từ đời 5
 }
 
-interface DonVi { nguoi: Member; vo: Member[]; con: DonVi[]; cha: DonVi | null; slots: number; phai: number }
+interface DonVi { nguoi: Member; vo: Member[]; con: DonVi[]; cha: DonVi | null; slots: number; phai: number; dai: number }
 
 export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH): BoCucMotTo {
   const { wMm: W, hMm: H } = kho;
@@ -78,7 +82,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   }
   for (const a of voCua.values()) a.sort((x, y) => x.thu_tu - y.thu_tu);
   const donVi = new Map<string, DonVi>();
-  for (const m of le) donVi.set(m.id, { nguoi: m, vo: voCua.get(m.id) ?? [], con: [], cha: null, slots: 1, phai: -1 });
+  for (const m of le) donVi.set(m.id, { nguoi: m, vo: voCua.get(m.id) ?? [], con: [], cha: null, slots: 1, phai: -1, dai: -1 });
   const goc: DonVi[] = [];
   const chuaNoiDv: DonVi[] = [];
   const minDoi = le.reduce((a, m) => Math.min(a, m.doi || 99), 99);
@@ -90,16 +94,40 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   }
   for (const dv of donVi.values()) dv.con.sort((a, b) => cmp(a.nguoi, b.nguoi));
   goc.sort((a, b) => cmp(a.nguoi, b.nguoi));
-  // Phái: tổ đời 5 của mỗi người (đi ngược id_bo); thứ tự phái theo
-  // thứ tự anh em của các cụ đời 5 (Nhất Phú, Nhì Sinh, Ba Lại, Bốn Nhơn).
-  const cuDoi5 = [...donVi.values()].filter((d) => d.nguoi.doi === 5 && d.cha)
-    .sort((a, b) => cmp(a.nguoi, b.nguoi));
-  const phaiCuaCu = new Map(cuDoi5.map((d, i) => [d.nguoi.id, i % MAU_PHAI.length]));
-  const ganPhai = (dv: DonVi, phai: number) => {
-    dv.phai = dv.nguoi.doi >= 5 ? (phaiCuaCu.get(dv.nguoi.id) ?? phai) : -1;
-    for (const c of dv.con) ganPhai(c, dv.phai);
+  // Phái (anh Lê đính chính 14:17 30/12/2026: Phái Bốn nhánh Lê
+  // Công Nhơn bị xếp đầu tiên bên trái): CHỈ 4 cụ đời 5 có cháu
+  // (đời 7+) mới là cụ đầu phái, thứ tự trái→phải Nhất Phú, Nhì
+  // Sinh, Ba Lại, Bốn Nhơn như Bộ tranh theo phái. Bản cũ gán phái
+  // theo i%4 trên MỌI cụ đời 5 nên màu/thứ tự phái sai. Cụ đời 5
+  // còn lại không thuộc phái nào (phai=-1, ô vàng nhạt), chỉ mượn
+  // một dải để xếp chỗ trong hàng đời 5, không tô màu phái.
+  const THU_TU_CU_PHAI = ['le cong phu', 'le cong sinh', 'le cong lai', 'le cong nhon'];
+  const coChau = (dv: DonVi): boolean =>
+    dv.con.some((c) => c.nguoi.doi >= 7 || coChau(c));
+  const cuPhai = [...donVi.values()]
+    .filter((d) => d.nguoi.doi === 5 && d.cha && coChau(d))
+    .sort((a, b) => {
+      const ia = THU_TU_CU_PHAI.indexOf(boDau(tenDep(a.nguoi)).trim());
+      const ib = THU_TU_CU_PHAI.indexOf(boDau(tenDep(b.nguoi)).trim());
+      const ra = ia < 0 ? THU_TU_CU_PHAI.length : ia;
+      const rb = ib < 0 ? THU_TU_CU_PHAI.length : ib;
+      return ra - rb || cmp(a.nguoi, b.nguoi);
+    })
+    .slice(0, MAU_PHAI.length);
+  const phaiCuaCu = new Map(cuPhai.map((d, i) => [d.nguoi.id, i]));
+  let demMuonDai = 0;
+  const ganPhai = (dv: DonVi, phai: number, dai: number) => {
+    if (dv.nguoi.doi >= 5) {
+      const cuaCu = phaiCuaCu.get(dv.nguoi.id);
+      dv.phai = cuaCu ?? phai;
+      // Cụ đời 5 ngoài phái mượn dải luân phiên để xếp hàng đời 5;
+      // con cháu của cụ đó (vd nhánh Lê Công Hồ) ở cùng dải mượn.
+      dv.dai = cuaCu ?? (dai >= 0 ? dai
+        : (cuPhai.length ? demMuonDai++ % cuPhai.length : -1));
+    }
+    for (const c of dv.con) ganPhai(c, dv.phai, dv.dai);
   };
-  for (const g of goc) ganPhai(g, -1);
+  for (const g of goc) ganPhai(g, -1, -1);
   // Xếp kín từng hàng đời như mẫu: thứ tự ô trong hàng theo nhánh
   // (DFS), hàng đông nhất quyết bề rộng ô dọc; cha nối bus ngang tới
   // các con. Tổ tiên đời 1 đặt đúng tâm trang riêng.
@@ -112,8 +140,8 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     const i = demHang.get(dv.nguoi.doi) ?? 0;
     demHang.set(dv.nguoi.doi, i + 1);
     thuTuHang.set(dv, { i, n: 0 });
-    if (dv.nguoi.doi >= 5 && dv.phai >= 0) {
-      const khoa = `${dv.phai}-${dv.nguoi.doi}`;
+    if (dv.nguoi.doi >= 5 && dv.dai >= 0) {
+      const khoa = `${dv.dai}-${dv.nguoi.doi}`;
       const j = demPhaiDoi.get(khoa) ?? 0;
       demPhaiDoi.set(khoa, j + 1);
       thuTuPhai.set(dv, { i: j, n: 0 });
@@ -122,7 +150,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   };
   for (const g of goc) duyet(g);
   for (const [dv, t] of thuTuHang) t.n = demHang.get(dv.nguoi.doi) ?? 1;
-  for (const [dv, t] of thuTuPhai) t.n = demPhaiDoi.get(`${dv.phai}-${dv.nguoi.doi}`) ?? 1;
+  for (const [dv, t] of thuTuPhai) t.n = demPhaiDoi.get(`${dv.dai}-${dv.nguoi.doi}`) ?? 1;
   // Vùng cây giữa hai tấm câu đối. Rà tỉ lệ tổng thể 13:57
   // 30/12/2026: tấm câu đối thu 0,042W -> 0,036W, cây mở rộng
   // 0,118–0,882W -> 0,108–0,892W, vẫn chừa khe với mép trong tấm.
@@ -180,7 +208,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     for (const t of tu) maxTuRong = Math.max(maxTuRong, textWidthMm(t, 1, { font: 'cond' }));
   }
   const maxDoiSom = members.reduce((a, m) => Math.max(a, m.doi || 0), 0);
-  const caoODoc = ((H * 0.915 - H * 0.425) / Math.max(1, maxDoiSom - 5)) * 0.70;
+  const caoODoc = ((H * 0.915 - H * 0.425) / Math.max(1, maxDoiSom - 5)) * 0.52;
   const coChuDoc = Math.min(
     4.6 * k, oDocW * 0.62,
     (caoODoc - 4 * k) / (maxTu * 1.08),
@@ -201,7 +229,11 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     const soHangDoc = Math.max(1, maxDoi - 5);
     const y0 = H * 0.425, y1 = H * 0.915;
     const buoc = (y1 - y0) / soHangDoc;
-    return { y: y0 + (doi - 6) * buoc + buoc * 0.15, h: buoc * 0.70 };
+    // Anh Lê 14:19 30/12/2026: rút MẠNH chiều cao ô đứng
+    // (0,70 -> 0,52 bước hàng), khoảng trống dôi ra chia đều
+    // trên/dưới ô trong bước hàng, chữ đồng nhất không tràn
+    // (cỡ chữ dọc bị bề rộng ô giới hạn, không bị chiều cao).
+    return { y: y0 + (doi - 6) * buoc + buoc * 0.24, h: buoc * 0.52 };
   };
   const o: OMotTo[] = [];
   const dat = (dv: DonVi, cha: OMotTo | null): OMotTo => {
@@ -209,7 +241,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     const { y, h } = hangY(doi);
     const ngang = doi <= 5;
     const t = thuTuHang.get(dv) ?? { i: 0, n: 1 };
-    const dai = doi >= 5 ? daiCua.get(dv.phai) : undefined;
+    const dai = doi >= 5 ? daiCua.get(dv.dai) : undefined;
     const tp = thuTuPhai.get(dv);
     const cx = doi === 1 ? W / 2
       : doi <= 4 ? W * 0.17 + ((t.i + 0.5) / t.n) * W * 0.66

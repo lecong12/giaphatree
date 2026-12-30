@@ -53,7 +53,7 @@ for (const kho of KHO_MOT_TO) {
   const phaiDoi5 = new Set(bc.o.filter((b) => b.doi === 5).map((b) => b.phai));
   kiem(`đủ 4 màu phái ${kho.id}`, phaiDoi5.size === 4, [...phaiDoi5].join(','));
   kiem(`đời 1-4 không màu phái ${kho.id}`, bc.o.filter((b) => b.doi <= 4).every((b) => b.phai === -1));
-  kiem(`cỡ chữ ô dọc hợp lý ${kho.id}`, bc.coChuDocMm >= 2.4 && bc.coChuDocMm <= 7.5, `${bc.coChuDocMm}`);
+  kiem(`cỡ chữ ô dọc hợp lý ${kho.id}`, bc.coChuDocMm >= 2.0 && bc.coChuDocMm <= 7.5, `${bc.coChuDocMm}`);
   // Ô cùng hàng không chồng nhau, nằm trong trang.
   let chong = 0, ngoai = 0;
   const theoDoi = new Map<number, typeof bc.o>();
@@ -106,8 +106,8 @@ for (const kho2 of KHO_MOT_TO) {
     tran.map((v) => v.t).join(','));
 }
 
-// PDF vector đúng khổ 150×225, có chữ nhúng font.
-const kho = KHO_MOT_TO.find((x) => x.id === '150x225')!;
+// PDF vector đúng khổ 120×225, có chữ nhúng font.
+const kho = KHO_MOT_TO.find((x) => x.id === '120x225')!;
 const bc = xepMotTo(ms, kho);
 const fonts = {
   'Barlow Condensed': docTtf(new Uint8Array(readFileSync('public/fonts/BarlowCondensed-SemiBold.ttf')), 'BarlowCondensed-SemiBold'),
@@ -120,11 +120,11 @@ const pdf = await ghiPdf(ctx, async (b) => b, 'Pha do mot to test');
 const dau = new TextDecoder().decode(pdf.slice(0, 200000));
 kiem('PDF hợp lệ', dau.startsWith('%PDF-'));
 const mb = /MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(new TextDecoder().decode(pdf));
-kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72 / 25.4) < 1 && Math.abs(Number(mb[2]) - 1500 * 72 / 25.4) < 1, mb?.[0] ?? '');
+kiem('PDF đúng khổ 2250×1200mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72 / 25.4) < 1 && Math.abs(Number(mb[2]) - 1200 * 72 / 25.4) < 1, mb?.[0] ?? '');
 
 // Cân đối tổng thể theo PDF thật anh Lê gửi 21:34-21:35 29/12/2026.
 {
-  const bc2 = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '200x300')!);
+  const bc2 = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '160x300')!);
   const to = bc2.o.find((b) => b.doi === 1)!;
   kiem('ô thủy tổ dưới cuốn thư', to.y >= bc2.hMm * 0.22, `${to.y}`);
   kiem('hàng cuối không chạm diềm',
@@ -136,7 +136,7 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
 // Anh Lê 21:55-22:01 29/12/2026: cuốn thư bỏ "GIA PHẢ" chỉ còn
 // "HỌ LÊ CÔNG"; ô ngang đời 1-4 thu hẹp chiều cao.
 {
-  const bc3 = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '200x300')!);
+  const bc3 = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '160x300')!);
   // Anh Lê 12:02-12:03 30/12/2026: ô ngang đời đầu thu rõ rệt cả
   // bề rộng lẫn chiều cao/size chữ, tương đối với ô dọc.
   kiem('ô ngang đời 1-5 cao 0,017H',
@@ -228,14 +228,17 @@ for (const kho4 of KHO_MOT_TO) {
   }
   let cuoi = cu5[3];
   for (let d = 6; d <= 13; d++) cuoi = them2(d, cuoi);
-  const bc5 = xepMotTo(lech, KHO_MOT_TO.find((x) => x.id === '200x300')!);
+  const bc5 = xepMotTo(lech, KHO_MOT_TO.find((x) => x.id === '160x300')!);
   const oCuoi = bc5.o.find((b) => b.id === cuoi)!;
   const daiCuoi = bc5.daiPhai.find((d) => d.phai === oCuoi.phai)!;
   kiem('hàng dưới cùng thưa vẫn trong dải phái của mình',
     !!daiCuoi && oCuoi.x >= daiCuoi.x0 - 0.01 && oCuoi.x + oCuoi.w <= daiCuoi.x1 + 0.01,
     `ô ${oCuoi.x.toFixed(0)}-${(oCuoi.x + oCuoi.w).toFixed(0)} dải ${daiCuoi?.x0.toFixed(0)}-${daiCuoi?.x1.toFixed(0)}`);
+  // Chỉ 2 cụ đời 5 có cháu đời 7+ nên chỉ 2 phái thật.
   kiem('dải phái đông rộng hơn dải phái thưa',
-    (bc5.daiPhai[0].x1 - bc5.daiPhai[0].x0) > (bc5.daiPhai[3].x1 - bc5.daiPhai[3].x0));
+    bc5.daiPhai.length === 2
+    && (bc5.daiPhai[0].x1 - bc5.daiPhai[0].x0)
+      > (bc5.daiPhai[bc5.daiPhai.length - 1].x1 - bc5.daiPhai[bc5.daiPhai.length - 1].x0));
 }
 
 
@@ -265,7 +268,7 @@ for (const kho4 of KHO_MOT_TO) {
     },
     fillText() {},
   };
-  const kho3 = KHO_MOT_TO.find((x) => x.id === '200x300')!;
+  const kho3 = KHO_MOT_TO.find((x) => x.id === '160x300')!;
   veMotTo(gia, xepMotTo(ms, kho3), { nen: null, denLong: null, truc: null });
   const k3 = kho3.hMm / 1500, wTam = kho3.wMm * TI_LE_MOT_TO.cauDoiW;
   const truc = rects.filter((r) => Math.abs(r[3] - 7 * k3) < 0.01 && r[2] > wTam);
@@ -275,5 +278,55 @@ for (const kho4 of KHO_MOT_TO) {
   kiem('không còn vệt trắng ngang trên thanh trục',
     !rects.some((r) => r[4] === '#ffd76a' && r[2] > wTam * 0.5));
 }
+
+// Anh Lê 14:17 30/12/2026: Phái Bốn (Lê Công Nhơn) bị xếp đầu tiên
+// bên trái do gán phái i%4 trên mọi cụ đời 5. Cụ đầu phái đúng là
+// Phú/Sinh/Lại/Nhơn, dải trái->phải Nhất/Nhì/Ba/Bốn, cụ đời 5 khác
+// không tô màu phái. Ô đứng rút mạnh chiều cao (14:19).
+{
+  const ds: Member[] = [];
+  const them3 = (id: string, ten: string, doi: number, id_bo = '', thu_tu = 1) => {
+    ds.push({ ...mk(id, doi, id_bo), ho_ten: ten, thu_tu });
+    ds.push(mk(`v-${id}`, doi, '', 'vo_dau', id));
+    return id;
+  };
+  let cha3 = them3('a1', 'Lê Công Mao', 1);
+  for (let d = 2; d <= 4; d++) cha3 = them3(`a${d}`, `Lê Công Cụ${d}`, d, cha3);
+  // Cụ đời 5 ngoài phái + 4 cụ phái thu_tu đảo ngược cố ý.
+  them3('x1', 'Lê Công Minh', 5, cha3, 1);
+  them3('x2', 'Lê Thị Xa', 5, cha3, 2);
+  const cu = [
+    them3('p4', 'Lê Công Nhơn', 5, cha3, 3),
+    them3('p3', 'Lê Công Lại', 5, cha3, 4),
+    them3('p2', 'Lê Công Sinh', 5, cha3, 5),
+    them3('p1', 'Lê Công Phú', 5, cha3, 6),
+  ];
+  for (const [i, c] of cu.entries()) {
+    let h = c;
+    for (let d = 6; d <= 8; d++) h = them3(`c${i}-${d}`, `Lê Công Con${i}${d}`, d, h);
+  }
+  const bc6 = xepMotTo(ds, KHO_MOT_TO.find((x) => x.id === '160x300')!);
+  kiem('dải phái trái->phải Nhất Nhì Ba Bốn',
+    bc6.daiPhai.map((d) => d.phai).join(',') === '0,1,2,3'
+    && bc6.daiPhai.every((d, i) => i === 0 || d.x0 > bc6.daiPhai[i - 1].x1),
+    bc6.daiPhai.map((d) => `${d.phai}:${d.x0.toFixed(0)}-${d.x1.toFixed(0)}`).join(' '));
+  const oCu = ['p1', 'p2', 'p3', 'p4'].map((id) => bc6.o.find((b) => b.id === id)!);
+  kiem('cụ Phú Sinh Lại Nhơn đúng phái và thứ tự trái->phải',
+    oCu.every((b, i) => b.phai === i)
+    && oCu.every((b, i) => i === 0 || b.cx > oCu[i - 1].cx),
+    oCu.map((b) => `${b.nguoi.ho_ten}:${b.phai}@${b.cx.toFixed(0)}`).join(' '));
+  kiem('cụ đời 5 ngoài phái không tô màu phái',
+    bc6.o.filter((b) => b.id === 'x1' || b.id === 'x2').every((b) => b.phai === -1));
+  kiem('con cháu cụ phái mang đúng màu phái',
+    bc6.o.filter((b) => b.doi >= 6).every((b) => b.phai >= 0));
+  const oDoc = bc6.o.filter((b) => b.doi >= 6);
+  const buocHang = (1600 * 0.915 - 1600 * 0.425) / 3;
+  kiem('ô đứng rút mạnh chiều cao (<=0,55 bước hàng)',
+    oDoc.every((b) => b.h <= buocHang * 0.55),
+    `h=${oDoc[0]?.h.toFixed(1)} buoc=${buocHang.toFixed(1)}`);
+  kiem('chữ cuốn thư khôi phục cỡ/cong bản 987a45a',
+    TI_LE_MOT_TO.chuCuonThuK === 26 && TI_LE_MOT_TO.congCuonThuK === 7);
+}
+
 console.log(`test-pha-do-mot-to: ${dat} đạt, ${hong} không đạt (dữ liệu giả ${ms.length} người)`);
 if (hong) process.exit(1);

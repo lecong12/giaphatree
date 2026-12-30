@@ -17,7 +17,7 @@ export const TI_LE_MOT_TO = {
   cauDoiX: 0.058, cauDoiY: 0.225, cauDoiW: 0.036, cauDoiH: 0.380,
   denLongW: 0.020, denLongH: 0.075, denLongY: 0.622,
   trucX: 0.908, trucY: 0.820, trucW: 0.044, trucH: 0.102,
-  chuCuonThuK: 24, congCuonThuK: 6,
+  chuCuonThuK: 26, congCuonThuK: 7, // khôi phục đúng bản 987a45a (14:13: cong lung tung lại)
 };
 const CAU_DOI_TRAI = ['Tử', 'Hiếu', 'Tôn', 'Hiền', 'Vạn', 'Đại', 'Vinh'];
 const CAU_DOI_PHAI = ['Tổ', 'Tông', 'Công', 'Đức', 'Thiên', 'Niên', 'Thịnh'];
@@ -34,23 +34,119 @@ function tuaRua(ctx: Ctx, x: number, y: number, w: number, h: number, k: number)
   ctx.beginPath(); ctx.rect(x, y + h - 0.5 * k, w, 2.2 * k); ctx.fill();
   ctx.fillStyle = '#b45309';
   ctx.beginPath(); ctx.rect(x, y + h + 0.9 * k, w, 0.8 * k); ctx.fill();
-  const soSoi = Math.max(24, Math.round(w / (1.35 * k)));
+  // Anh Lê 14:23 30/12/2026: tua rua chẻ nhỏ nhiều sợi mảnh hơn,
+  // dày, đầu sợi dài ngắn tự nhiên, vẫn phủ kín chiều ngang.
+  const soSoi = Math.max(60, Math.round(w / (0.52 * k)));
   ctx.lineCap = 'round';
   for (let i = 0; i <= soSoi; i++) {
     const tx = x + w * i / soSoi;
-    const dai = (8.5 + 1.6 * Math.sin(i * 1.7)) * k;
-    ctx.strokeStyle = i % 2 ? '#d97706' : '#f5a623';
-    ctx.lineWidth = 0.95 * k;
+    const dai = (8.6 + 1.5 * Math.sin(i * 1.7) + 0.7 * Math.sin(i * 4.3)) * k;
+    ctx.strokeStyle = ['#d97706', '#f5a623', '#b45309', '#ffbe45'][i % 4];
+    ctx.lineWidth = 0.36 * k;
     ctx.beginPath();
-    ctx.moveTo(tx, y + h + 1.2 * k); ctx.lineTo(tx, y + h + dai);
+    ctx.moveTo(tx, y + h + 1.2 * k);
+    ctx.lineTo(tx + 0.35 * k * Math.sin(i * 2.9), y + h + dai);
     ctx.stroke();
   }
   ctx.fillStyle = vang;
   ctx.beginPath();
-  for (let i = 0; i <= soSoi; i += 2) {
-    ctx.arc(x + w * i / soSoi, y + h + 1.6 * k, 0.8 * k, 0, Math.PI * 2);
+  for (let i = 0; i <= soSoi; i += 3) {
+    ctx.arc(x + w * i / soSoi, y + h + 1.6 * k, 0.55 * k, 0, Math.PI * 2);
   }
   ctx.fill();
+}
+
+// Đèn lồng VECTOR (anh Lê 14:24 30/12/2026: ảnh raster nhỏ vỡ nét
+// khi phóng to) — thân đèn bầu, nan dọc, nắp trên/dưới, hạt đỏ,
+// tua dưới, nét căng mọi khổ in, PDF vector vẽ y hệt canvas.
+function denLongVector(ctx: Ctx, x: number, y: number, w: number, h: number, k: number) {
+  const cx = x + w / 2;
+  const thanY = y + h * 0.16, thanH = h * 0.58, thanCy = thanY + thanH / 2;
+  // Dây treo + hạt đỏ trên.
+  ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 0.8 * k; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx, thanY - h * 0.04); ctx.stroke();
+  ctx.fillStyle = '#c40f18';
+  ctx.beginPath(); ctx.arc(cx, y + h * 0.055, w * 0.075, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ff8a80';
+  ctx.beginPath(); ctx.arc(cx - w * 0.025, y + h * 0.04, w * 0.028, 0, Math.PI * 2); ctx.fill();
+  // Thân đèn bầu vàng cam, lấy mẫu elip.
+  const diemThan = (t: number) => {
+    const goc = t * Math.PI * 2;
+    return [cx + Math.sin(goc) * w * 0.5, thanCy - Math.cos(goc) * thanH / 2] as const;
+  };
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const [px, py] = diemThan(i / 40);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.fill();
+  // Ánh sáng giữa thân + tối hai mép (dải alpha dọc).
+  for (const [fx, fw, mau, alpha] of [
+    [0.06, 0.16, '#7c2d12', 0.28], [0.78, 0.16, '#7c2d12', 0.28],
+    [0.36, 0.28, '#fff3c4', 0.55],
+  ] as const) {
+    ctx.fillStyle = mau; ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20, yy = thanY + thanH * t;
+      const nua = Math.sin(Math.PI * t) * w * 0.5;
+      const px = cx - nua + (fx * w) * Math.sin(Math.PI * t);
+      if (i === 0) ctx.moveTo(px, yy); else ctx.lineTo(px, yy);
+    }
+    for (let i = 20; i >= 0; i--) {
+      const t = i / 20, yy = thanY + thanH * t;
+      const nua = Math.sin(Math.PI * t) * w * 0.5;
+      ctx.lineTo(cx - nua + ((fx + fw) * w) * Math.sin(Math.PI * t), yy);
+    }
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // Nan dọc cong theo thân.
+  ctx.strokeStyle = '#b45309'; ctx.lineWidth = 0.65 * k;
+  for (let j = -3; j <= 3; j++) {
+    ctx.beginPath();
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20, yy = thanY + thanH * t;
+      const px = cx + (j / 3.4) * Math.sin(Math.PI * t) * w * 0.5;
+      if (i === 0) ctx.moveTo(px, yy); else ctx.lineTo(px, yy);
+    }
+    ctx.stroke();
+  }
+  // Viền thân + gân ngang giữa.
+  ctx.strokeStyle = '#92400e'; ctx.lineWidth = 0.9 * k;
+  ctx.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const [px, py] = diemThan(i / 40);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = '#d97706'; ctx.lineWidth = 0.6 * k;
+  ctx.beginPath(); ctx.moveTo(cx - w * 0.5, thanCy); ctx.lineTo(cx + w * 0.5, thanCy); ctx.stroke();
+  // Nắp trên/dưới đỏ viền vàng.
+  for (const [ny, lat] of [[thanY - h * 0.045, 1], [thanY + thanH - h * 0.01, -1]] as const) {
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.30, ny + (lat > 0 ? h * 0.045 : 0));
+    ctx.lineTo(cx - w * 0.20, ny + (lat > 0 ? 0 : h * 0.045));
+    ctx.lineTo(cx + w * 0.20, ny + (lat > 0 ? 0 : h * 0.045));
+    ctx.lineTo(cx + w * 0.30, ny + (lat > 0 ? h * 0.045 : 0));
+    ctx.fill();
+    ctx.strokeStyle = '#ffcd3c'; ctx.lineWidth = 0.8 * k; ctx.stroke();
+  }
+  // Hạt đỏ + tua vàng dưới đèn, sợi mảnh.
+  const tuaY = thanY + thanH + h * 0.05;
+  ctx.fillStyle = '#c40f18';
+  ctx.beginPath(); ctx.arc(cx, tuaY, w * 0.07, 0, Math.PI * 2); ctx.fill();
+  ctx.lineCap = 'round';
+  for (let i = -7; i <= 7; i++) {
+    ctx.strokeStyle = i % 2 ? '#d97706' : '#f5a623';
+    ctx.lineWidth = 0.4 * k;
+    ctx.beginPath();
+    ctx.moveTo(cx + i * w * 0.028, tuaY + h * 0.015);
+    ctx.lineTo(cx + i * w * 0.045, y + h - Math.abs(i) * h * 0.006);
+    ctx.stroke();
+  }
 }
 
 function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: string[], k: number) {
@@ -78,8 +174,24 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
     // Thanh trục ngắn lại vừa chiều rộng tấm vải (anh Lê 13:55
     // 30/12/2026: trục nhô dài quá hai bên mép vải) và bỏ vệt sáng
     // trắng ngang trên thân trục chỗ móc lồng đèn — trục vàng trơn.
-    ctx.fillStyle = '#f5a623';
+    // Anh Lê 14:21 30/12/2026: trục giống thật hơn — bóng đổ dưới
+    // trục, thân trục tròn khối bằng dải sáng/tối dọc thân (PDF
+    // vector không gradient nên chồng dải alpha), chất vàng/gỗ.
+    ctx.fillStyle = '#5f2d0c'; ctx.globalAlpha = 0.22;
+    ctx.beginPath(); ctx.rect(x - 0.5 * k, by + 2.2 * k, w + 1 * k, 6 * k); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#d98a16';
     ctx.beginPath(); ctx.rect(x - 1 * k, by, w + 2 * k, 7 * k); ctx.fill();
+    const daiSang: Array<[number, number, string, number]> = [
+      [0, 1.1, '#ffdf8a', 0.95], [1.1, 1.7, '#ffc94d', 0.85],
+      [2.8, 1.4, '#f5a623', 0.55], [4.6, 1.2, '#b45309', 0.55],
+      [5.8, 1.2, '#7c2d12', 0.65],
+    ];
+    for (const [dy, cao, mau, alpha] of daiSang) {
+      ctx.fillStyle = mau; ctx.globalAlpha = alpha;
+      ctx.beginPath(); ctx.rect(x - 1 * k, by + dy * k, w + 2 * k, cao * k); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     ctx.strokeStyle = vangDam; ctx.lineWidth = 0.7 * k;
     ctx.beginPath(); ctx.rect(x - 1 * k, by, w + 2 * k, 7 * k); ctx.stroke();
     // Anh Lê 08:15 30/12/2026: bỏ các nét gạch xiên (vân xoắn cũ)
@@ -109,11 +221,19 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
       });
       ctx.lineTo(bx, cy - 3.5 * k); ctx.fill(); ctx.stroke();
       // Vệt sáng dọc thân đầu trục + rãnh khấc cổ nhìn ngang.
-      ctx.strokeStyle = '#ffbe45'; ctx.lineWidth = 1.1 * k; ctx.lineCap = 'round';
+      ctx.strokeStyle = '#ffdf8a'; ctx.lineWidth = 1.7 * k; ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.9;
       ctx.beginPath();
-      ctx.moveTo(bx + huong * 3.2 * k, cy - 2.2 * k);
-      ctx.lineTo(bx + huong * 5.9 * k, cy - 2.6 * k);
+      ctx.moveTo(bx + huong * 3.0 * k, cy - 2.4 * k);
+      ctx.lineTo(bx + huong * 6.1 * k, cy - 2.7 * k);
       ctx.stroke();
+      ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 1.5 * k;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.moveTo(bx + huong * 3.2 * k, cy + 3.0 * k);
+      ctx.lineTo(bx + huong * 6.2 * k, cy + 2.4 * k);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
       ctx.strokeStyle = vangDam; ctx.lineWidth = 0.8 * k;
       ctx.beginPath();
       ctx.moveTo(bx + huong * 2.1 * k, cy - 2.3 * k);
@@ -395,12 +515,10 @@ export function veMotTo(
   const cdTraiX = W * tl.cauDoiX, cdPhaiX = W * (1 - tl.cauDoiX - tl.cauDoiW);
   cotCauDoi(ctx, cdTraiX, H * tl.cauDoiY, W * tl.cauDoiW, H * tl.cauDoiH, CAU_DOI_TRAI, k);
   cotCauDoi(ctx, cdPhaiX, H * tl.cauDoiY, W * tl.cauDoiW, H * tl.cauDoiH, CAU_DOI_PHAI, k);
-  if (anh.denLong) {
-    // Đèn lồng căn giữa tấm câu đối, hai bên đối xứng, nhỏ lại
-    // tương đối tấm vải mới.
-    ctx.drawImage(anh.denLong, cdTraiX + W * (tl.cauDoiW - tl.denLongW) / 2, H * tl.denLongY, W * tl.denLongW, H * tl.denLongH);
-    ctx.drawImage(anh.denLong, cdPhaiX + W * (tl.cauDoiW - tl.denLongW) / 2, H * tl.denLongY, W * tl.denLongW, H * tl.denLongH);
-  }
+  // Đèn lồng vector căn giữa tấm câu đối, hai bên đối xứng (14:24:
+  // thay ảnh raster vỡ nét), giữ vị trí/kích thước cũ.
+  denLongVector(ctx, cdTraiX + W * (tl.cauDoiW - tl.denLongW) / 2, H * tl.denLongY, W * tl.denLongW, H * tl.denLongH, k);
+  denLongVector(ctx, cdPhaiX + W * (tl.cauDoiW - tl.denLongW) / 2, H * tl.denLongY, W * tl.denLongW, H * tl.denLongH, k);
   // Vẽ lại tua rua đè lên đèn lồng: dải tua phải phủ đều kín hết
   // chiều ngang tấm vải, không bị đèn che hở đoạn giữa (07:53).
   tuaRua(ctx, cdTraiX, H * tl.cauDoiY, W * tl.cauDoiW, H * tl.cauDoiH, k);
