@@ -247,7 +247,7 @@ for (const kho4 of KHO_MOT_TO) {
 // đường trắng ngang chỗ móc lồng đèn (13:55).
 {
   kiem('tấm câu đối thu nhỏ hài hòa tổng thể',
-    TI_LE_MOT_TO.cauDoiW <= 0.036 && TI_LE_MOT_TO.cauDoiH <= 0.38);
+    TI_LE_MOT_TO.cauDoiW <= 0.030 && TI_LE_MOT_TO.cauDoiH <= 0.38);
   kiem('hai tấm câu đối đối xứng hai mép',
     Math.abs(TI_LE_MOT_TO.cauDoiX - (1 - TI_LE_MOT_TO.cauDoiX - TI_LE_MOT_TO.cauDoiW
       - (1 - 2 * TI_LE_MOT_TO.cauDoiX - TI_LE_MOT_TO.cauDoiW))) < 1e-9);
@@ -321,8 +321,8 @@ for (const kho4 of KHO_MOT_TO) {
     bc6.o.filter((b) => b.doi >= 6).every((b) => b.phai >= 0));
   const oDoc = bc6.o.filter((b) => b.doi >= 6);
   const buocHang = (1600 * 0.915 - 1600 * 0.425) / 3;
-  kiem('ô đứng rút mạnh chiều cao (<=0,55 bước hàng)',
-    oDoc.every((b) => b.h <= buocHang * 0.55),
+  kiem('ô đứng cao vừa chứa chữ lớn (<=0,70 bước hàng)',
+    oDoc.every((b) => b.h <= buocHang * 0.70),
     `h=${oDoc[0]?.h.toFixed(1)} buoc=${buocHang.toFixed(1)}`);
   kiem('chữ cuốn thư khôi phục cỡ/cong bản 987a45a',
     TI_LE_MOT_TO.chuCuonThuK === 26 && TI_LE_MOT_TO.congCuonThuK === 7);
@@ -330,3 +330,19 @@ for (const kho4 of KHO_MOT_TO) {
 
 console.log(`test-pha-do-mot-to: ${dat} đạt, ${hong} không đạt (dữ liệu giả ${ms.length} người)`);
 if (hong) process.exit(1);
+
+// Anh Lê 14:42-14:43 30/12/2026: chữ ô dọc quá nhỏ, phải gần
+// tương đương ô ngang; tên dính "NguyễnThị" tách hai từ khi in.
+{
+  const { tachTenDoc, KHO_MOT_TO_MAC_DINH, coChuNgangK } =
+    await import('../src/features/in-moi/pha-do-mot-to/xepMotTo');
+  kiem('tách tên dính NguyễnThị thành hai từ',
+    tachTenDoc('NguyễnThị Vy', 6).join(' ') === 'NGUYỄN THỊ VY',
+    tachTenDoc('NguyễnThị Vy', 6).join(' '));
+  kiem('khổ mặc định rộng 400 cao 176', KHO_MOT_TO_MAC_DINH.id === '176x400');
+  const bc7 = xepMotTo(ms, KHO_MOT_TO_MAC_DINH);
+  const ngang5 = coChuNgangK(5) * (bc7.hMm / 1500);
+  kiem('chữ dọc tăng mạnh, gần tương đương ô ngang đời 5 (>=65%)',
+    bc7.coChuDocMm >= ngang5 * 0.65,
+    `doc=${bc7.coChuDocMm.toFixed(2)} ngang5=${ngang5.toFixed(2)}`);
+}

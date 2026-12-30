@@ -17,10 +17,15 @@ export const KHO_MOT_TO: KhoMotTo[] = [
   { id: '128x240', label: '128×240 cm', wMm: 2400, hMm: 1280 },
   { id: '144x270', label: '144×270 cm', wMm: 2700, hMm: 1440 },
   { id: '160x300', label: '160×300 cm', wMm: 3000, hMm: 1600 },
-  { id: '192x360', label: '192×360 cm', wMm: 3600, hMm: 1920 },
+  { id: '160x360', label: '160×360 cm', wMm: 3600, hMm: 1600 },
+  // Anh Lê 14:42-14:43 30/12/2026: chữ ô dọc quá nhỏ, phải gần
+  // tương đương ô ngang — tăng bề rộng mặc định, giữ chiều cao
+  // đã thu hẹp tương đối (176x400 thay 160x300).
+  { id: '176x400', label: '176×400 cm', wMm: 4000, hMm: 1760 },
+  { id: '192x440', label: '192×440 cm', wMm: 4400, hMm: 1920 },
 ];
-// Mặc định khổ lớn 160×300 cm (rộng 300, cao thu 200 -> 160).
-export const KHO_MOT_TO_MAC_DINH = KHO_MOT_TO.find((x) => x.id === '160x300') ?? KHO_MOT_TO[1];
+// Mặc định 176×400 cm: rộng tăng để chữ ô dọc to gần ô ngang.
+export const KHO_MOT_TO_MAC_DINH = KHO_MOT_TO.find((x) => x.id === '176x400') ?? KHO_MOT_TO[1];
 
 // Màu 4 phái: Nhất hồng, Nhì cam, Ba xanh lá, Bốn xanh dương.
 export const MAU_PHAI = [
@@ -34,8 +39,17 @@ export const MAU_PHAI = [
 // Anh Lê 12:02-12:03 30/12/2026: ô ngang họ tên đời đầu rộng và
 // to quá so với ô dọc — thu rõ rệt (trước 11,5/10/9,5/9/9) xuống
 // tương đối hài hòa ô dọc, vẫn đọc rõ, vợ bằng chồng.
-export const CO_CHU_NGANG_K = [7, 6.5, 6.2, 6, 6];
+// 14:43: giảm thêm chữ ngang để gần tương đương chữ dọc đã tăng
+// mạnh (trước [7, 6.5, 6.2, 6, 6], đời 5 ở mặc định 6,4mm).
+export const CO_CHU_NGANG_K = [5.4, 5.1, 4.9, 4.7, 4.7];
 export const coChuNgangK = (doi: number) => CO_CHU_NGANG_K[Math.min(Math.max(doi, 1), 5) - 1];
+
+// Tên dính chữ kiểu "NguyễnThị Vy" tách thành hai từ khi in ô dọc
+// (anh Lê: phải tách ra chứ) — không tách thì một từ đó ép cỡ chữ
+// dọc chung xuống gần một nửa. Chỉ đổi hiển thị in, không sửa dữ liệu.
+export const tachTenDoc = (hoTen: string, doi: number): string[] =>
+  tachTu(tenHienThiIn(hoTen, doi)
+    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toUpperCase());
 
 export interface OMotTo {
   id: string; // id người chính của ô
@@ -154,7 +168,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   // Vùng cây giữa hai tấm câu đối. Rà tỉ lệ tổng thể 13:57
   // 30/12/2026: tấm câu đối thu 0,042W -> 0,036W, cây mở rộng
   // 0,118–0,882W -> 0,108–0,892W, vẫn chừa khe với mép trong tấm.
-  const cayX0 = W * 0.108, cayX1 = W * 0.892, cayW = cayX1 - cayX0;
+  const cayX0 = W * 0.100, cayX1 = W * 0.900, cayW = cayX1 - cayX0; // 14:43 mở tối đa vùng cây cho chữ dọc
   // Anh Lê 23:07 29/12/2026: mỗi phái một dải dọc riêng từ đời 5,
   // con cháu không lấn vùng phái khác (hàng thưa trước đây trải kín
   // trang nên ô hàng dưới cùng nằm qua vùng phái khác). Bề rộng dải
@@ -190,7 +204,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   let slotW = cayW;
   for (const d of daiPhai) slotW = Math.min(slotW, (d.x1 - d.x0) / Math.max(1, nhuCau[d.phai]));
   if (!daiPhai.length) slotW = cayW;
-  const oDocW = Math.max(5.5 * k, Math.min(15 * k, slotW * 0.88));
+  const oDocW = Math.max(5.5 * k, Math.min(24 * k, slotW * 0.94)); // 14:43 ô dọc nới gần kín slot
   // Chữ họ tên ô dọc ĐỒNG NHẤT một font một size cho mọi ô, vợ bằng
   // chồng (anh Lê 10:45–10:46 30/12/2026: ô nhiều vợ chữ nhỏ hơn ô
   // ít vợ, to nhỏ khác nhau rõ). Cỡ chung tính theo ô nhiều từ nhất
@@ -202,15 +216,14 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     // tachTu tách cả trước dấu ngoặc ("TRƯƠNG(DỤNG)" -> 2 dòng) như
     // các luồng in khác; không tách thì một từ đó ép cỡ chữ dọc
     // chung xuống ~1,3mm ở khổ 200x300, mất tương đối với ô ngang.
-    const tu = [dv.nguoi, ...dv.vo].flatMap((p) =>
-      tachTu(tenHienThiIn(p.ho_ten, p.doi).toUpperCase()));
+    const tu = [dv.nguoi, ...dv.vo].flatMap((p) => tachTenDoc(p.ho_ten, p.doi));
     maxTu = Math.max(maxTu, tu.length);
     for (const t of tu) maxTuRong = Math.max(maxTuRong, textWidthMm(t, 1, { font: 'cond' }));
   }
   const maxDoiSom = members.reduce((a, m) => Math.max(a, m.doi || 0), 0);
-  const caoODoc = ((H * 0.915 - H * 0.425) / Math.max(1, maxDoiSom - 5)) * 0.52;
+  const caoODoc = ((H * 0.915 - H * 0.425) / Math.max(1, maxDoiSom - 5)) * 0.68;
   const coChuDoc = Math.min(
-    4.6 * k, oDocW * 0.62,
+    6.2 * k, oDocW * 0.72,
     (caoODoc - 4 * k) / (maxTu * 1.08),
     maxTuRong > 0 ? (oDocW - 1.2 * k) / maxTuRong : Infinity,
   );
@@ -229,11 +242,10 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     const soHangDoc = Math.max(1, maxDoi - 5);
     const y0 = H * 0.425, y1 = H * 0.915;
     const buoc = (y1 - y0) / soHangDoc;
-    // Anh Lê 14:19 30/12/2026: rút MẠNH chiều cao ô đứng
-    // (0,70 -> 0,52 bước hàng), khoảng trống dôi ra chia đều
-    // trên/dưới ô trong bước hàng, chữ đồng nhất không tràn
-    // (cỡ chữ dọc bị bề rộng ô giới hạn, không bị chiều cao).
-    return { y: y0 + (doi - 6) * buoc + buoc * 0.24, h: buoc * 0.52 };
+    // Anh Lê 14:19 rút mạnh ô đứng (0,52 bước hàng), nhưng 14:42
+    // chữ dọc quá nhỏ khó đọc phải tăng mạnh — ưu tiên chữ đọc rõ:
+    // ô cao 0,68 bước hàng để chứa 12 từ (ô 3 vợ) ở cỡ chữ lớn.
+    return { y: y0 + (doi - 6) * buoc + buoc * 0.16, h: buoc * 0.68 };
   };
   const o: OMotTo[] = [];
   const dat = (dv: DonVi, cha: OMotTo | null): OMotTo => {

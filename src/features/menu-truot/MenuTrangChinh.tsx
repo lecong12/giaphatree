@@ -1,5 +1,7 @@
-// Lệnh 062: nút Menu + thanh menu trượt từ trái sang (2/3 màn hình; máy tính
-// 360px). Nằm trên cây và các thanh, dưới các hộp chức năng (hộp mở sau khi
+// Lệnh 062: nút Menu + thanh menu trượt từ trái sang. Anh Lê 14:48
+// 30/12/2026: thanh menu rộng quá, thu hẹp 340px mọi khổ màn hình
+// (trước 2/3 màn hình dưới lg nên máy tính nhỏ menu chiếm phần lớn),
+// điện thoại tối đa 85vw không tràn. Nằm trên cây và các thanh, dưới các hộp chức năng (hộp mở sau khi
 // menu đã đóng). Đóng khi bấm nền tối, vuốt sang trái, bấm phím Esc, bấm nút X
 // hoặc chọn một mục. App.tsx chỉ truyền số liệu và một hàm xử lý theo mã mục.
 import React, { useEffect, useRef, useState } from 'react';
@@ -133,7 +135,7 @@ export function MenuTrangChinh({
               const t = e.changedTouches[0];
               if (vuotDeDong(t.clientX - bd.x, t.clientY - bd.y)) setMo(false);
             }}
-            className={`fixed inset-y-0 left-0 z-[56] w-[66.667vw] lg:w-[360px] max-w-[100vw] flex flex-col bg-[#fdf8ef] text-stone-900 shadow-2xl border-r-2 border-amber-500/60 outline-none transition-transform duration-200 ease-out ${
+            className={`fixed inset-y-0 left-0 z-[56] w-[min(85vw,340px)] flex flex-col bg-[#fdf8ef] text-stone-900 shadow-2xl border-r-2 border-amber-500/60 outline-none transition-transform duration-200 ease-out ${
               mo ? 'translate-x-0' : '-translate-x-full pointer-events-none'
             }`}
           >

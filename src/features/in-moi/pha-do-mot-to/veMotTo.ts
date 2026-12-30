@@ -3,8 +3,7 @@
 // trên trái. Nền khung Word (cuốn thư, rồng, trống đồng, diềm, sen) là
 // ảnh; cột câu đối + chữ + ô + đường nối vẽ vector cho nét căng.
 import { tenHienThiIn } from '../../../utils/genealogyRules';
-import { tachTu } from '../../../utils/posterLayout';
-import { MAU_PHAI, coChuNgangK, type BoCucMotTo, type OMotTo } from './xepMotTo';
+import { MAU_PHAI, coChuNgangK, tachTenDoc, type BoCucMotTo, type OMotTo } from './xepMotTo';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ctx = any;
@@ -14,8 +13,8 @@ export interface AnhMotTo { nen: unknown | null; denLong: unknown | null; truc: 
 // tiết, chỉnh cho phù hợp tranh 1 tờ hơn 1.000 người — trang trí
 // không lấn át cây, hai bên đối xứng tuyệt đối).
 export const TI_LE_MOT_TO = {
-  cauDoiX: 0.058, cauDoiY: 0.225, cauDoiW: 0.036, cauDoiH: 0.380,
-  denLongW: 0.020, denLongH: 0.075, denLongY: 0.622,
+  cauDoiX: 0.052, cauDoiY: 0.225, cauDoiW: 0.030, cauDoiH: 0.380, // 14:43 tấm hẹp lại nhường cây/chữ dọc
+  denLongW: 0.017, denLongH: 0.075, denLongY: 0.622,
   trucX: 0.908, trucY: 0.820, trucW: 0.044, trucH: 0.102,
   chuCuonThuK: 26, congCuonThuK: 7, // khôi phục đúng bản 987a45a (14:13: cong lung tung lại)
 };
@@ -466,9 +465,8 @@ function veO(ctx: Ctx, b: OMotTo, coDoc: number, k: number) {
     // Ô dọc một cột: từ tên chồng xếp dọc, rồi từ tên vợ xếp dọc dưới
     // (tím nhạt), cùng một cỡ chữ; tên dài co riêng từ đó.
     const dong = [
-      ...tachTu(tenHienThiIn(b.nguoi.ho_ten, b.doi).toUpperCase())
-        .map((t) => ({ t, mau: mauNguoi })),
-      ...b.vo.flatMap((v) => tachTu(tenHienThiIn(v.ho_ten, v.doi).toUpperCase())
+      ...tachTenDoc(b.nguoi.ho_ten, b.doi).map((t) => ({ t, mau: mauNguoi })),
+      ...b.vo.flatMap((v) => tachTenDoc(v.ho_ten, v.doi)
         .map((t) => ({ t, mau: '#9333ea' }))),
     ];
     const gian = dong.length <= 5 ? 1.10 : 1.04; // ô dọc ít chữ giãn vừa phải

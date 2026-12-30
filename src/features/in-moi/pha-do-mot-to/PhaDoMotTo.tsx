@@ -102,9 +102,9 @@ export function PhaDoMotTo({ members, settings }: Props) {
       await doi();
       if (huy || !canvasRef.current) return;
       const c = canvasRef.current;
-      c.width = 1500; c.height = 1000;
+      c.width = 1500; c.height = Math.round(1500 * kho.hMm / kho.wMm);
       const ctx = c.getContext('2d')!;
-      ctx.scale(1500 / kho.wMm, 1000 / kho.hMm);
+      ctx.scale(1500 / kho.wMm, 1500 / kho.wMm);
       veMotTo(ctx, bc, asset, { tenHo: settings?.ten_ho });
       if (!huy) setMsg((m) => (m === 'Đang vẽ xem trước…' ? '' : m));
     })();
@@ -138,15 +138,15 @@ export function PhaDoMotTo({ members, settings }: Props) {
     try {
       const [asset] = await Promise.all([taiAsset(), napFontChuIn().catch(() => undefined)]);
       const c = document.createElement('canvas');
-      c.width = 4500; c.height = 3000;
+      c.width = 4500; c.height = Math.round(4500 * kho.hMm / kho.wMm);
       const ctx = c.getContext('2d')!;
-      ctx.scale(4500 / kho.wMm, 3000 / kho.hMm);
+      ctx.scale(4500 / kho.wMm, 4500 / kho.wMm);
       veMotTo(ctx, bc, asset, { tenHo: settings?.ten_ho });
       const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.95));
       if (!blob) throw new Error('Không nén được ảnh JPEG');
       const ten = `pha-do-mot-to-${kho.id}.jpg`;
       downloadBlob(blob, ten);
-      setMsg(`Đã tải ${ten} (4500×3000px, ${mb(blob.size)}, ${bc.tongNguoi} người).`);
+      setMsg(`Đã tải ${ten} (4500×${c.height}px, ${mb(blob.size)}, ${bc.tongNguoi} người).`);
     } catch (err: unknown) {
       setMsg(`Không tạo được ảnh: ${err instanceof Error ? err.message : 'lỗi không rõ.'}`);
     } finally { setBusy(false); }

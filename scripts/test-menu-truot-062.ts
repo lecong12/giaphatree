@@ -46,7 +46,7 @@ const sw = app.slice(app.indexOf('const chonMucMenu'), app.indexOf('const chonMu
 const moiMa: MaMuc[] = [...chung, ...chiAdmin, ...chiThanhVien];
 check('App xử lý đủ mọi mục', moiMa.every((m) => sw.includes(`case '${m}':`)));
 const menu = readFileSync('src/features/menu-truot/MenuTrangChinh.tsx', 'utf8');
-check('Menu rộng 2/3 màn hình, máy tính 360px', menu.includes('w-[66.667vw]') && menu.includes('lg:w-[360px]'));
+check('Menu thu hẹp 340px, điện thoại tối đa 85vw (anh Lê 14:48 30/12/2026)', menu.includes('w-[min(85vw,340px)]'));
 check('Menu trượt từ trái', menu.includes('-translate-x-full') && menu.includes('left-0'));
 check('Đóng bằng nền tối và phím Esc', menu.includes("e.key === 'Escape'") && menu.includes('onClick={() => setMo(false)}'));
 const gd = readFileSync('src/features/menu-truot/ChuGiaiDau.tsx', 'utf8');
