@@ -75,20 +75,39 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
     // trên trục vàng — trục để trơn vàng, chỉ vệt sáng ngang.
     // Anh Lê 08:19 30/12/2026: bỏ chấm đỏ ở hai đầu trục; đầu trục
     // bo tròn phình nhẹ có khấc cổ kiểu dùi trống, cả trên lẫn dưới.
-    for (const nx of [x - 5.5 * k, x + w + 5.5 * k]) {
-      const huong = nx < x ? -1 : 1;
-      // Cổ khấc: đoạn thắt nhỏ nối thân trục với đầu tròn.
-      ctx.fillStyle = '#d97706';
-      ctx.beginPath(); ctx.arc(nx - huong * 3.4 * k, by + 3.5 * k, 2.5 * k, 0, Math.PI * 2); ctx.fill();
-      // Đầu tròn phình nhẹ kiểu dùi trống.
+    // Anh Lê 08:37 30/12/2026: đầu trục dùi trống vẽ NHÌN NGANG —
+    // thân trục thon vào khấc cổ rồi phình đầu tròn như dùi trống
+    // nằm ngang, không vòng tròn đồng tâm nhìn từ đầu trục.
+    for (const huong of [-1, 1] as const) {
+      const bx = huong < 0 ? x - 3 * k : x + w + 3 * k; // chân đầu trục
+      const cy = by + 3.5 * k;
+      // Biên dạng nửa trên: [ra ngoài, nửa cao] từ chân tới mũi.
+      const bien: Array<[number, number]> = [
+        [0, 3.5], [1.6, 3.1], [3.0, 2.3], [4.2, 2.6], [5.6, 4.0],
+        [7.2, 4.7], [8.8, 4.1], [10.0, 2.6], [10.7, 0.9], [11.0, 0],
+      ];
       ctx.fillStyle = '#f5a623';
-      ctx.beginPath(); ctx.arc(nx, by + 3.5 * k, 4.6 * k, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = vangDam; ctx.lineWidth = 0.7 * k; ctx.stroke();
-      // Khấc cổ: vòng rãnh vàng sậm quanh đầu tròn, không chấm đỏ.
-      ctx.lineWidth = 0.8 * k;
-      ctx.beginPath(); ctx.arc(nx, by + 3.5 * k, 2.9 * k, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = vangNhat;
-      ctx.beginPath(); ctx.arc(nx - 1.2 * k, by + 2.1 * k, 1.1 * k, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = vangDam; ctx.lineWidth = 0.7 * k; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      bien.forEach(([ra, cao], i) => {
+        const px = bx + huong * ra * k, py = cy - cao * k;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      [...bien].reverse().forEach(([ra, cao]) => {
+        ctx.lineTo(bx + huong * ra * k, cy + cao * k);
+      });
+      ctx.lineTo(bx, cy - 3.5 * k); ctx.fill(); ctx.stroke();
+      // Vệt sáng dọc thân đầu trục + rãnh khấc cổ nhìn ngang.
+      ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 1.1 * k; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(bx + huong * 4.6 * k, cy - 2.2 * k);
+      ctx.lineTo(bx + huong * 8.6 * k, cy - 2.6 * k);
+      ctx.stroke();
+      ctx.strokeStyle = vangDam; ctx.lineWidth = 0.8 * k;
+      ctx.beginPath();
+      ctx.moveTo(bx + huong * 3.1 * k, cy - 2.3 * k);
+      ctx.lineTo(bx + huong * 3.1 * k, cy + 2.3 * k);
+      ctx.stroke();
     }
   }
   tuaRua(ctx, x, y, w, h, k);
@@ -165,24 +184,25 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
     }
     ctx.stroke();
   }
-  // Họa tiết góc (anh Lê 08:23 30/12/2026: cụm cũ thô kệch): dây
-  // mây/sen uốn lượn mềm mại, nét mảnh vàng — thân dây cong chữ S
-  // từ góc vươn vào, đầu dây cuộn xoắn ốc nhỏ, lá sen cong mềm hai
-  // bên. Đường cong lấy mẫu thành đoạn ngắn để PDF vector vẽ y hệt.
-  const congMem = (pts: Array<[number, number]>) => {
-    // Nội suy Catmull-Rom qua các điểm mốc, nét uốn đều không gãy.
-    const p = [pts[0], ...pts, pts[pts.length - 1]];
+  // Họa tiết góc kiểu cổ điển (anh Lê 08:34 30/12/2026: cụm dây
+  // mây đợt trước xấu hơn, vẽ kiểu khác): cánh sen xếp lớp đối xứng
+  // ôm góc theo trục chéo + dây leo mảnh uốn nhẹ dọc hai mép trong.
+  // Ít nét, nét vàng đều, không rối — góc trông sang và gọn. Đường
+  // cong lấy mẫu thành đoạn ngắn để PDF vector vẽ y hệt canvas.
+  const cong = (pts: Array<[number, number]>, dong = false) => {
+    const q = [pts[0], ...pts, pts[pts.length - 1]];
     ctx.beginPath();
-    for (let i = 1; i < p.length - 2; i++) {
+    for (let i = 1; i < q.length - 2; i++) {
       for (let t = 0; t <= 1; t += 0.125) {
         const t2 = t * t, t3 = t2 * t;
-        const f = (a: number, b: number, c: number, d: number) =>
-          0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
-        const px = f(p[i - 1][0], p[i][0], p[i + 1][0], p[i + 2][0]);
-        const py = f(p[i - 1][1], p[i][1], p[i + 1][1], p[i + 2][1]);
+        const f = (u: number, v: number, w2: number, z: number) =>
+          0.5 * (2 * v + (-u + w2) * t + (2 * u - 5 * v + 4 * w2 - z) * t2 + (-u + 3 * v - 3 * w2 + z) * t3);
+        const px = f(q[i - 1][0], q[i][0], q[i + 1][0], q[i + 2][0]);
+        const py = f(q[i - 1][1], q[i][1], q[i + 1][1], q[i + 2][1]);
         if (i === 1 && t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
     }
+    if (dong) ctx.lineTo(pts[0][0], pts[0][1]); // khép kín không cần closePath (ctx giả trong test)
     ctx.stroke();
   };
   for (const [gx, gy, sx, sy] of [
@@ -190,32 +210,45 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
     [x + 11.5 * k, thanY + thanH - 11.5 * k, 1, -1], [x + w - 11.5 * k, thanY + thanH - 11.5 * k, -1, -1],
   ] as const) {
     const D = (dx: number, dy: number): [number, number] => [gx + sx * dx * k, gy + sy * dy * k];
-    ctx.strokeStyle = vang; ctx.lineCap = 'round';
-    // Thân dây mây chính: cong mềm từ góc vươn chéo vào trong.
-    ctx.lineWidth = 0.75 * k;
-    congMem([D(1.2, 6.5), D(4.5, 3.2), D(8.5, 3.8), D(11.5, 7.5), D(12.8, 11.5)]);
-    congMem([D(6.5, 1.2), D(3.2, 4.5), D(3.8, 8.5), D(7.5, 11.5), D(11.5, 12.8)]);
-    // Đầu dây cuộn xoắn ốc nhỏ ở cuối mỗi thân dây.
-    ctx.lineWidth = 0.6 * k;
-    for (const [cx0, cy0] of [[12.8, 13.6], [13.6, 12.8]] as const) {
-      ctx.beginPath();
-      for (let a = 0; a <= Math.PI * 3.4; a += 0.35) {
-        const r = (2.1 - a * 0.16) * k;
-        const [px, py] = D(cx0 + Math.cos(a) * r / k, cy0 + Math.sin(a) * r / k);
-        if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
-      ctx.stroke();
+    ctx.strokeStyle = vang; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // Quạt cánh sen: 5 cánh tỏa từ tâm góc, đối xứng qua trục chéo,
+    // cánh giữa dài nhất dọc chéo, hai cánh biên ôm dọc hai mép viền.
+    // Mỗi cánh là hình thoi cong khép kín, gân giữa mảnh.
+    const tam: [number, number] = [3.4, 3.4];
+    const canh: Array<[number, number, number]> = [
+      // [góc hướng độ so trục ngang, dài cánh, rộng cánh]
+      [8, 12.5, 2.5], [29, 14.5, 2.9], [45, 15.5, 3.1], [61, 14.5, 2.9], [82, 12.5, 2.5],
+    ];
+    for (const [doGoc, dai, rong] of canh) {
+      const a = doGoc * Math.PI / 180;
+      const ux = Math.cos(a), uy = Math.sin(a);
+      const vx = -uy, vy = ux;
+      const mui: [number, number] = [tam[0] + ux * dai, tam[1] + uy * dai];
+      const giua: [number, number] = [tam[0] + ux * dai * 0.52, tam[1] + uy * dai * 0.52];
+      const ben1: [number, number] = [giua[0] + vx * rong, giua[1] + vy * rong];
+      const ben2: [number, number] = [giua[0] - vx * rong, giua[1] - vy * rong];
+      ctx.lineWidth = 0.7 * k;
+      cong([D(...tam), D(...ben1), D(...mui), D(...ben2), D(...tam)], true);
+      // Lớp cánh trong nhỏ hơn, cùng hướng, tạo xếp lớp.
+      const mui2: [number, number] = [tam[0] + ux * dai * 0.66, tam[1] + uy * dai * 0.66];
+      const giua2: [number, number] = [tam[0] + ux * dai * 0.36, tam[1] + uy * dai * 0.36];
+      const b1: [number, number] = [giua2[0] + vx * rong * 0.55, giua2[1] + vy * rong * 0.55];
+      const b2: [number, number] = [giua2[0] - vx * rong * 0.55, giua2[1] - vy * rong * 0.55];
+      ctx.lineWidth = 0.5 * k;
+      cong([D(...tam), D(...b1), D(...mui2), D(...b2), D(...tam)], true);
     }
-    // Lá sen cong mềm: hai cánh cong ôm góc, gân lá mảnh ở giữa.
-    ctx.lineWidth = 0.6 * k;
-    congMem([D(2.2, 2.2), D(6.5, 5.2), D(10.5, 10.5)]);
-    congMem([D(2.2, 2.2), D(5.0, 7.2), D(8.2, 12.6)]);
-    congMem([D(2.2, 2.2), D(7.2, 5.0), D(12.6, 8.2)]);
-    // Nụ sen nhỏ ở tâm góc + chấm vàng rải dọc dây.
+    // Đài sen tròn nhỏ ở tâm góc che gốc cánh.
     ctx.fillStyle = vang;
-    ctx.beginPath(); ctx.arc(...D(4.6, 4.6), 1.15 * k, 0, Math.PI * 2); ctx.fill();
-    for (const [dx, dy] of [[8.5, 2.6], [2.6, 8.5], [11.8, 5.2], [5.2, 11.8]] as const) {
-      ctx.beginPath(); ctx.arc(...D(dx, dy), 0.55 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(...D(...tam), 1.7 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c40f18';
+    ctx.beginPath(); ctx.arc(...D(...tam), 0.75 * k, 0, Math.PI * 2); ctx.fill();
+    // Dây leo mảnh uốn nhẹ dọc hai mép trong, đầu dây chấm vàng.
+    ctx.strokeStyle = vang; ctx.lineWidth = 0.55 * k;
+    cong([D(17.5, 1.6), D(21, 3.4), D(24.5, 2.2), D(27.5, 4.2)]);
+    cong([D(1.6, 17.5), D(3.4, 21), D(2.2, 24.5), D(4.2, 27.5)]);
+    ctx.fillStyle = vang;
+    for (const [dx, dy] of [[28.3, 4.6], [4.6, 28.3]] as const) {
+      ctx.beginPath(); ctx.arc(...D(dx, dy), 0.8 * k, 0, Math.PI * 2); ctx.fill();
     }
   }
   // Chữ thư pháp từng chữ một hàng dọc, đen trên đỏ như mẫu. Cỡ chữ
