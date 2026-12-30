@@ -9,6 +9,7 @@ export type VaiTro = 'guest' | 'member' | 'admin';
 export type MaMuc =
   | 'cong-di-san'
   | 'tien-ich'
+  | 'quan-tri'
   | 'so-do'
   | 'sua-noi'
   | 'loc'
@@ -89,7 +90,7 @@ export function taoMenu(v: DauVaoMenu): NhomMenu[] {
     ten: 'Xem',
     muc: [
       { ma: 'cong-di-san', nhan: 'Trang chủ cổng di sản', moTa: 'Tin nóng, giới thiệu, tộc ước, sự kiện' },
-      { ma: 'tien-ich', nhan: 'Tiện ích', moTa: 'Lịch âm dương, can chi, văn khấn' },
+      { ma: 'tien-ich', nhan: 'Tiện ích', moTa: 'Lịch âm dương, can chi, văn khấn, thuốc Nam' },
       {
         ma: 'loc',
         nhan: 'Lọc người trên cây',
@@ -132,6 +133,7 @@ export function taoMenu(v: DauVaoMenu): NhomMenu[] {
     nhom.push({
       ten: 'Quản trị',
       muc: [
+        { ma: 'quan-tri', nhan: 'Trang quản trị', moTa: 'Thành viên, bài viết, sự kiện, album, sao lưu' },
         {
           ma: 'duyet',
           nhan: 'Duyệt đề xuất',
@@ -141,6 +143,15 @@ export function taoMenu(v: DauVaoMenu): NhomMenu[] {
         },
         { ma: 'doi-mat-khau', nhan: 'Đổi mật khẩu', moTa: 'Mật khẩu Admin hoặc Thành viên' },
         { ma: 'lich-su', nhan: 'Lịch sử thay đổi', moTa: 'Nhật ký sửa, kể cả Admin' },
+      ],
+    });
+  }
+
+  if (thanhVien) {
+    nhom.push({
+      ten: 'Đóng góp nội dung',
+      muc: [
+        { ma: 'quan-tri', nhan: 'Bài viết & album ảnh', moTa: 'Gửi bài chờ duyệt, xem sự kiện, album' },
       ],
     });
   }

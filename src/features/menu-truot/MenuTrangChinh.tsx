@@ -34,6 +34,7 @@ import { DauVaoMenu, MaMuc, MucMenu, soTrenNutMenu, taoMenu, TEN_VAI_TRO, vuotDe
 const BIEU_TUONG: Record<MaMuc, React.ComponentType<{ className?: string }>> = {
   'cong-di-san': Home,
   'tien-ich': Sparkles,
+  'quan-tri': ShieldCheck,
   'so-do': FolderTree,
   'sua-noi': Wrench,
   loc: Filter,

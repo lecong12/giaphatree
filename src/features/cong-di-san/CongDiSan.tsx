@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import {
   BarChart3, Bell, BookOpen, CalendarDays, Copy, Flame, Home, Landmark,
-  Newspaper, ScrollText, Sparkles, Users,
+  Leaf, Newspaper, ScrollText, Sparkles, Users,
 } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
 import { daysLeftLabel, lunarToSolar, solarToLunar, upcomingAnniversaries } from '../../utils/lunar';
@@ -13,6 +13,7 @@ import {
   CAN, CHI, MUC_HOC_VAN, TOC_UOC, VAN_KHAN,
   canChiNam, canChiNgay, canChiThangAm, thongKeDongToc,
 } from './duLieuCong';
+import { timThuocNam } from './duLieuThuocNam';
 
 export type MucCong = 'trang-chu' | 'thong-ke' | 'tien-ich';
 
@@ -74,6 +75,9 @@ export function CongDiSan({ open, mucMo, onClose, members, tenHo, cauDoiTrai, ca
   const [namTra, setNamTra] = useState(String(amHomNay.year));
   const [baiKhanMo, setBaiKhanMo] = useState<string | null>(VAN_KHAN[0].ma);
   const [daChep, setDaChep] = useState('');
+  const [timThuoc, setTimThuoc] = useState('');
+  const [baiThuocMo, setBaiThuocMo] = useState<string | null>(null);
+  const dsThuoc = useMemo(() => timThuocNam(timThuoc), [timThuoc]);
 
   const doiDuongSangAm = useMemo(() => {
     const m = ngayDuong.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -445,6 +449,40 @@ export function CongDiSan({ open, mucMo, onClose, members, tenHo, cauDoiTrai, ca
                         >
                           <Copy className="w-4 h-4" /> {daChep === b.ma ? 'Đã chép' : 'Chép bài khấn'}
                         </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="mt-5 rounded-2xl border border-emerald-200 bg-white p-4">
+              <h3 className="flex items-center gap-2 font-extrabold text-emerald-900">
+                <Leaf className="w-5 h-5" /> Bài thuốc Nam (dân gian tham khảo)
+              </h3>
+              <p className="text-xs text-stone-500 mt-1">
+                Kinh nghiệm dân gian cho chứng nhẹ thường gặp — không thay thế khám chữa bệnh.
+                Bệnh nặng, kéo dài, trẻ nhỏ, phụ nữ có thai phải đi khám.
+              </p>
+              <input
+                value={timThuoc}
+                onChange={(e) => setTimThuoc(e.target.value)}
+                placeholder="Tìm theo triệu chứng: ho, cảm cúm, đau lưng, mất ngủ… (không cần dấu)"
+                className="mt-3 w-full rounded-lg border border-emerald-300 px-3 py-2 text-sm"
+              />
+              <div className="mt-3 space-y-2">
+                {dsThuoc.length === 0 && <p className="text-sm text-stone-600">Không tìm thấy bài thuốc cho triệu chứng này.</p>}
+                {dsThuoc.map((b) => (
+                  <div key={b.ma} className="rounded-xl border border-stone-200 overflow-hidden">
+                    <button type="button" onClick={() => setBaiThuocMo(baiThuocMo === b.ma ? null : b.ma)}
+                      className="w-full text-left px-3 py-2.5 bg-emerald-50 hover:bg-emerald-100 cursor-pointer">
+                      <span className="font-bold text-emerald-900 text-sm">{b.ten}</span>
+                    </button>
+                    {baiThuocMo === b.ma && (
+                      <div className="px-3 py-3 text-sm leading-relaxed text-stone-800 space-y-1.5">
+                        <p><strong>Cây thuốc:</strong> {b.cayThuoc}</p>
+                        <p><strong>Cách dùng:</strong> {b.cachDung}</p>
+                        <p className="text-rose-800"><strong>Lưu ý:</strong> {b.luuY}</p>
                       </div>
                     )}
                   </div>

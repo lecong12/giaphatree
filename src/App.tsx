@@ -53,6 +53,7 @@ import { NutNgoaiMenu } from './features/menu-truot/NutNgoaiMenu';
 import { NutDongTron, ThanhVeCay } from './features/menu-truot/NutDongTron';
 import type { DauVaoMenu, MaMuc } from './features/menu-truot/duLieuMenu';
 import { CongDiSan, type MucCong } from './features/cong-di-san/CongDiSan';
+import { QuanTri, type MucQuanTri } from './features/quan-tri/QuanTri';
 
 export function App() {
   const store = useGenealogyStore();
@@ -71,12 +72,18 @@ export function App() {
   const [activeTab, setActiveTab] = useState<'ORG_CHART' | 'ADMIN_EDITOR'>('ORG_CHART');
   // Đợt 1 (31/12/2026): Cổng di sản (trang chủ / thống kê / tiện ích).
   const [congMo, setCongMo] = useState<MucCong | null>(null);
+  // Đợt 2 (31/12/2026): trang Quản trị.
+  const [quanTriMo, setQuanTriMo] = useState<MucQuanTri | null>(null);
   // Mở thẳng cổng bằng đường dẫn #cong-di-san / #thong-ke-dong-toc / #tien-ich.
   useEffect(() => {
     const h = window.location.hash;
     if (h === '#cong-di-san') setCongMo('trang-chu');
     else if (h === '#thong-ke-dong-toc') setCongMo('thong-ke');
     else if (h === '#tien-ich') setCongMo('tien-ich');
+    else if (h === '#quan-tri') setQuanTriMo('thanh-vien');
+    else if (h === '#bai-viet') setQuanTriMo('bai-viet');
+    else if (h === '#su-kien') setQuanTriMo('su-kien');
+    else if (h === '#album-anh') setQuanTriMo('album');
   }, []);
 
   // Header starts collapsed so the tree gets the screen (esp. on phones);
@@ -570,6 +577,7 @@ export function App() {
     switch (ma) {
       case 'cong-di-san': setCongMo('trang-chu'); break;
       case 'tien-ich': setCongMo('tien-ich'); break;
+      case 'quan-tri': setQuanTriMo(store.role === 'admin' ? 'thanh-vien' : 'bai-viet'); break;
       case 'so-do': setActiveTab('ORG_CHART'); break;
       case 'sua-noi': setActiveTab('ADMIN_EDITOR'); break;
       case 'loc': setActiveTab('ORG_CHART'); setShowFilterBar((v) => !v); break;
@@ -1138,6 +1146,22 @@ export function App() {
         cauDoiPhai={store.settings.cau_doi_phai ?? ''}
         onXemCay={() => { setCongMo(null); setActiveTab('ORG_CHART'); }}
       />
+
+      {(store.role === 'admin' || store.role === 'member') && (
+        <QuanTri
+          open={quanTriMo !== null}
+          mucMo={quanTriMo ?? 'thanh-vien'}
+          onClose={() => setQuanTriMo(null)}
+          members={store.members}
+          media={store.media}
+          role={store.role}
+          choDuyet={store.pendingOnly.length + anhChoXoa(store.media).length}
+          onMoNhapExcelSaoLuu={() => setBackupModalOpen(true)}
+          onMoDuyet={() => { setApprovalInitialTab('PENDING'); setApprovalModalOpen(true); }}
+          onMoMatKhau={() => { setApprovalInitialTab('PASSWORDS'); setApprovalModalOpen(true); }}
+          onXemNguoi={(m) => jumpAndFocusMember(m, true)}
+        />
+      )}
 
       <StatisticsModal
         open={statsModalOpen}
