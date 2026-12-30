@@ -92,12 +92,13 @@ for (const kho2 of KHO_MOT_TO) {
     },
   };
   veMotTo(gia, xepMotTo(ms, kho2), { nen: null, denLong: null, truc: null });
-  // Cột hẹp lại theo anh Lê 22:38 (0,062W -> 0,051W, giữ mép ngoài).
+  // Tấm hẹp lại theo anh Lê 13:33 30/12/2026 (0,051W -> 0,042W,
+  // giữ mép ngoài), chữ thư pháp thu nhỏ cùng tấm.
   const cot = [
-    { x: kho2.wMm * 0.057, w: kho2.wMm * 0.051 },
-    { x: kho2.wMm * 0.896, w: kho2.wMm * 0.051 },
+    { x: kho2.wMm * 0.057, w: kho2.wMm * 0.042 },
+    { x: kho2.wMm * 0.905, w: kho2.wMm * 0.042 },
   ];
-  const le = 8 * (kho2.hMm / 1500); // lề trong tối thiểu mỗi bên
+  const le = 6 * (kho2.hMm / 1500); // lề trong tối thiểu mỗi bên
   const tran = ve.filter((v) => !cot.some((c) =>
     v.x - v.w / 2 >= c.x + le && v.x + v.w / 2 <= c.x + c.w - le));
   kiem(`chữ câu đối gọn trong cột đỏ ${kho2.id}`,
@@ -129,7 +130,7 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
   kiem('hàng cuối không chạm diềm',
     Math.max(...bc2.o.filter((b) => !b.chuaNoi).map((b) => b.y + b.h)) <= bc2.hMm * 0.92);
   kiem('ô cây không chồng cột câu đối',
-    bc2.o.filter((b) => !b.chuaNoi).every((b) => b.x >= bc2.wMm * 0.12 && b.x + b.w <= bc2.wMm * 0.88));
+    bc2.o.filter((b) => !b.chuaNoi).every((b) => b.x >= bc2.wMm * 0.11 && b.x + b.w <= bc2.wMm * 0.89));
 }
 
 // Anh Lê 21:55-22:01 29/12/2026: cuốn thư bỏ "GIA PHẢ" chỉ còn
@@ -145,19 +146,25 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
     bc3.o.filter((b) => b.doi <= 5).map((b) => b.w.toFixed(0)).join(','));
   const chu: string[] = [];
   const viTriChu: Array<[number, number]> = [];
+  const gocChu: number[] = [];
+  let tamHienTai: [number, number] = [0, 0];
+  let gocHienTai = 0;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const gia: any = {
     font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '',
     textAlign: '', textBaseline: '', globalAlpha: 1,
     beginPath() {}, rect() {}, fill() {}, stroke() {}, arc() {},
-    moveTo() {}, lineTo() {}, save() {}, restore() {}, translate() {},
-    rotate() {}, drawImage() {},
+    moveTo() {}, lineTo() {}, save() {}, restore() {},
+    translate(x: number, y: number) { tamHienTai = [x, y]; },
+    rotate(g: number) { gocHienTai = g; }, drawImage() {},
     measureText(t: string) {
       const co = Number(/([\d.]+)px/.exec(this.font)?.[1] ?? 10);
       return { width: t.length * co * 0.62 };
     },
     fillText(t: string, x: number, y: number) {
-      if (t.length === 1) { chu.push(t); viTriChu.push([x, y]); }
+      if (t.length === 1 && x === 0 && y === 0) {
+        chu.push(t); viTriChu.push(tamHienTai); gocChu.push(gocHienTai);
+      }
     },
   };
   veMotTo(gia, bc3, { nen: null, denLong: null, truc: null });
@@ -171,14 +178,19 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
     yChu[0] - yGiua > 5 && yChu[yChu.length - 1] - yGiua > 5
     && Math.abs(yChu[0] - yChu[yChu.length - 1]) < 2,
     yChu.map((y) => y.toFixed(1)).join(','));
-  // Cong đều (12:02): tâm ký tự cách đều nhau, hai ký tự đối xứng
-  // qua tâm cao bằng nhau, bước cao giảm đều từ giữa ra hai đầu.
-  const xChu = viTriChu.map((p) => p[0]);
-  const buocX = xChu.slice(1).map((x, i) => x - xChu[i]);
-  kiem('chữ cuốn thư tâm ký tự cách đều, cong đối xứng đều',
-    buocX.every((b) => Math.abs(b - buocX[0]) < 0.01)
-    && yChu.every((y, i) => Math.abs(y - yChu[yChu.length - 1 - i]) < 0.01),
-    `buocX=${buocX.map((b) => b.toFixed(1)).join(',')} y=${yChu.map((y) => y.toFixed(1)).join(',')}`);
+  // Cong đều cả cụm (13:30 30/12/2026): cả cụm theo một cung tròn,
+  // tâm ký tự cách đều theo chiều dài cung (bước góc bằng nhau),
+  // hai ký tự đối xứng qua tâm cao bằng nhau, từng ký tự xoay theo
+  // tiếp tuyến — giữa thẳng, hai đầu nghiêng đối xứng vòng xuống.
+  const buocGoc = gocChu.slice(1).map((g, i) => g - gocChu[i]);
+  kiem('chữ cuốn thư cong đều cả cụm, xoay theo tiếp tuyến cung',
+    buocGoc.every((b) => Math.abs(b - buocGoc[0]) < 1e-9)
+    && yChu.every((y, i) => Math.abs(y - yChu[yChu.length - 1 - i]) < 0.01)
+    && gocChu.every((g, i) => Math.abs(g + gocChu[gocChu.length - 1 - i]) < 1e-9)
+    && Math.abs(gocChu[Math.floor((gocChu.length - 1) / 2)]
+      + gocChu[Math.ceil((gocChu.length - 1) / 2)]) < 1e-9
+    && gocChu[0] < -0.05 && gocChu[gocChu.length - 1] > 0.05,
+    `goc=${gocChu.map((g) => g.toFixed(3)).join(',')} y=${yChu.map((y) => y.toFixed(1)).join(',')}`);
 }
 
 

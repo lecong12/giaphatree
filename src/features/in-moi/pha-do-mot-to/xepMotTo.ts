@@ -123,8 +123,10 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   for (const g of goc) duyet(g);
   for (const [dv, t] of thuTuHang) t.n = demHang.get(dv.nguoi.doi) ?? 1;
   for (const [dv, t] of thuTuPhai) t.n = demPhaiDoi.get(`${dv.phai}-${dv.nguoi.doi}`) ?? 1;
-  // Vùng cây giữa hai cột câu đối (cột ở 5,7% và 88,5% bề rộng như Word).
-  const cayX0 = W * 0.128, cayX1 = W * 0.872, cayW = cayX1 - cayX0;
+  // Vùng cây giữa hai tấm câu đối. Tấm thu hẹp 0,051W -> 0,042W
+  // (anh Lê 13:33 30/12/2026), cây dùng phần ngang dôi ra:
+  // 0,128–0,872W -> 0,118–0,882W, vẫn chừa khe với mép trong tấm.
+  const cayX0 = W * 0.118, cayX1 = W * 0.882, cayW = cayX1 - cayX0;
   // Anh Lê 23:07 29/12/2026: mỗi phái một dải dọc riêng từ đời 5,
   // con cháu không lấn vùng phái khác (hàng thưa trước đây trải kín
   // trang nên ô hàng dưới cùng nằm qua vùng phái khác). Bề rộng dải

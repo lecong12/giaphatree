@@ -256,11 +256,12 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
   // đo theo bề rộng thật của từ dài nhất (Hiếu/Thịnh...) để chữ nằm
   // gọn trong cột đỏ, chừa lề trong rõ ràng hai bên (anh Lê 21:18).
   const buoc = (h - 30 * k) / chu.length;
-  // Chữ thu nhỏ thêm một mức rõ rệt (anh Lê 22:37: vẫn còn hơi to).
-  let co = Math.min(w * 0.44, buoc * 0.70);
+  // Chữ thu nhỏ thêm (anh Lê 13:33 30/12/2026: size chữ câu đối
+  // vẫn quá to so với tổng thể, thu cùng bề ngang tấm).
+  let co = Math.min(w * 0.40, buoc * 0.62);
   ctx.font = `${co}px "HL Thu Phap", "Playfair Display", serif`;
   const rongNhat = Math.max(...chu.map((c) => ctx.measureText(c).width));
-  const rongToiDa = w - 26 * k; // lề trong ít nhất 13k mỗi bên (nét thư pháp vươn quá bề rộng đo)
+  const rongToiDa = w - 22 * k; // lề trong ít nhất 11k mỗi bên (nét thư pháp vươn quá bề rộng đo)
   if (rongNhat > rongToiDa) co *= rongToiDa / rongNhat;
   ctx.fillStyle = '#1a120b';
   ctx.font = `${co}px "HL Thu Phap", "Playfair Display", serif`;
@@ -269,28 +270,31 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
 }
 
 function chuCong(ctx: Ctx, text: string, cx: number, cy: number, co: number, cong: number) {
-  // Anh Lê 10:58 30/12/2026: chữ chỉ cong lên ở đoạn giữa, hai đầu
-  // thấp xuống. Anh Lê 12:02: cong chưa đều — nguyên nhân cũ là tâm
-  // ký tự lệch theo bề rộng từng chữ (chữ rộng/chữ hẹp/dấu cách) nên
-  // bước cong giữa các ký tự không đều. Nay mỗi ký tự một ô rộng
-  // BẰNG NHAU, tâm ký tự cách đều nhau, nằm trên một cung tròn thật:
-  // hai ký tự đối xứng qua tâm cao bằng nhau, độ cong giảm đều dần
-  // từ giữa ra hai đầu. Ký tự đứng thẳng, không xoay (xoay từng ký
-  // tự làm hàng chữ uốn lượn lung tung).
+  // Anh Lê 13:30 30/12/2026: cong đều CẢ CỤM chữ luôn — cả cụm
+  // uốn theo MỘT cung tròn, cao ở giữa, hai đầu vòng xuống, từng
+  // ký tự XOAY theo tiếp tuyến cung (bản trước ký tự đứng thẳng
+  // nên trông chưa cong đều cả cụm). Mỗi ký tự một ô rộng BẰNG
+  // NHAU, tâm ký tự cách đều nhau theo CHIỀU DÀI CUNG (bước góc
+  // bằng nhau), hai ký tự đối xứng qua tâm cao bằng nhau và nghiêng
+  // đối xứng nhau.
   ctx.font = `800 ${co}px "Playfair Display", serif`;
   const kyTu = [...text];
   const gian = co * 0.06; // giãn chữ đều giữa các ký tự
   const oChu = Math.max(...kyTu.map((c) => ctx.measureText(c).width)) + gian;
-  const nua = (kyTu.length - 1) / 2 * oChu; // tâm ký tự đầu/cuối cách tâm hàng chữ
-  // Bán kính cung tròn qua tâm hai ký tự đầu/cuối, đỉnh giữa cao
-  // hơn hai đầu đúng `cong`.
+  const nua = (kyTu.length - 1) / 2 * oChu; // nửa chiều dài cung hàng chữ
+  // Bán kính cung tròn: đỉnh giữa cao hơn hai đầu xấp xỉ `cong`.
   const R = cong > 0 ? (nua * nua + cong * cong) / (2 * cong) : Infinity;
+  const buocGoc = Number.isFinite(R) ? oChu / R : 0;
+  const yDinh = cy - cong / 2; // tâm ký tự giữa, cao nhất
   kyTu.forEach((c, i) => {
-    const dx = (i - (kyTu.length - 1) / 2) * oChu;
-    const nang = Number.isFinite(R)
-      ? Math.sqrt(R * R - dx * dx) - Math.sqrt(R * R - nua * nua)
-      : 0; // 0 ở hai đầu, `cong` ở giữa
-    ctx.fillText(c, cx + dx, cy + cong / 2 - nang);
+    const goc = (i - (kyTu.length - 1) / 2) * buocGoc;
+    const x = Number.isFinite(R) ? cx + R * Math.sin(goc) : cx + (i - (kyTu.length - 1) / 2) * oChu;
+    const y = Number.isFinite(R) ? yDinh + R * (1 - Math.cos(goc)) : cy;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(goc); // xoay theo tiếp tuyến cung
+    ctx.fillText(c, 0, 0);
+    ctx.restore();
   });
 }
 
@@ -373,19 +377,21 @@ export function veMotTo(
   ctx.globalAlpha = 0.34;
   ctx.beginPath(); ctx.arc(W * 0.5, H * 0.545, W * 0.186, 0, Math.PI * 2); ctx.fill();
   ctx.globalAlpha = 1;
-  // Câu đối hai bên + đèn lồng + trúc. Bề ngang cột giảm bớt
-  // (anh Lê 22:38: 0,062W -> 0,051W, giữ mép ngoài hai bên như cũ),
-  // đèn lồng căn giữa theo cột mới.
-  cotCauDoi(ctx, W * 0.057, H * 0.222, W * 0.051, H * 0.417, CAU_DOI_TRAI, k);
-  cotCauDoi(ctx, W * 0.896, H * 0.228, W * 0.051, H * 0.417, CAU_DOI_PHAI, k);
+  // Câu đối hai bên + đèn lồng + trúc. Bề ngang tấm thu nhỏ thêm
+  // (anh Lê 13:33 30/12/2026: khổ tấm và chữ câu đối vẫn quá to so
+  // với tổng thể — 0,051W -> 0,042W, giữ mép ngoài hai bên như cũ,
+  // phần ngang dôi ra nhường cho vùng cây ở xepMotTo), đèn lồng
+  // căn giữa theo cột mới.
+  cotCauDoi(ctx, W * 0.057, H * 0.222, W * 0.042, H * 0.417, CAU_DOI_TRAI, k);
+  cotCauDoi(ctx, W * 0.905, H * 0.228, W * 0.042, H * 0.417, CAU_DOI_PHAI, k);
   if (anh.denLong) {
-    ctx.drawImage(anh.denLong, W * 0.071, H * 0.636, W * 0.023, H * 0.087);
-    ctx.drawImage(anh.denLong, W * 0.910, H * 0.642, W * 0.023, H * 0.087);
+    ctx.drawImage(anh.denLong, W * 0.0665, H * 0.636, W * 0.023, H * 0.087);
+    ctx.drawImage(anh.denLong, W * 0.9145, H * 0.642, W * 0.023, H * 0.087);
   }
   // Vẽ lại tua rua đè lên đèn lồng: dải tua phải phủ đều kín hết
   // chiều ngang tấm vải, không bị đèn che hở đoạn giữa (07:53).
-  tuaRua(ctx, W * 0.057, H * 0.222, W * 0.051, H * 0.417, k);
-  tuaRua(ctx, W * 0.896, H * 0.228, W * 0.051, H * 0.417, k);
+  tuaRua(ctx, W * 0.057, H * 0.222, W * 0.042, H * 0.417, k);
+  tuaRua(ctx, W * 0.905, H * 0.228, W * 0.042, H * 0.417, k);
   if (anh.truc) ctx.drawImage(anh.truc, W * 0.905, H * 0.808, W * 0.052, H * 0.121);
   // Tên họ trên mặt cuốn thư, cong nhẹ, đỏ sẫm.
   ctx.fillStyle = '#e30613'; // đỏ tươi thắm (anh Lê 10:54 30/12/2026)
@@ -397,9 +403,10 @@ export function veMotTo(
   // Hạ hàng chữ xuống giữa mặt cuốn thư (anh Lê 21:35: đang cao,
   // bị mép trên cuốn thư cắt/che).
   // Anh Lê 10:53 30/12/2026: thu nhỏ chữ một tí (29k -> 26k).
-  // Anh Lê 10:58 30/12/2026: chỉ cong lên ở đoạn giữa, hai đầu
-  // thấp xuống — cung vồng đỉnh giữa cao hơn hai đầu 7k, ký tự
-  // đứng thẳng, vẫn đỏ tươi thắm, giữa mặt thư.
+  // Anh Lê 10:58 30/12/2026: cong lên ở giữa, hai đầu thấp xuống.
+  // Anh Lê 13:30 30/12/2026: cong đều cả cụm luôn — cả cụm theo
+  // một cung tròn đỉnh giữa cao hơn hai đầu 7k, ký tự xoay theo
+  // tiếp tuyến, vẫn đỏ tươi thắm, giữa mặt thư.
   chuCong(ctx, tenHo, W / 2, H * 0.164, 26 * k, 7 * k);
   // Chú thích màu phái căn giữa chân tranh, trong diềm (trước nằm
   // ngoài diềm, lệch trái, mất cân đối tổng thể).
