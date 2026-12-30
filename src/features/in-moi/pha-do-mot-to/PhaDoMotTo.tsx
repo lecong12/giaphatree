@@ -15,7 +15,7 @@ import { veMotTo } from './veMotTo';
 interface Props { members: Member[]; settings?: AppSettings }
 // v2 (15:12 30/12/2026): khổ mặc định nén 176x400 -> 160x400,
 // đổi khóa để khổ cũ đã lưu không đè mặc định mới.
-const KEY_KHO = 'gia_pha_mot_to_kho_v2';
+const KEY_KHO = 'gia_pha_mot_to_kho_v3'; // v3 16:20 mặc định 176x480
 const bcCache = new WeakMap<Member[], Map<string, ReturnType<typeof xepMotTo>>>();
 const mb = (n: number) => `${(n / 1048576).toFixed(1).replace('.', ',')}MB`;
 const doi = () => new Promise<void>((r) => setTimeout(r, 30));

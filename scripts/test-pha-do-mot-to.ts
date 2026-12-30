@@ -329,7 +329,7 @@ for (const kho4 of KHO_MOT_TO) {
 
 // Anh Lê 15:46 30/12/2026: đường nối cha mẹ xuống con thẳng trực
 // tiếp, bỏ bẻ góc vuông qua bus ngang. Ghi mọi đoạn vẽ bằng màu
-// đường nối #8a8178: mỗi đoạn phải nối đúng đáy ô cha -> nóc ô con.
+// đường nối #c9beb0: mỗi đoạn phải nối đúng đáy ô cha -> nóc ô con.
 {
   const bcN = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '160x400')!);
   const doan: Array<[number, number, number, number]> = [];
@@ -341,7 +341,7 @@ for (const kho4 of KHO_MOT_TO) {
     beginPath() {}, rect() {}, fill() {}, stroke() {}, arc() {},
     moveTo(x: number, y: number) { diem = [x, y]; },
     lineTo(x: number, y: number) {
-      if (this.strokeStyle === '#8a8178') doan.push([diem[0], diem[1], x, y]);
+      if (this.strokeStyle === '#c9beb0') doan.push([diem[0], diem[1], x, y]);
       diem = [x, y];
     },
     save() {}, restore() {}, translate() {}, rotate() {}, drawImage() {},
@@ -407,7 +407,7 @@ if (hong) process.exit(1);
   kiem('tách tên dính NguyễnThị thành hai từ',
     tachTenDoc('NguyễnThị Vy', 6).join(' ') === 'NGUYỄN THỊ VY',
     tachTenDoc('NguyễnThị Vy', 6).join(' '));
-  kiem('khổ mặc định rộng 400 cao 160', KHO_MOT_TO_MAC_DINH.id === '160x400');
+  kiem('khổ mặc định rộng 480 cao 176', KHO_MOT_TO_MAC_DINH.id === '176x480');
   const bc7 = xepMotTo(ms, KHO_MOT_TO_MAC_DINH);
   const ngang5 = coChuNgangK(5) * (bc7.hMm / 1500);
   kiem('chữ dọc tăng mạnh, gần tương đương ô ngang đời 5 (>=65%)',

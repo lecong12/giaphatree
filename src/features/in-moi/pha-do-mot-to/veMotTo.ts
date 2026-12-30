@@ -557,8 +557,8 @@ export function veMotTo(
   // Đường nối: thẳng trực tiếp từ đáy ô cha tới nóc từng ô con,
   // không bẻ góc vuông qua bus ngang (anh Lê 15:46 30/12/2026).
   // Mảnh, xám ấm nhạt.
-  ctx.strokeStyle = '#8a8178';
-  ctx.lineWidth = 0.45 * k;
+  ctx.strokeStyle = '#c9beb0'; // 16:21 đường nối nhạt lại
+  ctx.lineWidth = 0.35 * k;
   ctx.lineCap = 'butt';
   for (const b of bc.o) {
     if (!b.con.length) continue;

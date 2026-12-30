@@ -27,10 +27,13 @@ export const KHO_MOT_TO: KhoMotTo[] = [
   { id: '160x400', label: '160×400 cm', wMm: 4000, hMm: 1600 },
   { id: '176x400', label: '176×400 cm', wMm: 4000, hMm: 1760 },
   { id: '192x440', label: '192×440 cm', wMm: 4400, hMm: 1920 },
+  // Anh Lê 16:20 30/12/2026: tăng thêm chiều ngang giấy để hiển
+  // thị rõ — mặc định rộng 400 -> 480cm, cao 176cm tương đối.
+  { id: '176x480', label: '176×480 cm', wMm: 4800, hMm: 1760 },
 ];
-// Mặc định 160×400 cm: rộng 400 để chữ ô dọc to gần ô ngang,
-// cao nén còn 160 vì ô dọc nay cao theo số từ, hết thừa chiều cao.
-export const KHO_MOT_TO_MAC_DINH = KHO_MOT_TO.find((x) => x.id === '160x400') ?? KHO_MOT_TO[1];
+// Mặc định 176×480 cm (16:20): rộng 480 để chữ/khe chi rõ hơn,
+// cao 176 tương đối, ô dọc cao theo số từ.
+export const KHO_MOT_TO_MAC_DINH = KHO_MOT_TO.find((x) => x.id === '176x480') ?? KHO_MOT_TO[1];
 
 // Màu 4 phái: Nhất hồng, Nhì cam, Ba xanh lá, Bốn xanh dương.
 export const MAU_PHAI = [
@@ -338,10 +341,14 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
       if (!dai) continue;
       const soBien = a.filter((b, i) => i > 0 && b.cha !== a[i - 1].cha).length;
       const thua = (dai.x1 - dai.x0) - a.length * slotW;
-      kheNhanh.set(khoa, soBien > 0 && thua > 0 ? Math.min(slotW * 0.6, thua / soBien) : 0);
+      kheNhanh.set(khoa, soBien > 0 && thua > 0 ? Math.min(slotW * 1.0, thua / soBien) : 0);
     }
+    // 16:16 anh Lê: anh chị em xếp SÁT nhau — khe anh em chỉ
+    // hơn bề rộng ô một sợi nhỏ, không trọn một slot như trước;
+    // khe giữa hai nhánh khác cha mẹ vẫn rộng để tách nhánh.
+    const kheAnhEm = oDocW + Math.max(0.5 * k, slotW * 0.035);
     const gianCach = (khoa: string, a: OMotTo, b: OMotTo) =>
-      slotW + (a.cha !== b.cha ? (kheNhanh.get(khoa) ?? 0) : 0);
+      a.cha === b.cha ? kheAnhEm : slotW + (kheNhanh.get(khoa) ?? 0); // 16:17 khe giữa chi/nhánh rộng rõ hơn khe anh em
     const giaiHang = (khoa: string, a: OMotTo[]) => {
       const dai = daiCua.get(Number(khoa.split('-')[0]));
       if (!dai || !a.length) return;
@@ -355,7 +362,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
       for (const b of a) b.x = b.cx - b.w / 2;
     };
     const giuaCon = (b: OMotTo) => (b.con[0].cx + b.con[b.con.length - 1].cx) / 2;
-    for (let vong = 0; vong < 80; vong++) {
+    for (let vong = 0; vong < 200; vong++) {
       // Trên xuống: cụm con dịch về thẳng dưới cha mẹ.
       for (const b of o.filter((x) => x.doi >= 5 && x.con.length)) {
         const lech = (b.cx - giuaCon(b)) * 0.85;
@@ -364,6 +371,12 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
       for (const [khoa, a] of hang) giaiHang(khoa, a);
       // Dưới lên: cha mẹ (đời 6+) căn giữa cụm con của mình.
       for (const b of oDoc.filter((x) => x.con.length)) b.cx += (giuaCon(b) - b.cx) * 0.85;
+      for (const [khoa, a] of hang) giaiHang(khoa, a);
+    }
+    // Ưu tiên đường thẳng đứng tối đa (16:16): con một chốt thẳng
+    // tuyệt đối dưới cha mẹ khi hàng còn chỗ.
+    for (let vong = 0; vong < 40; vong++) {
+      for (const b of o.filter((x) => x.doi >= 5 && x.con.length === 1 && x.con[0].doi >= 6)) b.con[0].cx = b.cx;
       for (const [khoa, a] of hang) giaiHang(khoa, a);
     }
   }
