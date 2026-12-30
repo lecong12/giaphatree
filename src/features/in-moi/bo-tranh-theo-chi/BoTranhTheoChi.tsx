@@ -14,6 +14,7 @@ import { chiaBoTranh, DOI_PHAI_MAC_DINH, nhanKho, type BoTranh, type ToTranh } f
 import { veTo, xepTo } from './veToTranh';
 import { tenDep } from '../../../utils/lineage';
 import { FONT_THUPHAP_B64, FONT_PLAYFAIR_B64, giaiMaB64 } from '../../../utils/printAssets';
+import { tinhInTrongWorker } from '../../../components/print/printWorkerClient';
 
 interface Props {
   members: Member[];
@@ -102,7 +103,11 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
     await doi();
     try {
       const t0 = Date.now();
-      const kq = chiaBoTranh(members, doiChia ? { doiChia: Number(doiChia) } : {});
+      // Chia trong Worker: họ 1.000 người mất vài giây, chạy trên
+      // luồng chính làm treo trang (30/12/2026).
+      const kq = await tinhInTrongWorker<BoTranh>('chia-bo-tranh', {
+        members, doiChia: doiChia ? Number(doiChia) : undefined,
+      }).catch(() => chiaBoTranh(members, doiChia ? { doiChia: Number(doiChia) } : {}));
       setBo(kq);
       setMsg(`Chia xong sau ${Math.max(1, Math.round((Date.now() - t0) / 1000))} giây.`);
     } catch (err: unknown) {

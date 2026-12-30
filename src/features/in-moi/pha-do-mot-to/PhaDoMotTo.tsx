@@ -1,6 +1,6 @@
 // Thẻ "Phả đồ một tờ" — luồng in thứ tư (29/12/2026): một tờ ngang
 // toàn họ kiểu mẫu họ Phan Viết, nền khung Word anh Lê gửi, vợ chồng
-// chung ô, đời 1-4 ô ngang, đời 5+ ô dọc tô màu theo 4 phái.
+// chung ô, đời 1–5 ô ngang, đời 6+ ô dọc tô màu theo 4 phái.
 // Ba luồng in cũ không đổi.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
@@ -157,7 +157,7 @@ export function PhaDoMotTo({ members, settings }: Props) {
       <div className="font-bold text-sm text-stone-800">Phả đồ một tờ (toàn họ một bức tranh)</div>
       <p className="text-xs text-stone-600 mt-1">
         Một tờ ngang treo nhà thờ họ: nền khung cuốn thư + rồng chầu + câu đối đỏ, vợ chồng chung ô,
-        đời 1–4 ô ngang, đời 5 trở xuống ô dọc tô màu theo 4 phái. {bc.tongNguoi} người
+        đời 1–5 ô ngang, đời 6 trở xuống ô dọc tô màu theo 4 phái. {bc.tongNguoi} người
         {bc.chuaNoi.length > 0 && ` (gồm ${bc.chuaNoi.length} ô chưa nối ở chân tranh)`},
         chữ ô dọc nhỏ nhất khoảng {bc.coChuDocMm.toFixed(1).replace('.', ',')}mm ở khổ này.
       </p>

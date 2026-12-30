@@ -31,6 +31,9 @@ import { BoTranhTheoChi } from '../../features/in-moi/bo-tranh-theo-chi/BoTranhT
 import { PhaDoMotTo } from '../../features/in-moi/pha-do-mot-to/PhaDoMotTo';
 import { POSTER_SIZES, posterSizeById, type PosterSizeId } from '../../utils/posterLayout';
 import { ghiChuTiLePdf } from '../../utils/posterPdf';
+import { huyTinhIn, LOI_HUY, tinhInTrongWorker } from './printWorkerClient';
+import type { PosterLayout } from '../../utils/posterLayout';
+import type { RowLayout } from '../../utils/posterRowLayout';
 
 interface Props {
   open: boolean;
@@ -160,7 +163,8 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
       .sort((a, b) => a.doi - b.doi || a.thu_tu - b.thu_tu);
   }, [members]);
 
-  useEffect(() => { if (open) daChonKhoThuCong.current = false; }, [open]);
+  useEffect(() => { if (open) daChonKhoThuCong.current = false; else huyTinhIn(); }, [open]);
+  useEffect(() => { huyTinhIn(); }, [printChoice]);
   useEffect(() => {
     if (!open) return;
     if (scopeKind === 'branch' && !branchRootId && branchRoots.length > 0) {
@@ -187,16 +191,21 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
       return;
     }
     setPlanInfo('Đang tính phương án in…');
+    let huy = false;
+    // Tính trong Worker (30/12/2026): dò khổ gợi ý mất hàng chục giây
+    // với họ 1.000 người, chạy trên luồng chính làm Chrome báo Page
+    // Unresponsive. Hoãn 250ms để yêu cầu xếp cây xem trước vào hàng
+    // Worker trước, ảnh xem trước hiện sớm; phương án tính sau.
     const id = window.setTimeout(() => {
-      try {
-        // Gợi ý khổ tính TRƯỚC, theo đúng bản in đang chọn: khổ gợi ý
-        // phải xuất được thật. Khổ đang chọn không vừa (kể cả khổ người
-        // dùng tự chọn theo lời khuyên cũ, vd 225×720 cho bản in gia
-        // phả họ lệch nhánh) thì tự chuyển sang khổ vừa thật (270×1440)
-        // thay vì để dòng thông tin báo không vừa rồi kẹt ở khổ cũ.
-        const goiY = khoTietKiemNhat(members, printChoice);
+      type KetQuaPlan = {
+        goiY: ReturnType<typeof khoTietKiemNhat>;
+        vuaHienTai: boolean;
+        planHienTai: string;
+        planGoiY: string | null;
+      };
+      const apDung = (goiY: KetQuaPlan['goiY'], khoHienTaiVua: boolean, planTai: (w: number, h: number) => string) => {
+        if (huy) return;
         setGoiYKho(goiY);
-        const khoHienTaiVua = khoVuaCay(members, printChoice, posterSize);
         let khoHieuLuc = posterSize;
         if (goiY && goiY.id !== posterSize.id
           && (!khoHienTaiVua
@@ -206,15 +215,30 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           setPosterSizeId(goiY.id);
           try { localStorage.setItem('gia_pha_kho_in', goiY.id); } catch { /* bỏ qua */ }
         }
-        const optsHieuLuc = { posterWmm: khoHieuLuc.wMm, posterHmm: khoHieuLuc.hMm };
-        const plan = printChoice === 'hard' ? hardPrintPlanInfo(members, optsHieuLuc) : posterPlanInfo(members, optsHieuLuc);
+        const plan = planTai(khoHieuLuc.wMm, khoHieuLuc.hMm);
         cacheTheoMembers(planCache, members).set(khoaPlan, { plan, goiY, khoId: khoHieuLuc.id });
         setPlanInfo(plan);
-      } catch (err) {
-        setPlanInfo(err instanceof Error ? err.message : 'Chưa tính được phương án in.');
-      }
-    }, 60);
-    return () => window.clearTimeout(id);
+      };
+      tinhInTrongWorker<KetQuaPlan>('plan', {
+        members, kind: printChoice, posterWmm: posterSize.wMm, posterHmm: posterSize.hMm,
+      }).then((r) => {
+        apDung(r.goiY, r.vuaHienTai, (w, h) =>
+          (r.goiY && w === r.goiY.wMm && h === r.goiY.hMm && r.planGoiY) ? r.planGoiY : r.planHienTai);
+      }).catch((err: unknown) => {
+        if (huy || (err instanceof Error && err.message === LOI_HUY)) return;
+        // Worker không chạy được (trình duyệt cũ): tính như trước.
+        try {
+          const goiY = khoTietKiemNhat(members, printChoice);
+          const khoHienTaiVua = khoVuaCay(members, printChoice, posterSize);
+          apDung(goiY, khoHienTaiVua, (w, h) => (printChoice === 'hard'
+            ? hardPrintPlanInfo(members, { posterWmm: w, posterHmm: h })
+            : posterPlanInfo(members, { posterWmm: w, posterHmm: h })));
+        } catch (e2) {
+          if (!huy) setPlanInfo(e2 instanceof Error ? e2.message : 'Chưa tính được phương án in.');
+        }
+      });
+    }, 250);
+    return () => { huy = true; window.clearTimeout(id); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, printChoice, members, posterSizeId]);
   const choiceInfo = PRINT_CHOICES.find((c) => c.id === printChoice)!;
@@ -267,10 +291,22 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     let cancelled = false;
     const startId = window.setTimeout(() => { if (!cancelled) startPreview(); }, 80);
     const startPreview = () => {
+    const scopeMembers = filterMembersForScope(members, scope);
+    // Xếp cây xem trước trong Worker, luồng chính chỉ vẽ canvas nhỏ
+    // cố định 1200px bề ngang (không theo khổ in thật).
+    tinhInTrongWorker<RowLayout | PosterLayout>('preview-layout', {
+      members: scopeMembers, kind: printChoice, ...posterOpts,
+    }).catch((err: unknown) => {
+      // Khổ không vừa: báo ngay, không xếp lại trên luồng chính.
+      // Worker hỏng/hủy: hủy thì bỏ, hỏng thì vẽ như trước.
+      if (err instanceof Error && err.message === LOI_HUY) throw err;
+      if (err instanceof Error && err.message.includes('không vừa')) throw err;
+      return undefined;
+    }).then((layoutSan) =>
     (printChoice === 'hard' ? renderHardPrintCanvas : renderPosterCanvas)(
-      filterMembersForScope(members, scope),
-      { targetWidth: 1200, calligraphyLeft, calligraphyRight, ...posterOpts, ten_ho: settings?.ten_ho, cau_doi_trai: settings?.cau_doi_trai, cau_doi_phai: settings?.cau_doi_phai },
-    ).then((r) => ({
+      scopeMembers,
+      { targetWidth: 1200, calligraphyLeft, calligraphyRight, ...posterOpts, ten_ho: settings?.ten_ho, cau_doi_trai: settings?.cau_doi_trai, cau_doi_phai: settings?.cau_doi_phai, layoutSan: layoutSan as PosterLayout },
+    )).then((r) => ({
       canvas: r.canvas,
       width: r.canvas.width,
       height: r.canvas.height,

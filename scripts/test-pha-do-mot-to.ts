@@ -48,8 +48,8 @@ for (const kho of KHO_MOT_TO) {
   kiem(`phủ đủ người ${kho.id}`, bc.tongNguoi === ms.length, `${bc.tongNguoi}/${ms.length}`);
   kiem(`tổ tiên đúng tâm ${kho.id}`, Math.abs(bc.tamToTienMm - kho.wMm / 2) < 0.01, `${bc.tamToTienMm}`);
   kiem(`người chưa nối có ô riêng ${kho.id}`, bc.chuaNoi.length === 1);
-  kiem(`đời 1-4 ô ngang ${kho.id}`, bc.o.filter((b) => b.doi <= 4 && !b.chuaNoi).every((b) => b.ngang));
-  kiem(`đời 5+ ô dọc ${kho.id}`, bc.o.filter((b) => b.doi >= 5 && !b.chuaNoi).every((b) => !b.ngang));
+  kiem(`đời 1-5 ô ngang ${kho.id}`, bc.o.filter((b) => b.doi <= 5 && !b.chuaNoi).every((b) => b.ngang));
+  kiem(`đời 6+ ô dọc ${kho.id}`, bc.o.filter((b) => b.doi >= 6 && !b.chuaNoi).every((b) => !b.ngang));
   const phaiDoi5 = new Set(bc.o.filter((b) => b.doi === 5).map((b) => b.phai));
   kiem(`đủ 4 màu phái ${kho.id}`, phaiDoi5.size === 4, [...phaiDoi5].join(','));
   kiem(`đời 1-4 không màu phái ${kho.id}`, bc.o.filter((b) => b.doi <= 4).every((b) => b.phai === -1));
@@ -165,9 +165,9 @@ for (const kho4 of KHO_MOT_TO) {
   kiem(`đủ 4 dải phái ${kho4.id}`, bc4.daiPhai.length === 4);
   kiem(`dải phái không chồng ${kho4.id}`,
     bc4.daiPhai.every((d, i) => i === 0 || d.x0 >= bc4.daiPhai[i - 1].x1));
-  const lan = bc4.o.filter((b) => b.doi >= 5 && b.phai >= 0 && !b.chuaNoi)
+  const lan = bc4.o.filter((b) => b.doi >= 6 && b.phai >= 0 && !b.chuaNoi)
     .filter((b) => { const d = dai.get(b.phai); return !d || b.x < d.x0 - 0.01 || b.x + b.w > d.x1 + 0.01; });
-  kiem(`ô đời 5+ gọn trong dải phái ${kho4.id}`, lan.length === 0, `${lan.length} ô lấn`);
+  kiem(`ô đời 6+ gọn trong dải phái ${kho4.id}`, lan.length === 0, `${lan.length} ô lấn`);
 }
 {
   // Cây lệch: phái đầu đông, phái cuối chỉ còn 1 người ở đời 13 —

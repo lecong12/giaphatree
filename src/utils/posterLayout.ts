@@ -1483,7 +1483,7 @@ export function measurePoster(members: Member[], o: PosterLayoutOptions = {}): P
   const hit = measureCache.get(ck);
   if (hit) return hit;
   const result = measurePosterInner(members, o);
-  if (measureCache.size > 8) measureCache.clear();
+  if (measureCache.size > 40) measureCache.clear();
   measureCache.set(ck, result);
   return result;
 }
@@ -1628,7 +1628,7 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
       foldDoi: null, dongGoiHang: false,
     };
     if (!layoutPoster(members, nhoNhat).fits) {
-      if (hepCache.size > 8) hepCache.clear();
+      if (hepCache.size > 40) hepCache.clear();
       hepCache.set(cacheKey, null);
       return null;
     }
@@ -1653,7 +1653,10 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
           const score = chuDat(l, o);
           // Chỉ chốt phương án chữ đều 100% một cỡ.
           if (score < bestScore) { bestScore = score; best = o; }
-          if (score === 0) break;
+          // Khe/đệm không đổi cỡ chữ từng dòng nên điểm lệch cỡ như
+          // nhau ở mọi preset: vừa ở preset khe lớn nhất là chốt,
+          // khỏi dò preset khe nhỏ hơn (30/12/2026 chống treo trang).
+          break;
         }
         if (!l.fits && preset === presets[presets.length - 1]
           && (l.leTraiMm < -0.01 || l.lePhaiMm < -0.01))
@@ -1663,7 +1666,7 @@ export function chonOHep(members: Member[], size: PosterLayoutOptions = {}): Pos
     }
     if (bestScore === 0) break;
   }
-  if (hepCache.size > 8) hepCache.clear();
+  if (hepCache.size > 40) hepCache.clear();
   hepCache.set(cacheKey, best);
   return best;
 }
@@ -1678,7 +1681,7 @@ export function posterChosenOptions(members: Member[], size: PosterLayoutOptions
   const ck = `${membersSignature(members)}|${size.posterWmm ?? 0}x${size.posterHmm ?? 0}|${size.moiNguoiMotO ? 1 : 0}`;
   if (chosenCache.has(ck)) return chosenCache.get(ck)!;
   const result = posterChosenInner(members, size);
-  if (chosenCache.size > 8) chosenCache.clear();
+  if (chosenCache.size > 40) chosenCache.clear();
   chosenCache.set(ck, result);
   return result;
 }

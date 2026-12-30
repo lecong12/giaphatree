@@ -4,6 +4,7 @@
 // thuộc trình duyệt để test chạy bằng Node. Không đụng 3 luồng in cũ.
 import type { Member } from '../../../types/genealogy';
 import { siblingComparator, tenHienThiIn } from '../../../utils/genealogyRules';
+import { textWidthMm } from '../../../utils/posterLayout';
 
 export interface KhoMotTo { id: string; label: string; wMm: number; hMm: number }
 export const KHO_MOT_TO: KhoMotTo[] = [
@@ -123,10 +124,18 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   // tỉ lệ nhu cầu đời đông nhất của phái, chừa khe nhỏ giữa các dải.
   const nhuCau = MAU_PHAI.map((_, phai) => {
     let m = 0;
-    for (const [khoa, n] of demPhaiDoi) if (khoa.startsWith(`${phai}-`)) m = Math.max(m, n);
+    for (const [khoa, n] of demPhaiDoi) {
+      const doiKhoa = Number(khoa.split('-')[1]);
+      if (khoa.startsWith(`${phai}-`) && doiKhoa >= 6) m = Math.max(m, n);
+    }
     return m;
   });
-  const phaiCoMat = nhuCau.map((n, phai) => ({ n, phai })).filter((x) => x.n > 0);
+  // Phái chỉ có cụ đời 5 (chưa có con cháu đời 6+) vẫn giữ một dải
+  // hẹp để ô đời 5 nằm đúng vùng phái của mình.
+  const phaiCoMat = nhuCau.map((n, phai) => ({
+    n: Math.max(n, [...demPhaiDoi.keys()].some((khoa) => khoa.startsWith(`${phai}-`)) ? 1 : 0),
+    phai,
+  })).filter((x) => x.n > 0);
   const kheDai = phaiCoMat.length > 1 ? Math.min(14 * k, cayW * 0.008) : 0;
   const tongNhuCau = phaiCoMat.reduce((a, x) => a + x.n, 0) || 1;
   const daiPhai: BoCucMotTo['daiPhai'] = [];
@@ -145,9 +154,28 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   for (const d of daiPhai) slotW = Math.min(slotW, (d.x1 - d.x0) / Math.max(1, nhuCau[d.phai]));
   if (!daiPhai.length) slotW = cayW;
   const oDocW = Math.max(5.5 * k, Math.min(15 * k, slotW * 0.88));
-  const coChuDoc = Math.max(2.4 * k, Math.min(4.6 * k, oDocW * 0.62));
+  // Chữ họ tên ô dọc ĐỒNG NHẤT một font một size cho mọi ô, vợ bằng
+  // chồng (anh Lê 10:45–10:46 30/12/2026: ô nhiều vợ chữ nhỏ hơn ô
+  // ít vợ, to nhỏ khác nhau rõ). Cỡ chung tính theo ô nhiều từ nhất
+  // và từ dài nhất toàn tranh: ô đông vợ thì khoảng cách dòng khít
+  // lại, không thu nhỏ chữ riêng ô đó hay riêng từng tên.
+  let maxTu = 1, maxTuRong = 0;
+  for (const dv of donVi.values()) {
+    if (dv.nguoi.doi < 6) continue;
+    const tu = [dv.nguoi, ...dv.vo].flatMap((p) =>
+      tenHienThiIn(p.ho_ten, p.doi).toUpperCase().split(/\s+/).filter(Boolean));
+    maxTu = Math.max(maxTu, tu.length);
+    for (const t of tu) maxTuRong = Math.max(maxTuRong, textWidthMm(t, 1, { font: 'cond' }));
+  }
+  const maxDoiSom = members.reduce((a, m) => Math.max(a, m.doi || 0), 0);
+  const caoODoc = ((H * 0.905 - H * 0.448) / Math.max(1, maxDoiSom - 5)) * 0.70;
+  const coChuDoc = Math.min(
+    4.6 * k, oDocW * 0.62,
+    (caoODoc - 4 * k) / (maxTu * 1.08),
+    maxTuRong > 0 ? (oDocW - 1.2 * k) / maxTuRong : Infinity,
+  );
   const maxDoi = members.reduce((a, m) => Math.max(a, m.doi || 0), 0);
-  // Hàng đời: đời 1-4 ô ngang thưa phía trên, đời 5+ ô dọc phía dưới.
+  // Hàng đời: đời 1–5 ô ngang phía trên, đời 6+ ô dọc phía dưới.
   const hangY = (doi: number): { y: number; h: number } => {
     // Ô thu gọn một tí theo anh Lê 21:21 (trước: ngang 0,044H, dọc
     // 0,80 bước hàng — hơi dài thừa); vẫn đủ chỗ cho họ tên vợ chồng.
@@ -155,17 +183,17 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
     // đang chồng/che cuốn thư); các hàng 1-4 giãn đều, cân với vùng cây.
     // Chiều cao ô ngang thu hẹp thêm (anh Lê 21:55: 0,036H -> 0,030H;
     // 22:18 giảm thêm một tí nữa: 0,030H -> 0,026H).
-    if (doi <= 4) return { y: H * (0.228 + (doi - 1) * 0.047), h: H * 0.026 };
-    const soHangDoc = Math.max(1, maxDoi - 4);
-    const y0 = H * 0.438, y1 = H * 0.905;
+    if (doi <= 5) return { y: H * (0.228 + (doi - 1) * 0.042), h: H * 0.026 };
+    const soHangDoc = Math.max(1, maxDoi - 5);
+    const y0 = H * 0.448, y1 = H * 0.905;
     const buoc = (y1 - y0) / soHangDoc;
-    return { y: y0 + (doi - 5) * buoc + buoc * 0.15, h: buoc * 0.70 };
+    return { y: y0 + (doi - 6) * buoc + buoc * 0.15, h: buoc * 0.70 };
   };
   const o: OMotTo[] = [];
   const dat = (dv: DonVi, cha: OMotTo | null): OMotTo => {
     const doi = dv.nguoi.doi;
     const { y, h } = hangY(doi);
-    const ngang = doi <= 4;
+    const ngang = doi <= 5;
     const t = thuTuHang.get(dv) ?? { i: 0, n: 1 };
     const dai = doi >= 5 ? daiCua.get(dv.phai) : undefined;
     const tp = thuTuPhai.get(dv);

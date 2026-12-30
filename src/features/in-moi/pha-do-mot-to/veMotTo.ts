@@ -340,16 +340,14 @@ function veO(ctx: Ctx, b: OMotTo, coDoc: number, k: number) {
         .map((t) => ({ t, mau: '#9333ea' }))),
     ];
     const gian = dong.length <= 5 ? 1.10 : 1.04; // ô dọc ít chữ giãn vừa phải
-    // Ô nhiều dòng (nhiều vợ/tên dài): co cỡ chữ chung của cả ô để
-    // chữ không tràn đáy ô; vợ chồng vẫn cùng một cỡ.
-    const coO = Math.min(coDoc, (b.h - 4 * k) / (Math.max(1, dong.length) * 1.08));
-    const buoc = Math.min(coO * 1.5 * gian, (b.h - 4 * k) / Math.max(1, dong.length));
+    // Một cỡ chữ duy nhất cho mọi ô dọc, vợ bằng chồng (anh Lê
+    // 10:46 30/12/2026): không co riêng ô nhiều vợ, không co riêng
+    // từ dài. Cỡ chung đã tính theo ô nhiều từ nhất/từ dài nhất ở
+    // xepMotTo; ô đông chữ chỉ khít khoảng cách dòng lại.
+    const buoc = Math.min(coDoc * 1.5 * gian, (b.h - 4 * k) / Math.max(1, dong.length));
     const y0 = b.y + b.h / 2 - (buoc * dong.length) / 2 + buoc / 2;
     dong.forEach((d, i) => {
-      ctx.font = `600 ${coO}px "Barlow Condensed", sans-serif`;
-      const w = ctx.measureText(d.t).width;
-      const coTu = w > b.w - 1.2 * k ? coO * (b.w - 1.2 * k) / w : coO;
-      ctx.font = `600 ${coTu}px "Barlow Condensed", sans-serif`;
+      ctx.font = `600 ${coDoc}px "Barlow Condensed", sans-serif`;
       ctx.fillStyle = d.mau;
       ctx.fillText(d.t, b.cx, y0 + i * buoc);
     });
@@ -392,7 +390,7 @@ export function veMotTo(
   tuaRua(ctx, W * 0.896, H * 0.228, W * 0.051, H * 0.417, k);
   if (anh.truc) ctx.drawImage(anh.truc, W * 0.905, H * 0.808, W * 0.052, H * 0.121);
   // Tên họ trên mặt cuốn thư, cong nhẹ, đỏ sẫm.
-  ctx.fillStyle = '#8b1a1a';
+  ctx.fillStyle = '#e30613'; // đỏ tươi thắm (anh Lê 10:54 30/12/2026)
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const tenGoc = opts.tenHo?.trim().toUpperCase() ?? '';
   // Bỏ chữ "GIA PHẢ" trước tên họ (anh Lê 21:55): chỉ "HỌ LÊ CÔNG".
@@ -400,7 +398,10 @@ export function veMotTo(
     : tenGoc.startsWith('HỌ ') ? tenGoc : `HỌ ${tenGoc}`;
   // Hạ hàng chữ xuống giữa mặt cuốn thư (anh Lê 21:35: đang cao,
   // bị mép trên cuốn thư cắt/che).
-  chuCong(ctx, tenHo, W / 2, H * 0.164, 29 * k, 5 * k);
+  // Anh Lê 10:53 30/12/2026: chữ cuốn thư uốn lượn lung tung quá —
+  // giảm độ cong cho nhẹ và đều (võng 5k -> 2k), thu nhỏ chữ một tí
+  // (29k -> 26k), vẫn giữa mặt thư.
+  chuCong(ctx, tenHo, W / 2, H * 0.164, 26 * k, 2 * k);
   // Chú thích màu phái căn giữa chân tranh, trong diềm (trước nằm
   // ngoài diềm, lệch trái, mất cân đối tổng thể).
   ctx.textAlign = 'left';

@@ -19,6 +19,8 @@ export interface TuyChonAnhVr6 {
   targetWidth?: number;
   ten_ho?: string; cau_doi_trai?: string; cau_doi_phai?: string;
   posterWmm?: number; posterHmm?: number;
+  /** Bố cục đã xếp sẵn trong Worker (xem trước). */
+  layoutSan?: RowLayout;
 }
 
 /** Ảnh khung nét (anh cung cấp sau, ≥9600px); chưa có thì dùng khung thường. */
@@ -56,7 +58,7 @@ export async function veAnhBanInGiaPha(allMembers: Member[], opts?: TuyChonAnhVr
   const W = geom.w * PX;
   const H = geom.h * PX;
   const scale = opts?.targetWidth ? opts.targetWidth / W : 1;
-  const layout = xepCoNho(members, opts);
+  const layout = opts?.layoutSan ?? xepCoNho(members, opts);
   const spec = POSTER_FONTS[layout.font];
   // Font chưa tải được thì báo lỗi, không vẽ font dự phòng (lệnh 012 bước 6).
   try {

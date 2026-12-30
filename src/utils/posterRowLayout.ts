@@ -1429,7 +1429,7 @@ export function measureRowPoster(members: Member[], size: RowLayoutOptions = {})
   const hit = rowMeasureCache.get(ck);
   if (hit) return hit;
   const result = measureRowPosterInner(members, size);
-  if (rowMeasureCache.size > 8) rowMeasureCache.clear();
+  if (rowMeasureCache.size > 40) rowMeasureCache.clear();
   rowMeasureCache.set(ck, result);
   return result;
 }

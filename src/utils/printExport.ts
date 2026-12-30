@@ -1,9 +1,9 @@
 import { Member } from '../types/genealogy';
-import { layoutPoster, measurePoster, membersSignature, posterChosenOptions, posterGeom, posterSizeLabel, POSTER_MM, POSTER_SIZES, KHUNG_IN_CO_SAN_CHU, type PosterLayoutOptions } from './posterLayout';
+import { layoutPoster, measurePoster, membersSignature, posterChosenOptions, posterGeom, posterSizeLabel, POSTER_MM, POSTER_SIZES, KHUNG_IN_CO_SAN_CHU, type PosterLayout, type PosterLayoutOptions } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
 import { drawPoster, duongKhungIn, veKhungIn, veNenHoaVan, DUONG_NEN_HOA_VAN, type PosterTextSettings } from './posterDraw';
 import { FONT_THUPHAP_B64, FONT_PLAYFAIR_B64, giaiMaB64, napFontChuIn } from './printAssets';
-import { layoutRowPoster, measureRowPoster, type RowLayoutOptions } from './posterRowLayout';
+import { layoutRowPoster, measureRowPoster, type RowLayout, type RowLayoutOptions } from './posterRowLayout';
 import { membersForPrint } from './printVisibility';
 import { keHoachTrangPdf } from './posterPdf';
 import {
@@ -1039,6 +1039,8 @@ export interface PosterOptions {
   /** Khổ in (mm), mặc định 2400×1200. Họ đông chọn khổ lớn hơn trong POSTER_SIZES. */
   posterWmm?: number;
   posterHmm?: number;
+  /** Bố cục đã xếp sẵn trong Worker (xem trước) — khỏi xếp lại trên luồng chính. */
+  layoutSan?: PosterLayout | RowLayout;
 }
 const sizeOf = (o?: PosterOptions): PosterLayoutOptions => ({ posterWmm: o?.posterWmm, posterHmm: o?.posterHmm, moiNguoiMotO: true });
 const sizeLabelOf = (o?: PosterOptions) => posterSizeLabel(o?.posterWmm ?? POSTER_MM.w, o?.posterHmm ?? POSTER_MM.h);
@@ -1153,8 +1155,7 @@ export async function renderPosterCanvas(allMembers: Member[], opts?: PosterOpti
   const W = geom.w * PX;
   const H = geom.h * PX;
   const scale = opts?.targetWidth ? opts.targetWidth / W : 1;
-  const layoutOpts = choosePosterOptions(members, opts);
-  const layout = layoutPoster(members, layoutOpts);
+  const layout = (opts?.layoutSan as PosterLayout | undefined) ?? layoutPoster(members, choosePosterOptions(members, opts));
   const fontSpec = POSTER_FONTS[layout.font];
   // Nạp đúng font sẽ vẽ trước khi vẽ (đo chữ đã dùng bảng advance của font này).
   // Font không nạp được thì DỪNG, không vẽ font dự phòng rộng hơn làm tràn
@@ -1232,7 +1233,7 @@ export function hardPrintPlanInfo(allMembers: Member[], opts?: PosterOptions): s
 // vẽ theo kiểu Bản in 120×240 mới (module in-moi/ban-in-vr6), vẫn xuất JPEG.
 export async function renderHardPrintCanvas(allMembers: Member[], opts?: PosterOptions) {
   const { veAnhBanInGiaPha } = await taiModule(() => import('../features/in-moi/ban-in-vr6/xuatAnhVr6'));
-  return veAnhBanInGiaPha(allMembers, opts);
+  return veAnhBanInGiaPha(allMembers, { ...opts, layoutSan: opts?.layoutSan as RowLayout | undefined });
 }
 
 // --- PDF vector cho hai bản in chính ---------------------------------------
