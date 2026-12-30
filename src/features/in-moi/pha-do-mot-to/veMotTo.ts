@@ -13,33 +13,152 @@ const CAU_DOI_TRAI = ['Tử', 'Hiếu', 'Tôn', 'Hiền', 'Vạn', 'Đại', 'Vi
 const CAU_DOI_PHAI = ['Tổ', 'Tông', 'Công', 'Đức', 'Thiên', 'Niên', 'Thịnh'];
 
 function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: string[], k: number) {
-  // Móc treo + trục vàng trên/dưới + thân đỏ viền hoa văn vàng (vector,
-  // thay ảnh cột 207px trong Word cho nét ở khổ lớn).
+  // Tấm câu đối vẽ lại cầu kỳ hơn (anh Lê 30/12/2026: bản cũ đơn
+  // giản quá): viền vàng hai lớp, hồi văn chạy dọc hai mép, họa tiết
+  // góc mây/sen cách điệu, nền đỏ vân gấm chìm, trục vàng có núm hai
+  // đầu. Chỉ dùng nét thẳng/cung tròn để PDF vector vẽ được y hệt
+  // canvas. Bề ngang cột + cỡ chữ giữ nguyên chốt trước.
+  const vang = '#ffcd3c', vangDam = '#c87814', vangNhat = '#ffe9a8';
+  // Bóng đổ nhẹ cho tấm nổi khỏi nền khung.
+  ctx.fillStyle = '#7a2d12'; ctx.globalAlpha = 0.18;
+  ctx.beginPath(); ctx.rect(x + 2.5 * k, y + 3 * k, w, h); ctx.fill();
+  ctx.globalAlpha = 1;
+  // Móc treo + dây.
   ctx.strokeStyle = '#3c322d'; ctx.lineWidth = 1.1 * k; ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(x + w / 2, y - 9 * k); ctx.lineTo(x + 5 * k, y + 2 * k);
   ctx.moveTo(x + w / 2, y - 9 * k); ctx.lineTo(x + w - 5 * k, y + 2 * k);
   ctx.stroke();
   ctx.beginPath(); ctx.arc(x + w / 2, y - 11 * k, 2.6 * k, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = vang;
+  ctx.beginPath(); ctx.arc(x + w / 2, y - 11 * k, 1.1 * k, 0, Math.PI * 2); ctx.fill();
+  // Trục vàng trên/dưới: thân trục có gờ, núm tròn hai đầu, vân xoắn.
   for (const by of [y, y + h - 7 * k]) {
     ctx.fillStyle = '#f5a623';
     ctx.beginPath(); ctx.rect(x - 3 * k, by, w + 6 * k, 7 * k); ctx.fill();
-    ctx.strokeStyle = '#c87814'; ctx.lineWidth = 0.7 * k; ctx.stroke();
+    ctx.fillStyle = vangNhat;
+    ctx.beginPath(); ctx.rect(x - 3 * k, by + 1 * k, w + 6 * k, 1.6 * k); ctx.fill();
+    ctx.strokeStyle = vangDam; ctx.lineWidth = 0.7 * k;
+    ctx.beginPath(); ctx.rect(x - 3 * k, by, w + 6 * k, 7 * k); ctx.stroke();
+    ctx.lineWidth = 0.55 * k;
+    ctx.beginPath();
+    for (let vx = x - 1 * k; vx < x + w + 2 * k; vx += 6 * k) {
+      ctx.moveTo(vx, by + 6.4 * k); ctx.lineTo(vx + 3 * k, by + 0.6 * k);
+    }
+    ctx.stroke();
+    for (const nx of [x - 5.5 * k, x + w + 5.5 * k]) {
+      ctx.fillStyle = '#f5a623';
+      ctx.beginPath(); ctx.arc(nx, by + 3.5 * k, 4.2 * k, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = vangDam; ctx.lineWidth = 0.7 * k; ctx.stroke();
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath(); ctx.arc(nx, by + 3.5 * k, 1.7 * k, 0, Math.PI * 2); ctx.fill();
+    }
   }
+  // Tua rua vàng dưới trục dưới, như đầu dải vải treo (07:42).
+  ctx.strokeStyle = '#d97706'; ctx.lineWidth = 0.65 * k; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let tx = x + 3 * k; tx <= x + w - 3 * k; tx += 2.6 * k) {
+    const dai = (7 + 2.2 * Math.sin(tx / k * 1.7)) * k;
+    ctx.moveTo(tx, y + h + 0.5 * k); ctx.lineTo(tx, y + h + dai);
+  }
+  ctx.stroke();
+  ctx.fillStyle = vang;
+  ctx.beginPath();
+  for (let tx = x + 3 * k; tx <= x + w - 3 * k; tx += 5.2 * k) {
+    ctx.arc(tx, y + h + 1.2 * k, 0.85 * k, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  // Thân tấm: đỏ sẫm ngoài, đỏ tươi trong, vân gấm kim cương chìm.
+  const thanY = y + 7 * k, thanH = h - 14 * k;
+  ctx.fillStyle = '#c40f18';
+  ctx.beginPath(); ctx.rect(x, thanY, w, thanH); ctx.fill();
   ctx.fillStyle = '#ed1c24';
-  ctx.beginPath(); ctx.rect(x, y + 7 * k, w, h - 14 * k); ctx.fill();
-  const m = 4.5 * k;
-  ctx.strokeStyle = '#ffcd3c'; ctx.lineWidth = 0.9 * k;
-  ctx.beginPath(); ctx.rect(x + m, y + 7 * k + m, w - 2 * m, h - 14 * k - 2 * m); ctx.stroke();
-  // Họa tiết góc hồi văn đơn giản: 3 khung vuông lồng nhau mỗi góc.
-  for (const [gx, gy, sx, sy] of [
-    [x + m, y + 7 * k + m, 1, 1], [x + w - m, y + 7 * k + m, -1, 1],
-    [x + m, y + h - 7 * k - m, 1, -1], [x + w - m, y + h - 7 * k - m, -1, -1],
-  ] as const) {
-    for (let i = 0; i < 3; i++) {
-      const s = (7 - i * 2) * k;
+  ctx.beginPath(); ctx.rect(x + 2 * k, thanY + 2 * k, w - 4 * k, thanH - 4 * k); ctx.fill();
+  // Dải vải nhung lụa (anh Lê 07:42): nếp gấp dọc nhẹ + ánh nhung
+  // đỏ, thay mặt đỏ phẳng. Dải sáng/tối xen nhau theo sóng sin, mép
+  // hai bên tối dần như vải cong, vệt sáng lụa chạy dọc lệch tâm.
+  const soDai = 26;
+  for (let i = 0; i < soDai; i++) {
+    const fx = x + 2 * k + (w - 4 * k) * i / soDai;
+    const fw = (w - 4 * k) / soDai + 0.4 * k;
+    const song = Math.sin(i / soDai * Math.PI * 5.2);
+    ctx.fillStyle = song > 0 ? '#ffffff' : '#5f060d';
+    ctx.globalAlpha = Math.abs(song) * 0.13;
+    ctx.beginPath(); ctx.rect(fx, thanY + 2 * k, fw, thanH - 4 * k); ctx.fill();
+  }
+  ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.10;
+  ctx.beginPath(); ctx.rect(x + w * 0.30, thanY + 2 * k, w * 0.13, thanH - 4 * k); ctx.fill();
+  ctx.globalAlpha = 0.06;
+  ctx.beginPath(); ctx.rect(x + w * 0.68, thanY + 2 * k, w * 0.08, thanH - 4 * k); ctx.fill();
+  ctx.fillStyle = '#5f060d'; ctx.globalAlpha = 0.20;
+  ctx.beginPath(); ctx.rect(x + 2 * k, thanY + 2 * k, 3.5 * k, thanH - 4 * k); ctx.fill();
+  ctx.beginPath(); ctx.rect(x + w - 5.5 * k, thanY + 2 * k, 3.5 * k, thanH - 4 * k); ctx.fill();
+  ctx.globalAlpha = 1;
+  // Đầu vải xếp ly dưới trục trên: dãy bán nguyệt đỏ sẫm viền vàng.
+  ctx.fillStyle = '#a30d16'; ctx.strokeStyle = vang; ctx.lineWidth = 0.6 * k;
+  const soLy = 7, rongLy = (w - 8 * k) / soLy;
+  for (let i = 0; i < soLy; i++) {
+    const lx = x + 4 * k + rongLy * (i + 0.5);
+    ctx.beginPath(); ctx.arc(lx, thanY + 1 * k, rongLy / 2, 0, Math.PI); ctx.fill(); ctx.stroke();
+  }
+  ctx.strokeStyle = vang; ctx.globalAlpha = 0.13; ctx.lineWidth = 0.5 * k;
+  const buocGam = 9 * k;
+  ctx.beginPath();
+  for (let gy = thanY + buocGam; gy < thanY + thanH - 2 * k; gy += buocGam) {
+    for (let gx = x + buocGam / 2; gx < x + w - 2 * k; gx += buocGam) {
+      const r = buocGam * 0.32;
+      ctx.moveTo(gx, gy - r); ctx.lineTo(gx + r, gy); ctx.lineTo(gx, gy + r); ctx.lineTo(gx - r, gy); ctx.lineTo(gx, gy - r);
+    }
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  // Viền vàng hai lớp: lớp ngoài dày, lớp trong mảnh.
+  ctx.strokeStyle = vang; ctx.lineWidth = 1.5 * k;
+  ctx.beginPath(); ctx.rect(x + 3.2 * k, thanY + 3.2 * k, w - 6.4 * k, thanH - 6.4 * k); ctx.stroke();
+  ctx.lineWidth = 0.55 * k;
+  ctx.beginPath(); ctx.rect(x + 11.5 * k, thanY + 11.5 * k, w - 23 * k, thanH - 23 * k); ctx.stroke();
+  // Hồi văn chạy dọc hai mép giữa hai lớp viền: ô vuông xoắn lặp.
+  ctx.strokeStyle = vang; ctx.lineWidth = 0.7 * k;
+  const daiX = [x + 7.3 * k, x + w - 7.3 * k];
+  const oHoi = 7.6 * k;
+  for (const cx of daiX) {
+    for (let oy = thanY + 15 * k; oy + oHoi < thanY + thanH - 13 * k; oy += oHoi + 1.6 * k) {
+      const r1 = 3.4 * k, r2 = 1.9 * k, cy = oy + oHoi / 2;
       ctx.beginPath();
-      ctx.rect(Math.min(gx, gx + sx * s), Math.min(gy, gy + sy * s), s, s);
+      ctx.rect(cx - r1, cy - r1, 2 * r1, 2 * r1);
+      ctx.rect(cx - r2, cy - r2, 2 * r2, 2 * r2);
+      ctx.moveTo(cx - r1, cy); ctx.lineTo(cx - r2, cy);
+      ctx.moveTo(cx + r2, cy - r2); ctx.lineTo(cx + r1, cy - r2);
+      ctx.stroke();
+    }
+  }
+  // Dải kim cương ngang sát đầu/cuối tấm, giữa hai lớp viền.
+  for (const cy of [thanY + 7.3 * k, thanY + thanH - 7.3 * k]) {
+    ctx.beginPath();
+    for (let gx = x + 15 * k; gx < x + w - 12 * k; gx += 8.5 * k) {
+      const r = 2.6 * k;
+      ctx.moveTo(gx, cy - r); ctx.lineTo(gx + r, cy); ctx.lineTo(gx, cy + r); ctx.lineTo(gx - r, cy); ctx.lineTo(gx, cy - r);
+    }
+    ctx.stroke();
+  }
+  // Họa tiết góc: mây xoắn + cánh sen cách điệu ở 4 góc trong.
+  for (const [gx, gy, sx, sy] of [
+    [x + 11.5 * k, thanY + 11.5 * k, 1, 1], [x + w - 11.5 * k, thanY + 11.5 * k, -1, 1],
+    [x + 11.5 * k, thanY + thanH - 11.5 * k, 1, -1], [x + w - 11.5 * k, thanY + thanH - 11.5 * k, -1, -1],
+  ] as const) {
+    ctx.strokeStyle = vang; ctx.lineWidth = 0.8 * k;
+    // Mây xoắn: hai cung tròn lồng nhau lệch tâm.
+    ctx.beginPath(); ctx.arc(gx + sx * 6 * k, gy + sy * 6 * k, 4.6 * k, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(gx + sx * 6.8 * k, gy + sy * 6.8 * k, 2.5 * k, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = vang;
+    ctx.beginPath(); ctx.arc(gx + sx * 6.8 * k, gy + sy * 6.8 * k, 0.9 * k, 0, Math.PI * 2); ctx.fill();
+    // Cánh sen: ba cánh cong tỏa từ góc.
+    for (const [dx, dy] of [[13, 3.5], [10.5, 8], [3.5, 13]] as const) {
+      ctx.beginPath();
+      ctx.moveTo(gx + sx * 1.5 * k, gy + sy * 1.5 * k);
+      ctx.lineTo(gx + sx * dx * k, gy + sy * dy * k);
+      ctx.lineTo(gx + sx * (dx * 0.45) * k, gy + sy * (dy * 0.45 + 2.2) * k);
+      ctx.lineTo(gx + sx * 1.5 * k, gy + sy * 1.5 * k);
       ctx.stroke();
     }
   }
