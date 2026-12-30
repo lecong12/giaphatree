@@ -3,7 +3,8 @@
 // trên trái. Nền khung Word (cuốn thư, rồng, trống đồng, diềm, sen) là
 // ảnh; cột câu đối + chữ + ô + đường nối vẽ vector cho nét căng.
 import { tenHienThiIn } from '../../../utils/genealogyRules';
-import { MAU_PHAI, type BoCucMotTo, type OMotTo } from './xepMotTo';
+import { tachTu } from '../../../utils/posterLayout';
+import { MAU_PHAI, coChuNgangK, type BoCucMotTo, type OMotTo } from './xepMotTo';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ctx = any;
@@ -269,25 +270,27 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
 
 function chuCong(ctx: Ctx, text: string, cx: number, cy: number, co: number, cong: number) {
   // Anh Lê 10:58 30/12/2026: chữ chỉ cong lên ở đoạn giữa, hai đầu
-  // thấp xuống — cung vồng parabol đỉnh ở giữa, hai đầu thấp hơn
-  // đỉnh đúng `cong`. Ký tự đứng thẳng, không xoay theo tiếp tuyến
-  // (xoay từng ký tự làm hàng chữ uốn lượn lung tung).
+  // thấp xuống. Anh Lê 12:02: cong chưa đều — nguyên nhân cũ là tâm
+  // ký tự lệch theo bề rộng từng chữ (chữ rộng/chữ hẹp/dấu cách) nên
+  // bước cong giữa các ký tự không đều. Nay mỗi ký tự một ô rộng
+  // BẰNG NHAU, tâm ký tự cách đều nhau, nằm trên một cung tròn thật:
+  // hai ký tự đối xứng qua tâm cao bằng nhau, độ cong giảm đều dần
+  // từ giữa ra hai đầu. Ký tự đứng thẳng, không xoay (xoay từng ký
+  // tự làm hàng chữ uốn lượn lung tung).
   ctx.font = `800 ${co}px "Playfair Display", serif`;
   const kyTu = [...text];
   const gian = co * 0.06; // giãn chữ đều giữa các ký tự
-  const rong = kyTu.map((c) => ctx.measureText(c).width + gian);
-  const tong = rong.reduce((s, w) => s + w, 0) - gian;
-  const nua = tong / 2;
-  let s = -nua; // vị trí ngang, 0 ở tâm
+  const oChu = Math.max(...kyTu.map((c) => ctx.measureText(c).width)) + gian;
+  const nua = (kyTu.length - 1) / 2 * oChu; // tâm ký tự đầu/cuối cách tâm hàng chữ
+  // Bán kính cung tròn qua tâm hai ký tự đầu/cuối, đỉnh giữa cao
+  // hơn hai đầu đúng `cong`.
+  const R = cong > 0 ? (nua * nua + cong * cong) / (2 * cong) : Infinity;
   kyTu.forEach((c, i) => {
-    const tam = s + rong[i] / 2;
-    const t = nua > 0 ? tam / nua : 0; // -1 ở đầu trái, 0 ở giữa, 1 ở đầu phải
-    const x = cx + tam;
-    // Đỉnh giữa cao hơn cy cong/2, hai đầu thấp hơn cy cong/2:
-    // hàng chữ cân quanh giữa mặt thư, cong lên ở giữa thôi.
-    const y = cy - cong * (0.5 - t * t);
-    ctx.fillText(c, x, y);
-    s += rong[i];
+    const dx = (i - (kyTu.length - 1) / 2) * oChu;
+    const nang = Number.isFinite(R)
+      ? Math.sqrt(R * R - dx * dx) - Math.sqrt(R * R - nua * nua)
+      : 0; // 0 ở hai đầu, `cong` ở giữa
+    ctx.fillText(c, cx + dx, cy + cong / 2 - nang);
   });
 }
 
@@ -305,10 +308,9 @@ function veO(ctx: Ctx, b: OMotTo, coDoc: number, k: number) {
   const mauNguoi = b.nguoi.gioi_tinh === 'Nu' && b.nguoi.vai_tro !== 'vo_dau' ? '#1e40af' : '#991b1b';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (b.ngang) {
-    // Size chữ ô ngang giảm theo anh Lê 21:55 (trước 15/13/12/11),
-    // 22:18 giảm thêm theo chiều cao ô thấp hơn.
-    const co = b.chuaNoi ? 4.6 * k
-      : (b.doi === 1 ? 11.5 : b.doi === 2 ? 10 : b.doi === 3 ? 9.5 : b.doi === 4 ? 9 : 9) * k;
+    // Size chữ ô ngang thu rõ rệt tương đối ô dọc (anh Lê
+    // 12:02-12:03 30/12/2026), dùng chung hằng số với phần xếp ô.
+    const co = b.chuaNoi ? 4.6 * k : coChuNgangK(b.doi) * k;
     const dong = [
       { ten: tenHienThiIn(b.nguoi.ho_ten, b.doi).toUpperCase(), mau: mauNguoi },
       ...b.vo.map((v) => ({ ten: tenHienThiIn(v.ho_ten, v.doi).toUpperCase(), mau: '#9333ea' })),
@@ -330,9 +332,9 @@ function veO(ctx: Ctx, b: OMotTo, coDoc: number, k: number) {
     // Ô dọc một cột: từ tên chồng xếp dọc, rồi từ tên vợ xếp dọc dưới
     // (tím nhạt), cùng một cỡ chữ; tên dài co riêng từ đó.
     const dong = [
-      ...tenHienThiIn(b.nguoi.ho_ten, b.doi).toUpperCase().split(/\s+/).filter(Boolean)
+      ...tachTu(tenHienThiIn(b.nguoi.ho_ten, b.doi).toUpperCase())
         .map((t) => ({ t, mau: mauNguoi })),
-      ...b.vo.flatMap((v) => tenHienThiIn(v.ho_ten, v.doi).toUpperCase().split(/\s+/).filter(Boolean)
+      ...b.vo.flatMap((v) => tachTu(tenHienThiIn(v.ho_ten, v.doi).toUpperCase())
         .map((t) => ({ t, mau: '#9333ea' }))),
     ];
     const gian = dong.length <= 5 ? 1.10 : 1.04; // ô dọc ít chữ giãn vừa phải

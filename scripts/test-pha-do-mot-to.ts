@@ -136,8 +136,13 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
 // "HỌ LÊ CÔNG"; ô ngang đời 1-4 thu hẹp chiều cao.
 {
   const bc3 = xepMotTo(ms, KHO_MOT_TO.find((x) => x.id === '200x300')!);
-  kiem('ô ngang đời 1-4 cao 0,026H',
-    bc3.o.filter((b) => b.doi <= 4 && !b.chuaNoi).every((b) => Math.abs(b.h - bc3.hMm * 0.026) < 0.01));
+  // Anh Lê 12:02-12:03 30/12/2026: ô ngang đời đầu thu rõ rệt cả
+  // bề rộng lẫn chiều cao/size chữ, tương đối với ô dọc.
+  kiem('ô ngang đời 1-5 cao 0,017H',
+    bc3.o.filter((b) => b.doi <= 5 && !b.chuaNoi).every((b) => Math.abs(b.h - bc3.hMm * 0.017) < 0.01));
+  kiem('ô ngang đời 1-5 hẹp lại rõ rệt',
+    bc3.o.filter((b) => b.doi <= 5 && !b.chuaNoi).every((b) => b.w <= 75),
+    bc3.o.filter((b) => b.doi <= 5).map((b) => b.w.toFixed(0)).join(','));
   const chu: string[] = [];
   const viTriChu: Array<[number, number]> = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -166,6 +171,14 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
     yChu[0] - yGiua > 5 && yChu[yChu.length - 1] - yGiua > 5
     && Math.abs(yChu[0] - yChu[yChu.length - 1]) < 2,
     yChu.map((y) => y.toFixed(1)).join(','));
+  // Cong đều (12:02): tâm ký tự cách đều nhau, hai ký tự đối xứng
+  // qua tâm cao bằng nhau, bước cao giảm đều từ giữa ra hai đầu.
+  const xChu = viTriChu.map((p) => p[0]);
+  const buocX = xChu.slice(1).map((x, i) => x - xChu[i]);
+  kiem('chữ cuốn thư tâm ký tự cách đều, cong đối xứng đều',
+    buocX.every((b) => Math.abs(b - buocX[0]) < 0.01)
+    && yChu.every((y, i) => Math.abs(y - yChu[yChu.length - 1 - i]) < 0.01),
+    `buocX=${buocX.map((b) => b.toFixed(1)).join(',')} y=${yChu.map((y) => y.toFixed(1)).join(',')}`);
 }
 
 

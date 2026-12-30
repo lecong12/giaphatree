@@ -8,7 +8,7 @@ import { layoutPoster } from '../src/utils/posterLayout';
 import { xepBanInVr6 } from '../src/features/in-moi/ban-in-vr6/kieuVr6';
 import { xepMotTo, KHO_MOT_TO_MAC_DINH } from '../src/features/in-moi/pha-do-mot-to/xepMotTo';
 import { veMotTo } from '../src/features/in-moi/pha-do-mot-to/veMotTo';
-import { textWidthMm } from '../src/utils/posterLayout';
+import { tachTu, textWidthMm } from '../src/utils/posterLayout';
 import { tenHienThiIn } from '../src/utils/genealogyRules';
 
 let failed = 0, passed = 0;
@@ -54,14 +54,14 @@ for (const t of ['Lê Thị Ngọ', 'Thị Hiu', 'Nguyễn Thị Thanh Huyền',
 const bc = xepMotTo(members, KHO_MOT_TO_MAC_DINH);
 const oDoc = bc.o.filter((b) => !b.ngang);
 const maxTu = Math.max(...oDoc.map((b) => [b.nguoi, ...b.vo]
-  .flatMap((p) => tenHienThiIn(p.ho_ten, p.doi).split(/\s+/).filter(Boolean)).length));
+  .flatMap((p) => tachTu(tenHienThiIn(p.ho_ten, p.doi))).length));
 check('ô nhiều vợ có mặt trong dữ liệu thử', maxTu >= 12, `maxTu=${maxTu}`);
 const caoO = oDoc[0].h;
 check('cỡ chữ dọc vừa chiều cao ô nhiều từ nhất',
   bc.coChuDocMm * 1.08 * maxTu <= caoO - 4 * (bc.hMm / 1500) + 0.01,
   `co=${bc.coChuDocMm.toFixed(2)} maxTu=${maxTu} caoO=${caoO.toFixed(1)}`);
 const tuDaiNhat = Math.max(...oDoc.flatMap((b) => [b.nguoi, ...b.vo]
-  .flatMap((p) => tenHienThiIn(p.ho_ten, p.doi).toUpperCase().split(/\s+/).filter(Boolean))
+  .flatMap((p) => tachTu(tenHienThiIn(p.ho_ten, p.doi).toUpperCase()))
   .map((t) => textWidthMm(t, bc.coChuDocMm, { font: 'cond' }))));
 check('từ dài nhất vừa bề ngang ô ở cỡ chung', tuDaiNhat <= bc.beRongODocMm - 1.2 * (bc.hMm / 1500) + 0.01,
   `tu=${tuDaiNhat.toFixed(2)} o=${bc.beRongODocMm.toFixed(2)}`);
