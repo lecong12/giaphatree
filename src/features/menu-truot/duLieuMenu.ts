@@ -7,6 +7,8 @@
 export type VaiTro = 'guest' | 'member' | 'admin';
 
 export type MaMuc =
+  | 'cong-di-san'
+  | 'tien-ich'
   | 'so-do'
   | 'sua-noi'
   | 'loc'
@@ -86,6 +88,8 @@ export function taoMenu(v: DauVaoMenu): NhomMenu[] {
   nhom.push({
     ten: 'Xem',
     muc: [
+      { ma: 'cong-di-san', nhan: 'Trang chủ cổng di sản', moTa: 'Tin nóng, giới thiệu, tộc ước, sự kiện' },
+      { ma: 'tien-ich', nhan: 'Tiện ích', moTa: 'Lịch âm dương, can chi, văn khấn' },
       {
         ma: 'loc',
         nhan: 'Lọc người trên cây',

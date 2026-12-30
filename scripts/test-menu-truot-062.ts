@@ -15,7 +15,7 @@ const dv = (o: Partial<DauVaoMenu>): DauVaoMenu => ({
 const ma = (v: DauVaoMenu) => taoMenu(v).flatMap((n) => n.muc.map((m) => m.ma));
 const muc = (v: DauVaoMenu, m: MaMuc) => taoMenu(v).flatMap((n) => n.muc).find((x) => x.ma === m);
 
-const chung: MaMuc[] = ['loc', 'lich-gio', 'thong-ke', 'xung-ho', 'xac-nhan', 'in-an', 'huong-dan', 'cai-app', 'tai-khoan'];
+const chung: MaMuc[] = ['cong-di-san', 'tien-ich', 'loc', 'lich-gio', 'thong-ke', 'xung-ho', 'xac-nhan', 'in-an', 'huong-dan', 'cai-app', 'tai-khoan'];
 const chiAdmin: MaMuc[] = ['so-do', 'sua-noi', 'du-lieu', 'duyet', 'doi-mat-khau', 'lich-su'];
 const chiThanhVien: MaMuc[] = ['de-xuat', 'them-nguoi'];
 

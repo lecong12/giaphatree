@@ -15,6 +15,8 @@ import {
   FolderTree,
   HelpCircle,
   History,
+  Home,
+  Sparkles,
   KeyRound,
   Menu,
   Printer,
@@ -30,6 +32,8 @@ import {
 import { DauVaoMenu, MaMuc, MucMenu, soTrenNutMenu, taoMenu, TEN_VAI_TRO, vuotDeDong } from './duLieuMenu';
 
 const BIEU_TUONG: Record<MaMuc, React.ComponentType<{ className?: string }>> = {
+  'cong-di-san': Home,
+  'tien-ich': Sparkles,
   'so-do': FolderTree,
   'sua-noi': Wrench,
   loc: Filter,

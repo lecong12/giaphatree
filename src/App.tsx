@@ -52,6 +52,7 @@ import { ChuGiaiDau } from './features/menu-truot/ChuGiaiDau';
 import { NutNgoaiMenu } from './features/menu-truot/NutNgoaiMenu';
 import { NutDongTron, ThanhVeCay } from './features/menu-truot/NutDongTron';
 import type { DauVaoMenu, MaMuc } from './features/menu-truot/duLieuMenu';
+import { CongDiSan, type MucCong } from './features/cong-di-san/CongDiSan';
 
 export function App() {
   const store = useGenealogyStore();
@@ -68,6 +69,15 @@ export function App() {
 
   // Main workspace tab: ORG_CHART vs ADMIN_BRANCH_EDITOR (Admin only!)
   const [activeTab, setActiveTab] = useState<'ORG_CHART' | 'ADMIN_EDITOR'>('ORG_CHART');
+  // Đợt 1 (31/12/2026): Cổng di sản (trang chủ / thống kê / tiện ích).
+  const [congMo, setCongMo] = useState<MucCong | null>(null);
+  // Mở thẳng cổng bằng đường dẫn #cong-di-san / #thong-ke-dong-toc / #tien-ich.
+  useEffect(() => {
+    const h = window.location.hash;
+    if (h === '#cong-di-san') setCongMo('trang-chu');
+    else if (h === '#thong-ke-dong-toc') setCongMo('thong-ke');
+    else if (h === '#tien-ich') setCongMo('tien-ich');
+  }, []);
 
   // Header starts collapsed so the tree gets the screen (esp. on phones);
   // tap the down arrow to expand when needed. Choice persists (key v2).
@@ -558,6 +568,8 @@ export function App() {
   };
   const chonMucMenu = (ma: MaMuc) => {
     switch (ma) {
+      case 'cong-di-san': setCongMo('trang-chu'); break;
+      case 'tien-ich': setCongMo('tien-ich'); break;
       case 'so-do': setActiveTab('ORG_CHART'); break;
       case 'sua-noi': setActiveTab('ADMIN_EDITOR'); break;
       case 'loc': setActiveTab('ORG_CHART'); setShowFilterBar((v) => !v); break;
@@ -580,7 +592,7 @@ export function App() {
 
   return (
     <div className="h-dvh w-screen flex flex-col overflow-hidden bg-[#fdf8ef] text-stone-900">
-      <ManChaoDaoHieu cau={cauDaoHieu} tenHo={store.settings.ten_ho} />
+      <ManChaoDaoHieu cau={cauDaoHieu} tenHo={store.settings.ten_ho ?? ''} />
       {/* Top Heritage Header */}
       <header
         className={`sticky top-0 bg-gradient-to-r from-red-950 via-red-900 to-red-950 text-amber-50 border-b-2 border-amber-500/60 px-3 sm:px-5 shadow-md shrink-0 z-30 ${
@@ -1114,6 +1126,17 @@ export function App() {
         onClearGioSelected={store.clearGioSelected}
         onGioRemindDaysChange={store.setGioRemindDays}
         showToast={store.showToast}
+      />
+
+      <CongDiSan
+        open={congMo !== null}
+        mucMo={congMo ?? 'trang-chu'}
+        onClose={() => setCongMo(null)}
+        members={store.members}
+        tenHo={store.settings.ten_ho ?? ''}
+        cauDoiTrai={store.settings.cau_doi_trai ?? ''}
+        cauDoiPhai={store.settings.cau_doi_phai ?? ''}
+        onXemCay={() => { setCongMo(null); setActiveTab('ORG_CHART'); }}
       />
 
       <StatisticsModal
