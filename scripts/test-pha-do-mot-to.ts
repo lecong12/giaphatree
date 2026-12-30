@@ -139,6 +139,7 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
   kiem('ô ngang đời 1-4 cao 0,026H',
     bc3.o.filter((b) => b.doi <= 4 && !b.chuaNoi).every((b) => Math.abs(b.h - bc3.hMm * 0.026) < 0.01));
   const chu: string[] = [];
+  const viTriChu: Array<[number, number]> = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const gia: any = {
     font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '',
@@ -150,10 +151,21 @@ kiem('PDF đúng khổ 2250×1500mm', !!mb && Math.abs(Number(mb[1]) - 2250 * 72
       const co = Number(/([\d.]+)px/.exec(this.font)?.[1] ?? 10);
       return { width: t.length * co * 0.62 };
     },
-    fillText(t: string) { if (t.length === 1) chu.push(t); },
+    fillText(t: string, x: number, y: number) {
+      if (t.length === 1) { chu.push(t); viTriChu.push([x, y]); }
+    },
   };
   veMotTo(gia, bc3, { nen: null, denLong: null, truc: null });
   kiem('cuốn thư chỉ ghi HỌ LÊ CÔNG', chu.join('') === 'HỌ LÊ CÔNG', chu.join(''));
+  // Anh Lê 10:58 30/12/2026: chữ cong lên ở đoạn giữa, hai đầu
+  // thấp xuống — ký tự giữa cao nhất (y nhỏ nhất), hai đầu thấp
+  // hơn rõ rệt và ngang nhau.
+  const yChu = viTriChu.map((p) => p[1]);
+  const yGiua = Math.min(...yChu);
+  kiem('chữ cuốn thư cong lên ở giữa, hai đầu thấp xuống',
+    yChu[0] - yGiua > 5 && yChu[yChu.length - 1] - yGiua > 5
+    && Math.abs(yChu[0] - yChu[yChu.length - 1]) < 2,
+    yChu.map((y) => y.toFixed(1)).join(','));
 }
 
 

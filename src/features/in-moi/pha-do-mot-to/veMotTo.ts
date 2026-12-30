@@ -268,30 +268,26 @@ function cotCauDoi(ctx: Ctx, x: number, y: number, w: number, h: number, chu: st
 }
 
 function chuCong(ctx: Ctx, text: string, cx: number, cy: number, co: number, cong: number) {
-  // Chữ uốn cong nhẹ và đều theo hình cuốn thư (anh Lê 22:19): ký tự
-  // nằm trên một cung tròn thật, cách đều theo chiều dài cung (thêm
-  // giãn chữ đều), mỗi ký tự xoay đúng theo tiếp tuyến của cung tại
-  // tâm của nó — không lệch, không gãy khúc như parabol xấp xỉ cũ.
+  // Anh Lê 10:58 30/12/2026: chữ chỉ cong lên ở đoạn giữa, hai đầu
+  // thấp xuống — cung vồng parabol đỉnh ở giữa, hai đầu thấp hơn
+  // đỉnh đúng `cong`. Ký tự đứng thẳng, không xoay theo tiếp tuyến
+  // (xoay từng ký tự làm hàng chữ uốn lượn lung tung).
   ctx.font = `800 ${co}px "Playfair Display", serif`;
   const kyTu = [...text];
   const gian = co * 0.06; // giãn chữ đều giữa các ký tự
   const rong = kyTu.map((c) => ctx.measureText(c).width + gian);
   const tong = rong.reduce((s, w) => s + w, 0) - gian;
-  // Bán kính cung: độ võng ở hai đầu so với tâm là `cong`.
   const nua = tong / 2;
-  const R = cong > 0 ? (nua * nua + cong * cong) / (2 * cong) : Infinity;
-  let sCung = -nua; // vị trí dọc cung, 0 ở tâm
+  let s = -nua; // vị trí ngang, 0 ở tâm
   kyTu.forEach((c, i) => {
-    const tamCung = sCung + rong[i] / 2;
-    const goc = Number.isFinite(R) ? tamCung / R : 0;
-    const x = cx + (Number.isFinite(R) ? R * Math.sin(goc) : tamCung);
-    const y = cy + (Number.isFinite(R) ? R * (1 - Math.cos(goc)) : 0);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(goc);
-    ctx.fillText(c, 0, 0);
-    ctx.restore();
-    sCung += rong[i];
+    const tam = s + rong[i] / 2;
+    const t = nua > 0 ? tam / nua : 0; // -1 ở đầu trái, 0 ở giữa, 1 ở đầu phải
+    const x = cx + tam;
+    // Đỉnh giữa cao hơn cy cong/2, hai đầu thấp hơn cy cong/2:
+    // hàng chữ cân quanh giữa mặt thư, cong lên ở giữa thôi.
+    const y = cy - cong * (0.5 - t * t);
+    ctx.fillText(c, x, y);
+    s += rong[i];
   });
 }
 
@@ -398,10 +394,11 @@ export function veMotTo(
     : tenGoc.startsWith('HỌ ') ? tenGoc : `HỌ ${tenGoc}`;
   // Hạ hàng chữ xuống giữa mặt cuốn thư (anh Lê 21:35: đang cao,
   // bị mép trên cuốn thư cắt/che).
-  // Anh Lê 10:53 30/12/2026: chữ cuốn thư uốn lượn lung tung quá —
-  // giảm độ cong cho nhẹ và đều (võng 5k -> 2k), thu nhỏ chữ một tí
-  // (29k -> 26k), vẫn giữa mặt thư.
-  chuCong(ctx, tenHo, W / 2, H * 0.164, 26 * k, 2 * k);
+  // Anh Lê 10:53 30/12/2026: thu nhỏ chữ một tí (29k -> 26k).
+  // Anh Lê 10:58 30/12/2026: chỉ cong lên ở đoạn giữa, hai đầu
+  // thấp xuống — cung vồng đỉnh giữa cao hơn hai đầu 7k, ký tự
+  // đứng thẳng, vẫn đỏ tươi thắm, giữa mặt thư.
+  chuCong(ctx, tenHo, W / 2, H * 0.164, 26 * k, 7 * k);
   // Chú thích màu phái căn giữa chân tranh, trong diềm (trước nằm
   // ngoài diềm, lệch trái, mất cân đối tổng thể).
   ctx.textAlign = 'left';
