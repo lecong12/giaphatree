@@ -92,8 +92,6 @@ check('mục lục đủ phần có nội dung', mucLuc.length === 8);
 check('tắt phần thì mục lục bỏ phần đó',
   !uocTinhMucLuc(dl, { ...PHAN_MAC_DINH, 'ho-so': false }, NOI_DUNG_MAC_DINH).some((m) => m.id === 'ho-so'));
 
-console.log(`\nIn sổ gia phả (theo family-app): ${passed} đạt, ${failed} không đạt.`);
-if (failed > 0) process.exit(1);
 
 // 8. CSS lấy nguyên từ family-app: clan-book-export-* (ui-redesign.css) +
 // COLORS/pageStyles/BookCoverPage (clan-book-pdf-export.jsx), không tự chế.
@@ -125,3 +123,24 @@ check('CSS có hiệu ứng lật trang, in tắt hiệu ứng',
 check('CSS notebook-page family-app (giấy cũ, lề đỏ, bìa da)',
   readFileSync('src/features/in-moi/so-gia-pha/SoGiaPha.css', 'utf8').includes('#f4ecd8')
   && readFileSync('src/features/in-moi/so-gia-pha/SoGiaPha.css', 'utf8').includes('rgba(229, 115, 115, 0.12)'));
+
+// 10. Kích thước trang + đủ trang thật như family-app: mỗi suất một trang
+// notebook (gần 800 trang), xem trước không rút gọn.
+check('mỗi suất một trang phả hệ', dl.trangSuot.length === dl.tongMuc && dl.trangSuot.length === 5);
+check('thứ tự trang suất đời tăng dần', dl.trangSuot.map((m) => m.muc.doi).join(',') === '1,2,5,6,6');
+const mucLucTest = uocTinhMucLuc(dl, PHAN_MAC_DINH, NOI_DUNG_MAC_DINH);
+check('mục lục phả hệ đủ số trang suất', mucLucTest.find((m) => m.id === 'pha-he')?.soTrang === dl.trangSuot.length);
+const tsxSo = readFileSync('src/features/in-moi/so-gia-pha/SoGiaPha.tsx', 'utf8');
+check('xem trước không rút gọn', !tsxSo.includes('GIOI_HAN_XEM_TRUOC') && !tsxSo.includes('xem trước rút gọn'));
+check('trang suất đúng bố cục family-app', tsxSo.includes('sgp-doi-trang') && tsxSo.includes('Sinh hạ') && tsxSo.includes('Chính thất'));
+check('kích thước trang màn hình 450x650 như PageFlip family-app',
+  cssSo.includes('width: 450px') && cssSo.includes('height: 650px')
+  && cssSo.includes('padding: 30px 30px 30px 50px'));
+check('kích thước trang in A4 210x296mm đệm 40px như printGenealogyBook',
+  cssSo.includes('width: 210mm') && cssSo.includes('min-height: 296mm')
+  && cssSo.includes('background-size: 25px 25px') && cssSo.includes('border: 10px double #5d4037'));
+check('cỡ chữ trang in đúng pt family-app',
+  cssSo.includes('.sgp-doi-trang { font-size: 20pt') && cssSo.includes('.sgp-con-dong {\n    font-size: 15pt'));
+
+console.log(`\nIn sổ gia phả (theo family-app): ${passed} đạt, ${failed} không đạt.`);
+if (failed > 0) process.exit(1);

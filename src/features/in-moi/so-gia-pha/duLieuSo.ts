@@ -190,6 +190,9 @@ export interface DuLieuSo {
   /** Nhóm đời > phái > gia đình dùng chung cho Cây thư mục và Phả hệ. */
   nhom: NhomDoiSo[];
   tongMuc: number;
+  /** Mỗi suất (mục) một trang notebook như getSortedBookPages family-app:
+      đời tăng dần > phái Nhất→Bốn > gia đình > thứ tự anh em. Gần 800 trang. */
+  trangSuot: MucSo[];
   dauRe: CapDauRe[];
   hoSo: HoSoSo[];
   phuLuc: DongPhuLuc[];
@@ -293,6 +296,7 @@ export function dungDuLieuSo(allMembers: Member[]): DuLieuSo {
     return { doi: d.doi, tieuDe: tieuDeDoi(d.doi), tong: d.soNguoi, nhanh };
   });
   const tongMuc = nhom.reduce((s, d) => s + d.nhanh.reduce((x, n) => x + n.giaDinh.reduce((y, g) => y + g.muc.length, 0), 0), 0);
+  const trangSuot = nhom.flatMap((d) => d.nhanh.flatMap((n) => n.giaDinh.flatMap((g) => g.muc)));
 
   // Dâu và rể: dâu là vo_dau có chồng trong phả; rể ghi ở thong_tin_chong của con gái.
   const dauReKemNguoi: { cap: CapDauRe; nguoi: Member }[] = [];
@@ -392,7 +396,7 @@ export function dungDuLieuSo(allMembers: Member[]): DuLieuSo {
   ];
 
   return {
-    sach, tk, nhom, tongMuc, dauRe, hoSo, phuLuc, soDoPhai,
+    sach, tk, nhom, tongMuc, trangSuot, dauRe, hoSo, phuLuc, soDoPhai,
     tenDauHo: sach.cacDoi.find((d) => d.doi === 1)?.muc[0]?.hoTen ?? 'NGÀI ĐẦU HỌ',
     soNguoiDoi14: members.filter((m) => m.doi >= 1 && m.doi <= 4).length,
     thongKe,
@@ -404,9 +408,9 @@ export function dungDuLieuSo(allMembers: Member[]): DuLieuSo {
 export interface DongMucLucSo { id: PhanSoId; ten: string; soTrang: number; trangBatDau: number }
 
 /**
- * Ước tính số trang từng phần theo ngân sách dòng của family-app
- * (cây thư mục 8–14 dòng/trang, phả hệ thẻ 2 cột, dâu-rể/phụ lục 18 dòng,
- * hồ sơ cắt 1800 ký tự) vì hộp in trình duyệt không biết trước số trang thật.
+ * Số trang từng phần đúng như bản xem trước: phả hệ mỗi suất một trang
+ * notebook (gần 800 trang như family-app), cây thư mục 14 mục/trang,
+ * dâu-rể/phụ lục 18 dòng/trang, hồ sơ mỗi người một trang.
  */
 export function uocTinhMucLuc(dl: DuLieuSo, chon: ChonPhanSo, noiDung: NoiDungSo): DongMucLucSo[] {
   const soTrang: Partial<Record<PhanSoId, number>> = {
@@ -414,9 +418,9 @@ export function uocTinhMucLuc(dl: DuLieuSo, chon: ChonPhanSo, noiDung: NoiDungSo
     'thong-ke': 1,
     'so-do': 1,
     'cay-thu-muc': Math.max(1, Math.ceil(dl.tongMuc / 14)),
-    'pha-he': Math.max(1, Math.ceil(dl.tongMuc / 10)),
+    'pha-he': dl.trangSuot.length,
     'dau-re': Math.ceil(dl.dauRe.length / 18),
-    'ho-so': dl.hoSo.reduce((s, h) => s + Math.max(1, Math.ceil(h.noiDung.join(' ').length / 1800)), 0),
+    'ho-so': dl.hoSo.length,
     'phu-luc': Math.ceil(dl.phuLuc.length / 18),
   };
   let trangKe = 1 + Number(chon.bia) + Number(chon['muc-luc']);
