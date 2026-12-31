@@ -1240,7 +1240,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
       (avatarUrls?.get(member.id) ? AVATAR_PRIMARY_PX + 6 : 0) -
       (rightColW ? rightColW + 4 : 0) -
       (member.xac_nhan === 'da_xac_nhan' ? XAC_NHAN_BADGE_PX : 0);
-    const nameFontSize = fitNameFontSize(member.ho_ten, nameAvailPx, 12);
+    const nameFontSize = fitNameFontSize(member.ho_ten, nameAvailPx, 13);
 
     const ocrFlag = hasOcrWarningText(member.ghi_chu);
 
@@ -1457,7 +1457,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1">
                     <div className="ten-vn text-center font-ho-ten font-semibold leading-[1.45] pt-px text-sky-950 flex-1"
-                      style={{ fontSize: fitNameFontSize(d.ho_ten, CARD_WIDTH_SCREEN - 24 - (avatarUrls?.get(d.id) ? AVATAR_WIFE_PX + 6 : 0) - (d.trang_thai === 'da_mat' && d.ngay_gio_am ? 58 : 0) - (d.xac_nhan === 'da_xac_nhan' ? XAC_NHAN_BADGE_PX : 0), 11) }}
+                      style={{ fontSize: fitNameFontSize(d.ho_ten, CARD_WIDTH_SCREEN - 24 - (avatarUrls?.get(d.id) ? AVATAR_WIFE_PX + 6 : 0) - (d.trang_thai === 'da_mat' && d.ngay_gio_am ? 58 : 0) - (d.xac_nhan === 'da_xac_nhan' ? XAC_NHAN_BADGE_PX : 0), 12.5) }}
                       title={d.ho_ten}>{d.ho_ten}</div>
                     {d.trang_thai === 'da_mat' && d.ngay_gio_am && (
                       <span className="px-1 rounded bg-black/20 text-[9px] text-stone-700 shrink-0" title={`Đã mất • Giỗ ÂL: ${d.ngay_gio_am}`}>Giỗ {d.ngay_gio_am}</span>
@@ -1516,7 +1516,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1">
                   <div
-                    className="ten-vn text-center font-ho-ten font-semibold leading-[1.45] pt-px text-purple-600 flex-1"
+                    className="ten-vn text-center font-ho-ten font-semibold leading-[1.45] pt-px text-purple-800 flex-1"
                     style={{
                       fontSize: fitNameFontSize(
                         wife.ho_ten,
@@ -1525,7 +1525,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                           (avatarUrls?.get(wife.id) ? AVATAR_WIFE_PX + 6 : 0) -
                           (wife.trang_thai === 'da_mat' && wife.ngay_gio_am ? 58 : 0) -
                           (wife.xac_nhan === 'da_xac_nhan' ? XAC_NHAN_BADGE_PX : 0),
-                        11,
+                        12.5,
                       ),
                     }}
                     title={wife.ho_ten}

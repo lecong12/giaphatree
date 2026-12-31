@@ -41,9 +41,9 @@ const ROLE_COLORS: Record<Member['vai_tro'], RoleColors> = {
   vo_dau: {
     headerHex: '#9333ea', // purple-600 — một mã tím nhạt thống nhất mọi nơi
     topBarClass: 'bg-purple-600 text-purple-50',
-    borderClass: 'border-purple-600', // khớp màu chữ tên
+    borderClass: 'border-purple-800', // khớp màu chữ tên đậm sắc nét
     bgClass: 'bg-gradient-to-b from-purple-50 to-white',
-    nameTextClass: 'text-purple-600',
+    nameTextClass: 'text-purple-800', // chữ tên trên ô cây đậm hơn cho sắc nét (màn hình; màu in MAU_VO_DAU giữ nguyên)
     linkTextClass: 'text-purple-600',
     chipClass: 'border-purple-600 bg-purple-50 hover:bg-purple-100 text-purple-600',
   },

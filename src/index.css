@@ -65,6 +65,16 @@
 
 /* Lệnh 007: phóng ô khi trỏ chuột (CSS thuần, không re-render) */
 .org-card { transition: scale 150ms ease-out, box-shadow 150ms ease-out; }
+/* Chữ họ tên trong ô cây sắc nét hơn (anh Lê 31/12/2026: chữ hơi nhòa,
+   nhất là chữ tím vợ/dâu trên nền trắng): viền nét rất mảnh cùng màu chữ
+   làm nét đậm rõ mà không cần font bold giả, khử răng cưa chuẩn. Chỉ màn
+   hình (.org-card), không đụng 4 luồng in. */
+.org-card .font-ho-ten {
+  -webkit-text-stroke: 0.25px currentColor;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 @media (hover: hover) and (pointer: fine) {
   .org-card-zoom:hover, .org-card-zoom:focus-visible {
     scale: var(--hz, 1.3);

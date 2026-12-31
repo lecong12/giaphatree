@@ -9,8 +9,8 @@ const check = (n: string, c: boolean, x = '') => { if (c) passed++; else { faile
 
 check('mã tím nhạt duy nhất', MAU_VO_DAU === '#9333ea' && mauChuTheoVaiTro('vo_dau') === MAU_VO_DAU);
 const dau = roleColors('vo_dau');
-check('trang chính vợ/dâu tím nhạt', dau.headerHex === MAU_VO_DAU && dau.topBarClass.includes('bg-purple-600')
-  && dau.borderClass === 'border-purple-600' && dau.nameTextClass === 'text-purple-600');
+check('trang chính vợ/dâu tím nhạt, chữ tên đậm sắc nét', dau.headerHex === MAU_VO_DAU && dau.topBarClass.includes('bg-purple-600')
+  && dau.borderClass === 'border-purple-800' && dau.nameTextClass === 'text-purple-800');
 check('nam đỏ, con gái xanh giữ nguyên', mauChuTheoVaiTro('xuat_dinh') === '#e60000' && mauChuTheoVaiTro('con_gai') === '#0000cc');
 for (const f of ['src/utils/printExport.ts', 'src/features/in-moi/ban-in-vr6/kieuVr6.ts',
   'src/features/xem-cay/XemTheoNguoi.tsx', 'src/components/tree/OrgChartCanvas.tsx']) {
