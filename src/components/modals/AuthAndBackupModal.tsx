@@ -199,6 +199,8 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     conflictCount?: number;
     /** Lệnh 013: id người mới nhập Excel chưa có bố (R2 điền sẵn lý do). */
     unlinkedNewIds?: string[];
+    /** File gốc để đọc lại + cấp lại mã khi bấm Tải bản mới nhất, áp lại. */
+    sourceFile?: { kind: 'excel' | 'gedcom'; file: File };
     nonce: number;
   } | null>(null);
   // Lệnh 013 (Excel): hook phải đứng trước câu return bên dưới, kẻo mở hộp là trang trắng.
@@ -283,6 +285,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           ? `${res.warnings.length} cảnh báo vàng (vẫn lưu được): ${res.warnings.slice(0, 3).map(formatIssue).join(' | ')}${res.warnings.length > 3 ? ' …' : ''}`
           : undefined,
         unlinkedNewIds: res.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).map((m) => m.id),
+        sourceFile: { kind: 'excel', file },
         nonce: Date.now(),
       });
     } catch (err: any) {
@@ -333,6 +336,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           ? `${res.warnings.length} cảnh báo vàng (vẫn lưu được): ${res.warnings.slice(0, 3).map(formatIssue).join(' | ')}`
           : undefined,
         unlinkedNewIds: res.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).map((m) => m.id),
+        sourceFile: { kind: 'gedcom', file },
         nonce: Date.now(),
       });
     } catch (err: any) {
@@ -385,6 +389,38 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
   const handleReloadLatestCompare = async () => {
     if (!compareState || !fetchFreshMembers) return;
     const fresh = await fetchFreshMembers();
+    // Đọc lại file gốc và cấp lại mã theo dữ liệu đầy đủ mới nhất, thay vì
+    // giữ proposed cũ (mã cấp theo bản thiếu đời sâu sẽ trùng mãi, kẹt vòng lặp).
+    if (compareState.sourceFile) {
+      try {
+        const { kind, file } = compareState.sourceFile;
+        const res =
+          kind === 'excel'
+            ? parseGiaPhaRows(await readImportFileRows(file), fresh)
+            : parseGedcom(await file.text(), fresh);
+        setExcelIssues({ errors: res.errors, warnings: res.warnings });
+        if (res.errors.length > 0) {
+          setCompareState(null);
+          setStatusMsg(`Chưa nhập được: file có ${res.errors.length} lỗi (chữ đỏ bên dưới). Sửa trong Excel rồi tải lại.`);
+          return;
+        }
+        const base = [...fresh, ...res.added];
+        setCompareState({
+          ...compareState,
+          current: fresh,
+          proposed: prepareProposed ? prepareProposed(base, false) : base,
+          label: `Nhập ${kind === 'excel' ? 'Excel' : 'GEDCOM'} "${file.name}" (thêm ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
+          unlinkedNewIds: res.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).map((m) => m.id),
+          notice: 'Đã tải dữ liệu mới nhất, đọc lại file và cấp lại mã. Soát các thay đổi rồi bấm Lưu, hoặc Hủy.',
+          conflictCount: 0,
+          nonce: Date.now(),
+        });
+        return;
+      } catch (err: any) {
+        setStatusMsg(`Chưa đọc lại được file: ${err?.message || 'file không đọc được'}`);
+        return;
+      }
+    }
     setCompareState({
       ...compareState,
       current: fresh,

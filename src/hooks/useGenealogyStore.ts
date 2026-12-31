@@ -20,6 +20,7 @@ import {
   XacNhanStatus,
 } from '../types/genealogy';
 import { parseMembersCsv } from '../utils/csv';
+import { fetchAllMemberRows } from '../utils/fetchMembersPaged';
 import { newBlockingIssues } from '../utils/dataRules.mjs';
 import {
   CHANGE_CONTEXT_COLUMNS,
@@ -508,7 +509,7 @@ export function useGenealogyStore() {
       setLoading(true);
       try {
         const [membersRes, reqsRes, settingsRes] = await Promise.all([
-          supabase.from('members').select('*').order('doi', { ascending: true }).limit(5000),
+          fetchAllMemberRows(supabase),
           supabase.from('pending_requests').select('*').order('ts', { ascending: true }).limit(2000),
           supabase.from('app_settings').select('*').eq('id', 'default').maybeSingle(),
         ]);
@@ -993,11 +994,7 @@ export function useGenealogyStore() {
   /** Đọc lại toàn bộ members mới nhất từ Supabase (sau lệch version). */
   const fetchFreshMembers = useCallback(async (): Promise<Member[]> => {
     if (!isSupabaseConfigured || !supabase) return members;
-    const { data, error } = await supabase
-      .from('members')
-      .select('*')
-      .order('doi', { ascending: true })
-      .limit(5000);
+    const { data, error } = await fetchAllMemberRows(supabase);
     if (error || !data) return members;
     const fresh = data.map(normalizeMemberRow);
     setMembers(fresh);
