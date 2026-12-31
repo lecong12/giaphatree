@@ -601,9 +601,9 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
                 <strong>Thêm người mới, bỏ qua trùng</strong>
                 <span className="block text-xs opacity-90">Giữ nguyên dữ liệu cũ; người đã có trong file sẽ bị bỏ qua, không nhân bản.</span>
               </button>
-              <button type="button" role="radio" aria-checked={importMode === 'replace'} onClick={() => { setImportMode('replace'); setExcelIssues(null); setStatusMsg('Đang chọn THAY THẾ TOÀN BỘ: tích đã sao lưu rồi bấm Nhập file Excel/GEDCOM — dữ liệu cũ sẽ bị xóa sạch, không bỏ qua người trùng.'); }} className={`min-h-[48px] p-3 rounded-xl border text-left cursor-pointer ${importMode === 'replace' ? 'bg-rose-700 text-white border-rose-700' : 'bg-white text-stone-800 border-stone-300'}`}>
+              <button type="button" role="radio" aria-checked={importMode === 'replace'} onClick={() => { setImportMode('replace'); setExcelIssues(null); setStatusMsg('Đang chọn THAY THẾ TOÀN BỘ: tích đã sao lưu rồi bấm nút đỏ XÓA DỮ LIỆU CŨ, NHẬP FILE EXCEL NÀY ngay dưới — dữ liệu cũ sẽ bị xóa sạch, không bỏ qua người trùng.'); }} className={`min-h-[48px] p-3 rounded-xl border text-left cursor-pointer ${importMode === 'replace' ? 'bg-rose-700 text-white border-rose-700' : 'bg-white text-stone-800 border-stone-300'}`}>
                 <strong>Thay thế toàn bộ dữ liệu cũ</strong>
-                <span className="block text-xs opacity-90">Xóa hết {members.length} người hiện tại rồi nhập file này. Dùng để dọn dữ liệu nhập lặp.</span>
+                <span className="block text-xs opacity-90">Xóa hết {members.length} người hiện tại rồi nhập file này. Chọn mục này xong, tích đã sao lưu, nút đỏ XÓA DỮ LIỆU CŨ, NHẬP FILE EXCEL NÀY hiện ngay dưới.</span>
               </button>
             </div>
             {importMode === 'replace' && (
@@ -613,11 +613,11 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
               </label>
             )}
             <input ref={excelInputRef} type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={handleExcelFile} className="hidden" />
-            <button type="button" disabled={busy || (importMode === 'replace' && !daSaoLuu)} onClick={() => excelInputRef.current?.click()} className="w-full min-h-[48px] p-3 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 text-sm cursor-pointer">
+            <button type="button" disabled={busy || (importMode === 'replace' && !daSaoLuu)} onClick={() => excelInputRef.current?.click()} className={`w-full p-3 rounded-xl text-white font-bold flex items-center justify-center gap-2 cursor-pointer ${importMode === 'replace' ? 'min-h-[56px] bg-rose-700 hover:bg-rose-800 disabled:opacity-60 text-base ring-2 ring-rose-300' : 'min-h-[48px] bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-sm'}`}>
               <Upload className="w-4 h-4" /> {importMode === 'replace' ? 'XÓA DỮ LIỆU CŨ, NHẬP FILE EXCEL NÀY' : 'Nhập file Excel đã điền'}
             </button>
             <input ref={gedcomInputRef} type="file" accept=".ged,.gedcom,text/plain" onChange={handleGedcomFile} className="hidden" />
-            <button type="button" disabled={busy || (importMode === 'replace' && !daSaoLuu)} onClick={() => gedcomInputRef.current?.click()} className="w-full min-h-[48px] p-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 text-sm cursor-pointer">
+            <button type="button" disabled={busy || (importMode === 'replace' && !daSaoLuu)} onClick={() => gedcomInputRef.current?.click()} className={`w-full p-3 rounded-xl text-white font-bold flex items-center justify-center gap-2 cursor-pointer ${importMode === 'replace' ? 'min-h-[56px] bg-rose-700 hover:bg-rose-800 disabled:opacity-60 text-base ring-2 ring-rose-300' : 'min-h-[48px] bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-sm'}`}>
               <Upload className="w-4 h-4" /> {importMode === 'replace' ? 'XÓA DỮ LIỆU CŨ, NHẬP FILE GEDCOM NÀY' : 'Nhập file GEDCOM (.ged)'}
             </button>
             <button type="button" disabled={busy} onClick={() => void handleCleanupDuplicates()} className="w-full min-h-[44px] p-2.5 rounded-xl bg-white border-2 border-stone-300 hover:border-stone-400 disabled:opacity-50 text-stone-600 font-semibold flex items-center justify-center gap-2 text-xs cursor-pointer">
