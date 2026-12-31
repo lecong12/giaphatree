@@ -58,6 +58,11 @@ function fake(opts: { thieuAnh?: boolean; rpcLoi?: string } = {}) {
 check('ref từ URL', refTuUrl('https://ewtdkfcigkggvzezvjng.supabase.co') === 'ewtdkfcigkggvzezvjng');
 check('kiểm cấu trúc đạt', kiemBanSaoLuu(ban).length === 0);
 check('kiểm cấu trúc: thiếu dòng', kiemBanSaoLuu({ ...ban, du_lieu: { ...du_lieu, members: du_lieu.members.slice(1) } }).length === 1);
+{
+  const cuDuLieu = Object.fromEntries(Object.entries(du_lieu).filter(([k]) => !['article_categories', 'articles', 'events', 'fund_entries'].includes(k)));
+  const cuKiemBang = Object.fromEntries(Object.entries(ban.kiem.bang).filter(([k]) => !['article_categories', 'articles', 'events', 'fund_entries'].includes(k)));
+  check('kiểm cấu trúc: bản cũ 9 bảng (v2) vẫn tương thích ngược', kiemBanSaoLuu({ ...ban, phien_ban: 2, kiem: { ...ban.kiem, bang: cuKiemBang }, du_lieu: cuDuLieu }).length === 0);
+}
 
 // 1. Tạo gói
 const kq = await taoGoiSaoLuu(fake(), 'nguonthu');

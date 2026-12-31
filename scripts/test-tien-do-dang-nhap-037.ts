@@ -66,7 +66,7 @@ check('bảng Tiến độ mở được cho Admin và Thành viên, không cho 
 check('bảng Tiến độ nhận isAdmin chỉ khi là Admin', progJsx.includes("isAdmin={store.role === 'admin'}"));
 
 // Bảng Tiến độ: phần chỉ Admin nằm trong {isAdmin && …}
-const prog = readFileSync('src/components/modals/ConfirmationProgressModal.tsx', 'utf8');
+const prog = readFileSync('src/components/modals/ConfirmationProgressModal.tsx', 'utf8').replace(/\r\n/g, '\n');
 const guarded = (needle: string) => {
   const i = prog.indexOf(needle);
   if (i < 0) return false;

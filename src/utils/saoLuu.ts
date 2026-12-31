@@ -18,8 +18,11 @@ import { BRANCH_HEADERS, branchRowValues, collectAllMembers } from './excelBranc
 
 export const KHO_ANH = 'gia-pha-media';
 export const DANH_SACH_ANH = 'danh-sach-anh.tsv';
-export const BANG = ['members', 'pending_requests', 'app_settings', 'print_editions', 'member_media',
+export const BANG_GOC = ['members', 'pending_requests', 'app_settings', 'print_editions', 'member_media',
   'member_stories', 'member_changes', 'member_confirmations', 'exports'] as const;
+/** 4 bảng mở rộng từ migration 0006/0007 (có trong sao lưu v3 / migration 0008). */
+export const BANG_MO_RONG = ['article_categories', 'articles', 'events', 'fund_entries'] as const;
+export const BANG = [...BANG_GOC, ...BANG_MO_RONG] as const;
 export type TenBang = (typeof BANG)[number];
 
 export interface KiemBang { so_dong: number; md5: string }
@@ -52,12 +55,22 @@ export async function sha256Hex(data: Uint8Array | string): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Lỗi cấu trúc file sao lưu (không cần mạng). Rỗng = đạt. */
+/** Lỗi cấu trúc file sao lưu (không cần mạng). Rỗng = đạt.
+ *  Luôn bắt buộc 9 bảng gốc; 4 bảng mở rộng (0006/0007) được kiểm khi có trong gói
+ *  để vẫn khôi phục được file sao lưu cũ (phien_ban 1/2). */
 export function kiemBanSaoLuu(b: unknown): string[] {
   const x = b as Partial<BanSaoLuu> | null;
   if (!x || x.loai !== 'sao-luu-gia-pha') return ['File không phải bản sao lưu gia phả.'];
   const loi: string[] = [];
-  for (const t of BANG) {
+  for (const t of BANG_GOC) {
+    const n = x.du_lieu?.[t]?.length;
+    const want = x.kiem?.bang?.[t]?.so_dong;
+    if (n === undefined || Number(n) !== Number(want)) loi.push(`Bảng ${t}: file có ${n ?? 0} dòng, lúc sao lưu đếm ${want ?? '?'}.`);
+  }
+  for (const t of BANG_MO_RONG) {
+    const coDuLieu = x.du_lieu != null && Object.prototype.hasOwnProperty.call(x.du_lieu, t);
+    const coKiem = x.kiem?.bang != null && Object.prototype.hasOwnProperty.call(x.kiem.bang, t);
+    if (!coDuLieu && !coKiem) continue;
     const n = x.du_lieu?.[t]?.length;
     const want = x.kiem?.bang?.[t]?.so_dong;
     if (n === undefined || Number(n) !== Number(want)) loi.push(`Bảng ${t}: file có ${n ?? 0} dòng, lúc sao lưu đếm ${want ?? '?'}.`);
@@ -92,7 +105,7 @@ function docTruoc(b: BanSaoLuu, tenJson: string, tenCsv: string, soAnh: number):
     `Số người: ${b.kiem.bang.members.so_dong}. Ảnh: ${soAnh} file.`,
     '',
     'Trong file nén này:',
-    `- ${tenJson}: toàn bộ dữ liệu app (người, nhật ký sửa, xác nhận, đề xuất chờ duyệt, ảnh, ký ức, cài đặt).`,
+    `- ${tenJson}: toàn bộ dữ liệu app (người, nhật ký sửa, xác nhận, đề xuất chờ duyệt, ảnh, ký ức, cài đặt; kèm bài viết, chuyên mục, sự kiện và sổ quỹ họ nếu đã chạy migration 0008).`,
     '  Đây là file dùng để KHÔI PHỤC. Không sửa file này: sửa một chữ là app từ chối khôi phục.',
     `- ${tenCsv}: danh sách người mở bằng Excel để đọc. Là bản phụ: chỉ có khung gia phả,`,
     '  không có xác nhận, nhật ký, đề xuất, ảnh. Nhập lại được bằng nút "Nhập file Excel đã điền".',

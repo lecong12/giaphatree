@@ -38,7 +38,7 @@ check('ô trống + 1 ảnh dư: vẫn thêm được ảnh bia', graveSlotProbl
 check('ô trống nhưng đã 3 ảnh thật: báo', graveSlotProblem([anh('a', 'x', '1'), anh('b', 'y', '2'), anh('c', 'z', '3')], 'bia') !== '');
 
 // 3. Giao diện + store có nút Thay ảnh.
-const mo = readFileSync('src/components/media/GraveSection.tsx', 'utf8');
+const mo = readFileSync('src/components/media/GraveSection.tsx', 'utf8').replace(/\r\n/g, '\n');
 check('nút Thay ảnh trên ô có ảnh', mo.includes("'Thay ảnh'") && mo.includes('setReplacing(p)'));
 check('bấm Thêm ở ô trống thì bỏ ảnh đang thay', mo.includes('setReplacing(null);\n                    fileRef.current?.click();'));
 check('gửi ảnh cũ khi thay', mo.includes('onAddGravePhoto(member.id, file, slot.label, old ?? undefined)'));

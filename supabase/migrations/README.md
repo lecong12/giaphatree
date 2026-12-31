@@ -13,8 +13,9 @@ không xóa dữ liệu.
 | 0005 | `0005_kiem_quyen_004.sql` | Chặn đường dẫn ảnh đại diện ngoài `avatars/<mã>/` và kiểm quyền hàm (v1.5.1) | Chưa |
 | 0006 | `0006_quan_tri_bai_viet.sql` | Bảng `article_categories`, `articles`, `events` cho trang Quản trị | Chưa |
 | 0007 | `0007_dong_bo_quan_tri_quy.sql` | Bảng `fund_entries` (sổ quỹ họ) + policy RLS cho bài viết, chuyên mục, sự kiện và sổ quỹ | Chưa |
+| 0008 | `0008_sao_luu_mo_rong.sql` | Mở rộng hàm sao lưu/khôi phục sang 13 bảng (thêm `article_categories`, `articles`, `events`, `fund_entries`), tương thích ngược file cũ 9 bảng | Chưa |
 
-- **Cài mới:** chạy `supabase/schema.sql`, sau đó chạy tiếp theo thứ tự `0005` → `0006` → `0007`.
+- **Cài mới:** chạy `supabase/schema.sql`, sau đó chạy tiếp theo thứ tự `0005` → `0006` → `0007` → `0008`.
 - **Nâng cấp bản cũ:** sao lưu trước, chạy các migration còn thiếu theo thứ tự.
-  Không chắc đã chạy file nào thì chạy đủ `0001` → `0007` (chạy lại an toàn).
-- Migration mới tiếp theo là `0008_...`; không sửa, không đổi tên file cũ.
+  Không chắc đã chạy file nào thì chạy đủ `0001` → `0008` (chạy lại an toàn).
+- Migration mới tiếp theo là `0009_...`; không sửa, không đổi tên file cũ.

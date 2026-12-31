@@ -150,3 +150,14 @@ export async function taiQuy(): Promise<KhoanQuy[] | null> {
 }
 export const luuKhoanQuy = (ds: KhoanQuy[]) => ghi('fund_entries', ds.map(hangKhoanQuy));
 export const xoaKhoanQuy = (ma: string) => xoa('fund_entries', ma);
+
+/* ---------- Cờ đồng bộ lần đầu (tránh hồi sinh bản ghi đã xóa trên máy khác) ---------- */
+export const KHOA_DA_DONG_BO_QUAN_TRI = 'giaphatree-da-dong-bo-quan-tri-v1';
+export const KHOA_DA_DONG_BO_QUY = 'giaphatree-da-dong-bo-quy-v1';
+
+export function daDongBoLanDau(khoa: string): boolean {
+  try { return localStorage.getItem(khoa) === '1'; } catch { return false; }
+}
+export function danhDauDaDongBo(khoa: string): void {
+  try { localStorage.setItem(khoa, '1'); } catch { /* đầy bộ nhớ: bỏ qua */ }
+}

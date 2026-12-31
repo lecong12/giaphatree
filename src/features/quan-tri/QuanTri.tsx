@@ -16,7 +16,8 @@ import {
   type DuLieuQuanTri, type TrangThaiBai,
 } from './duLieuQuanTri';
 import {
-  dayQuanTri, gopQuanTri, luuBaiViet, luuChuyenMuc, luuSuKien, taiQuanTri,
+  KHOA_DA_DONG_BO_QUAN_TRI, daDongBoLanDau, danhDauDaDongBo, dayQuanTri,
+  gopQuanTri, luuBaiViet, luuChuyenMuc, luuSuKien, taiQuanTri,
   xoaBaiViet, xoaChuyenMuc, xoaSuKien,
 } from '../dong-bo/dongBo';
 
@@ -66,6 +67,13 @@ export function QuanTri(p: Props) {
     void taiQuanTri().then(async (chung) => {
       if (huy) return;
       if (!chung) { setDongBo('loi'); return; }
+      if (daDongBoLanDau(KHOA_DA_DONG_BO_QUAN_TRI)) {
+        // Sau lần đồng bộ đầu tiên, coi Supabase là nguồn chuẩn để không
+        // đẩy ngược bản ghi đã bị xóa trên thiết bị khác.
+        setDuLieu(chung);
+        if (!huy) setDongBo('chung');
+        return;
+      }
       let canDay: DuLieuQuanTri | null = null;
       setDuLieu((may) => {
         const gop = gopQuanTri(chung, may);
@@ -73,6 +81,7 @@ export function QuanTri(p: Props) {
         return gop.duLieu;
       });
       const ok = canDay ? await dayQuanTri(canDay) : true;
+      if (ok) danhDauDaDongBo(KHOA_DA_DONG_BO_QUAN_TRI);
       if (!huy) setDongBo(ok ? 'chung' : 'loi');
     });
     return () => { huy = true; };

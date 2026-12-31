@@ -1,5 +1,5 @@
-// Lệnh 060b: v3 dọn bộ nhớ đệm cũ (vỏ index.html cũ trỏ tới JS đã xóa -> màn trắng khi offline).
-const CACHE_NAME = 'gia-pha-mau-v3';
+// v4: bỏ cache /api/* và chỉ cache phản hồi res.ok để không lưu chết lỗi 404/500.
+const CACHE_NAME = 'gia-pha-mau-v4';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -57,11 +57,15 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin === self.location.origin) {
+    // Không bao giờ cache các endpoint API động.
+    if (url.pathname.startsWith('/api/')) return;
     event.respondWith(
       caches.match(request).then((cached) => {
         const fetched = fetch(request)
           .then((res) => {
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, res.clone()));
+            if (res.ok) {
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, res.clone()));
+            }
             return res;
           })
           .catch(() => cached);

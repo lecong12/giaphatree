@@ -13,7 +13,10 @@ import {
   demNgayGio, dinhDangTien, docTienChu, locMo, thongKeMo, thongKeTongHop, tongQuy,
   type KhoanQuy,
 } from './duLieuDotBon';
-import { gopQuy, luuKhoanQuy, taiQuy, xoaKhoanQuy } from '../dong-bo/dongBo';
+import {
+  KHOA_DA_DONG_BO_QUY, daDongBoLanDau, danhDauDaDongBo, gopQuy, luuKhoanQuy,
+  taiQuy, xoaKhoanQuy,
+} from '../dong-bo/dongBo';
 
 export type MucDotBon = 'xung-ho' | 'mo-phan' | 'quy-ho' | 'nhac-gio' | 'tong-hop';
 
@@ -103,6 +106,14 @@ export function DotBon(p: Props) {
     void taiQuy().then(async (chung) => {
       if (huy) return;
       if (!chung) { setDongBoQuy('loi'); return; }
+      if (daDongBoLanDau(KHOA_DA_DONG_BO_QUY)) {
+        // Sau lần đồng bộ đầu tiên, coi Supabase là nguồn chuẩn để không
+        // đẩy ngược khoản quỹ đã bị xóa trên thiết bị khác.
+        setQuy(chung);
+        try { localStorage.setItem(KHOA_QUY, JSON.stringify(chung)); } catch { /* bỏ qua */ }
+        if (!huy) setDongBoQuy('chung');
+        return;
+      }
       let canDay: KhoanQuy[] = [];
       setQuy((may) => {
         const gop = gopQuy(chung, may);
@@ -111,6 +122,7 @@ export function DotBon(p: Props) {
         return gop.duLieu;
       });
       const ok = canDay.length ? await luuKhoanQuy(canDay) : true;
+      if (ok) danhDauDaDongBo(KHOA_DA_DONG_BO_QUY);
       if (!huy) setDongBoQuy(ok ? 'chung' : 'loi');
     });
     return () => { huy = true; };

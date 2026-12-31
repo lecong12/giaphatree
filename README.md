@@ -97,10 +97,11 @@ Tạo project mới của riêng dòng họ bạn, chọn vùng gần Việt Nam
 Mở **SQL Editor → New query**, chạy theo đúng thứ tự:
 
 1. Dán toàn bộ `supabase/schema.sql` và chạy. File này đã gộp đủ **`0001`–`0004`**: tạo bảng chính, bucket ảnh `gia-pha-media`, hàm lưu chỉ Admin và bật RLS (chưa đăng nhập `anon` không đọc/ghi được; Thành viên chỉ đọc + gửi đề xuất; chỉ Admin ghi dữ liệu chính).
-2. Chạy tiếp 3 migration bổ sung chưa gộp trong `schema.sql`:
+2. Chạy tiếp 4 migration bổ sung chưa gộp trong `schema.sql`:
    - `supabase/migrations/0005_kiem_quyen_004.sql` (chốt an toàn `set_member_avatar` và kiểm tra quyền hàm)
    - `supabase/migrations/0006_quan_tri_bai_viet.sql` (bảng bài viết, chuyên mục, sự kiện tin nóng)
    - `supabase/migrations/0007_dong_bo_quan_tri_quy.sql` (bảng sổ quỹ họ + RLS cho các bảng `0006`/`0007`)
+   - `supabase/migrations/0008_sao_luu_mo_rong.sql` (mở rộng hàm sao lưu/khôi phục sang 13 bảng, tương thích ngược file cũ 9 bảng)
 
 ### 4. Tạo tài khoản đăng nhập
 
@@ -225,6 +226,7 @@ Nếu đăng nhập báo sai mật khẩu dù đã tạo tài khoản, kiểm tr
 | 0005 | `supabase/migrations/0005_kiem_quyen_004.sql` | Chặn đường dẫn ảnh ngoài `avatars/<mã>/`, kiểm quyền hàm (v1.5.1) | Chưa |
 | 0006 | `supabase/migrations/0006_quan_tri_bai_viet.sql` | Bảng `article_categories`, `articles`, `events` | Chưa |
 | 0007 | `supabase/migrations/0007_dong_bo_quan_tri_quy.sql` | Bảng `fund_entries` + RLS cho bài viết/chuyên mục/sự kiện/sổ quỹ | Chưa |
+| 0008 | `supabase/migrations/0008_sao_luu_mo_rong.sql` | Mở rộng sao lưu/khôi phục sang 13 bảng (thêm 4 bảng `0006`/`0007`), tương thích ngược v1/v2 | Chưa |
 
 4. Kiểm tra các biến môi trường ở bước 5 (đặc biệt `VITE_KHUNG_IN_CO_SAN_CHU=1` nếu nâng từ v1.0.0–v1.2.3 và `CRON_SECRET` nếu bật nhắc giỗ email từ v1.2.4).
 5. Deploy lại, sau đó tải lại trang (Ctrl+Shift+R trên máy tính hoặc đóng hẳn app mở lại trên điện thoại) để tránh giữ bản cũ trong Service Worker.

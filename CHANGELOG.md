@@ -13,7 +13,12 @@
 - **Đợt 2 — Thuốc Nam & Trang quản trị (`src/features/quan-tri/`, migration `0006`)** (`43b696f`): tra cứu bài thuốc Nam; trang quản trị thành viên & nhập Excel, bài viết & duyệt, chuyên mục, sự kiện tin nóng, album ảnh, phân quyền mật khẩu, sao lưu; Thành viên gửi bài chờ duyệt, xem sự kiện và album.
 - **Đợt 1 — Cổng di sản (`src/features/cong-di-san/`)** (`be5372f`): trang chủ cổng di sản (tin nóng, giới thiệu, tộc ước, sự kiện từ lịch giỗ thật), thống kê dòng tộc mở rộng, tiện ích lịch âm–dương, can chi và văn khấn.
 - **Phả đồ một tờ (`src/features/in-moi/pha-do-mot-to/`)** (30–31/12/2026, `854b2e9` → `9141a55`): luồng in thứ tư một tờ ngang toàn họ, vợ chồng chung ô, đời 1–5 ô ngang, đời 6+ ô dọc tô màu 4 phái từ đời 5; khổ mặc định **176×480 cm**; chữ cuốn thư cong đều, ô dọc cao theo số từ, đường nối cha mẹ xuống con thẳng đứng tối đa và căn giữa cụm con.
-- **Tài liệu (31/12/2026)**: rà soát và cập nhật `README.md`, `supabase/migrations/README.md` và `CHANGELOG.md` (gỡ link ảnh hỏng `docs/menu-truot-mau.png`, bổ sung Cloudflare Workers, biến môi trường, API server, cấu trúc thư mục và migration `0005`–`0007`).
+- **Rà soát toàn diện & vá lỗi cao (31/12/2026)**:
+  - **Service Worker (`public/sw.js`, v4)**: loại trừ `/api/*` và chỉ lưu cache khi `res.ok` (tránh lưu chết lỗi `404`/`500`).
+  - **Đồng bộ bài viết/sự kiện/sổ quỹ (`dongBo.ts`, `QuanTri.tsx`, `DotBon.tsx`)**: thêm cờ đồng bộ lần đầu (`KHOA_DA_DONG_BO_*`) để sau khi đã đồng bộ với Supabase thì lấy Supabase làm nguồn chuẩn, không đẩy ngược bản ghi đã bị xóa trên thiết bị khác.
+  - **Sao lưu & khôi phục (`0008_sao_luu_mo_rong.sql`, `saoLuu.ts`)**: mở rộng từ 9 bảng lên **13 bảng** (thêm `article_categories`, `articles`, `events`, `fund_entries`), tương thích ngược với file sao lưu cũ (v1/v2, 9 bảng).
+  - **4 test lỗi CRLF trên Windows**: chuẩn hóa `\r\n` → `\n` khi đọc file trong `test-anh-mo-027.ts`, `test-thay-anh-nam-028.ts`, `test-doi-cho-gio-029.ts`, `test-tien-do-dang-nhap-037.ts` để `npm run kiem` pass trên cả Windows/macOS/Linux.
+- **Tài liệu (31/12/2026)**: rà soát và cập nhật `README.md`, `supabase/migrations/README.md` và `CHANGELOG.md` (gỡ link ảnh hỏng `docs/menu-truot-mau.png`, bổ sung Cloudflare Workers, biến môi trường, API server, cấu trúc thư mục và migration `0005`–`0008`).
 
 ## v1.6.2 — 30/12/2026 (Menu trượt gọn cho trang chính, nút X tròn to ở mọi màn)
 - **Thanh đầu trang chính gọn lại**: chỉ còn nút **☰ Menu**, huy hiệu, tên gia phả, nút sổ xuống và 2 nút luôn hiện **Xác nhận: x / tổng** (mọi người) và **Thêm người** (chỉ Thành viên). Admin có việc chờ duyệt thì nút ☰ hiện số đỏ.
