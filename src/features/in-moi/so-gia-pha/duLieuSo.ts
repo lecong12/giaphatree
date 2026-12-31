@@ -204,6 +204,33 @@ export interface DuLieuSo {
 const nhanPhai = (m: Member, byId: Map<string, Member>): string =>
   tenPhaiCua(m, byId) ?? (m.doi >= 5 ? 'Chưa nối phái' : 'Chưa phân phái');
 
+/**
+ * Thứ tự sắp xếp trên từng trang in, áp dụng giống hệt comparePdfMembers của
+ * family-app (public/js/pdf-family-data.mjs): đời tăng dần (chưa rõ đời xếp
+ * cuối) > phái (comparePdfBranches, phái Nhất→Bốn, chưa nối xếp cuối) >
+ * thứ tự anh em (có thứ tự xếp trước, thiếu thứ tự xếp cuối) > họ tên A–Z
+ * tiếng Việt. Dùng cho mọi trang: cây thư mục, phả hệ, dâu/rể, hồ sơ, phụ lục.
+ */
+export function soSanhThanhVienSo(a: Member, b: Member, byId: Map<string, Member>): number {
+  const doiA = a.doi > 0 ? a.doi : Number.MAX_SAFE_INTEGER;
+  const doiB = b.doi > 0 ? b.doi : Number.MAX_SAFE_INTEGER;
+  if (doiA !== doiB) return doiA - doiB;
+  const rankPhai = (m: Member) => {
+    const i = CAC_PHAI.findIndex((x) => x.ten === nhanPhai(m, byId));
+    return i === -1 ? CAC_PHAI.length : i;
+  };
+  const phaiOrder = rankPhai(a) - rankPhai(b);
+  if (phaiOrder) return phaiOrder;
+  const thuTuA = Number.isFinite(a.thu_tu) && a.thu_tu > 0 ? a.thu_tu : null;
+  const thuTuB = Number.isFinite(b.thu_tu) && b.thu_tu > 0 ? b.thu_tu : null;
+  if (thuTuA !== null || thuTuB !== null) {
+    if (thuTuA === null) return 1;
+    if (thuTuB === null) return -1;
+    if (thuTuA !== thuTuB) return thuTuA - thuTuB;
+  }
+  return String(a.ho_ten || '').localeCompare(String(b.ho_ten || ''), 'vi');
+}
+
 export function dungDuLieuSo(allMembers: Member[]): DuLieuSo {
   const members = membersForPrint(allMembers);
   const byId = new Map(members.map((m) => [m.id, m]));
@@ -249,33 +276,48 @@ export function dungDuLieuSo(allMembers: Member[]): DuLieuSo {
       const i = CAC_PHAI.findIndex((p) => p.ten === ten);
       return i === -1 ? CAC_PHAI.length : i;
     };
+    for (const nhanh of nhanhMap.values()) {
+      for (const gd of nhanh.giaDinh) {
+        gd.muc.sort((x, y) => {
+          const mx = byId.get(x.muc.id); const my = byId.get(y.muc.id);
+          return mx && my ? soSanhThanhVienSo(mx, my, byId) : 0;
+        });
+      }
+      nhanh.giaDinh.sort((x, y) => {
+        const mx = x.muc[0] && byId.get(x.muc[0].muc.id);
+        const my = y.muc[0] && byId.get(y.muc[0].muc.id);
+        return mx && my ? soSanhThanhVienSo(mx, my, byId) : 0;
+      });
+    }
     const nhanh = [...nhanhMap.values()].sort((a, b) => thuTuPhai(a.ten) - thuTuPhai(b.ten));
     return { doi: d.doi, tieuDe: tieuDeDoi(d.doi), tong: d.soNguoi, nhanh };
   });
   const tongMuc = nhom.reduce((s, d) => s + d.nhanh.reduce((x, n) => x + n.giaDinh.reduce((y, g) => y + g.muc.length, 0), 0), 0);
 
   // Dâu và rể: dâu là vo_dau có chồng trong phả; rể ghi ở thong_tin_chong của con gái.
-  const dauRe: CapDauRe[] = [];
+  const dauReKemNguoi: { cap: CapDauRe; nguoi: Member }[] = [];
   for (const m of members) {
     if (m.vai_tro === 'vo_dau' && m.id_chong && byId.has(m.id_chong)) {
-      dauRe.push({
+      dauReKemNguoi.push({ nguoi: byId.get(m.id_chong)!, cap: {
         id: `dau-${m.id}`,
         trai: tenHienThiIn(byId.get(m.id_chong)!.ho_ten, m.doi),
         gai: tenHienThiIn(m.ho_ten, m.doi),
         loai: 'dau',
         doi: m.doi,
-      });
+      } });
     } else if (m.vai_tro === 'con_gai' && String(m.thong_tin_chong || '').trim()) {
-      dauRe.push({
+      dauReKemNguoi.push({ nguoi: m, cap: {
         id: `re-${m.id}`,
         trai: String(m.thong_tin_chong).trim(),
         gai: tenHienThiIn(m.ho_ten, m.doi),
         loai: 're',
         doi: m.doi,
-      });
+      } });
     }
   }
-  dauRe.sort((a, b) => a.doi - b.doi || a.trai.localeCompare(b.trai, 'vi'));
+  const dauRe = dauReKemNguoi
+    .sort((a, b) => soSanhThanhVienSo(a.nguoi, b.nguoi, byId))
+    .map((x) => x.cap);
 
   // Hồ sơ thành viên: chỉ người có nội dung cuộc đời (port điều kiện profiles).
   const mucTheoId = new Map<string, PhaKyMuc>();
@@ -283,8 +325,7 @@ export function dungDuLieuSo(allMembers: Member[]): DuLieuSo {
   const hoSo: HoSoSo[] = members
     .filter((m) => [m.ghi_chu, m.nghe_nghiep, m.hoc_vi, m.hoc_ham, m.giai_thuong]
       .some((v) => String(v || '').trim()))
-    .sort((a, b) => (a.doi || 999) - (b.doi || 999) || (a.thu_tu || 999) - (b.thu_tu || 999)
-      || a.ho_ten.localeCompare(b.ho_ten, 'vi'))
+    .sort((a, b) => soSanhThanhVienSo(a, b, byId))
     .map((m) => {
       const muc = mucTheoId.get(m.id);
       const noiDung: string[] = [];
@@ -316,8 +357,7 @@ export function dungDuLieuSo(allMembers: Member[]): DuLieuSo {
 
   const phuLuc: DongPhuLuc[] = members
     .filter((m) => m.trang_thai === 'da_mat')
-    .sort((a, b) => (a.doi || 999) - (b.doi || 999) || (a.thu_tu || 999) - (b.thu_tu || 999)
-      || a.ho_ten.localeCompare(b.ho_ten, 'vi'))
+    .sort((a, b) => soSanhThanhVienSo(a, b, byId))
     .map((m) => ({
       id: m.id,
       ten: tenHienThiIn(m.ho_ten, m.doi) || 'Chưa rõ tên',

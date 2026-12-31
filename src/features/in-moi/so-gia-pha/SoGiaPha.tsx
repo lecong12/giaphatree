@@ -4,7 +4,7 @@
 // duyệt (chọn "Lưu dưới dạng PDF", khổ A4 dọc). Độc lập với 5 luồng cũ.
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookMarked, Printer, X } from 'lucide-react';
+import { BookMarked, ChevronLeft, ChevronRight, Printer, X } from 'lucide-react';
 import type { Member } from '../../../types/genealogy';
 import { dongNam } from '../phaKy';
 import {
@@ -16,7 +16,7 @@ import {
 import './SoGiaPha.css';
 
 const FONT_URL =
-  'https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap';
+  'https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Dancing+Script:wght@500;700&display=swap';
 const KHOA_LUU_NOI_DUNG = 'so-gia-pha-noi-dung-v1';
 
 function napFontSo() {
@@ -104,7 +104,7 @@ export function SoGiaPha({ members, onClose }: Props) {
         <span className="sgp-goi-y">
           Cấu trúc sổ như family-app: bìa, mục lục, lời nói đầu/phả ký/ngoại phả/phụ khảo, thống kê,
           sơ đồ, cây thư mục, phả hệ theo đời, dâu và rể, hồ sơ, phụ lục. Bấm Xuất PDF và chọn
-          “Lưu dưới dạng PDF” (A4 dọc). Thông tin liên hệ cá nhân không đưa vào sổ.
+          “Lưu dưới dạng PDF” (A4 dọc, in một mặt, mặt sau để trắng). Thông tin liên hệ cá nhân không đưa vào sổ.
         </span>
         <button type="button" className="sgp-nut sgp-nut-chinh" disabled={khongPhanNao || xuatDayDu} onClick={() => setXuatDayDu(true)}>
           <Printer className="w-4 h-4" /> {xuatDayDu ? 'Đang dựng bản đầy đủ…' : 'Xuất PDF (đủ dữ liệu)'}
@@ -186,9 +186,11 @@ function SachSo({ dl, chon, noiDung, font, soTrang, mucLuc, dayDu }: SachProps) 
   ].filter(Boolean) as string[];
   const soPhai = dl.soDoPhai.filter((p) => p.tong > 0).length;
 
-  return (
-    <div className={`sgp-sach sgp-font-${font}${soTrang ? ' sgp-co-so-trang' : ''}`}>
-      {chon.bia && (
+  const [latTrang, setLatTrang] = useState(true);
+  const [trang, setTrang] = useState(0);
+  const [huongLat, setHuongLat] = useState<'toi' | 'lui'>('toi');
+  const cacTrang: React.ReactNode[] = [
+      chon.bia && (
         <section className="sgp-trang sgp-bia">
           <div className="sgp-bia-vien">
             <div className="sgp-bia-dong-tren">PHẢ HỆ DÒNG HỌ</div>
@@ -204,9 +206,9 @@ function SachSo({ dl, chon, noiDung, font, soTrang, mucLuc, dayDu }: SachProps) 
             </div>
           </div>
         </section>
-      )}
+      ),
 
-      {chon['muc-luc'] && (
+      chon['muc-luc'] && (
         <section className="sgp-trang">
           <h2>MỤC LỤC SỔ GIA PHẢ</h2>
           <div className="sgp-gach" aria-hidden="true" />
@@ -222,9 +224,9 @@ function SachSo({ dl, chon, noiDung, font, soTrang, mucLuc, dayDu }: SachProps) 
             Danh lục chỉ hiển thị thông tin gia phả trong hồ sơ thành viên, không in thông tin liên hệ cá nhân.
           </div>
         </section>
-      )}
+      ),
 
-      {chon['gioi-thieu'] && cacTrangGioiThieu(noiDung).map((trang, i) => (
+      ...(chon['gioi-thieu'] ? cacTrangGioiThieu(noiDung).map((trang, i) => (
         <section key={`${trang.tieuDe}-${i}`} className="sgp-trang">
           <h2>{trang.tieuDe}</h2>
           <div className="sgp-gach" aria-hidden="true" />
@@ -233,9 +235,9 @@ function SachSo({ dl, chon, noiDung, font, soTrang, mucLuc, dayDu }: SachProps) 
             'Nội dung được tổng hợp từ thông tin đã ghi nhận; những mục chưa có dữ liệu được giữ nguyên là chưa cập nhật, không suy đoán bổ sung. Con cháu có thể sửa bài viết này ở cột “Nội dung sổ gia phả” trước khi xuất.',
           ]).map((doan, j) => <p key={j} className="sgp-doan">{doan}</p>)}
         </section>
-      ))}
+      )) : []),
 
-      {chon['thong-ke'] && (
+      chon['thong-ke'] && (
         <section className="sgp-trang">
           <h2>THỐNG KÊ GIA PHẢ</h2>
           <div className="sgp-gach" aria-hidden="true" />
@@ -244,9 +246,9 @@ function SachSo({ dl, chon, noiDung, font, soTrang, mucLuc, dayDu }: SachProps) 
             <div key={nhan} className="sgp-thong-ke-dong"><span>{nhan}</span><b>{so}</b></div>
           ))}
         </section>
-      )}
+      ),
 
-      {chon['so-do'] && (
+      chon['so-do'] && (
         <section className="sgp-trang">
           <h2>SƠ ĐỒ PHẢ HỆ</h2>
           <div className="sgp-gach" aria-hidden="true" />
@@ -273,9 +275,9 @@ function SachSo({ dl, chon, noiDung, font, soTrang, mucLuc, dayDu }: SachProps) 
             <span><i className="sgp-o-mau sgp-o-vo" /> Vợ/chồng (viền đứt, ghi trong mục chồng)</span>
           </div>
         </section>
-      )}
+      ),
 
-      {chon['cay-thu-muc'] && (
+      chon['cay-thu-muc'] && (
         <section className="sgp-trang">
           <h2>CÂY THƯ MỤC GIA PHẢ</h2>
           <div className="sgp-gach" aria-hidden="true" />
@@ -284,9 +286,9 @@ function SachSo({ dl, chon, noiDung, font, soTrang, mucLuc, dayDu }: SachProps) 
             <NhomDoi key={d.doi} nhom={d} dayDu={dayDu} kieu="thu-muc" rutGon={rutGon} />
           ))}
         </section>
-      )}
+      ),
 
-      {chon['pha-he'] && (
+      chon['pha-he'] && (
         <section className="sgp-trang">
           <h2>PHẢ HỆ</h2>
           <div className="sgp-gach" aria-hidden="true" />
@@ -295,9 +297,9 @@ function SachSo({ dl, chon, noiDung, font, soTrang, mucLuc, dayDu }: SachProps) 
             <NhomDoi key={d.doi} nhom={d} dayDu={dayDu} kieu="the" rutGon={rutGon} />
           ))}
         </section>
-      )}
+      ),
 
-      {chon['dau-re'] && dl.dauRe.length > 0 && (
+      chon['dau-re'] && dl.dauRe.length > 0 && (
         <section className="sgp-trang">
           <h2>DÂU VÀ RỂ</h2>
           <div className="sgp-gach" aria-hidden="true" />
@@ -310,9 +312,9 @@ function SachSo({ dl, chon, noiDung, font, soTrang, mucLuc, dayDu }: SachProps) 
           ))}
           {rutGon(dl.dauRe.length, Math.min(dl.dauRe.length, GIOI_HAN_XEM_TRUOC.dong))}
         </section>
-      )}
+      ),
 
-      {chon['ho-so'] && dl.hoSo.length > 0 && (
+      chon['ho-so'] && dl.hoSo.length > 0 && (
         <section className="sgp-trang">
           <h2>HỒ SƠ THÀNH VIÊN</h2>
           <div className="sgp-gach" aria-hidden="true" />
@@ -333,9 +335,9 @@ function SachSo({ dl, chon, noiDung, font, soTrang, mucLuc, dayDu }: SachProps) 
           ))}
           {rutGon(dl.hoSo.length, Math.min(dl.hoSo.length, GIOI_HAN_XEM_TRUOC.dong))}
         </section>
-      )}
+      ),
 
-      {chon['phu-luc'] && dl.phuLuc.length > 0 && (
+      chon['phu-luc'] && dl.phuLuc.length > 0 && (
         <section className="sgp-trang">
           <h2>PHỤ LỤC NGƯỜI ĐÃ KHUẤT</h2>
           <div className="sgp-gach" aria-hidden="true" />
@@ -347,8 +349,44 @@ function SachSo({ dl, chon, noiDung, font, soTrang, mucLuc, dayDu }: SachProps) 
           ))}
           {rutGon(dl.phuLuc.length, Math.min(dl.phuLuc.length, GIOI_HAN_XEM_TRUOC.dong))}
         </section>
+      ),
+  ].filter(Boolean);
+  const trangHienTai = Math.min(trang, Math.max(cacTrang.length - 1, 0));
+  const lat = (delta: number) => {
+    setHuongLat(delta > 0 ? 'toi' : 'lui');
+    setTrang(Math.min(Math.max(trangHienTai + delta, 0), cacTrang.length - 1));
+  };
+  return (
+    <>
+      {!dayDu && (
+        <div className="sgp-lat-dieu-khien">
+          <button type="button" className="sgp-nut" aria-pressed={latTrang}
+            onClick={() => setLatTrang((v) => !v)}>
+            {latTrang ? 'Xem cuộn dọc' : 'Xem lật trang'}
+          </button>
+          {latTrang && (
+            <>
+              <button type="button" className="sgp-nut" disabled={trangHienTai <= 0}
+                onClick={() => lat(-1)} aria-label="Trang trước">
+                <ChevronLeft className="w-4 h-4" /> Trước
+              </button>
+              <span className="sgp-lat-so">Trang {trangHienTai + 1}/{cacTrang.length}</span>
+              <button type="button" className="sgp-nut" disabled={trangHienTai >= cacTrang.length - 1}
+                onClick={() => lat(1)} aria-label="Trang sau">
+                Sau <ChevronRight className="w-4 h-4" />
+              </button>
+            </>
+          )}
+        </div>
       )}
-    </div>
+      <div className={`sgp-sach sgp-font-${font}${soTrang ? ' sgp-co-so-trang' : ''}`}>
+        {dayDu || !latTrang ? cacTrang : (
+          <div key={`${trangHienTai}-${huongLat}`} className={`sgp-lat sgp-lat-${huongLat}`}>
+            {cacTrang[trangHienTai]}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 

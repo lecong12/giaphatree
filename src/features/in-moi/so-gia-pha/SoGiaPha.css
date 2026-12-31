@@ -1,89 +1,115 @@
-/* In sổ gia phả (theo family-app): màu giấy/mực/đỏ son/vàng đồng và bìa nâu
-   sẫm lấy từ clan-book-pdf-export.jsx (COLORS + BookCoverPage). Trang đặt tên
-   riêng (@page so-gia-pha*) để không đổi khổ in của 5 luồng cũ. */
+/* In sổ gia phả: CSS lấy nguyên từ family-app (lecong12/family-app), không tự chế:
+   - Giao diện tùy chọn: .clan-book-export-* và .clan-book-content-* trong
+     public/ui-redesign.css (backdrop, dialog, options, fields, submit, dark-mode).
+   - Trang sách: COLORS + pageStyles + BookCoverPage/BookContentsPage trong
+     public/js/clan-book-pdf-export.jsx (đơn vị pt của react-pdf giữ nguyên).
+   Trang đặt tên riêng (@page so-gia-pha*) để không đổi khổ in của 5 luồng cũ. */
 .sgp {
   position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column;
-  background: #e7e5e4; color: #1c1917;
+  padding: 12px; background: rgba(15, 23, 42, 0.62); color: #1f2937;
   font-family: 'Be Vietnam Pro', system-ui, sans-serif; font-size: 14px; line-height: 1.5;
 }
 .sgp-thanh {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  padding: 8px 12px; background: #fff; border-bottom: 1px solid #d6d3d1;
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px;
+  padding: 22px 22px 0; background: #fff;
+  border: 1px solid #e5e7eb; border-bottom: 0; border-radius: 16px 16px 0 0;
 }
-.sgp-thanh-ten { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: #7a2230; }
-.sgp-goi-y { flex: 1; min-width: 220px; font-size: 12px; color: #57534e; }
+.sgp-thanh-ten { display: inline-flex; align-items: center; gap: 6px; font-size: 1.25rem; font-weight: 700; }
+.sgp-goi-y { flex: 1; min-width: 220px; margin: 0; color: #64748b; font-size: 0.875rem; }
 .sgp-nut {
   display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px;
   border-radius: 10px; border: 1px solid #d6d3d1; background: #fff; font-weight: 600; cursor: pointer;
 }
 .sgp-nut-chinh { background: #7a2230; border-color: #7a2230; color: #fff; }
 .sgp-nut:disabled { opacity: .5; cursor: default; }
-.sgp-than { flex: 1; display: flex; min-height: 0; }
-.sgp-dieu-khien {
-  width: 340px; flex: none; overflow-y: auto; padding: 14px;
-  background: #fafaf9; border-right: 1px solid #d6d3d1;
+.sgp-than {
+  flex: 1; display: flex; min-height: 0; overflow: hidden; background: #fff;
+  border: 1px solid #e5e7eb; border-top: 0; border-radius: 0 0 16px 16px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.3);
 }
-.sgp-dieu-khien h3 { margin: 16px 0 8px; font-size: 14px; color: #7a2230; }
+.sgp-dieu-khien {
+  width: 340px; flex: none; overflow-y: auto; padding: 22px;
+  background: #fff; border-right: 1px solid #e2e8f0;
+}
+.sgp-dieu-khien h3 {
+  margin: 20px 0 10px; padding: 0 6px; font-size: 14px; font-weight: 700; color: #1f2937;
+}
 .sgp-dieu-khien h3:first-child { margin-top: 0; }
 .sgp-phan {
-  display: flex; gap: 8px; align-items: flex-start; padding: 7px 8px; cursor: pointer;
-  border: 1px solid #e7e5e4; border-radius: 10px; background: #fff; margin-bottom: 6px;
+  display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; cursor: pointer;
+  border: 1px solid #dbe2ea; border-radius: 10px; margin-bottom: 6px; font-size: 0.9rem;
 }
 .sgp-phan input { margin-top: 3px; width: 16px; height: 16px; accent-color: #7a2230; }
 .sgp-phan b { display: block; font-size: 13px; }
-.sgp-phan small { display: block; font-size: 11.5px; color: #57534e; }
-.sgp-truong { display: block; margin-bottom: 10px; font-size: 12.5px; font-weight: 600; }
-.sgp-truong small { font-weight: 400; color: #78716c; }
-.sgp-truong input, .sgp-truong textarea, .sgp-truong select {
-  display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; font-weight: 400;
-  border: 1px solid #d6d3d1; border-radius: 10px; background: #fff; box-sizing: border-box;
+.sgp-phan small { display: block; font-size: 11.5px; color: #64748b; }
+.sgp-truong {
+  display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px;
+  font-size: 0.85rem; font-weight: 600;
 }
+.sgp-truong small { font-weight: 400; color: #64748b; }
+.sgp-truong input, .sgp-truong textarea, .sgp-truong select {
+  width: 100%; min-width: 0; padding: 8px 9px; font: inherit; font-weight: 400;
+  border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #1f2937;
+  box-sizing: border-box;
+}
+.sgp-truong textarea { resize: vertical; }
 .sgp-canh-bao { color: #b91c1c; font-weight: 600; font-size: 12.5px; }
-.sgp-ghi-chu { font-size: 12px; color: #57534e; }
-.sgp-xem-truoc { flex: 1; overflow: auto; padding: 18px 12px 40px; }
+.sgp-ghi-chu { font-size: 0.875rem; color: #64748b; }
+.sgp-xem-truoc { flex: 1; overflow: auto; padding: 18px 12px 40px; background: #e7e5e4; }
+
+@media (prefers-color-scheme: dark) {
+  .sgp-thanh, .sgp-than, .sgp-dieu-khien { border-color: #3b4252; background: #171923; color: #f3f4f6; }
+  .sgp-dieu-khien { border-right-color: #3b4252; }
+  .sgp-dieu-khien h3 { color: #f3f4f6; }
+  .sgp-goi-y, .sgp-phan small, .sgp-ghi-chu { color: #a7b0c0; }
+  .sgp-phan { border-color: #3b4252; }
+  .sgp-truong input, .sgp-truong textarea, .sgp-truong select {
+    border-color: #4b5563; background: #222632; color: #f3f4f6;
+  }
+}
 
 /* ---- Cuốn sổ (xem trước theo bề rộng cột, in đúng A4) ---- */
 .sgp-sach {
   --sgp-muc: #1f1a17; --sgp-mo: #6f665f; --sgp-ke: #d8cfc2;
-  --sgp-chinh: #7a2230; --sgp-phu: #b8862a; --sgp-giay: #f8f1e1;
-  max-width: 210mm; margin: 0 auto; color: var(--sgp-muc); font-size: 13.5px; line-height: 1.5;
+  --sgp-chinh: #7a2230; --sgp-phu: #b8862a; --sgp-giay: #f4ecd8; /* giấy cũ vàng hun như .notebook-page family-app */
+  max-width: 210mm; margin: 0 auto; color: var(--sgp-muc); font-size: 10.5pt; line-height: 1.45;
 }
 .sgp-font-serif { font-family: 'Noto Serif', Georgia, serif; }
 .sgp-font-sans { font-family: 'Be Vietnam Pro', system-ui, sans-serif; }
 .sgp-trang {
   background: var(--sgp-giay); box-shadow: 0 2px 14px rgba(0,0,0,.16);
-  margin: 0 auto 18px; padding: 15mm 14mm; box-sizing: border-box;
-  border: 1.4px solid var(--sgp-chinh); outline: 0.7px solid var(--sgp-phu); outline-offset: -8px;
+  margin: 0 auto 18px; padding: 60pt 56pt 68pt; box-sizing: border-box;
 }
 .sgp-sach h2 {
-  font-size: 21px; font-weight: 700; color: var(--sgp-chinh); text-align: center;
-  margin: 0 0 2px; line-height: 1.25;
+  font-size: 22pt; font-weight: 600; color: var(--sgp-chinh); text-align: center;
+  margin: 0 0 2pt; line-height: 1.2;
 }
-.sgp-gach { width: 60px; height: 1.5px; background: var(--sgp-phu); margin: 6px auto 14px; }
-.sgp-mo-dau { color: var(--sgp-mo); margin: 0 0 14px; }
+.sgp-gach { width: 60pt; height: 1.5pt; background: var(--sgp-phu); margin: 0 auto 14pt; }
+.sgp-mo-dau { color: var(--sgp-mo); margin: 0 0 14pt; font-size: 11pt; }
 .sgp-giua { text-align: center; }
 .sgp-doan { margin: 0 0 10px; text-align: justify; text-indent: 18px; line-height: 1.7; }
 .sgp-rut-gon { font-size: 12px; font-style: italic; color: var(--sgp-mo); }
 
 /* Bìa nâu sẫm như BookCoverPage của family-app */
-.sgp-bia { background: #3e2723; color: #f3e8d0; border: 0; outline: 0; text-align: center; }
-.sgp-bia-vien { border: 3px solid #d7ccc8; padding: 20mm 10mm 16mm; }
-.sgp-bia-dong-tren { font-size: 14px; letter-spacing: 4px; color: #d7ccc8; }
-.sgp-bia-gach { width: 70px; height: 2px; background: var(--sgp-phu); margin: 26px auto; }
-.sgp-bia h1 { font-size: 32px; line-height: 1.45; margin: 0; font-weight: 800; }
-.sgp-bia-dia-danh { font-size: 13px; margin-top: 22px; line-height: 1.8; }
-.sgp-bia-chi-tiet { font-size: 11px; margin-top: 5px; }
-.sgp-bia-so { margin-top: 28px; font-size: 13.5px; }
-.sgp-bia-nam { margin-top: 5px; font-size: 13px; }
+.sgp-bia { background: #3e2723; color: #f3e8d0; padding: 48pt; text-align: center; }
+.sgp-bia-vien { border: 3pt solid #d7ccc8; padding: 42pt; }
+.sgp-bia-dong-tren { font-size: 15pt; letter-spacing: 4pt; color: #d7ccc8; }
+.sgp-bia-gach { width: 70pt; height: 2pt; background: var(--sgp-phu); margin: 28pt auto; }
+.sgp-bia h1 { font-size: 32pt; line-height: 1.4; margin: 0; font-weight: 700; }
+.sgp-bia-dia-danh { font-size: 12pt; margin-top: 24pt; line-height: 1.8; }
+.sgp-bia-chi-tiet { font-size: 9pt; margin-top: 14pt; line-height: 1.6; }
+.sgp-bia-so { margin-top: 30pt; line-height: 1.7; }
+.sgp-bia-nam { margin-top: 5pt; }
 
 /* Mục lục / thống kê / dâu-rể / phụ lục: dòng kẻ dưới như family-app */
 .sgp-muc-luc-dong, .sgp-thong-ke-dong, .sgp-cap-dong, .sgp-phu-luc-dong {
   display: flex; align-items: baseline; gap: 10px;
   border-bottom: 0.7px solid var(--sgp-ke); padding: 9px 2px; break-inside: avoid;
 }
-.sgp-muc-luc-dong span:first-child { flex: 1; font-size: 14px; }
-.sgp-muc-luc-trang { color: var(--sgp-mo); font-size: 11.5px; text-align: right; }
-.sgp-hop-ghi-chu { margin-top: 22px; padding: 13px; background: #f1e6d0; color: var(--sgp-mo); font-size: 12px; }
+.sgp-muc-luc-dong { padding: 12pt 2px; }
+.sgp-muc-luc-dong span:first-child { flex: 1; font-size: 12pt; }
+.sgp-muc-luc-trang { width: 120pt; color: var(--sgp-mo); font-size: 10pt; text-align: right; }
+.sgp-hop-ghi-chu { margin-top: 26pt; padding: 14pt; background: #f1e6d0; color: var(--sgp-mo); font-size: 10pt; line-height: 1.5; }
 .sgp-thong-ke-dong span { flex: 1; }
 .sgp-thong-ke-dong b { color: var(--sgp-chinh); }
 .sgp-cap-dong span:first-child, .sgp-cap-dong span:last-child { flex: 1; }
@@ -188,16 +214,17 @@
   .sgp-bia h1 { font-size: 24px; }
 }
 
-@page so-gia-pha { size: A4 portrait; margin: 14mm 13mm; }
+@page so-gia-pha { size: A4 portrait; margin: 60pt 56pt 68pt; }
+@page so-gia-pha-bia { size: A4 portrait; margin: 0; }
 @page so-gia-pha-so-trang {
-  size: A4 portrait; margin: 14mm 13mm;
-  @bottom-right { content: counter(page) " / " counter(pages); font-size: 9pt; color: #6f665f; }
+  size: A4 portrait; margin: 60pt 56pt 68pt;
+  @bottom-right { content: counter(page) " / " counter(pages); font-size: 8.5pt; color: #6f665f; }
 }
 
 @media print {
   html, body { height: auto !important; background: #fff !important; }
   body.so-gia-pha-mo > *:not(.sgp) { display: none !important; }
-  body.so-gia-pha-mo .sgp { position: static; display: block; background: #fff; }
+  body.so-gia-pha-mo .sgp { position: static; display: block; padding: 0; background: #fff; }
   body.so-gia-pha-mo .sgp-thanh,
   body.so-gia-pha-mo .sgp-dieu-khien { display: none !important; }
   body.so-gia-pha-mo .sgp-than { display: block; }
@@ -207,9 +234,125 @@
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .sgp-sach.sgp-co-so-trang { page: so-gia-pha-so-trang; }
-  .sgp-trang { box-shadow: none; margin: 0; padding: 4mm 2mm; break-before: page; }
+  .sgp-trang { box-shadow: none; margin: 0; padding: 0; break-before: page; }
   .sgp-trang:first-child { break-before: auto; }
-  .sgp-bia { padding: 10mm 6mm; }
+  .sgp-bia { page: so-gia-pha-bia; padding: 48pt; min-height: 297mm; box-sizing: border-box; }
   .sgp-sach h2 { break-after: avoid; }
   .sgp-rut-gon { display: none; }
+}
+
+/* Hiệu ứng lật trang khi xem trước (chỉ màn hình, in vẫn đủ mọi trang) */
+.sgp-lat-dieu-khien {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  max-width: 210mm; margin: 0 auto 14px;
+}
+.sgp-lat-so { font-size: 0.875rem; color: #64748b; min-width: 92px; text-align: center; }
+.sgp-xem-truoc { perspective: 1600px; }
+.sgp-lat { transform-style: preserve-3d; will-change: transform, opacity; }
+.sgp-lat-toi { transform-origin: left center; animation: sgp-lat-toi 0.55s ease both; }
+.sgp-lat-lui { transform-origin: right center; animation: sgp-lat-lui 0.55s ease both; }
+@keyframes sgp-lat-toi {
+  from { transform: rotateY(-88deg); opacity: 0.25; }
+  to { transform: rotateY(0deg); opacity: 1; }
+}
+@keyframes sgp-lat-lui {
+  from { transform: rotateY(88deg); opacity: 0.25; }
+  to { transform: rotateY(0deg); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sgp-lat-toi, .sgp-lat-lui { animation: none; }
+}
+@media print {
+  .sgp-lat-dieu-khien { display: none !important; }
+  .sgp-lat { animation: none !important; transform: none !important; }
+}
+
+/* Trang trí sổ lấy nguyên từ #book-tab/.notebook-page/.page/.cover-page
+   trong public/style.css của family-app (giấy cũ, lề đỏ, kẻ ô ly, gáy sách,
+   bìa da nâu) — chỉ áp khi xem trên màn hình, bản in giữ style pt ở trên. */
+@media screen {
+  .sgp-xem-truoc { background-color: #f1f5f9; border-radius: 16px; }
+  .sgp-trang {
+    background-color: #f4ecd8;
+    background-image:
+      url('https://www.transparenttextures.com/patterns/paper-fibers.png'),
+      linear-gradient(to right, transparent 40px, rgba(229, 115, 115, 0.12) 40px, rgba(229, 115, 115, 0.12) 42px, transparent 42px),
+      linear-gradient(rgba(139, 69, 19, 0.1) 1px, transparent 1px);
+    background-size: auto, auto, 100% 25px;
+    box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.1);
+    border: 1px solid #d2b48c;
+    border-radius: 15px;
+    overflow: hidden;
+  }
+  .sgp-sach > .sgp-trang:nth-child(odd),
+  .sgp-lat .sgp-trang {
+    border-radius: 5px 15px 15px 5px;
+    box-shadow: inset 10px 0 20px -10px rgba(0, 0, 0, 0.2), inset 0 0 80px rgba(0, 0, 0, 0.1);
+  }
+  .sgp-sach > .sgp-trang:nth-child(even) {
+    border-radius: 15px 5px 5px 15px;
+    box-shadow: inset -10px 0 20px -10px rgba(0, 0, 0, 0.2), inset 0 0 80px rgba(0, 0, 0, 0.1);
+  }
+  .sgp-bia {
+    background-color: #3e2723; background-image: none;
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+    border: 2px solid #5d4037;
+  }
+  .sgp-sach h2, .sgp-doi-tieu-de, .sgp-the-ten b, .sgp-thu-muc-than b, .sgp-ho-so h3 {
+    font-family: 'Dancing Script', cursive;
+  }
+  .sgp-sach h2 { color: #e57373; }
+}
+
+/* Phông viết tay giống .notebook-page family-app: Dancing Script, mực
+   #0b2f4a, dòng kẻ ô ly 25px — áp cho trang sổ khi xem trước trên màn hình;
+   bản in giữ font serif/sans người dùng chọn ở cột Trình bày. */
+@media screen {
+  .sgp-sach {
+    --book-ink: #0b2f4a;
+    font-family: 'Dancing Script', cursive;
+    color: var(--book-ink);
+    font-size: 14pt;
+    line-height: 25px;
+  }
+  .sgp-sach h2 { font-size: 1.8rem; font-weight: 500; text-shadow: none; }
+  .sgp-bia h1 { font-family: 'Dancing Script', cursive; }
+  .sgp-the-ten b, .sgp-thu-muc-than b { font-size: 1.4rem; line-height: 25px; }
+  .sgp-the-dong, .sgp-thu-muc-than small, .sgp-mo-dau { color: var(--book-ink); }
+}
+
+/* Màu chữ / số đời / số trang giống family-app:
+   generation-title #e57373, branch-name #e65100, father-name #ff0000 gạch
+   chân mực #0b2f4a (style.css .notebook-page); số trang góc dưới phải
+   8.5pt màu muted như PageNumber trong clan-book-pdf-export.jsx. */
+@media screen {
+  .sgp-doi-tieu-de {
+    background: transparent; color: #e57373; justify-content: center; gap: 14px;
+    font-family: 'Dancing Script', cursive; font-size: 1.8rem; font-weight: 500;
+  }
+  .sgp-phai-tieu-de { color: #e65100; font-weight: 700; }
+  .sgp-the-ten b, .sgp-thu-muc-than b {
+    color: #ff0000; border-bottom: 2px solid var(--book-ink, #0b2f4a); padding-bottom: 2px;
+  }
+  .sgp-lat-so { font-family: 'Dancing Script', cursive; font-size: 1.1rem; color: #0b2f4a; }
+}
+
+/* Sổ truyền thống khi in: giấy cũ vàng hun #f4ecd8, đường kẻ ngang ô ly
+   25px và lề dọc đỏ như .notebook-page family-app. In một mặt, mặt sau
+   để trắng (chọn in một mặt trong hộp in). */
+@media print {
+  .sgp-trang:not(.sgp-bia) {
+    background-color: #f4ecd8;
+    background-image:
+      linear-gradient(to right, transparent 40px, rgba(229, 115, 115, 0.12) 40px, rgba(229, 115, 115, 0.12) 42px, transparent 42px),
+      linear-gradient(rgba(139, 69, 19, 0.1) 1px, transparent 1px);
+    background-size: auto, 100% 25px;
+  }
+}
+
+/* Mỗi suất/người một trang như sổ gia phả family-app (mỗi gia đình/chủ hộ
+   một trang notebook): thẻ phả hệ và hồ sơ ngắt trang sau từng người khi in. */
+@media print {
+  .sgp-luoi-the { display: block; }
+  .sgp-the, .sgp-ho-so { break-inside: avoid; break-after: page; }
 }

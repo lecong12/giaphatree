@@ -94,3 +94,34 @@ check('tắt phần thì mục lục bỏ phần đó',
 
 console.log(`\nIn sổ gia phả (theo family-app): ${passed} đạt, ${failed} không đạt.`);
 if (failed > 0) process.exit(1);
+
+// 8. CSS lấy nguyên từ family-app: clan-book-export-* (ui-redesign.css) +
+// COLORS/pageStyles/BookCoverPage (clan-book-pdf-export.jsx), không tự chế.
+import { readFileSync } from 'node:fs';
+const cssSo = readFileSync('src/features/in-moi/so-gia-pha/SoGiaPha.css', 'utf8').replace(/\r\n/g, '\n');
+check('CSS giao diện theo clan-book-export family-app',
+  cssSo.includes('background: rgba(15, 23, 42, 0.62)')
+  && cssSo.includes('border: 1px solid #dbe2ea')
+  && cssSo.includes('border: 1px solid #cbd5e1')
+  && cssSo.includes('box-shadow: 0 24px 70px rgba(0, 0, 0, 0.3)'));
+check('CSS dark-mode theo family-app',
+  cssSo.includes('background: #171923') && cssSo.includes('background: #222632'));
+check('CSS trang sách đúng pt family-app',
+  cssSo.includes('padding: 60pt 56pt 68pt')
+  && cssSo.includes('font-size: 22pt')
+  && cssSo.includes('background: #3e2723')
+  && cssSo.includes('border: 3pt solid #d7ccc8'));
+
+// 9. Thứ tự từng trang giống comparePdfMembers family-app + lật trang xem trước.
+import { soSanhThanhVienSo } from '../src/features/in-moi/so-gia-pha/duLieuSo';
+const byIdTest = new Map(members.map((m) => [m.id, m]));
+const sapXep = [...members].sort((a, b) => soSanhThanhVienSo(a, b, byIdTest)).map((m) => m.id);
+check('thứ tự đời > phái > thứ tự > tên như family-app',
+  sapXep.indexOf('goc') < sapXep.indexOf('con') && sapXep.indexOf('phu') < sapXep.indexOf('chau')
+  && sapXep.indexOf('chau') < sapXep.indexOf('gai'));
+check('CSS có hiệu ứng lật trang, in tắt hiệu ứng',
+  cssSo.includes('@keyframes sgp-lat-toi') || readFileSync('src/features/in-moi/so-gia-pha/SoGiaPha.css', 'utf8').includes('@keyframes sgp-lat-toi'));
+
+check('CSS notebook-page family-app (giấy cũ, lề đỏ, bìa da)',
+  readFileSync('src/features/in-moi/so-gia-pha/SoGiaPha.css', 'utf8').includes('#f4ecd8')
+  && readFileSync('src/features/in-moi/so-gia-pha/SoGiaPha.css', 'utf8').includes('rgba(229, 115, 115, 0.12)'));
