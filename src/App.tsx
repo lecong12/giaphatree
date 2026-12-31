@@ -55,6 +55,7 @@ import type { DauVaoMenu, MaMuc } from './features/menu-truot/duLieuMenu';
 import { CongDiSan, type MucCong } from './features/cong-di-san/CongDiSan';
 import { QuanTri, type MucQuanTri } from './features/quan-tri/QuanTri';
 import { HoSo, type MucHoSo } from './features/ho-so/HoSo';
+import { DotBon, type MucDotBon } from './features/dot-bon/DotBon';
 
 export function App() {
   const store = useGenealogyStore();
@@ -77,6 +78,8 @@ export function App() {
   const [quanTriMo, setQuanTriMo] = useState<MucQuanTri | null>(null);
   // Đợt 3 (31/12/2026): trang Hồ sơ & xác nhận (ngoài luồng in).
   const [hoSoMo, setHoSoMo] = useState<MucHoSo | null>(null);
+  // Đợt 4 (31/12/2026): Việc họ (xưng hô, mộ phần, quỹ họ, nhắc giỗ). Ngoài luồng in.
+  const [dotBonMo, setDotBonMo] = useState<MucDotBon | null>(null);
   // Mở thẳng cổng bằng đường dẫn #cong-di-san / #thong-ke-dong-toc / #tien-ich.
   useEffect(() => {
     const h = window.location.hash;
@@ -91,6 +94,11 @@ export function App() {
     else if (h === '#kho-anh' || h === '#ky-uc') setHoSoMo('kho-anh');
     else if (h === '#lich-su-thay-doi') setHoSoMo('lich-su');
     else if (h === '#lich-su-an-ban' || h === '#xuat-jpeg') setHoSoMo('in-an');
+    else if (h === '#viec-ho' || h === '#tra-xung-ho') setDotBonMo('xung-ho');
+    else if (h === '#mo-phan') setDotBonMo('mo-phan');
+    else if (h === '#quy-ho' || h === '#cong-duc') setDotBonMo('quy-ho');
+    else if (h === '#nhac-gio-email' || h === '#mung-tho') setDotBonMo('nhac-gio');
+    else if (h === '#thong-ke-tong-hop') setDotBonMo('tong-hop');
   }, []);
 
   // Header starts collapsed so the tree gets the screen (esp. on phones);
@@ -586,6 +594,7 @@ export function App() {
       case 'tien-ich': setCongMo('tien-ich'); break;
       case 'quan-tri': setQuanTriMo(store.role === 'admin' ? 'thanh-vien' : 'bai-viet'); break;
       case 'ho-so': setHoSoMo('xac-nhan'); break;
+      case 'dot-bon': setDotBonMo('xung-ho'); break;
       case 'so-do': setActiveTab('ORG_CHART'); break;
       case 'sua-noi': setActiveTab('ADMIN_EDITOR'); break;
       case 'loc': setActiveTab('ORG_CHART'); setShowFilterBar((v) => !v); break;
@@ -1185,6 +1194,16 @@ export function App() {
         onMoDanhSachXacNhan={() => setConfirmationListOpen(true)}
         onMoTienDoXacNhan={() => setConfirmationProgressOpen(true)}
         onMoInAn={() => setPrintModalOpen(true)}
+      />
+
+      <DotBon
+        open={dotBonMo !== null}
+        mucMo={dotBonMo ?? 'xung-ho'}
+        onClose={() => setDotBonMo(null)}
+        members={store.members}
+        media={store.media}
+        role={store.role}
+        onXemNguoi={(m) => jumpAndFocusMember(m, true)}
       />
 
       <StatisticsModal

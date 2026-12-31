@@ -37,6 +37,7 @@ const BIEU_TUONG: Record<MaMuc, React.ComponentType<{ className?: string }>> = {
   'tien-ich': Sparkles,
   'quan-tri': ShieldCheck,
   'ho-so': Images,
+  'dot-bon': Users,
   'so-do': FolderTree,
   'sua-noi': Wrench,
   loc: Filter,
