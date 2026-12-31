@@ -500,6 +500,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           history={compareState.history}
           historyAvailable={compareState.historyAvailable}
           notice={compareState.notice}
+          bulkImport
           defaultBypassReason={
             compareState.unlinkedNewIds?.length
               ? (issue) =>

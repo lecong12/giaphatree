@@ -17,6 +17,8 @@ export interface DataRuleIssue {
   memberName: string;
   message: string;
   suggestion?: string;
+  genDiff?: number;
+  downgradedFromBlock?: boolean;
 }
 
 export interface DataStats {
@@ -47,17 +49,18 @@ export function checkDataRules(
     nowYear?: number;
     stats?: { total?: number; alive?: number; dead?: number };
     scopeMembers?: Member[];
+    bulkImport?: boolean;
   },
 ): DataRulesResult;
 export function blockingIssues(issues: DataRuleIssue[]): DataRuleIssue[];
 export function newBlockingIssues(
   beforeMembers: Member[],
   afterMembers: Member[],
-  opts?: { nowYear?: number },
+  opts?: { nowYear?: number; bulkImport?: boolean },
 ): DataRuleIssue[];
 export function newIssues(
   beforeMembers: Member[],
   afterMembers: Member[],
-  opts?: { nowYear?: number },
+  opts?: { nowYear?: number; bulkImport?: boolean },
 ): DataRuleIssue[];
 export function bypassNoteFor(issue: DataRuleIssue, reason: string): string;

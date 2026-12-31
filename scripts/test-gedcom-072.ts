@@ -3,6 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { generateGedcom, parseGedcom } from '../src/utils/gedcom';
 import type { Member } from '../src/types/genealogy';
+// @ts-ignore dataRules.mjs
+import { checkDataRules, newIssues } from '../src/utils/dataRules.mjs';
 
 let failed = 0, passed = 0;
 function check(name: string, cond: boolean, extra = '') {
@@ -79,6 +81,40 @@ check('khối lỗi nằm trong vùng cuộn, trước footer', scrollPos > -1 &
 check('hộp so sánh nối nút sửa R5a', modalSrc.includes('onFixDeceased') && modalSrc.includes('onFixAllDeceased'));
 const gateSrc = readFileSync('src/components/admin/DataRuleGate.tsx', 'utf8');
 check('cổng lỗi có sửa tất cả + lý do chung', gateSrc.includes('Đổi tất cả') && gateSrc.includes('Áp cho tất cả'));
+
+
+// Nhập hàng loạt 1002 người kiểu GEDCOM họ Lê Công: đời xưa ghi còn sống,
+// vợ chưa rõ chồng/lệch đời 1, con chưa nối bố, thiếu mẹ/ngày — phải nhập
+// được (chỉ cảnh báo), lỗi nguy hiểm thật mới chặn.
+{
+  const bulk: Member[] = [];
+  bulk.push(mk({ id: 'B1', ho_ten: 'NGÀI ĐẦU HỌ', doi: 1, trang_thai: 'con_song' }));
+  for (let i = 2; i <= 1002; i++) {
+    const doi = i % 3 === 0 ? 2 : 3; // lệch 1 đời do suy luận GEDCOM
+    if (i % 3 === 0) {
+      bulk.push(mk({ id: `B${i}`, ho_ten: `Vợ ${i}`, vai_tro: 'vo_dau', gioi_tinh: 'Nu', doi, id_chong: i % 6 === 0 ? '' : 'B1', trang_thai: 'con_song' }));
+    } else {
+      bulk.push(mk({ id: `B${i}`, ho_ten: `Người ${i}`, doi, id_bo: i % 5 === 0 ? '' : 'B1', trang_thai: 'con_song', nam_sinh: i % 7 === 0 ? '1900' : '' }));
+    }
+  }
+  const strict = checkDataRules(bulk).issues.filter((i: any) => i.level === 'block');
+  check('kịch bản 1002: chế độ thường có lỗi chặn', strict.length > 0, String(strict.length));
+  const relaxed = newIssues([], bulk, { bulkImport: true });
+  const relaxedBlock = relaxed.filter((i: any) => i.level === 'block');
+  check('nhập hàng loạt 1002: không lỗi chặn do thiếu thông tin', relaxedBlock.length === 0, JSON.stringify(relaxedBlock.slice(0,3)));
+  check('nhập hàng loạt vẫn hiện cảnh báo rà soát', relaxed.some((i: any) => i.level === 'warn' && i.downgradedFromBlock));
+  const danger = checkDataRules([
+    mk({ id: 'X1', ho_ten: 'A', doi: 5, id_bo: 'X2', trang_thai: 'da_mat' }),
+    mk({ id: 'X2', ho_ten: 'B', doi: 6, id_bo: 'X1', trang_thai: 'da_mat' }),
+    mk({ id: 'X1', ho_ten: 'A trùng', doi: 5, trang_thai: 'da_mat' }),
+    mk({ id: 'X3', ho_ten: 'C sai đời nặng', doi: 9, id_bo: 'X2', trang_thai: 'da_mat' }),
+  ], { bulkImport: true }).issues.filter((i: any) => i.level === 'block');
+  check('nhập hàng loạt vẫn chặn trùng mã/nối vòng/sai đời nặng',
+    danger.some((i: any) => i.rule === 'R1') && danger.some((i: any) => i.rule === 'R7') && danger.some((i: any) => i.rule === 'R3'),
+    JSON.stringify(danger));
+  check('hộp nhập file bật bulkImport', readFileSync('src/components/modals/AuthAndBackupModal.tsx', 'utf8').includes('bulkImport'));
+  check('cổng lỗi ghi dấu bỏ qua chung cho máy chủ', gateSrc.includes('nhập hàng loạt'));
+}
 
 console.log(`test-gedcom-072: ${passed} đạt, ${failed} không đạt`);
 if (failed > 0) process.exit(1);

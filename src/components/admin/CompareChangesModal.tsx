@@ -28,6 +28,9 @@ export interface CompareChangesModalProps {
   /** Lệnh 013: lý do bỏ qua điền sẵn cho lỗi Chặn đã biết trước
    *  (vd người mới nhập Excel chưa có bố → hàng Chưa nối). Admin vẫn sửa được. */
   defaultBypassReason?: (issue: DataRuleIssue) => string;
+  /** Nhập hàng loạt GEDCOM/Excel: lỗi thiếu thông tin hạ thành cảnh báo,
+   *  chỉ lỗi nguy hiểm thật (trùng mã, nối vòng, sai đời nghiêm trọng) khóa lưu. */
+  bulkImport?: boolean;
   onCancel: () => void;
   /** Người dùng xác nhận: nhận kế hoạch ghi theo các ô được giữ lại. */
   onConfirm: (plan: SelectedWritePlan) => Promise<void>;
@@ -64,6 +67,7 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
   notice,
   onCheckAdminPassword,
   defaultBypassReason,
+  bulkImport = false,
   onCancel,
   onConfirm,
 }) => {
@@ -122,7 +126,7 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
     );
   })();
   const gateIssues =
-    diff.totalChanges > 0 ? newIssues(current, resultingMembers) : [];
+    diff.totalChanges > 0 ? newIssues(current, resultingMembers, { bulkImport }) : [];
   const effectiveReasons: Record<string, string> = { ...bypassReasons };
   if (defaultBypassReason) {
     for (const i of gateIssues) {

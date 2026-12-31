@@ -97,7 +97,7 @@ function suggestMother(child, wives) {
 
 /**
  * Chạy R1–R7 (+ R8 nếu truyền stats) trên danh sách members.
- * opts: { nowYear?: number, stats?: {total,alive,dead}, scopeMembers?: [] }
+ * opts: { nowYear?, stats?, scopeMembers?, bulkImport?: boolean }
  * Trả { issues, counts: {R1: n, ...}, stats }.
  */
 export function checkDataRules(members, opts = {}) {
@@ -156,7 +156,7 @@ export function checkDataRules(members, opts = {}) {
         else if (husband.vai_tro !== 'xuat_dinh')
           push('R2', m, `Chồng ${husband.ho_ten} không phải con trai trong họ.`);
         else if (num(husband.doi) !== doi)
-          push('R3', m, `Đời vợ (${doi}) lệch đời chồng ${husband.ho_ten} (${num(husband.doi)}).`);
+          push('R3', m, `Đời vợ (${doi}) lệch đời chồng ${husband.ho_ten} (${num(husband.doi)}).`, { genDiff: Math.abs(doi - num(husband.doi)) });
         // R9: ghi chú "vợ của X" phải khớp tên chồng theo id_chong
         // (so không phân biệt hoa/thường; đuôi năm sinh chồng được giữ).
         if (husband) {
@@ -185,6 +185,7 @@ export function checkDataRules(members, opts = {}) {
             'R3',
             m,
             `Đời con (${doi}) ≠ đời ${father.vai_tro === 'con_gai' ? 'mẹ' : 'bố'} ${father.ho_ten} + 1 (chuẩn Đời ${num(father.doi) + 1}).`,
+            { genDiff: Math.abs(doi - (num(father.doi) + 1)) },
           );
       }
     }
@@ -195,7 +196,7 @@ export function checkDataRules(members, opts = {}) {
       else if (mother.id === m.id) push('R2', m, 'Mẹ đang nối về chính mình.');
       else if (mother.vai_tro === 'vo_dau') {
         if (num(mother.doi) !== doi - 1)
-          push('R3', m, `Đời con (${doi}) không bằng đời mẹ ${mother.ho_ten} + 1 (chuẩn Đời ${num(mother.doi) + 1}).`);
+          push('R3', m, `Đời con (${doi}) không bằng đời mẹ ${mother.ho_ten} + 1 (chuẩn Đời ${num(mother.doi) + 1}).`, { genDiff: Math.abs(doi - (num(mother.doi) + 1)) });
         else if (!m.id_bo || mother.id_chong !== m.id_bo)
           // Mẹ không phải vợ của bố: cảnh báo mức R2 nhưng không chặn lưu
           // (giữ đúng chuẩn cũ: chỉ cảnh báo để kiểm tra lại gán mẹ).
@@ -208,7 +209,7 @@ export function checkDataRules(members, opts = {}) {
           });
       } else if (mother.vai_tro === 'con_gai' && m.id_bo === mother.id) {
         if (num(mother.doi) !== doi - 1)
-          push('R3', m, `Đời con (${doi}) không bằng đời mẹ ${mother.ho_ten} + 1 (chuẩn Đời ${num(mother.doi) + 1}).`);
+          push('R3', m, `Đời con (${doi}) không bằng đời mẹ ${mother.ho_ten} + 1 (chuẩn Đời ${num(mother.doi) + 1}).`, { genDiff: Math.abs(doi - (num(mother.doi) + 1)) });
       } else {
         push('R2', m, `Mẹ ${mother.ho_ten} phải là vo_dau hoặc mẹ con_gai nối theo mẹ.`);
       }
@@ -304,6 +305,24 @@ export function checkDataRules(members, opts = {}) {
   // R8 khi caller truyền số liệu sắp in/hiện.
   if (opts.stats) {
     issues.push(...checkStatsConsistency(members, opts.stats, opts.scopeMembers));
+  }
+
+  // Nhập hàng loạt GEDCOM/Excel (opts.bulkImport): giữ rà soát đầy đủ
+  // nhưng chỉ lỗi nguy hiểm thật mới khóa lưu — R1 trùng mã, R7 nối vòng,
+  // R3 sai đời nghiêm trọng (lệch từ 2 đời). Lỗi do thiếu thông tin/suy
+  // luận khi nhập (R2 chưa nối/tham chiếu thiếu, R3 lệch 1 đời, R5a đời
+  // xưa ghi còn sống) hạ thành cảnh báo, vẫn liệt kê để soát sau.
+  if (opts.bulkImport) {
+    for (const i of issues) {
+      if (i.level !== 'block') continue;
+      const dangerous =
+        i.rule === 'R1' || i.rule === 'R7' || i.rule === 'R8' ||
+        (i.rule === 'R3' && (i.genDiff ?? 1) >= 2);
+      if (!dangerous) {
+        i.level = 'warn';
+        i.downgradedFromBlock = true;
+      }
+    }
   }
 
   const counts = {};

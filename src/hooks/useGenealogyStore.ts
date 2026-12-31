@@ -2031,7 +2031,9 @@ export function useGenealogyStore() {
             })();
         const note = ctxPartial?.confirmedBy ?? '';
         const blocked = newBlockingIssues(members, proposed).filter(
-          (i) => !note.includes(`[Bỏ qua ${i.rule} ${i.memberId}:`),
+          (i) =>
+            !note.includes(`[Bỏ qua ${i.rule} ${i.memberId}:`) &&
+            !note.includes(`[Bỏ qua ${i.rule} nhập hàng loạt:`),
         );
         if (blocked.length > 0) {
           const detail = blocked
