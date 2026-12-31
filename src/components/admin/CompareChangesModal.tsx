@@ -189,8 +189,16 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
           if (fixedDeceased.has(m.id) && !written.has(m.id)) plan.rowsToWrite.push(m);
         }
       }
-      if (gateIssues.length > 0) {
-        plan.bypassNote = bypassNoteFromReasons(gateIssues, effectiveReasons);
+      if (gateIssues.length > 0 || bulkImport) {
+        // Nhập hàng loạt/thay thế toàn bộ: dấu bỏ qua chung phải có kể cả khi
+        // lỗi R2/R3 đã có sẵn trên cây (không phải lỗi mới nên gateIssues
+        // trống) — thiếu dấu này RPC save_members chặn ghi, xóa không chạy.
+        const chung = bulkImport
+          ? '[Bỏ qua R2 nhập hàng loạt: chưa nối đủ bố/mẹ/chồng khi nhập file] [Bỏ qua R3 nhập hàng loạt: lệch đời khi nhập file]'
+          : '';
+        plan.bypassNote = [bypassNoteFromReasons(gateIssues, effectiveReasons), chung]
+          .filter(Boolean)
+          .join(' ');
       }
       await onConfirm(plan);
     } catch (err: any) {

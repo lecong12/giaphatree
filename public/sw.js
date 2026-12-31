@@ -1,5 +1,5 @@
 // v4: bỏ cache /api/* và chỉ cache phản hồi res.ok để không lưu chết lỗi 404/500.
-const CACHE_NAME = 'gia-pha-mau-v4';
+const CACHE_NAME = 'gia-pha-mau-v5';
 const APP_SHELL = [
   '/',
   '/index.html',
