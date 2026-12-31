@@ -117,6 +117,7 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
   };
 
   return (
+    <>
     <section className="kieu-in-moi">
       {phaKyOpen && <PhaKyBook members={members} tenHo={settings?.ten_ho} onClose={() => setPhaKyOpen(false)} />}
       {cuonOpen && <CuonGiaPha members={members} onClose={() => setCuonOpen(false)} />}
@@ -141,22 +142,6 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
             className="mt-2 self-start px-4 py-2 rounded-xl bg-red-800 hover:bg-red-900 text-white text-sm font-bold cursor-pointer inline-flex items-center gap-2"
           >
             <BookOpen className="w-4 h-4" /> Tùy chỉnh và xuất cuốn gia phả PDF
-          </button>
-        </div>
-        <div className="rounded-xl border-2 border-amber-700 bg-amber-50/60 p-3 flex flex-col">
-          <div className="font-bold text-sm text-stone-800">In sổ gia phả (theo family-app)</div>
-          <p className="text-xs text-stone-600 mt-1 flex-1">
-            Luồng riêng port cấu trúc sổ của family-app, khác “Xuất cuốn gia phả PDF” ở trên: bìa nâu sẫm,
-            mục lục, lời nói đầu / phả ký / ngoại phả / phụ khảo sửa được, thống kê, sơ đồ phả hệ,
-            cây thư mục, phả hệ theo đời (đời → phái → gia đình), dâu và rể, hồ sơ thành viên,
-            phụ lục người đã khuất. Bật/tắt từng phần, xem trước rồi xuất PDF A4. Năm luồng in cũ giữ nguyên.
-          </p>
-          <button
-            type="button"
-            onClick={() => setSoOpen(true)}
-            className="mt-2 self-start px-4 py-2 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-sm font-bold cursor-pointer inline-flex items-center gap-2"
-          >
-            <BookOpen className="w-4 h-4" /> Tùy chọn và in sổ gia phả
           </button>
         </div>
         <div className="rounded-xl border border-stone-200 bg-white p-3 flex flex-col">
@@ -240,5 +225,32 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
         <BanInVr6 members={members} settings={settings} scope={scope} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} posterSize={posterSize} />
       </div>
     </section>
+    <section className="kieu-in-so-gia-pha mt-6">
+        <h3 className="font-bold text-stone-800 mb-1 flex items-center gap-2">
+          <BookOpen className="w-4 h-4 text-amber-800" /> 6. In sổ gia phả — Phục lục Phụ ý (theo family-app)
+        </h3>
+        <p className="text-sm text-stone-600 mb-3">
+          Mục riêng, cơ chế riêng, không gộp chung với mục 5 — đúng luồng “Phục lục Phụ ý” (#book-tab) của family-app. Xem trước lật trang rồi mới in một mặt.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border-2 border-amber-700 bg-amber-50/60 p-3 flex flex-col">
+          <div className="font-bold text-sm text-stone-800">In sổ gia phả (theo family-app)</div>
+          <p className="text-xs text-stone-600 mt-1 flex-1">
+            Luồng riêng port cấu trúc sổ của family-app, khác “Xuất cuốn gia phả PDF” ở mục 5: bìa nâu sẫm,
+            mục lục, lời nói đầu / phả ký / ngoại phả / phụ khảo sửa được, thống kê, sơ đồ phả hệ,
+            cây thư mục, phả hệ theo đời (đời → phái → gia đình), dâu và rể, hồ sơ thành viên,
+            phụ lục người đã khuất. Bật/tắt từng phần, xem trước rồi xuất PDF A4. Năm luồng in cũ giữ nguyên.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSoOpen(true)}
+            className="mt-2 self-start px-4 py-2 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-sm font-bold cursor-pointer inline-flex items-center gap-2"
+          >
+            <BookOpen className="w-4 h-4" /> Tùy chọn và in sổ gia phả
+          </button>
+        </div>
+        </div>
+      </section>
+    </>
   );
 }

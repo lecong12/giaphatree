@@ -142,5 +142,12 @@ check('kích thước trang in A4 210x296mm đệm 40px như printGenealogyBook'
 check('cỡ chữ trang in đúng pt family-app',
   cssSo.includes('.sgp-doi-trang { font-size: 20pt') && cssSo.includes('.sgp-con-dong {\n    font-size: 15pt'));
 
+const tsxKieu = readFileSync('src/features/in-moi/CacKieuInMoi.tsx', 'utf8');
+check('sổ là mục 6 riêng, không gộp mục 5',
+  tsxKieu.includes('6. In sổ gia phả — Phục lục Phụ ý (theo family-app)')
+  && tsxKieu.indexOf('5. Kiểu in mới') < tsxKieu.indexOf('Xuất cuốn gia phả PDF')
+  && tsxKieu.indexOf('Xuất cuốn gia phả PDF') < tsxKieu.indexOf('6. In sổ gia phả')
+  && tsxKieu.indexOf('6. In sổ gia phả') < tsxKieu.indexOf('Tùy chọn và in sổ gia phả'));
+
 console.log(`\nIn sổ gia phả (theo family-app): ${passed} đạt, ${failed} không đạt.`);
 if (failed > 0) process.exit(1);
