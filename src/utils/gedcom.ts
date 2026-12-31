@@ -1,0 +1,325 @@
+// Xuất/nhập GEDCOM 5.5.1 (tham khảo luồng family-app của anh Lê).
+// Xuất: INDI + FAM chuẩn (NAME/SEX/BIRT/DEAT/PHON/RESI/OCCU/NOTE,
+// HUSB/WIFE/CHIL, FAMS/FAMC) kèm thẻ riêng _ID/_VAI_TRO/_GENERATION…
+// để nhập lại giaphatree không mất mã, vai trò, đời, thứ tự.
+// Nhập: đọc GEDCOM chuẩn của app khác (không thẻ riêng) vẫn được —
+// suy vai trò vợ theo FAM, đời theo quan hệ bố/chồng, chỉ THÊM người mới.
+import type { Member } from '../types/genealogy';
+import type { ExcelImportResult, ExcelIssue } from './excelImport';
+
+const esc = (s: string) => String(s ?? '').replace(/\r?\n/g, ' ').replace(/@/g, '@@').trim();
+const unesc = (s: string) => s.replace(/@@/g, '@').trim();
+
+function wrapLine(level: number, tag: string, value: string): string[] {
+  const v = esc(value);
+  if (!v) return [`${level} ${tag}`];
+  const lines: string[] = [];
+  let rest = v;
+  let first = true;
+  while (rest) {
+    const prefix = first ? `${level} ${tag} ` : `${level + 1} CONC `;
+    // Giới hạn 255 byte UTF-8 mỗi dòng GEDCOM.
+    let take = rest;
+    while (new TextEncoder().encode(prefix + take).length > 255 && take.length > 1) {
+      take = take.slice(0, Math.floor(take.length * 0.9));
+    }
+    // Không cắt giữa cặp surrogate / ký tự tổ hợp dấu tiếng Việt.
+    while (take.length > 1 && /[\u0300-\u036f]/.test(rest[take.length] ?? '')) take = take.slice(0, -1);
+    lines.push(prefix + take);
+    rest = rest.slice(take.length);
+    first = false;
+  }
+  return lines;
+}
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+function gedDate(s: string): string {
+  const t = (s ?? '').trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  if (m) return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+  m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(t);
+  if (m) return `${Number(m[1])} ${MONTHS[Number(m[2]) - 1]} ${m[3]}`;
+  m = /^(\d{4})$/.exec(t);
+  if (m) return m[1];
+  m = /(\d{4})\s*$/.exec(t);
+  return m ? m[1] : '';
+}
+function parseGedDate(s: string): string {
+  const t = (s ?? '').trim().toUpperCase();
+  let m = /^(\d{1,2}) ([A-Z]{3}) (\d{4})$/.exec(t);
+  if (m && MONTHS.includes(m[2])) return `${m[1].padStart(2, '0')}/${String(MONTHS.indexOf(m[2]) + 1).padStart(2, '0')}/${m[3]}`;
+  m = /^(\d{4})$/.exec(t);
+  if (m) return m[1];
+  m = /(\d{4})\s*$/.exec(t);
+  return m ? m[1] : '';
+}
+
+export function generateGedcom(members: Member[]): string {
+  const list = members.filter((m) => m.id && m.ho_ten);
+  const seen = new Set<string>();
+  const uniq = list.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
+  const xref = new Map(uniq.map((m, i) => [m.id, `@I${i + 1}@`]));
+  const byId = new Map(uniq.map((m) => [m.id, m]));
+
+  // Gia đình: mỗi cặp chồng-vợ một FAM; con gắn theo id_bo + id_me.
+  interface Fam { husb?: string; wife?: string; chil: string[] }
+  const fams: Fam[] = [];
+  const famKey = new Map<string, Fam>();
+  const getFam = (husb?: string, wife?: string) => {
+    const k = `${husb ?? ''}|${wife ?? ''}`;
+    let f = famKey.get(k);
+    if (!f) { f = { husb, wife, chil: [] }; famKey.set(k, f); fams.push(f); }
+    return f;
+  };
+  for (const m of uniq) {
+    if (m.vai_tro === 'vo_dau' && m.id_chong && byId.has(m.id_chong)) getFam(m.id_chong, m.id);
+  }
+  for (const m of uniq) {
+    if (m.vai_tro === 'vo_dau') continue;
+    const bo = m.id_bo && byId.has(m.id_bo) ? m.id_bo : '';
+    const me = m.id_me && byId.has(m.id_me) ? m.id_me : '';
+    if (bo || me) getFam(bo || undefined, me || undefined).chil.push(m.id);
+  }
+  const famXref = new Map(fams.map((f, i) => [f, `@F${i + 1}@`]));
+
+  const out: string[] = [
+    '0 HEAD',
+    '1 SOUR giaphatree',
+    '1 GEDC',
+    '2 VERS 5.5.1',
+    '2 FORM LINEAGE-LINKED',
+    '1 CHAR UTF-8',
+  ];
+  const push = (level: number, tag: string, value?: string) => {
+    if (value === undefined || value === '') return;
+    out.push(...wrapLine(level, tag, value));
+  };
+  for (const m of uniq) {
+    out.push(`0 ${xref.get(m.id)} INDI`);
+    push(1, 'NAME', m.ho_ten);
+    if (m.biet_danh) { push(1, 'NAME', m.biet_danh); out.push('2 TYPE aka'); }
+    out.push(`1 SEX ${m.gioi_tinh === 'Nam' ? 'M' : m.gioi_tinh === 'Nu' ? 'F' : 'U'}`);
+    const sinh = gedDate(m.nam_sinh);
+    if (sinh) { out.push('1 BIRT'); push(2, 'DATE', sinh); }
+    if (m.trang_thai === 'da_mat' || m.ngay_mat) {
+      const mat = gedDate(m.ngay_mat);
+      if (mat) { out.push('1 DEAT'); push(2, 'DATE', mat); } else out.push('1 DEAT Y');
+    }
+    push(1, 'PHON', m.so_dien_thoai);
+    if (m.dia_chi) { out.push('1 RESI'); push(2, 'ADDR', m.dia_chi); }
+    push(1, 'OCCU', m.nghe_nghiep);
+    push(1, 'NOTE', m.ghi_chu);
+    push(1, '_ID', m.id);
+    push(1, '_VAI_TRO', m.vai_tro);
+    push(1, '_GENERATION', String(m.doi));
+    push(1, '_THU_TU', String(m.thu_tu));
+    push(1, '_ID_BO', m.id_bo);
+    push(1, '_ID_ME', m.id_me);
+    push(1, '_ID_CHONG', m.id_chong);
+    push(1, '_NAM_SINH', m.nam_sinh);
+    push(1, '_NGAY_MAT', m.ngay_mat);
+    push(1, '_NGAY_GIO_AM', m.ngay_gio_am);
+    push(1, '_BIET_DANH', m.biet_danh);
+    push(1, '_NOI_AN_TANG', m.noi_an_tang);
+    push(1, '_LINK_BAN_DO', m.link_ban_do);
+    push(1, '_HOC_VI', m.hoc_vi);
+    push(1, '_HOC_HAM', m.hoc_ham);
+    push(1, '_GIAI_THUONG', m.giai_thuong);
+    push(1, '_NOI_CONG_TAC', m.noi_cong_tac);
+    push(1, '_THONG_TIN_CHONG', m.thong_tin_chong);
+    for (const f of fams) {
+      if (f.husb === m.id || f.wife === m.id) out.push(`1 FAMS ${famXref.get(f)}`);
+      if (f.chil.includes(m.id)) out.push(`1 FAMC ${famXref.get(f)}`);
+    }
+  }
+  for (const f of fams) {
+    out.push(`0 ${famXref.get(f)} FAM`);
+    if (f.husb) out.push(`1 HUSB ${xref.get(f.husb)}`);
+    if (f.wife) out.push(`1 WIFE ${xref.get(f.wife)}`);
+    for (const c of f.chil) out.push(`1 CHIL ${xref.get(c)}`);
+  }
+  out.push('0 TRLR');
+  return out.join('\r\n') + '\r\n';
+}
+
+export function downloadGedcom(members: Member[], fileName = 'gia-pha.ged'): string {
+  const blob = new Blob([generateGedcom(members)], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+  return fileName;
+}
+
+interface Rec { xref: string; tag: string; fields: Map<string, string[]> }
+function parseRecords(text: string): Rec[] {
+  const recs: Rec[] = [];
+  let cur: Rec | null = null;
+  let lastTag = '';
+  for (const raw of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const m = /^(\d+) (?:(@[^@]+@) )?([A-Za-z0-9_]+)(?: (.*))?$/.exec(raw.trim());
+    if (!m) continue;
+    const level = Number(m[1]);
+    const value = m[4] ?? '';
+    if (level === 0) {
+      cur = m[2] ? { xref: m[2], tag: m[3], fields: new Map() } : null;
+      if (cur) recs.push(cur);
+      lastTag = '';
+      continue;
+    }
+    if (!cur) continue;
+    if (m[3] === 'CONC' && lastTag) {
+      const arr = cur.fields.get(lastTag)!;
+      arr[arr.length - 1] += value;
+      continue;
+    }
+    if (m[3] === 'CONT' && lastTag) {
+      const arr = cur.fields.get(lastTag)!;
+      arr[arr.length - 1] += ` ${value}`;
+      continue;
+    }
+    // DATE/ADDR lồng dưới BIRT/DEAT/RESI: ghi theo thẻ cha gần nhất.
+    const key = level >= 2 && lastTag ? `${lastTag}.${m[3]}` : m[3];
+    if (!cur.fields.has(key)) cur.fields.set(key, []);
+    cur.fields.get(key)!.push(value);
+    if (level === 1) lastTag = m[3];
+  }
+  return recs;
+}
+
+export function parseGedcom(text: string, existing: Member[]): ExcelImportResult {
+  const errors: ExcelIssue[] = [];
+  const warnings: ExcelIssue[] = [];
+  const recs = parseRecords(text);
+  const indis = recs.filter((r) => r.tag === 'INDI');
+  const famRecs = recs.filter((r) => r.tag === 'FAM');
+  if (!indis.length) {
+    return { added: [], errors: [{ row: 0, message: 'Tệp GEDCOM không có bản ghi cá nhân (INDI).' }], warnings, unlinkedCount: 0 };
+  }
+  const get = (r: Rec, k: string) => unesc(r.fields.get(k)?.[0] ?? '');
+  const existingIds = new Set(existing.map((m) => m.id));
+
+  // Mã người: ưu tiên _ID (file giaphatree/family-app), không có thì GEDCOM_<xref>.
+  const idOf = new Map<string, string>();
+  const seenIds = new Set<string>();
+  for (const r of indis) {
+    const id = get(r, '_ID') || `GEDCOM_${r.xref.replace(/@/g, '')}`;
+    if (seenIds.has(id)) errors.push({ row: 0, message: `Mã người "${id}" bị trùng trong tệp GEDCOM.` });
+    seenIds.add(id);
+    idOf.set(r.xref, id);
+    if (!get(r, 'NAME')) errors.push({ row: 0, message: `Người ${id} không có họ tên (NAME).` });
+  }
+  if (errors.length) return { added: [], errors, warnings, unlinkedCount: 0 };
+
+  // Quan hệ từ FAM chuẩn.
+  const chongOf = new Map<string, string>();
+  const boOf = new Map<string, string>();
+  const meOf = new Map<string, string>();
+  const voThuTu = new Map<string, number>();
+  const conThuTu = new Map<string, number>();
+  for (const f of famRecs) {
+    const husb = idOf.get((f.fields.get('HUSB')?.[0] ?? '').trim());
+    const wife = idOf.get((f.fields.get('WIFE')?.[0] ?? '').trim());
+    if (wife && husb) {
+      chongOf.set(wife, husb);
+      voThuTu.set(wife, [...chongOf.values()].filter((h) => h === husb).length);
+    }
+    for (const c of f.fields.get('CHIL') ?? []) {
+      const chil = idOf.get(c.trim());
+      if (!chil) continue;
+      if (husb) boOf.set(chil, husb);
+      if (wife) meOf.set(chil, wife);
+      const k = `${husb ?? ''}|${wife ?? ''}`;
+      const n = (conThuTu.get(k) ?? 0) + 1;
+      conThuTu.set(k, n);
+      conThuTu.set(chil, n);
+    }
+  }
+
+  const raw = indis.map((r) => {
+    const id = idOf.get(r.xref)!;
+    const sex = get(r, 'SEX').toUpperCase();
+    const vaiRaw = get(r, '_VAI_TRO');
+    const idChong = get(r, '_ID_CHONG') || chongOf.get(id) || '';
+    const vai_tro: Member['vai_tro'] =
+      vaiRaw === 'vo_dau' || vaiRaw === 'con_gai' || vaiRaw === 'xuat_dinh'
+        ? vaiRaw
+        : idChong
+          ? 'vo_dau'
+          : sex === 'F' && boOf.has(id)
+            ? 'con_gai'
+            : 'xuat_dinh';
+    return {
+      r, id, vai_tro,
+      ho_ten: get(r, 'NAME').replace(/\//g, '').replace(/\s+/g, ' ').trim(),
+      gioi_tinh: (sex === 'F' || vai_tro === 'vo_dau' || vai_tro === 'con_gai' ? 'Nu' : 'Nam') as Member['gioi_tinh'],
+      doiRaw: Number(get(r, '_GENERATION') || get(r, '_GEN') || get(r, '_DOI')) || 0,
+      thuRaw: Number(get(r, '_THU_TU') || get(r, '_ORDER')) || 0,
+      id_bo: get(r, '_ID_BO') || get(r, '_FID') || boOf.get(id) || '',
+      id_me: get(r, '_ID_ME') || get(r, '_MID') || meOf.get(id) || '',
+      id_chong: idChong,
+    };
+  });
+  const rawById = new Map(raw.map((x) => [x.id, x]));
+
+  // Đời: thẻ riêng nếu có; không thì suy: vợ = đời chồng, con = đời bố + 1, gốc = 1.
+  const doiOf = new Map<string, number>();
+  const tinhDoi = (id: string, depth = 0): number => {
+    if (doiOf.has(id)) return doiOf.get(id)!;
+    const x = rawById.get(id);
+    if (!x || depth > 60) return 1;
+    let d = x.doiRaw;
+    if (!d && x.vai_tro === 'vo_dau' && x.id_chong && rawById.has(x.id_chong)) d = tinhDoi(x.id_chong, depth + 1);
+    if (!d && x.id_bo && rawById.has(x.id_bo)) d = tinhDoi(x.id_bo, depth + 1) + 1;
+    if (!d) d = 1;
+    doiOf.set(id, d);
+    return d;
+  };
+
+  const added: Member[] = [];
+  let skipped = 0;
+  for (const x of raw) {
+    if (existingIds.has(x.id)) { skipped += 1; continue; }
+    const r = x.r;
+    const doi = tinhDoi(x.id);
+    const dead = r.fields.has('DEAT');
+    added.push({
+      id: x.id,
+      ho_ten: x.ho_ten,
+      vai_tro: x.vai_tro,
+      gioi_tinh: x.gioi_tinh,
+      doi,
+      id_bo: x.vai_tro === 'vo_dau' || doi <= 1 ? '' : x.id_bo,
+      id_me: x.vai_tro === 'vo_dau' || doi <= 1 ? '' : x.id_me,
+      id_chong: x.vai_tro === 'vo_dau' ? x.id_chong : '',
+      thu_tu: x.thuRaw || (x.vai_tro === 'vo_dau' ? voThuTu.get(x.id) ?? 1 : conThuTu.get(x.id) ?? 1),
+      trang_thai: dead ? 'da_mat' : 'con_song',
+      nam_sinh: get(r, '_NAM_SINH') || parseGedDate(get(r, 'BIRT.DATE')),
+      ngay_mat: get(r, '_NGAY_MAT') || parseGedDate(get(r, 'DEAT.DATE')),
+      ngay_gio_am: get(r, '_NGAY_GIO_AM'),
+      thong_tin_chong: get(r, '_THONG_TIN_CHONG'),
+      nghe_nghiep: get(r, 'OCCU'),
+      noi_cong_tac: get(r, '_NOI_CONG_TAC'),
+      hoc_vi: get(r, '_HOC_VI'),
+      hoc_ham: get(r, '_HOC_HAM'),
+      giai_thuong: get(r, '_GIAI_THUONG'),
+      so_dien_thoai: get(r, 'PHON'),
+      dia_chi: get(r, 'RESI.ADDR'),
+      ghi_chu: get(r, 'NOTE') || get(r, '_NOTE'),
+      chua_xac_minh: false,
+      biet_danh: get(r, '_BIET_DANH'),
+      noi_an_tang: get(r, '_NOI_AN_TANG'),
+      link_ban_do: get(r, '_LINK_BAN_DO'),
+      hien_thi_in: true,
+      xac_nhan: 'chua',
+      xac_nhan_boi: '',
+      xac_nhan_luc: null,
+      version: 1,
+    });
+  }
+  if (skipped) warnings.push({ row: 0, message: `${skipped} người đã có trên app (trùng mã) — bỏ qua, chỉ thêm người mới.` });
+  const unlinkedCount = added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).length;
+  return { added, errors, warnings, unlinkedCount };
+}

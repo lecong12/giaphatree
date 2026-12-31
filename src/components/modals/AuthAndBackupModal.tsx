@@ -7,6 +7,7 @@ import {
   downloadBranchExcel,
 } from '../../utils/excelBranchExport';
 import { HelpButton } from './Guide';
+import { downloadGedcom, parseGedcom } from '../../utils/gedcom';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   CloudUpload,
@@ -201,6 +202,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
   } | null>(null);
   // Lệnh 013 (Excel): hook phải đứng trước câu return bên dưới, kẻo mở hộp là trang trắng.
   const excelInputRef = useRef<HTMLInputElement>(null);
+  const gedcomInputRef = useRef<HTMLInputElement>(null);
   const [excelIssues, setExcelIssues] = useState<{ errors: ExcelIssue[]; warnings: ExcelIssue[] } | null>(null);
   // Xuất file: tổng gia phả hoặc theo đời chọn.
   const [branchMode, setBranchMode] = useState<'total' | 'generation' | 'branch'>('total');
@@ -281,6 +283,55 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
       });
     } catch (err: any) {
       setStatusMsg(`Chưa nhập được: ${err?.message || 'file không đọc được'}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+
+  const handleExportGedcom = () => {
+    if (!branchSel.members.length || busy) return;
+    const fileName = downloadGedcom(branchSel.members, 'gia-pha.ged');
+    setStatusMsg(`✅ Đã xuất ${branchSel.members.length} người ra ${fileName} (GEDCOM 5.5.1).`);
+  };
+
+  // Nhập GEDCOM (.ged) từ app gia phả khác / file đã xuất: chỉ thêm người mới,
+  // đi qua màn hình So sánh như nhập Excel.
+  const handleGedcomFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    setStatusMsg('');
+    setExcelIssues(null);
+    try {
+      const res = parseGedcom(await file.text(), members);
+      setExcelIssues({ errors: res.errors, warnings: res.warnings });
+      if (res.errors.length > 0) {
+        setStatusMsg(`Chưa nhập được: file GEDCOM có ${res.errors.length} lỗi (chữ đỏ bên dưới).`);
+        return;
+      }
+      if (!res.added.length) {
+        setStatusMsg('File GEDCOM không có người mới nào để thêm (đã có đủ trên app).');
+        return;
+      }
+      const base = [...members, ...res.added];
+      const proposed = prepareProposed ? prepareProposed(base, false) : base;
+      setCompareState({
+        current: members,
+        proposed,
+        label: `Nhập GEDCOM "${file.name}" (thêm ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
+        fileName: file.name,
+        history: [],
+        historyAvailable: false,
+        notice: res.warnings.length
+          ? `${res.warnings.length} cảnh báo vàng (vẫn lưu được): ${res.warnings.slice(0, 3).map(formatIssue).join(' | ')}`
+          : undefined,
+        unlinkedNewIds: res.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).map((m) => m.id),
+        nonce: Date.now(),
+      });
+    } catch (err: any) {
+      setStatusMsg(`Chưa nhập được: ${err?.message || 'file GEDCOM không đọc được'}`);
     } finally {
       setBusy(false);
     }
@@ -403,6 +454,9 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
             <button type="button" disabled={busy || branchSel.members.length === 0} onClick={() => void handleExportBranch()} className="w-full min-h-[48px] p-3 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 cursor-pointer">
               <FileSpreadsheet className="w-4 h-4" /> Xuất file{branchSel.members.length ? ` (${branchSel.members.length} người)` : ''}
             </button>
+            <button type="button" disabled={busy || branchSel.members.length === 0} onClick={handleExportGedcom} className="w-full min-h-[48px] p-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 cursor-pointer">
+              <Download className="w-4 h-4" /> Xuất GEDCOM (.ged){branchSel.members.length ? ` (${branchSel.members.length} người)` : ''}
+            </button>
           </div>
 
           <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-2.5">
@@ -412,6 +466,11 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
             <button type="button" disabled={busy} onClick={() => excelInputRef.current?.click()} className="w-full min-h-[48px] p-3 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 text-sm cursor-pointer">
               <Upload className="w-4 h-4" /> Nhập file Excel đã điền
             </button>
+            <input ref={gedcomInputRef} type="file" accept=".ged,.gedcom,text/plain" onChange={handleGedcomFile} className="hidden" />
+            <button type="button" disabled={busy} onClick={() => gedcomInputRef.current?.click()} className="w-full min-h-[48px] p-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 text-sm cursor-pointer">
+              <Upload className="w-4 h-4" /> Nhập file GEDCOM (.ged)
+            </button>
+            <p className="text-xs text-stone-500">GEDCOM là định dạng trao đổi gia phả chung: xuất để mở ở app khác, nhập file .ged từ app khác vào đây (chỉ thêm người mới, xem So sánh trước khi lưu).</p>
             <p className="text-xs text-stone-500">File Excel trên 5MB: lưu dạng file bảng tính nhẹ (CSV) rồi nhập.</p>
             {excelIssues && (excelIssues.errors.length > 0 || excelIssues.warnings.length > 0) ? (
               <div className="max-h-48 overflow-y-auto rounded-lg bg-white border border-stone-200 p-2 space-y-1 text-sm">
