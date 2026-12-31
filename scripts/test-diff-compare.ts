@@ -143,5 +143,15 @@ const snapshot = oldFile;
 const diffUndo = buildMemberDiff(current, snapshot, { mode: 'replaceAll', history });
 check('hoàn tác: 2 ô đổi có cờ lùi', diffUndo.changedCells === 2 && diffUndo.regressionCells === 2);
 
-console.log(`\n${passed} PASS, ${failed} FAIL`);
-process.exit(failed > 0 ? 1 : 0);
+// 5) Thay thế toàn bộ 1014 -> 999: 15 người ngoài file/chưa nối phải vào
+//    kế hoạch xóa hết, tổng còn đúng 999.
+{
+  const file999 = Array.from({length:999},(_,i)=>member({id:`F${i}`,ho_ten:`Người ${i}`}));
+  const cur1014=[...file999.map(m=>({...m})),...Array.from({length:15},(_,i)=>member({id:`EXTRA${i}`,ho_ten:`Thừa ${i}`,id_bo:''}))];
+  const d=buildMemberDiff(cur1014,file999,{mode:'replaceAll'});
+  const pl=applySelectedDiff(cur1014,file999,d,new Set(d.cells.map(c=>c.key)));
+  check('thay thế 1014->999: xóa đúng 15', d.deletedPeople===15 && pl.deleteIds.length===15, `del=${d.deletedPeople}/${pl.deleteIds.length}`);
+  check('thay thế xong còn 999', cur1014.length-pl.deleteIds.length===999);
+}
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exit(1);

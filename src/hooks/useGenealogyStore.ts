@@ -893,10 +893,28 @@ export function useGenealogyStore() {
         // với ngữ cảnh cũ/mặc định 'delete'.
         console.warn('Không ghi được ngữ cảnh trước khi xóa:', ctxError.message);
       }
-      const { error } = await supabase.from('members').delete().in('id', ids);
-      if (error) {
-        showToast(`Lỗi xóa trên Supabase: ${error.message}`, 'error');
-        throw error;
+      // Xóa theo lô và ĐẾM dòng máy chủ thật sự xóa: RLS chặn quyền xóa
+      // trả về không lỗi nhưng 0 dòng — trước đây app tưởng đã xóa sạch
+      // (thay thế toàn bộ còn sót người ngoài file, vd 1014 thay vì 999).
+      let deleted = 0;
+      for (let i = 0; i < ids.length; i += 200) {
+        const chunk = ids.slice(i, i + 200);
+        const { data, error } = await supabase
+          .from('members')
+          .delete()
+          .in('id', chunk)
+          .select('id');
+        if (error) {
+          const msg = `Không xóa được ${chunk.length} người cũ trên Supabase: ${error.message}. Kiểm tra đang đăng nhập Admin và quyền xóa (RLS) của bảng members.`;
+          showToast(msg, 'error');
+          throw new Error(msg);
+        }
+        deleted += data?.length ?? 0;
+      }
+      if (deleted < ids.length) {
+        const msg = `Chỉ xóa được ${deleted}/${ids.length} người cũ — ${ids.length - deleted} người bị chặn quyền xóa (RLS/Admin) trên Supabase nên vẫn còn trên cây. Đăng nhập đúng Admin rồi thử lại; nếu vẫn vậy cần kiểm tra policy members_admin_write.`;
+        showToast(msg, 'error');
+        throw new Error(msg);
       }
     },
     [showToast],

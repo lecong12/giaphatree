@@ -154,6 +154,9 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
     !busy;
 
   const toggleCell = (key: string) => {
+    // Thay thế toàn bộ = xóa sạch dữ liệu cũ rồi nhập lại: dòng Xóa người
+    // khóa giữ, không bỏ chọn được kẻo còn sót người ngoài file.
+    if (mode === 'replaceAll' && diff.cells.find((c) => c.key === key)?.kind === 'delete') return;
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -281,8 +284,10 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
           )}
           {mode === 'replaceAll' && diff.deletedPeople > 0 && (
             <p className="mt-1.5 font-bold text-red-800">
-              Thay toàn bộ sẽ xóa {diff.deletedPeople} người không có trong dữ liệu mới (tên liệt
-              kê ở các dòng "Xóa người" bên dưới).
+              Thay thế toàn bộ: xóa sạch {current.length} người cũ không thuộc dữ liệu mới —
+              cụ thể xóa {diff.deletedPeople} người, giữ/ghi {proposed.length} người của file mới,
+              xong tổng đúng {proposed.length} người. Các dòng "Xóa người" bên dưới khóa giữ,
+              không bỏ chọn được.
             </p>
           )}
         </div>
@@ -318,6 +323,8 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
                         <input
                           type="checkbox"
                           checked={isSelected}
+                          disabled={mode === 'replaceAll' && cell.kind === 'delete'}
+                          title={mode === 'replaceAll' && cell.kind === 'delete' ? 'Thay thế toàn bộ: bắt buộc xóa người cũ này' : undefined}
                           onChange={() => toggleCell(cell.key)}
                           className="rounded border-stone-300 cursor-pointer"
                           aria-label={`Giữ thay đổi ${cell.memberName} ${cell.fieldLabel}`}
