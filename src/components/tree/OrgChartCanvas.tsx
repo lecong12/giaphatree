@@ -29,7 +29,7 @@ import {
   AVATAR_PRIMARY_PX,
   AVATAR_WIFE_PX,
   buildOrgTreeLayout,
-  CARD_WIDTH,
+  CARD_WIDTH_SCREEN,
   expandAncestorsOf,
   fitNameFontSize,
   XAC_NHAN_BADGE_PX,
@@ -165,6 +165,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
         singleDoi,
         1, // mỗi người một ô: không gộp chị em gái
         true, // mỗi người một ô: chồng trái, vợ phải, nối đường ngang
+        CARD_WIDTH_SCREEN, // ô người thu hẹp chiều ngang trên màn hình
       ),
     [members, collapsedIds, focusedRootId, editableMode, avatarIds, singleDoi]
   );
@@ -1222,7 +1223,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
       iconCount * 17,
     );
     const nameAvailPx =
-      CARD_WIDTH -
+      CARD_WIDTH_SCREEN -
       24 -
       (avatarUrls?.get(member.id) ? AVATAR_PRIMARY_PX + 6 : 0) -
       (rightColW ? rightColW + 4 : 0) -
@@ -1236,7 +1237,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
         style={{
           left: card.x,
           top: card.y,
-          width: CARD_WIDTH,
+          width: CARD_WIDTH_SCREEN,
           // Cụ Tổ card is laid out at 2x (visual) size but drawn at 1x and scaled
           // with CSS, so all inner text/paddings stay proportional and crisp.
           height: card.isFounder ? card.height / ROOT_SCALE : card.height,
@@ -1444,7 +1445,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1">
                     <div className="ten-vn text-center font-ho-ten font-semibold leading-[1.45] pt-px text-sky-950 flex-1"
-                      style={{ fontSize: fitNameFontSize(d.ho_ten, CARD_WIDTH - 24 - (avatarUrls?.get(d.id) ? AVATAR_WIFE_PX + 6 : 0) - (d.trang_thai === 'da_mat' && d.ngay_gio_am ? 58 : 0) - (d.xac_nhan === 'da_xac_nhan' ? XAC_NHAN_BADGE_PX : 0), 11) }}
+                      style={{ fontSize: fitNameFontSize(d.ho_ten, CARD_WIDTH_SCREEN - 24 - (avatarUrls?.get(d.id) ? AVATAR_WIFE_PX + 6 : 0) - (d.trang_thai === 'da_mat' && d.ngay_gio_am ? 58 : 0) - (d.xac_nhan === 'da_xac_nhan' ? XAC_NHAN_BADGE_PX : 0), 11) }}
                       title={d.ho_ten}>{d.ho_ten}</div>
                     {d.trang_thai === 'da_mat' && d.ngay_gio_am && (
                       <span className="px-1 rounded bg-black/20 text-[9px] text-stone-700 shrink-0" title={`Đã mất • Giỗ ÂL: ${d.ngay_gio_am}`}>Giỗ {d.ngay_gio_am}</span>
@@ -1507,7 +1508,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                     style={{
                       fontSize: fitNameFontSize(
                         wife.ho_ten,
-                        CARD_WIDTH -
+                        CARD_WIDTH_SCREEN -
                           24 -
                           (avatarUrls?.get(wife.id) ? AVATAR_WIFE_PX + 6 : 0) -
                           (wife.trang_thai === 'da_mat' && wife.ngay_gio_am ? 58 : 0) -

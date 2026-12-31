@@ -724,12 +724,12 @@ export function App() {
           )}
 
           {/* Search: màn rộng trong header; điện thoại chuyển ra ngoài
-              header, cạnh nút "Hướng dẫn hiển thị" (không trùng hai ô). */}
+              header, cạnh nút "Hướng dẫn hiển thị" (không trùng hai ô).
+              Thanh tìm kiếm luôn hiển thị ở cả chế độ đầy đủ và thu gọn
+              phần đầu (anh Lê chốt 31/12/2026). */}
           {renderSearchBox(
             'header',
-            `relative flex-1 max-w-md min-w-[180px] order-3 w-full lg:w-auto ${
-              headerCollapsed ? 'hidden' : 'hidden lg:block'
-            }`,
+            'relative flex-1 max-w-md min-w-[180px] order-3 w-full lg:w-auto hidden lg:block',
           )}
 
         </div>

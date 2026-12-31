@@ -2,6 +2,9 @@ import { Member } from '../types/genealogy';
 import { computeEldestSonIds, getPersonSymbols, isStandaloneDaughterInLaw, siblingComparator } from './genealogyRules';
 
 export const CARD_WIDTH = 204;
+// Ô người trên cây màn hình thu hẹp chiều ngang (anh Lê chốt 31/12/2026);
+// bản in vẫn dùng CARD_WIDTH cũ để 4 luồng in giữ nguyên.
+export const CARD_WIDTH_SCREEN = 168;
 // Family card height is computed per card (see familyCardHeight): the header bar,
 // the husband block (name up to 2 lines + life line) and one row per wife must all
 // fit inside the frame. A fixed 104px clipped 2-wife cards on mobile — the husband
@@ -318,6 +321,8 @@ export function buildOrgTreeLayout(
   /** Mỗi người một ô: chồng trái, vợ phải (vợ 1 trước vợ 2), nối đường ngang;
    * đường dọc xuống con từ điểm giữa cặp vợ chồng. Mặc định tắt để bản in giữ cũ. */
   moiNguoiMotO = false,
+  /** Bề rộng ô người; mặc định CARD_WIDTH cho bản in, cây màn hình truyền hẹp hơn. */
+  beRongO = CARD_WIDTH,
 ): OrgTreeLayoutResult {
   if (members.length === 0) {
     return {
@@ -475,7 +480,7 @@ export function buildOrgTreeLayout(
     // Family card: wives render INSIDE the husband's card (stacked below),
     // so the family unit is just one card wide.
     const isFounder = primary.doi === 1;
-    const cardWidth = isFounder ? CARD_WIDTH * ROOT_SCALE : CARD_WIDTH;
+    const cardWidth = isFounder ? beRongO * ROOT_SCALE : beRongO;
     // Huy hiệu ký hiệu trên dòng tên chồng chiếm chỗ (~3 ký tự/huy hiệu, đã tính
     // dư để tên không bị cắt "...") nên trừ vào chiều rộng tên khi tính chiều
     // cao ô, tránh tên tràn khung.
