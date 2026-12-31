@@ -112,7 +112,11 @@ export function App() {
   // Header starts collapsed so the tree gets the screen (esp. on phones);
   // tap the down arrow to expand when needed. Choice persists (key v2).
   const [headerCollapsed, setHeaderCollapsed] = useState<boolean>(() => {
+    // Mobile (<1024px) luôn mở đầu ở thanh mỏng: phần đỏ mở rộng chiếm
+    // hơn 1/3 màn hình điện thoại (anh Lê 31/12/2026). Bấm nút mũi tên
+    // mới hiện chú thích; desktop nhớ trạng thái đã chọn.
     try {
+      if (window.matchMedia('(max-width: 1023px)').matches) return true;
       const saved = localStorage.getItem('gia_pha_header_collapsed_v2');
       return saved === null ? true : saved === '1';
     } catch {
@@ -652,12 +656,12 @@ export function App() {
           headerCollapsed ? 'py-1.5' : 'py-2 sm:py-2.5'
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-nowrap lg:flex-wrap items-center justify-between gap-2">
           {/* Brand Title & Realtime Indicator */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             {/* Lệnh 062: mọi nút chức năng nằm trong menu trượt */}
             <MenuTrangChinh dauVao={dauVaoMenu} onChon={chonMucMenu} />
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-400/15 border border-amber-300/60 flex items-center justify-center font-serif font-extrabold text-amber-300 text-base sm:text-lg shrink-0 shadow-inner">
+            <div className="hidden sm:flex w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-400/15 border border-amber-300/60 items-center justify-center font-serif font-extrabold text-amber-300 text-base sm:text-lg shrink-0 shadow-inner">
               {/* VITE_CHU_HUY_HIEU đặt chữ riêng trên huy hiệu; trống thì lấy chữ đầu Tên họ. */}
               {((import.meta.env.VITE_CHU_HUY_HIEU as string | undefined) ?? '').trim() ||
                 (store.settings.ten_ho?.trim() || 'MẪU').charAt(0).toUpperCase()}
@@ -696,23 +700,27 @@ export function App() {
                   )}
                 </span>
               </div>
-              {!headerCollapsed && (
+              {headerCollapsed ? (
+                <p className="text-[10px] leading-tight text-amber-200/80 truncate">
+                  Tổng {visibleMembers.length} người • {generationsList.length} đời
+                </p>
+              ) : (
                 <p className="text-[11px] text-amber-200/80 truncate">
                   Tổng {visibleMembers.length} người • {generationsList.length} đời • Còn sống{' '}
                   {summaryCounts.alive} • Đã mất {summaryCounts.deceased} • Liệt sỹ{' '}
                   {summaryCounts.martyrs}
                 </p>
               )}
-              {!headerCollapsed && <ChuGiaiDau />}
             </div>
             {/* Thu gọn / Mở rộng phần đầu (để xem cây rộng hơn trên điện thoại) */}
             <button
               type="button"
               onClick={toggleHeaderCollapsed}
               className="shrink-0 p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-amber-100 border border-white/15 transition cursor-pointer"
+              aria-label={headerCollapsed ? 'Mở chú thích màu thẻ và ký hiệu' : 'Thu gọn phần đầu'}
               title={
                 headerCollapsed
-                  ? 'Mở rộng phần đầu'
+                  ? 'Mở chú thích màu thẻ và ký hiệu'
                   : 'Thu gọn phần đầu để xem cây rộng hơn'
               }
             >
@@ -745,7 +753,14 @@ export function App() {
           )}
 
         </div>
-
+        {/* Chú thích màu thẻ/ký hiệu: ẩn mặc định, bấm mũi tên mở mới hiện.
+            Hàng riêng đủ bề ngang nên trên mobile không bó hẹp thành cột cao;
+            giới hạn chiều cao + cuộn để không chiếm quá màn hình. */}
+        {!headerCollapsed && (
+          <div className="max-h-[32dvh] overflow-y-auto lg:max-h-none lg:overflow-visible">
+            <ChuGiaiDau />
+          </div>
+        )}
       </header>
       {/* Nút Menu nổi: menu trượt bản trước luôn mở được, kể cả khi hộp in/trang phụ che thanh đầu */}
       <MenuTrangChinh dauVao={dauVaoMenu} onChon={chonMucMenu} noi />

@@ -13,7 +13,7 @@ export function NutNgoaiMenu({
   onChon: (ma: MaMuc) => void;
 }) {
   return (
-    <div data-nut-ngoai-menu className="flex items-center gap-1.5 order-2">
+    <div data-nut-ngoai-menu className="flex items-center gap-1.5 order-2 shrink-0">
       <button
         type="button"
         onClick={() => onChon('xac-nhan')}
@@ -21,8 +21,9 @@ export function NutNgoaiMenu({
         title="Danh sách đã xác nhận / chưa xác nhận"
       >
         <ShieldCheck className="w-4 h-4" />
-        <span>
-          Xác nhận: {dauVao.daXacNhan} / {dauVao.tongNguoi}
+        <span className="whitespace-nowrap">
+          <span className="hidden sm:inline">Xác nhận: </span>
+          {dauVao.daXacNhan} / {dauVao.tongNguoi}
         </span>
       </button>
       {dauVao.vaiTro === 'member' && (
