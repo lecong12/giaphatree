@@ -521,9 +521,15 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
         </div>
 
         <div className="p-5 space-y-4 text-xs flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
+          {isSupabaseConfigured && (
+            <details className="group">
+              <summary className="min-h-[48px] p-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm flex items-center gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white text-emerald-800 text-xs shrink-0">1</span> Sao lưu trước khi nhập <span className="ml-auto text-xs font-semibold opacity-90 group-open:hidden">Bấm để mở ▾</span><span className="ml-auto text-xs font-semibold opacity-90 hidden group-open:inline">Thu lại ▴</span></summary>
+              <div className="mt-2"><SaoLuuPanel /></div>
+            </details>
+          )}
+
           <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-2.5">
-            <div className="font-bold text-stone-900 text-sm flex items-center gap-1">Nhập file <HelpButton topic="nhap_excel" /></div>
-            <input value={editorName} onChange={(e) => onEditorNameChange(e.target.value)} placeholder="Họ tên người nhập file" className="w-full min-h-[44px] px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white text-sm" />
+            <div className="font-bold text-stone-900 text-sm flex items-center gap-2"><span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-stone-900 text-white text-xs shrink-0">2</span> Chọn cách nhập <HelpButton topic="nhap_excel" /></div>
             <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label="Cách nhập file">
               <button type="button" role="radio" aria-checked={importMode === 'add'} onClick={() => { setImportMode('add'); setExcelIssues(null); setStatusMsg(''); }} className={`min-h-[48px] p-3 rounded-xl border text-left cursor-pointer ${importMode === 'add' ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-stone-800 border-stone-300'}`}>
                 <strong>Thêm người mới, bỏ qua trùng</strong>
@@ -537,9 +543,11 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
             {importMode === 'replace' && (
               <label className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-950 cursor-pointer">
                 <input type="checkbox" checked={daSaoLuu} onChange={(e) => setDaSaoLuu(e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0" />
-                <span>Tôi đã <strong>sao lưu</strong> dữ liệu hiện tại (mục Sao lưu phía dưới trong hộp này) và hiểu toàn bộ dữ liệu cũ sẽ bị xóa khi lưu ở màn hình So sánh.</span>
+                <span>Tôi đã <strong>sao lưu</strong> dữ liệu hiện tại (Bước 1 ở trên) và hiểu toàn bộ dữ liệu cũ sẽ bị xóa khi lưu ở màn hình So sánh.</span>
               </label>
             )}
+            <div className="font-bold text-stone-900 text-sm flex items-center gap-2 pt-1"><span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-stone-900 text-white text-xs shrink-0">3</span> Chọn file để nhập</div>
+            <input value={editorName} onChange={(e) => onEditorNameChange(e.target.value)} placeholder="Họ tên người nhập file" className="w-full min-h-[44px] px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white text-sm" />
             <input ref={excelInputRef} type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={handleExcelFile} className="hidden" />
             <button type="button" disabled={busy || (importMode === 'replace' && !daSaoLuu)} onClick={() => excelInputRef.current?.click()} className={`w-full p-3 rounded-xl text-white font-bold flex items-center justify-center gap-2 cursor-pointer ${importMode === 'replace' ? 'min-h-[56px] bg-rose-700 hover:bg-rose-800 disabled:opacity-60 text-base ring-2 ring-rose-300' : 'min-h-[48px] bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-sm'}`}>
               <Upload className="w-4 h-4" /> {importMode === 'replace' ? 'XÓA DỮ LIỆU CŨ, NHẬP FILE EXCEL NÀY' : 'Nhập file Excel đã điền'}
@@ -548,12 +556,10 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
             <button type="button" disabled={busy || (importMode === 'replace' && !daSaoLuu)} onClick={() => gedcomInputRef.current?.click()} className={`w-full p-3 rounded-xl text-white font-bold flex items-center justify-center gap-2 cursor-pointer ${importMode === 'replace' ? 'min-h-[56px] bg-rose-700 hover:bg-rose-800 disabled:opacity-60 text-base ring-2 ring-rose-300' : 'min-h-[48px] bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-sm'}`}>
               <Upload className="w-4 h-4" /> {importMode === 'replace' ? 'XÓA DỮ LIỆU CŨ, NHẬP FILE GEDCOM NÀY' : 'Nhập file GEDCOM (.ged)'}
             </button>
-            <button type="button" disabled={busy} onClick={() => void handleCleanupDuplicates()} className="w-full min-h-[44px] p-2.5 rounded-xl bg-white border-2 border-stone-300 hover:border-stone-400 disabled:opacity-50 text-stone-600 font-semibold flex items-center justify-center gap-2 text-xs cursor-pointer">
-              Chỉ rà bản sao nhập lặp ({members.length} người) — không phải nút xóa dữ liệu cũ
-            </button>
-            <p className="text-xs text-stone-500">Nhập lại cùng file Excel/GEDCOM: người đã có sẽ bị bỏ qua, không nhân bản. Nếu đã lỡ nhập lặp, bấm nút trên để rà và gỡ bản sao qua màn hình So sánh.</p>
-            <p className="text-xs text-stone-500">GEDCOM là định dạng trao đổi gia phả chung: xuất để mở ở app khác, nhập file .ged từ app khác vào đây (chỉ thêm người mới, xem So sánh trước khi lưu).</p>
-            <p className="text-xs text-stone-500">File Excel trên 5MB: lưu dạng file bảng tính nhẹ (CSV) rồi nhập.</p>
+            <a href={EXCEL_TEMPLATE_URL} download="mau-nhap-gia-pha.xlsx" className="min-h-[44px] p-2.5 rounded-xl border border-sky-400 bg-white hover:bg-sky-50 text-sky-950 font-semibold flex items-center justify-center gap-2 text-xs">
+              <Download className="w-4 h-4" /> Chưa có file? Tải file mẫu Excel
+            </a>
+            <p className="text-xs text-stone-500">GEDCOM là định dạng trao đổi gia phả chung: xuất để mở ở app khác, nhập file .ged từ app khác vào đây — xem So sánh trước khi lưu. File Excel trên 5MB: lưu dạng CSV rồi nhập.</p>
             {excelIssues && (excelIssues.errors.length > 0 || excelIssues.warnings.length > 0) ? (
               <div className="max-h-48 overflow-y-auto rounded-lg bg-white border border-stone-200 p-2 space-y-1 text-sm">
                 {excelIssues.errors.slice(0, 50).map((x, i) => (<div key={`e${i}`} className="text-rose-700 font-semibold">• {formatIssue(x)}</div>))}
@@ -562,6 +568,12 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
               </div>
             ) : null}
           </div>
+
+          {statusMsg && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 font-semibold text-stone-800">
+              {statusMsg}
+            </div>
+          )}
 
           {isSupabaseConfigured && supabaseNeedsSeed && (
             <div className="p-3.5 rounded-xl bg-amber-100 border border-amber-400 text-amber-950 space-y-2">
@@ -591,18 +603,8 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
             </div>
           )}
 
-          {isSupabaseConfigured && <SaoLuuPanel />}
-
-          <a
-            href={EXCEL_TEMPLATE_URL}
-            download="mau-nhap-gia-pha.xlsx"
-            className="min-h-[48px] p-3 rounded-xl border border-sky-400 bg-white hover:bg-sky-50 text-sky-950 font-bold flex items-center justify-center gap-2 text-sm"
-          >
-            <Download className="w-4 h-4" /> Tải file mẫu
-          </a>
-
           <div className="bg-white rounded-xl border border-amber-300 p-4 space-y-2.5">
-            <div className="font-bold text-stone-900 text-sm">Xuất file</div>
+            <div className="font-bold text-stone-900 text-sm">Xuất file <span className="font-normal text-stone-500">(nhóm riêng, không liên quan nhập file)</span></div>
             <div className="grid grid-cols-3 gap-2">
               <button type="button" onClick={() => setBranchMode('total')} className={`min-h-[44px] p-2 rounded-xl font-bold cursor-pointer border ${branchMode === 'total' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-stone-800 border-stone-300 hover:bg-amber-50'}`}>Tổng gia phả</button>
               <button type="button" onClick={() => setBranchMode('generation')} className={`min-h-[44px] p-2 rounded-xl font-bold cursor-pointer border ${branchMode === 'generation' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-stone-800 border-stone-300 hover:bg-amber-50'}`}>Theo đời</button>
@@ -635,11 +637,14 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
             </button>
           </div>
 
-          {statusMsg && (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 font-semibold text-stone-800">
-              {statusMsg}
-            </div>
-          )}
+          <div className="rounded-xl border border-dashed border-stone-300 p-3 space-y-1.5">
+            <div className="font-semibold text-stone-700 text-xs">Việc phụ: gỡ bản sao nhập lặp</div>
+            <button type="button" disabled={busy} onClick={() => void handleCleanupDuplicates()} className="w-full min-h-[44px] p-2.5 rounded-xl bg-white border-2 border-stone-300 hover:border-stone-400 disabled:opacity-50 text-stone-600 font-semibold flex items-center justify-center gap-2 text-xs cursor-pointer">
+              Chỉ rà bản sao nhập lặp ({members.length} người) — không phải nút xóa dữ liệu cũ
+            </button>
+            <p className="text-xs text-stone-500">Nhập lại cùng file Excel/GEDCOM: người đã có sẽ bị bỏ qua, không nhân bản. Nếu đã lỡ nhập lặp, bấm nút trên để rà và gỡ bản sao qua màn hình So sánh.</p>
+          </div>
+
         </div>
       </div>
 
