@@ -47,7 +47,7 @@ export function thongKeMo(ds: MoPhan[]) {
   };
 }
 
-/* ---------- Sổ quỹ họ & bảng vàng công đức (lưu trên máy) ---------- */
+/* ---------- Sổ quỹ họ & bảng vàng công đức (đồng bộ Supabase, đệm trên máy) ---------- */
 export interface KhoanQuy {
   id: string;
   ngay: string;

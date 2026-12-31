@@ -1,8 +1,8 @@
 // Đợt 2 (31/12/2026): trang Quản trị — thành viên & nhập Excel, bài viết
 // và duyệt, chuyên mục, sự kiện tin nóng, album ảnh, phân quyền mật khẩu,
 // sao lưu. Phần đã có sẵn (nhập Excel/sao lưu/duyệt đề xuất/đổi mật khẩu)
-// mở đúng hộp cũ; bài viết/chuyên mục/sự kiện lưu trên máy này chờ bảng
-// Supabase (migration 0006, Admin tự chạy khi sẵn sàng).
+// mở đúng hộp cũ; bài viết/chuyên mục/sự kiện đồng bộ Supabase cho cả họ
+// (bảng 0006 + policy 0007), chưa nối được thì giữ bản lưu trên máy.
 import { useEffect, useMemo, useState } from 'react';
 import {
   Album, CalendarClock, FileSpreadsheet, Flame, FolderTree, KeyRound,
@@ -15,6 +15,10 @@ import {
   locThanhVien, maMoi, suKienSapToi,
   type DuLieuQuanTri, type TrangThaiBai,
 } from './duLieuQuanTri';
+import {
+  dayQuanTri, gopQuanTri, luuBaiViet, luuChuyenMuc, luuSuKien, taiQuanTri,
+  xoaBaiViet, xoaChuyenMuc, xoaSuKien,
+} from '../dong-bo/dongBo';
 
 export type MucQuanTri =
   | 'thanh-vien' | 'bai-viet' | 'chuyen-muc' | 'su-kien'
@@ -52,6 +56,28 @@ export function QuanTri(p: Props) {
     try { localStorage.setItem(KHOA_LUU_QUAN_TRI, JSON.stringify(duLieu)); } catch { /* đầy bộ nhớ: bỏ qua */ }
   }, [duLieu]);
 
+  // Đồng bộ Supabase: mở trang thì tải bản chung, đẩy nốt bản trên máy
+  // chưa có trên chung (lần đầu nối), lỗi thì giữ nguyên bản trên máy.
+  const [dongBo, setDongBo] = useState<'may' | 'dang-tai' | 'chung' | 'loi'>('may');
+  useEffect(() => {
+    if (!p.open) return;
+    let huy = false;
+    setDongBo('dang-tai');
+    void taiQuanTri().then(async (chung) => {
+      if (huy) return;
+      if (!chung) { setDongBo('loi'); return; }
+      let canDay: DuLieuQuanTri | null = null;
+      setDuLieu((may) => {
+        const gop = gopQuanTri(chung, may);
+        canDay = gop.canDay;
+        return gop.duLieu;
+      });
+      const ok = canDay ? await dayQuanTri(canDay) : true;
+      if (!huy) setDongBo(ok ? 'chung' : 'loi');
+    });
+    return () => { huy = true; };
+  }, [p.open]);
+
   // Thành viên
   const [tim, setTim] = useState('');
   const [doiLoc, setDoiLoc] = useState(0);
@@ -88,33 +114,34 @@ export function QuanTri(p: Props) {
 
   const guiBai = () => {
     if (!baiMoi.tieuDe.trim() || !baiMoi.noiDung.trim()) return;
-    setDuLieu((d) => ({
-      ...d,
-      baiViet: [{
-        ma: maMoi('bai', Date.now()), tieuDe: baiMoi.tieuDe.trim(),
-        chuyenMuc: baiMoi.chuyenMuc, noiDung: baiMoi.noiDung.trim(),
-        tacGia: baiMoi.tacGia.trim() || (admin ? 'Admin' : 'Thành viên'),
-        trangThai: admin ? 'da_dang' : 'cho_duyet', taoLuc: new Date().toISOString(),
-      }, ...d.baiViet],
-    }));
+    const bai = {
+      ma: maMoi('bai', Date.now()), tieuDe: baiMoi.tieuDe.trim(),
+      chuyenMuc: baiMoi.chuyenMuc, noiDung: baiMoi.noiDung.trim(),
+      tacGia: baiMoi.tacGia.trim() || (admin ? 'Admin' : 'Thành viên'),
+      trangThai: (admin ? 'da_dang' : 'cho_duyet') as TrangThaiBai,
+      taoLuc: new Date().toISOString(),
+    };
+    setDuLieu((d) => ({ ...d, baiViet: [bai, ...d.baiViet] }));
+    void luuBaiViet([bai]).then((ok) => { if (!ok) setDongBo('loi'); });
     setBaiMoi({ tieuDe: '', chuyenMuc: baiMoi.chuyenMuc, noiDung: '', tacGia: baiMoi.tacGia });
   };
 
   const themChuyenMuc = () => {
     if (!cmMoi.ten.trim()) return;
-    setDuLieu((d) => ({
-      ...d,
-      chuyenMuc: [...d.chuyenMuc, { ma: maMoi('cm', Date.now()), ten: cmMoi.ten.trim(), moTa: cmMoi.moTa.trim() }],
-    }));
+    const cm = { ma: maMoi('cm', Date.now()), ten: cmMoi.ten.trim(), moTa: cmMoi.moTa.trim() };
+    setDuLieu((d) => ({ ...d, chuyenMuc: [...d.chuyenMuc, cm] }));
+    void luuChuyenMuc([cm]).then((ok) => { if (!ok) setDongBo('loi'); });
     setCmMoi({ ten: '', moTa: '' });
   };
 
   const themSuKien = () => {
     if (!skMoi.tieuDe.trim()) return;
-    setDuLieu((d) => ({
-      ...d,
-      suKien: [...d.suKien, { ma: maMoi('sk', Date.now()), ...skMoi, tieuDe: skMoi.tieuDe.trim(), taoLuc: new Date().toISOString() }],
-    }));
+    const sk = {
+      ma: maMoi('sk', Date.now()), ...skMoi,
+      tieuDe: skMoi.tieuDe.trim(), taoLuc: new Date().toISOString(),
+    };
+    setDuLieu((d) => ({ ...d, suKien: [...d.suKien, sk] }));
+    void luuSuKien([sk]).then((ok) => { if (!ok) setDongBo('loi'); });
     setSkMoi({ tieuDe: '', ngay: '', diaDiem: '', noiDung: '', tinNong: false });
   };
 
@@ -138,8 +165,11 @@ export function QuanTri(p: Props) {
           <ShieldCheck className="w-6 h-6" /> Quản trị {admin ? '(Admin)' : '(Thành viên)'}
         </h2>
         <p className="text-xs text-stone-500 mt-1">
-          Bài viết / chuyên mục / sự kiện hiện lưu trên máy này. Muốn đồng bộ cho cả họ,
-          Admin chạy file <code>supabase/migrations/0006_quan_tri_bai_viet.sql</code> trên Supabase rồi báo em nối dữ liệu.
+          {dongBo === 'chung'
+            ? '✅ Bài viết / chuyên mục / sự kiện đã đồng bộ Supabase cho cả họ.'
+            : dongBo === 'dang-tai'
+              ? 'Đang tải dữ liệu chung của họ…'
+              : 'Bài viết / chuyên mục / sự kiện đang lưu trên máy này (chưa nối được Supabase — Admin chạy file supabase/migrations/0007_dong_bo_quan_tri_quy.sql rồi mở lại trang).'}
         </p>
 
         {muc === 'thanh-vien' && admin && (
@@ -229,14 +259,14 @@ export function QuanTri(p: Props) {
                           <div className="mt-2 flex flex-wrap gap-2">
                             {b.trangThai !== 'da_dang' && (
                               <button type="button" className={nutChinh}
-                                onClick={() => setDuLieu((d) => ({ ...d, baiViet: duyetBai(d.baiViet, b.ma, 'da_dang') }))}>Duyệt đăng</button>
+                                onClick={() => { setDuLieu((d) => ({ ...d, baiViet: duyetBai(d.baiViet, b.ma, 'da_dang') })); void luuBaiViet([{ ...b, trangThai: 'da_dang' }]); }}>Duyệt đăng</button>
                             )}
                             {b.trangThai !== 'tu_choi' && (
                               <button type="button" className="px-4 py-2 rounded-full border border-rose-300 text-rose-800 text-sm font-bold cursor-pointer"
-                                onClick={() => setDuLieu((d) => ({ ...d, baiViet: duyetBai(d.baiViet, b.ma, 'tu_choi') }))}>Từ chối</button>
+                                onClick={() => { setDuLieu((d) => ({ ...d, baiViet: duyetBai(d.baiViet, b.ma, 'tu_choi') })); void luuBaiViet([{ ...b, trangThai: 'tu_choi' }]); }}>Từ chối</button>
                             )}
                             <button type="button" className="px-3 py-2 rounded-full border border-stone-300 text-stone-700 text-sm font-bold cursor-pointer"
-                              onClick={() => setDuLieu((d) => ({ ...d, baiViet: d.baiViet.filter((x) => x.ma !== b.ma) }))}>
+                              onClick={() => { setDuLieu((d) => ({ ...d, baiViet: d.baiViet.filter((x) => x.ma !== b.ma) })); void xoaBaiViet(b.ma); }}>
                               <Trash2 className="w-4 h-4 inline" /> Xóa
                             </button>
                           </div>
@@ -262,7 +292,7 @@ export function QuanTri(p: Props) {
                   </span>
                   <button type="button" aria-label={`Xóa chuyên mục ${c.ten}`}
                     className="text-rose-700 cursor-pointer"
-                    onClick={() => setDuLieu((d) => ({ ...d, chuyenMuc: d.chuyenMuc.filter((x) => x.ma !== c.ma) }))}>
+                    onClick={() => { setDuLieu((d) => ({ ...d, chuyenMuc: d.chuyenMuc.filter((x) => x.ma !== c.ma) })); void xoaChuyenMuc(c.ma); }}>
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </li>
@@ -312,7 +342,7 @@ export function QuanTri(p: Props) {
                           {s.diaDiem && <span className="text-sm text-stone-600">— {s.diaDiem}</span>}
                           {admin && (
                             <button type="button" aria-label={`Xóa sự kiện ${s.tieuDe}`} className="ml-auto text-rose-700 cursor-pointer"
-                              onClick={() => setDuLieu((d) => ({ ...d, suKien: d.suKien.filter((x) => x.ma !== s.ma) }))}>
+                              onClick={() => { setDuLieu((d) => ({ ...d, suKien: d.suKien.filter((x) => x.ma !== s.ma) })); void xoaSuKien(s.ma); }}>
                               <Trash2 className="w-4 h-4" />
                             </button>
                           )}

@@ -74,8 +74,8 @@ const app = readFileSync('src/App.tsx', 'utf8');
 check('App mở Việc họ bằng hash', app.includes('#viec-ho') && app.includes('#mo-phan')
   && app.includes('#quy-ho') && app.includes('#nhac-gio-email'));
 const trang = readFileSync('src/features/dot-bon/DotBon.tsx', 'utf8');
-check('Trang ghi rõ quỹ lưu máy, chưa đồng bộ, không giữ tiền',
-  trang.includes('chưa đồng bộ cả họ') && trang.includes('không'));
+check('Trang ghi rõ quỹ đồng bộ Supabase, không giữ tiền',
+  trang.includes('đồng bộ Supabase cho cả họ') && trang.includes('không nhận/giữ tiền'));
 check('Trang dặn không gửi khóa vào chat', trang.includes('Không gửi khóa/mật khẩu vào chat'));
 
 const th = thongKeTongHop([

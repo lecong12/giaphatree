@@ -1,7 +1,6 @@
 // Đợt 2 (31/12/2026): dữ liệu Quản trị — bài viết & duyệt, chuyên mục,
-// sự kiện tin nóng. Chưa có bảng Supabase riêng (không tự chạy SQL), nên
-// lưu trên máy này (localStorage) chờ Admin chạy migration
-// supabase/migrations/0006_quan_tri_bai_viet.sql để đồng bộ cả họ.
+// sự kiện tin nóng. Đồng bộ Supabase cả họ qua features/dong-bo (bảng
+// 0006 + policy 0007); localStorage giữ bản đệm trên máy khi chưa nối được.
 import type { Member, MemberMedia } from '../../types/genealogy';
 
 export type TrangThaiBai = 'cho_duyet' | 'da_dang' | 'tu_choi';

@@ -1,7 +1,7 @@
 // Đợt 4 (31/12/2026): trang bổ sung học từ app gia phả khác — tra xưng hô
 // hai chiều, mộ phần chỉ đường, sổ quỹ họ + bảng vàng công đức (lưu máy),
 // nhắc giỗ email + mừng thọ. Bốn luồng in giữ nguyên, không chạm.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BarChart3, BellRing, Cake, HandHeart, MapPin, Users,
 } from 'lucide-react';
@@ -13,6 +13,7 @@ import {
   demNgayGio, dinhDangTien, docTienChu, locMo, thongKeMo, thongKeTongHop, tongQuy,
   type KhoanQuy,
 } from './duLieuDotBon';
+import { gopQuy, luuKhoanQuy, taiQuy, xoaKhoanQuy } from '../dong-bo/dongBo';
 
 export type MucDotBon = 'xung-ho' | 'mo-phan' | 'quy-ho' | 'nhac-gio' | 'tong-hop';
 
@@ -92,14 +93,39 @@ export function DotBon(p: Props) {
     setQuy(ds);
     try { localStorage.setItem(KHOA_QUY, JSON.stringify(ds)); } catch { /* máy đầy thì thôi */ }
   };
+  // Đồng bộ sổ quỹ lên Supabase (bảng fund_entries, migration 0007):
+  // mở trang tải bản chung, đẩy nốt khoản trên máy chưa có; lỗi giữ bản máy.
+  const [dongBoQuy, setDongBoQuy] = useState<'may' | 'dang-tai' | 'chung' | 'loi'>('may');
+  useEffect(() => {
+    if (!p.open) return;
+    let huy = false;
+    setDongBoQuy('dang-tai');
+    void taiQuy().then(async (chung) => {
+      if (huy) return;
+      if (!chung) { setDongBoQuy('loi'); return; }
+      let canDay: KhoanQuy[] = [];
+      setQuy((may) => {
+        const gop = gopQuy(chung, may);
+        canDay = gop.canDay;
+        try { localStorage.setItem(KHOA_QUY, JSON.stringify(gop.duLieu)); } catch { /* bỏ qua */ }
+        return gop.duLieu;
+      });
+      const ok = canDay.length ? await luuKhoanQuy(canDay) : true;
+      if (!huy) setDongBoQuy(ok ? 'chung' : 'loi');
+    });
+    return () => { huy = true; };
+  }, [p.open]);
   const themKhoan = () => {
     const so = Number(form.soTien.replace(/[^\d]/g, ''));
     if (!so) return;
-    luuQuy([{
-      id: `${Date.now()}`, ngay: new Date().toISOString().slice(0, 10),
+    const khoan: KhoanQuy = {
+      id: `quy-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`,
+      ngay: new Date().toISOString().slice(0, 10),
       loai: form.loai, muc: form.muc, nguoi: form.nguoi.trim(),
       soTien: so, ghiChu: form.ghiChu.trim(),
-    }, ...quy]);
+    };
+    luuQuy([khoan, ...quy]);
+    void luuKhoanQuy([khoan]).then((ok) => { if (!ok) setDongBoQuy('loi'); });
     setForm({ ...form, nguoi: '', soTien: '', ghiChu: '' });
   };
 
@@ -237,8 +263,12 @@ export function DotBon(p: Props) {
                 Tồn quỹ bằng chữ: <b>{docTienChu(tkQuy.ton)}</b>
               </p>
               <p className="mt-1 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                Sổ này hiện lưu trên máy của người ghi, chưa đồng bộ cả họ và không
-                nhận/giữ tiền — chỉ là quyển sổ thu chi minh bạch.
+                {dongBoQuy === 'chung'
+                  ? '✅ Sổ quỹ đã đồng bộ Supabase cho cả họ. '
+                  : dongBoQuy === 'dang-tai'
+                    ? 'Đang tải sổ quỹ chung của họ… '
+                    : 'Sổ đang lưu trên máy này (chưa nối được Supabase — Admin chạy file supabase/migrations/0007_dong_bo_quan_tri_quy.sql rồi mở lại trang). '}
+                App không nhận/giữ tiền — chỉ là quyển sổ thu chi minh bạch.
               </p>
               {(p.role === 'admin' || p.role === 'member') && (
                 <div className="mt-3 grid sm:grid-cols-[110px_1fr_1fr_140px_auto] gap-2">
@@ -276,9 +306,9 @@ export function DotBon(p: Props) {
                     <span>{x.muc}{x.nguoi ? ` — ${x.nguoi}` : ''}</span>
                     {x.ghiChu && <span className="text-xs text-stone-500">{x.ghiChu}</span>}
                     <b className="ml-auto">{dinhDangTien(x.soTien)}</b>
-                    {(p.role === 'admin' || p.role === 'member') && (
+                    {p.role === 'admin' && (
                       <button type="button" className="text-xs text-rose-700 underline cursor-pointer"
-                        onClick={() => luuQuy(quy.filter((y) => y.id !== x.id))}>Xóa</button>
+                        onClick={() => { luuQuy(quy.filter((y) => y.id !== x.id)); void xoaKhoanQuy(x.id); }}>Xóa</button>
                     )}
                   </li>
                 ))}

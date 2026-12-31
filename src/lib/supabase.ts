@@ -1,7 +1,9 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
+// Ngoài Vite (test Node) import.meta.env không tồn tại: đọc an toàn.
+const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
+const supabaseUrl = env.VITE_SUPABASE_URL?.trim() ?? '';
+const supabaseAnonKey = env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
 
 export const isSupabaseConfigured =
   Boolean(supabaseUrl) &&
