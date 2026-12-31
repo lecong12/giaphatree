@@ -1,5 +1,6 @@
 // GEDCOM xuất/nhập (tham khảo family-app): vòng tròn xuất -> nhập giữ mã,
 // quan hệ, đời, vai trò; nhập GEDCOM chuẩn không thẻ riêng vẫn suy đúng.
+import { readFileSync } from 'node:fs';
 import { generateGedcom, parseGedcom } from '../src/utils/gedcom';
 import type { Member } from '../src/types/genealogy';
 
@@ -58,6 +59,26 @@ const me = imp.added.find((m) => m.id === 'GEDCOM_I2');
 check('GEDCOM chuẩn: vợ theo FAM, đời 1', me?.vai_tro === 'vo_dau' && me?.id_chong === 'GEDCOM_I1' && me?.doi === 1);
 check('GEDCOM chuẩn: năm sinh', imp.added.find((m) => m.id === 'GEDCOM_I1')?.nam_sinh === '01/01/1970');
 check('file rỗng báo lỗi', parseGedcom('0 HEAD\n0 TRLR', []).errors.length === 1);
+// Chống hồi quy 31/12/2026: GEDCOM thiếu DEAT, đời 1–3 suy luận đã mất
+// (không sinh lỗi chặn R5a), đời 4 vẫn còn sống.
+check('đời 1 thiếu DEAT -> đã mất', imp.added.find((m) => m.id === 'GEDCOM_I1')?.trang_thai === 'da_mat');
+check('đời 2 thiếu DEAT -> đã mất', con?.trang_thai === 'da_mat');
+const std4 = [
+  '0 HEAD', '1 CHAR UTF-8',
+  '0 @I1@ INDI', '1 NAME Cụ Một', '1 SEX M', '1 _GENERATION 4',
+  '0 TRLR',
+].join('\n');
+check('đời 4 thiếu DEAT -> còn sống', parseGedcom(std4, []).added[0]?.trang_thai === 'con_song');
+// Hộp so sánh: khối lỗi trong vùng cuộn, footer chỉ Hủy/Lưu;
+// cổng lỗi có sửa tại chỗ + sửa tất cả + lý do chung.
+const modalSrc = readFileSync('src/components/admin/CompareChangesModal.tsx', 'utf8');
+const gatePos = modalSrc.indexOf('<DataRuleGate');
+const scrollPos = modalSrc.indexOf('overflow-y-auto');
+const footerPos = modalSrc.indexOf('Hủy — không ghi gì');
+check('khối lỗi nằm trong vùng cuộn, trước footer', scrollPos > -1 && gatePos > scrollPos && gatePos < footerPos);
+check('hộp so sánh nối nút sửa R5a', modalSrc.includes('onFixDeceased') && modalSrc.includes('onFixAllDeceased'));
+const gateSrc = readFileSync('src/components/admin/DataRuleGate.tsx', 'utf8');
+check('cổng lỗi có sửa tất cả + lý do chung', gateSrc.includes('Đổi tất cả') && gateSrc.includes('Áp cho tất cả'));
 
 console.log(`test-gedcom-072: ${passed} đạt, ${failed} không đạt`);
 if (failed > 0) process.exit(1);

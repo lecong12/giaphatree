@@ -284,7 +284,9 @@ export function parseGedcom(text: string, existing: Member[]): ExcelImportResult
     if (existingIds.has(x.id)) { skipped += 1; continue; }
     const r = x.r;
     const doi = tinhDoi(x.id);
-    const dead = r.fields.has('DEAT');
+    // Đời 1–3 không thể còn sống (quy tắc R5a): file GEDCOM thiếu thẻ DEAT
+    // thì suy luận đã mất, tránh sinh hàng loạt lỗi chặn khi nhập.
+    const dead = r.fields.has('DEAT') || doi <= 3;
     added.push({
       id: x.id,
       ho_ten: x.ho_ten,

@@ -78,6 +78,8 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [bypassReasons, setBypassReasons] = useState<Record<string, string>>({});
+  // Lỗi R5a sửa tại chỗ: mã người đã bấm "Đổi thành đã mất".
+  const [fixedDeceased, setFixedDeceased] = useState<Set<string>>(new Set());
 
   // Mỗi lần mở: mặc định giữ mọi thay đổi, chưa tích xem/xác nhận lùi phiên bản.
   useEffect(() => {
@@ -87,6 +89,7 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
     setReviewed(false);
     setAdminPassword('');
     setBypassReasons({});
+    setFixedDeceased(new Set());
     setError('');
     setBusy(false);
     // diff đổi theo current/proposed của lần mở này.
@@ -113,7 +116,10 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
     for (const row of selectedPlan.rowsToWrite) {
       if (!current.some((m) => m.id === row.id)) next.push(row);
     }
-    return next;
+    // Áp sửa tại chỗ R5a để cổng lỗi tính lại ngay.
+    return next.map((m) =>
+      fixedDeceased.has(m.id) ? { ...m, trang_thai: 'da_mat' as const } : m,
+    );
   })();
   const gateIssues =
     diff.totalChanges > 0 ? newBlockingIssues(current, resultingMembers) : [];
@@ -160,6 +166,16 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
         }
       }
       const plan = applySelectedDiff(current, proposed, diff, selected);
+      // Ghi cả sửa tại chỗ R5a vào kế hoạch lưu.
+      if (fixedDeceased.size > 0) {
+        const written = new Set(plan.rowsToWrite.map((r) => r.id));
+        plan.rowsToWrite = plan.rowsToWrite.map((r) =>
+          fixedDeceased.has(r.id) ? { ...r, trang_thai: 'da_mat' as const } : r,
+        );
+        for (const m of resultingMembers) {
+          if (fixedDeceased.has(m.id) && !written.has(m.id)) plan.rowsToWrite.push(m);
+        }
+      }
       if (gateIssues.length > 0) {
         plan.bypassNote = bypassNoteFromReasons(gateIssues, effectiveReasons);
       }
@@ -333,6 +349,24 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
               </tbody>
             </table>
           )}
+          {/* Khối lỗi nằm trong vùng cuộn: nhiều lỗi không đẩy nút Lưu ra ngoài. */}
+          <div className="mt-3">
+            <DataRuleGate
+              issues={gateIssues}
+              reasons={effectiveReasons}
+              onReasonsChange={setBypassReasons}
+              onFixDeceased={(memberId) =>
+                setFixedDeceased((prev) => new Set(prev).add(memberId))
+              }
+              onFixAllDeceased={() =>
+                setFixedDeceased((prev) => {
+                  const next = new Set(prev);
+                  for (const i of gateIssues) if (i.rule === 'R5a') next.add(i.memberId);
+                  return next;
+                })
+              }
+            />
+          </div>
         </div>
 
         <div className="px-5 py-3.5 bg-white border-t border-stone-200 space-y-2.5 text-xs shrink-0">
@@ -359,11 +393,12 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
             />
             <span>Tôi đã xem các thay đổi</span>
           </label>
-          <DataRuleGate
-            issues={gateIssues}
-            reasons={effectiveReasons}
-            onReasonsChange={setBypassReasons}
-          />
+          {gateIssues.length > 0 && !gateOk && (
+            <p className="text-red-700 font-semibold">
+              Còn lỗi mức Chặn chưa xử lý — cuộn lên khối lỗi màu đỏ ở trên để sửa hoặc điền lý
+              do bỏ qua.
+            </p>
+          )}
           {unackedRegression.length > 0 && (
             <p className="text-red-700 font-semibold">
               Còn {unackedRegression.length} dòng Lùi phiên bản chưa tích xác nhận riêng.

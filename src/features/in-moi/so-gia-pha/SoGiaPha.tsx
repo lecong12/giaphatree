@@ -108,11 +108,6 @@ export function SoGiaPha({ members, onClose }: Props) {
     <div className="sgp" role="dialog" aria-label="In sổ gia phả theo family-app">
       <div className="sgp-thanh">
         <span className="sgp-thanh-ten"><BookMarked className="w-5 h-5" /> In sổ gia phả (theo family-app)</span>
-        <span className="sgp-goi-y">
-          Cấu trúc sổ như family-app: bìa, mục lục, lời nói đầu/phả ký/ngoại phả/phụ khảo, thống kê,
-          sơ đồ, cây thư mục, phả hệ theo đời, dâu và rể, hồ sơ, phụ lục. Bấm Xuất PDF và chọn
-          “Lưu dưới dạng PDF” (A4 dọc, in một mặt, mặt sau để trắng). Thông tin liên hệ cá nhân không đưa vào sổ.
-        </span>
         <button type="button" className="sgp-nut sgp-nut-chinh" disabled={khongPhanNao || xuatDayDu} onClick={() => setXuatDayDu(true)}>
           <Printer className="w-4 h-4" /> {xuatDayDu ? 'Đang dựng bản đầy đủ…' : 'Xuất PDF (đủ dữ liệu)'}
         </button>
