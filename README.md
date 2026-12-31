@@ -1,28 +1,44 @@
-# Gia Phả Dòng Tộc — bản chia sẻ miễn phí
+# Gia Phả Dòng Tộc
 
-Ứng dụng web quản lý và tra cứu gia phả dạng cây cho một dòng họ: xem cây
-theo đời, tìm người không dấu, tra xưng hô, đề xuất sửa thông tin có phê
-duyệt, nhật ký sửa kể cả Admin, kiểm tra dữ liệu tự động, xác nhận thông
-tin theo chi (Tiến độ xác nhận: Hiển thị danh sách Tất cả/Đã/Chưa, nút XÁC NHẬN một chạm), sắp xếp thứ tự vợ lên/xuống, ẩn người khỏi phả đồ online và bản in, nhắc ngày giỗ,
-ảnh đại diện/ảnh mộ, biệt danh, nơi an táng, link bản đồ, đường kim vàng
-về cụ tổ khi chạm/rê chuột vào ô, và in phả đồ khổ lớn 120×240 cm (hai
-lựa chọn "Xuất bản in gia phả" hàng ngang và "Xuất phả đồ trực quan" theo
-cành; ô ngang đời 1–4 chữ to hơn, vạch chia từng người, xuất JPEG nét cao
-khoảng 10MB tải ngay trên điện thoại).
+Ứng dụng web quản lý, tra cứu và in ấn gia phả dạng cây cho một dòng họ. Bản gốc là bản chia sẻ miễn phí (dữ liệu mẫu họ "Mẫu", 44 người, 9 đời); repo này đã bổ sung thêm các phân hệ mở rộng (Cổng di sản, Tiện ích, Quản trị, Hồ sơ & xác nhận, Việc họ, Quản lý nâng cao), đồng bộ Supabase cho bài viết/sự kiện/quỹ họ, 4 luồng in phả đồ và adapter triển khai trên **Cloudflare Workers** bên cạnh **Vercel**.
 
-Bản này chỉ kèm dữ liệu giả họ "Mẫu" (44 người, 9 đời) để xem thử, có
-đủ các ca thường gặp: nhiều vợ, con nuôi, con nối theo mẹ, liệt sỹ, chưa
-rõ còn sống hay đã mất, người ngoài họ lấy vào và nhánh đứt. Không giới
-hạn số đời trên cây web. Lưu ý: bản in khổ 120×240 được thiết kế cho
-khoảng 9 đời; họ nhiều đời hơn app sẽ báo không vừa khổ thay vì in chữ
-quá nhỏ.
+## Tính năng chính
+
+### Cây gia phả & tra cứu
+- Xem cây theo đời (không giới hạn số đời trên web), chạm/rê chuột vào ô để hiện đường kim vàng về Cụ Tổ.
+- **Nhãn ô cây** bỏ chữ "Thứ", hiện nhãn phái (**Phái Nhất / Nhì / Ba / Bốn**) từ đời 5; **thanh tìm kiếm** không dấu hoạt động ở cả chế độ đầy đủ và thu gọn.
+- **Xem theo nhánh** (bảng thông tin → *Xem theo nhánh*), link mở thẳng tới một người (`#nguoi=<mã>`), **Tôi là ai** và **đường nối hai người** lên tổ chung.
+- **Menu trượt gọn (v1.6.2)** trong nút **☰**, nút **X tròn to (48px)** ở góc trên phải mọi màn; chống hiện họ "Mẫu" khi đã nối Supabase và có màn chờ khi mất mạng (**v1.6.1**).
+- Tra xưng hô, lịch giỗ âm lịch, nhắc ngày giỗ (email tùy chọn), ảnh đại diện/ảnh mộ, biệt danh, nơi an táng, link bản đồ.
+
+### Xác nhận, nhập liệu & an toàn dữ liệu
+- **Tiến độ xác nhận** theo chi (Tất cả / Đã / Chưa, nút **XÁC NHẬN** một chạm).
+- Đề xuất sửa thông tin và đề xuất xóa ảnh có phê duyệt của Admin; **nhật ký sửa kể cả Admin** và kiểm tra dữ liệu tự động.
+- **Sắp xếp thứ tự vợ** lên/xuống (tự đánh số lại); quy tắc **thứ tự anh chị em theo mẹ rồi theo tuổi**; form **Thêm con** chọn mẹ.
+- Tích **"Hiển thị trên phả đồ và file in"** cho từng người; xem **Danh sách ẩn** trong mục In ấn.
+- Nhập/xuất **CSV (23 cột)** và **Excel** (mẫu khóa ô theo vai trò), nối chi đơn giản.
+- **Sao lưu đầy đủ `.zip`** (dữ liệu + ảnh) về máy hoặc lên **Google Drive**, kèm khôi phục kiểm tra toàn vẹn.
+
+### 4 luồng in ấn & Kiểu in mới
+1. **Xuất bản in gia phả (hàng ngang kiểu Vr6)**: JPEG nét cao 9600×4800px (mục 1); bản **PDF vector 120×240** nét ở mọi cỡ (mục 5).
+2. **Xuất phả đồ trực quan** (theo cành).
+3. **Bộ tranh theo chi** (cho họ đông người): chọn đời bắt đầu chia phái (mặc định Tự động hoặc Đời 5 với 4 phái Nhất–Nhì–Ba–Bốn); mỗi phái gọn một tờ PDF vector.
+4. **Phả đồ một tờ** (`src/features/in-moi/pha-do-mot-to/`): một tờ ngang toàn họ, vợ chồng chung ô, đời 1–5 ô ngang, đời 6+ ô dọc tô màu theo 4 phái (mặc định khổ **176×480 cm**, 10 tùy chọn từ 96×180 đến 176×480 cm).
+- **Kiểu in mới (mục 5 hộp In ấn)**: **Phả ký theo đời** (sách A4 có bìa, mục lục, in/lưu PDF) và **PDF in thử A4/A3** (cắt tờ 25%, 50% hoặc 100%, dán chồng 10mm).
+
+> Bản in khổ 120×240 thiết kế cho khoảng 9 đời; họ nhiều đời hơn app sẽ báo không vừa khổ thay vì in chữ quá nhỏ (khi đó dùng **Bộ tranh theo chi** hoặc **Phả đồ một tờ**).
+
+### Các phân hệ mở rộng (mở từ menu ☰)
+- **Trang chủ cổng di sản & Tiện ích** (`src/features/cong-di-san/`): tin nóng, giới thiệu, tộc ước, sự kiện từ lịch giỗ thật, thống kê dòng tộc mở rộng, đổi lịch âm–dương, can chi, văn khấn và tra cứu **bài thuốc Nam**.
+- **Trang quản trị / Bài viết & album ảnh** (`src/features/quan-tri/`): thành viên & nhập Excel, bài viết & duyệt (chờ duyệt / đã đăng / từ chối), chuyên mục, sự kiện tin nóng, album ảnh, phân quyền mật khẩu, sao lưu. Thành viên gửi bài chờ duyệt, xem sự kiện và album.
+- **Hồ sơ & xác nhận** (`src/features/ho-so/`): gom xác nhận cả họ từng người, kho ảnh tư liệu, ký ức lời kể, lịch sử thay đổi, lịch sử ấn bản in.
+- **Việc họ** (`src/features/dot-bon/`): tra xưng hô hai chiều, mộ phần & chỉ đường, **sổ quỹ họ & bảng vàng công đức**, nhắc giỗ email & mừng thọ, thống kê tổng hợp.
+- **Quản lý nâng cao** (`src/features/dot-nam/`): khôi phục từng giá trị trong lịch sử thay đổi (Admin, xác nhận 2 bước, ghi nhật ký), bật/tắt tiện ích, danh mục chi phái, nhập học vấn thủ công.
+- **Đồng bộ Supabase cả họ** (`src/features/dong-bo/`): bài viết, chuyên mục, sự kiện và sổ quỹ họ đồng bộ qua bảng `0006` + RLS `0007`; chưa chạy SQL hoặc mất mạng thì tự lưu tạm trên máy (`localStorage`), không mất dữ liệu.
+
+Bản gốc kèm dữ liệu giả họ "Mẫu" (`data/gia-pha-mau.csv`, 44 người, 9 đời) có đủ các ca thường gặp: nhiều vợ, con nuôi, con nối theo mẹ, liệt sỹ, chưa rõ còn sống hay đã mất, người ngoài họ lấy vào và nhánh đứt.
 
 ## Ảnh chụp màn hình (dữ liệu giả họ Mẫu)
-
-Menu trượt trên điện thoại (từ v1.6.2): mọi chức năng nằm trong nút ☰,
-mỗi mục có tên dễ đọc; màn nào cũng có nút X tròn to góc trên phải để về cây:
-
-![Menu trượt họ Mẫu](docs/menu-truot-mau.png)
 
 Cây gia phả mở hết 9 đời:
 
@@ -32,8 +48,7 @@ Chi tiết một người (ca nhiều vợ):
 
 ![Chi tiết người họ Mẫu](docs/chi-tiet-nguoi-mau.png)
 
-Bản in gia phả hàng ngang khổ 120×240 cm (họ Mẫu ít người nên cây nằm
-giữa khổ; họ đông người cây sẽ trải rộng hơn):
+Bản in gia phả hàng ngang khổ 120×240 cm (họ Mẫu ít người nên cây nằm giữa khổ; họ đông người cây sẽ trải rộng hơn):
 
 ![Bản in gia phả họ Mẫu](docs/ban-in-gia-pha-mau.png)
 
@@ -41,7 +56,7 @@ Hộp đăng nhập một nút ĐĂNG NHẬP:
 
 ![Đăng nhập họ Mẫu](docs/dang-nhap-mau.png)
 
-Tiến độ xác nhận (bản mới: Hiển thị danh sách theo chi, XÁC NHẬN một chạm):
+Tiến độ xác nhận (Hiển thị danh sách theo chi, XÁC NHẬN một chạm):
 
 ![Tiến độ xác nhận họ Mẫu](docs/tien-do-xac-nhan-mau.png)
 
@@ -49,8 +64,7 @@ Sắp xếp thứ tự vợ bằng nút lên/xuống, các vị trí còn lại 
 
 ![Thứ tự vợ họ Mẫu](docs/thu-tu-vo-mau.png)
 
-Tích "Hiển thị trên phả đồ và file in" trong chi tiết từng người; bỏ tích
-thì ẩn cả phả đồ online và bản in, chỉ còn trong chi tiết quan hệ:
+Tích "Hiển thị trên phả đồ và file in" trong chi tiết từng người; bỏ tích thì ẩn cả phả đồ online và bản in, chỉ còn trong chi tiết quan hệ:
 
 ![Hiển thị phả đồ họ Mẫu](docs/hien-thi-pha-do-mau.png)
 
@@ -61,338 +75,242 @@ Danh sách ẩn trên phả đồ và file in trong mục In ấn:
 ## Cần chuẩn bị
 
 - Tài khoản [Supabase](https://supabase.com) (gói Free đủ dùng cho một họ).
-- Tài khoản [Vercel](https://vercel.com) để triển khai web (gói Free).
+- Tài khoản [Vercel](https://vercel.com) **hoặc** [Cloudflare Workers](https://workers.cloudflare.com) để triển khai web (gói Free).
 - [Node.js](https://nodejs.org) 18 trở lên nếu chạy thử trên máy.
 
 ## Cài đặt từng bước
 
 ### 1. Lấy mã nguồn
 
-**Họ cài lần đầu:** đăng nhập GitHub, bấm **Use this template** ở góc trên phải, đặt tên repo của họ mình để có bản riêng sạch, rồi Vercel nối với repo đó. Không dùng GitHub thì bấm Code > Download ZIP.
+**Họ cài lần đầu:** đăng nhập GitHub, bấm **Use this template** ở góc trên phải, đặt tên repo của họ mình để có bản riêng sạch, rồi nối Vercel/Cloudflare với repo đó. Không dùng GitHub thì bấm **Code → Download ZIP**.
 
-> ⚠️ **Use this template chỉ dùng cho họ cài lần đầu.** Họ đã cài rồi **không** tạo repo mới bằng template, vì sẽ mất liên kết với dữ liệu và tùy chỉnh hiện có. Họ đã cài cập nhật theo mục "Cập nhật từ bản cũ" bên dưới: sao lưu trước, lấy code mới, giữ nguyên dữ liệu/custom/số đời đã nâng, chỉ chạy migration còn thiếu.
+> **Lưu ý:** **Use this template** chỉ dùng cho họ cài lần đầu. Họ đã cài rồi **không** tạo repo mới bằng template vì sẽ mất liên kết với dữ liệu và tùy chỉnh hiện có — cập nhật theo mục [Cập nhật từ bản cũ](#cập-nhật-từ-bản-cũ) bên dưới.
 
-**Token GitHub (nếu dùng Muse/trợ lý để đẩy code):** khi tạo token truy cập GitHub, chọn hạn **1 năm** ngay từ đầu cho đỡ phải làm lại, chỉ cấp quyền repo của họ mình (đọc metadata, đọc/ghi code). Token chỉ lưu trong kho bảo mật/password manager, không gửi qua chat, không ghi vào code/file. Hết hạn thì GitHub gửi email báo trước: tạo lại (regenerate) token, cập nhật vào kho bảo mật, app và dữ liệu gia phả không mất gì.
+**Token GitHub (nếu dùng trợ lý AI để đẩy code):** chọn hạn **1 năm**, chỉ cấp quyền repo của họ mình (đọc metadata, đọc/ghi code). Token chỉ lưu trong trình quản lý mật khẩu, không gửi qua chat và không ghi vào code/file.
 
 ### 2. Tạo project Supabase
 
-Tạo project mới của riêng dòng họ bạn, chọn vùng gần Việt Nam
-(Singapore). Đặt mật khẩu database và lưu lại cẩn thận.
+Tạo project mới của riêng dòng họ bạn, chọn vùng gần Việt Nam (**Singapore**). Đặt mật khẩu database và lưu lại cẩn thận.
 
 ### 3. Chạy file SQL
 
-Mở **SQL Editor → New query**, dán toàn bộ nội dung `supabase/schema.sql`
-và chạy. File này tạo đủ bảng, bucket ảnh `gia-pha-media`, hàm lưu chỉ
-Admin và bật RLS: chưa đăng nhập (anon) không đọc, không ghi được gì;
-Thành viên chỉ đọc + gửi đề xuất; chỉ Admin ghi dữ liệu chính.
+Mở **SQL Editor → New query**, chạy theo đúng thứ tự:
+
+1. Dán toàn bộ `supabase/schema.sql` và chạy. File này đã gộp đủ **`0001`–`0004`**: tạo bảng chính, bucket ảnh `gia-pha-media`, hàm lưu chỉ Admin và bật RLS (chưa đăng nhập `anon` không đọc/ghi được; Thành viên chỉ đọc + gửi đề xuất; chỉ Admin ghi dữ liệu chính).
+2. Chạy tiếp 3 migration bổ sung chưa gộp trong `schema.sql`:
+   - `supabase/migrations/0005_kiem_quyen_004.sql` (chốt an toàn `set_member_avatar` và kiểm tra quyền hàm)
+   - `supabase/migrations/0006_quan_tri_bai_viet.sql` (bảng bài viết, chuyên mục, sự kiện tin nóng)
+   - `supabase/migrations/0007_dong_bo_quan_tri_quy.sql` (bảng sổ quỹ họ + RLS cho các bảng `0006`/`0007`)
 
 ### 4. Tạo tài khoản đăng nhập
 
-Trong **Authentication → Sign In / Providers**, tắt "Confirm email" và tắt
-"Allow new users to sign up". Trong **Authentication → Users**, tạo hai
-tài khoản với email do bạn tự chọn (email chỉ là tên tài khoản ẩn, người
-dùng không phải gõ; có thể là địa chỉ tự đặt, không cần hộp thư thật):
+Trong **Authentication → Sign In / Providers**, tắt **Confirm email** và tắt **Allow new users to sign up**. Trong **Authentication → Users**, tạo hai tài khoản với email tự đặt (email chỉ là tên tài khoản ẩn, không cần hộp thư thật):
 
-- một email cho tài khoản Admin
-- một email cho tài khoản Thành viên dùng chung
+- một email cho tài khoản **Admin**
+- một email cho tài khoản **Thành viên** dùng chung
 
-Ghi lại hai email này để điền ở bước 5. Hai email sẽ nằm trong mã chạy
-trên trình duyệt (ai mở trang cũng xem được), vì vậy đừng dùng email cá
-nhân nếu không muốn lộ. Tự đặt mật khẩu của riêng bạn: Thành viên tối thiểu
-6 ký tự, Admin nên từ 12 ký tự (email Admin ai cũng xem được nên chỉ còn mật
-khẩu bảo vệ quyền Admin). Bản này không có mật khẩu mặc định ở bất kỳ đâu.
-Khi bấm **Add user → Create new user**, nhớ tích **Auto Confirm User**
-(chưa xác nhận thì không đăng nhập được).
+Ghi lại hai email này để điền ở bước 5. Hai email nằm trong mã chạy trên trình duyệt (ai mở trang cũng xem được), vì vậy đừng dùng email cá nhân nếu không muốn lộ. Tự đặt mật khẩu riêng: Thành viên tối thiểu 6 ký tự, Admin nên từ 12 ký tự. Khi bấm **Add user → Create new user**, nhớ tích **Auto Confirm User**.
 
-**Gán vai trò (bắt buộc).** Màn hình Users không có ô sửa vai trò, phải chạy
-SQL. Mở **SQL Editor → New query**, dán 2 dòng dưới (thay 2 email bằng đúng
-email bạn vừa tạo, giữ dấu nháy đơn) rồi bấm Run. Mỗi dòng báo `1 row` là đúng:
+**Gán vai trò (bắt buộc).** Màn hình Users không có ô sửa vai trò, phải chạy SQL. Mở **SQL Editor → New query**, thay 2 email bằng đúng email vừa tạo (giữ dấu nháy đơn) rồi chạy. Mỗi dòng báo `1 row` là đúng:
 
 ```sql
 update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'  where email = 'email-admin-cua-ban';
 update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"member"}' where email = 'email-thanh-vien-cua-ban';
 ```
 
-Kiểm lại bằng câu: `select email, raw_app_meta_data->>'role' as vai_tro from auth.users;`
-phải thấy đủ `admin` và `member`. Chưa gán vai trò thì gõ đúng mật khẩu app
-vẫn báo "Mật khẩu không đúng".
+Kiểm lại bằng câu:
+
+```sql
+select email, raw_app_meta_data->>'role' as vai_tro from auth.users;
+```
+
+Phải thấy đủ `admin` và `member`. Chưa gán vai trò thì gõ đúng mật khẩu app vẫn báo "Mật khẩu không đúng".
 
 ### 5. Điền biến môi trường
 
-Sao chép `.env.example` thành `.env` và điền URL + anon/publishable key
-của project Supabase của bạn (Settings → API Keys), cùng hai email đã tạo
-ở bước 4:
+Sao chép `.env.example` thành `.env` và điền thông tin từ Supabase (**Settings → API Keys**) cùng hai email đã tạo ở bước 4.
 
-```
-VITE_SUPABASE_URL=
-VITE_SUPABASE_ANON_KEY=
-VITE_ADMIN_EMAIL=
-VITE_MEMBER_EMAIL=
-VITE_KHUNG_IN_CO_SAN_CHU=1
-```
+**Biến phía trình duyệt (tiền tố `VITE_` — đặt ở Build variables trên Cloudflare hoặc Environment Variables trên Vercel):**
 
-Thiếu `VITE_ADMIN_EMAIL` hoặc `VITE_MEMBER_EMAIL` thì app báo "Chưa cấu
-hình" và không đăng nhập được.
+| Biến | Bắt buộc | Mô tả |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Có | URL project Supabase |
+| `VITE_SUPABASE_ANON_KEY` | Có | Anon / publishable key của Supabase |
+| `VITE_ADMIN_EMAIL` | Có | Email tài khoản Admin (khớp Supabase Auth) |
+| `VITE_MEMBER_EMAIL` | Có | Email tài khoản Thành viên (khớp Supabase Auth) |
+| `VITE_KHUNG_IN_CO_SAN_CHU` | Có (với khung mặc định) | Đặt `1` vì `public/images/print-frame.webp` đã in sẵn chữ và câu đối; chỉ để trống khi đổi sang khung trơn không chữ |
+| `VITE_CHU_HUY_HIEU` | Tùy chọn | Chữ trên huy hiệu góc trái (ví dụ 1 chữ Hán); để trống = chữ đầu Tên họ |
+| `VITE_GOOGLE_CLIENT_ID` | Tùy chọn | OAuth Client ID (Web application) để bật nút **Sao lưu lên Google Drive** |
 
-Tùy chọn `VITE_GOOGLE_CLIENT_ID` (từ v1.3.0): bật nút **Sao lưu lên Google
-Drive** cho Admin. Không đặt thì app vẫn có nút **Tải file sao lưu về máy**.
-Cách tạo xem mục "Sao lưu lên Google Drive" ở cuối README.
+**Biến phía server (tuyệt đối KHÔNG thêm tiền tố `VITE_`, không đưa vào repo):**
 
-`VITE_KHUNG_IN_CO_SAN_CHU=1`: ảnh khung in kèm theo
-(`public/images/print-frame.webp`) đã in sẵn chữ "GIA PHẢ DÒNG TỘC" và hai
-câu đối, nên phải đặt `1` để app không vẽ thêm tiêu đề và câu đối đè lên.
-Thiếu biến này thì bản in bị chữ chồng chữ. Chỉ để trống khi bạn đổi sang
-ảnh khung trơn không chữ (khi đó app tự vẽ tiêu đề "Gia phả họ …" và câu
-đối lấy từ phần cài đặt của Admin).
+| Biến | Khi nào cần | Mô tả |
+|---|---|---|
+| `SUPABASE_URL` | Đổi mật khẩu trong app / keep-alive bằng khóa server / nhắc giỗ | URL project Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | Đổi mật khẩu trong app / keep-alive bằng khóa server / nhắc giỗ | Service role key của Supabase |
+| `RESEND_API_KEY` | Nhắc giỗ qua email | API key của Resend |
+| `REMINDER_FROM_EMAIL` | Nhắc giỗ qua email | Email người gửi đã xác minh trên Resend |
+| `CRON_SECRET` | Nhắc giỗ qua email (bắt buộc nếu bật) | Chuỗi ngẫu nhiên dài tự đặt (ví dụ 32 ký tự); thiếu biến này `/api/remind-gio` từ chối chạy |
 
-### 6. Chạy thử và deploy Vercel
+### 6. Chạy thử, kiểm tra và triển khai
+
+#### Các lệnh npm
 
 ```bash
 npm install
-npm run dev      # xem thử trên máy
-npm run build    # bản triển khai
+npm run dev       # chạy xem thử trên máy
+npm run validate  # kiểm tra CSV mẫu (scripts/validate-csv.mjs)
+npm run lint      # ESLint cho src và api
+npm run build     # validate-csv + eslint + tsc -b + vite build
+npm run test      # chạy bộ test (scripts/run-tests.mjs)
+npm run kiem      # build + test (lệnh build mặc định trên Vercel)
+npm run preview   # xem trước bản dist đã build
 ```
 
-Deploy lên Vercel: import thư mục này thành project mới, đặt năm biến môi
-trường `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_ADMIN_EMAIL`,
-`VITE_MEMBER_EMAIL`, `VITE_KHUNG_IN_CO_SAN_CHU` (giá trị `1`) ở mục
-Environment Variables (Production), rồi Deploy. Vercel không đọc file
-`.env.example`, nên biến nào cũng phải tự gõ vào Vercel.
-Muốn Admin đổi mật khẩu ngay trong app và keep-alive chạy bằng khóa server
-thì đặt thêm hai biến phía server `SUPABASE_URL` +
-`SUPABASE_SERVICE_ROLE_KEY` (không tiền tố `VITE_`). Trước khi deploy
-project nào cũng phải đặt `VITE_ADMIN_EMAIL`/`VITE_MEMBER_EMAIL` đúng email
-tài khoản đang có trong Supabase Auth của project đó.
+#### Cách A: Triển khai trên Vercel
 
-Supabase gói Free chỉ chạy 2 project cùng lúc và tự tạm dừng project sau
-khoảng 7 ngày ít hoạt động (bấm Resume trong vòng 1 năm thì trở lại nguyên
-trạng; quá hạn phải tải bản sao lưu dựng project mới). Gói Free cũng không
-có sao lưu tự động hằng ngày: Admin cần tự xuất/sao lưu dữ liệu mỗi tháng
-1 lần, giữ 3 bản gần nhất trên Drive hoặc máy tính. App có sẵn lịch
-keep-alive chạy hằng ngày `/api/keep-alive` (khai báo trong `vercel.json`)
-đọc nhẹ database để giữ project hoạt động, không phụ thuộc nhắc giỗ hay
-email; deploy đúng hướng dẫn trên Vercel thì lịch này tự chạy, người dùng
-không phải tự vào app để giữ hoạt động. Lịch này dùng các biến Supabase ở
-trên, không cần cấu hình thêm; nếu đặt `SUPABASE_URL` +
-`SUPABASE_SERVICE_ROLE_KEY` thì nó dùng khóa server. Nhắc giỗ qua email là tùy chọn: đặt
-thêm biến phía server `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
-`RESEND_API_KEY`, `REMINDER_FROM_EMAIL`, `CRON_SECRET` trên Vercel
-(tuyệt đối không tiền tố `VITE_`, không đưa vào code/repo). `CRON_SECRET`
-là bắt buộc cho nhắc giỗ: một chuỗi ngẫu nhiên dài tự đặt (ví dụ 32 ký tự),
-Vercel Cron tự gửi kèm khi gọi. Thiếu biến này thì nhắc giỗ không chạy, để
-người lạ không gọi được link gửi email.
+Repo đã có sẵn `vercel.json`:
+- Build command: `npm run kiem`
+- SPA rewrite: mọi đường dẫn trừ `/api/*` về `/index.html`
+- Cron hằng ngày (UTC): `/api/keep-alive` lúc `0 0 * * *` (7h sáng VN) và `/api/remind-gio` lúc `0 1 * * *` (8h sáng VN)
+
+Import repo vào Vercel, khai báo các biến ở bước 5 trong **Environment Variables (Production)** (Vercel không đọc `.env.example`), rồi **Deploy**.
+
+#### Cách B: Triển khai trên Cloudflare Workers
+
+Repo đã có sẵn `wrangler.jsonc` và adapter `worker/index.ts` bọc lại toàn bộ handler trong `api/*.ts` mà không phải sửa code gốc:
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
+- Routing: `/api/*` vào Worker trước (`run_worker_first`), phần còn lại trả file tĩnh từ `dist/` với SPA fallback (`single-page-application`).
+- Cron Triggers (`triggers.crons`): `0 0 * * *` (keep-alive) và `0 1 * * *` (remind-gio), khớp `vercel.json`.
+- **Biến môi trường trên Cloudflare Dashboard**:
+  - `wrangler.jsonc` đã đặt sẵn các biến không bí mật (`VITE_ADMIN_EMAIL`, `VITE_MEMBER_EMAIL`, `VITE_KHUNG_IN_CO_SAN_CHU`) — đổi lại nếu project Supabase của bạn dùng email khác.
+  - Đặt `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (và các `VITE_*` tùy chọn) ở **Build variables**.
+  - Đặt `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `RESEND_API_KEY`, `REMINDER_FROM_EMAIL` ở **Variables and Secrets** (dạng Secret).
+
+> **Lưu ý về Supabase gói Free:** chỉ chạy 2 project cùng lúc và tự tạm dừng sau ~7 ngày ít hoạt động (bấm Resume trong 1 năm sẽ khôi phục nguyên trạng). Lịch `/api/keep-alive` chạy hằng ngày giúp giữ project luôn hoạt động. Gói Free không có sao lưu hằng ngày tự động — Admin cần chủ động sao lưu định kỳ.
 
 ### 7. Nạp dữ liệu mẫu, rồi nhập họ của bạn
 
-- Đăng nhập Admin, dùng nút nạp dữ liệu mẫu để xem thử họ "Mẫu"
-  (`data/gia-pha-mau.csv`, 23 cột).
-- Khi dùng thật: xóa dữ liệu mẫu, chuẩn bị file CSV của dòng họ bạn theo
-  đúng 23 cột của file mẫu, kiểm tra bằng
-  `node scripts/validate-csv.mjs <file.csv>`, rồi đăng nhập Admin và nhập
-  qua giao diện (có màn hình So sánh trước khi lưu).
-- Ảnh khung in kèm theo đã có sẵn chữ "GIA PHẢ DÒNG TỘC" và câu đối (xem
-  biến `VITE_KHUNG_IN_CO_SAN_CHU` ở bước 5). Muốn dùng ảnh riêng của dòng họ
-  thì thay trong `public/images/`, `public/icon-192.png`, `public/icon-512.png`;
-  ảnh khung mới không có chữ thì để trống biến đó và Redeploy.
+- Đăng nhập Admin, dùng nút nạp dữ liệu mẫu để xem thử họ "Mẫu" (`data/gia-pha-mau.csv`, 23 cột).
+- Khi dùng thật: xóa dữ liệu mẫu, chuẩn bị file CSV theo đúng 23 cột (hoặc Excel theo mẫu trong app), kiểm tra bằng `node scripts/validate-csv.mjs <file.csv>`, rồi đăng nhập Admin nhập qua giao diện (có màn hình So sánh trước khi lưu).
+- Muốn đổi ảnh riêng của dòng họ thì thay trong `public/images/`, `public/icon-192.png`, `public/icon-512.png`. Nếu ảnh khung mới **không** có chữ sẵn thì để trống `VITE_KHUNG_IN_CO_SAN_CHU` và Redeploy.
+- Đặt thêm ảnh khung nét cao ≥9600px tên `public/images/print-frame-hd.jpg` thì bản in Vr6 sẽ tự dùng để viền và rồng nét hơn.
 
 ## Đăng nhập
 
-Hộp đăng nhập chỉ có ô mật khẩu và một nút **ĐĂNG NHẬP** duy nhất: gõ mật
-khẩu Thành viên thì vào tư cách Thành viên, gõ mật khẩu Admin thì vào tư
-cách Admin (quyền lấy từ vai trò trong phiên đăng nhập, không chọn nhầm
-nút được). Khách chưa đăng nhập không xem được dữ liệu. Admin đổi được mật
-khẩu cả Thành viên và Admin bằng nút "Đổi mật khẩu" trên thanh trên (chỉ
-Admin thấy), bắt buộc xác nhận mật khẩu Admin hiện tại; mật khẩu Admin
-không được trùng mật khẩu Thành viên. Quên mật khẩu Admin thì đặt lại trong
-Supabase Dashboard (Authentication → Users).
+Hộp đăng nhập chỉ có ô mật khẩu và một nút **ĐĂNG NHẬP** duy nhất: gõ mật khẩu Thành viên vào tư cách Thành viên, gõ mật khẩu Admin vào tư cách Admin (quyền lấy từ vai trò trong phiên đăng nhập). Khách chưa đăng nhập không xem được dữ liệu. Admin đổi được cả hai mật khẩu bằng nút **Đổi mật khẩu** (bắt buộc xác nhận mật khẩu Admin hiện tại; hai mật khẩu không được trùng nhau). Quên mật khẩu Admin thì đặt lại trong Supabase Dashboard (**Authentication → Users**).
 
-Đăng nhập báo sai mật khẩu dù đã tạo tài khoản: kiểm tra 5 điểm — (1) đã
-chạy SQL gán vai trò ở bước 4 chưa (chạy câu `select` kiểm lại, phải thấy
-`admin` và `member`); (2) Vercel `VITE_ADMIN_EMAIL`/`VITE_MEMBER_EMAIL` phải
-khớp đúng từng ký tự email trong Supabase Authentication → Users của cùng
-project; (3) sửa env xong phải Redeploy trên Vercel mới có hiệu lực; (4) mật
-khẩu gõ phải đúng mật khẩu đã đặt khi tạo user, không phải mật khẩu
-Vercel/Supabase; (5) không nhầm project Supabase/Vercel. Giao diện Authentication → Users có thể khác ảnh hướng dẫn
-theo bản Supabase, chỉ cần thấy đủ 2 email và vai trò `admin`/`member`.
+Nếu đăng nhập báo sai mật khẩu dù đã tạo tài khoản, kiểm tra 5 điểm:
+1. Đã chạy SQL gán vai trò ở bước 4 chưa (chạy câu `select` kiểm lại, phải thấy `admin` và `member`).
+2. `VITE_ADMIN_EMAIL` / `VITE_MEMBER_EMAIL` trên Vercel/Cloudflare phải khớp từng ký tự với Supabase Auth của cùng project.
+3. Sửa biến môi trường xong phải **Redeploy** (hoặc rebuild trên Cloudflare) mới có hiệu lực.
+4. Mật khẩu gõ phải là mật khẩu của user trong Supabase Auth, không phải mật khẩu đăng nhập Vercel/Supabase.
+5. Không nhầm project Supabase/Vercel/Cloudflare.
 
 ## Cập nhật từ bản cũ
 
-Đã cài bản trước thì không cần cài lại và không mất dữ liệu/xác nhận. **Không bấm Use this template** (chỉ dành họ cài lần đầu), cập nhật theo instruction giữ nguyên dữ liệu:
-1. Sao lưu dữ liệu hiện tại trước khi cập nhật.
-2. Lấy code mới vào đúng repo hiện có của họ mình (hoặc tải ZIP đè), giữ nguyên dữ liệu/custom/số đời đã nâng.
-3. Trong SQL Editor chạy các migration còn thiếu theo đúng thứ tự số:
-   `supabase/migrations/0001_nhap_lieu.sql` →
-   `supabase/migrations/0002_xoa_anh.sql` →
-   `supabase/migrations/0003_hien_thi_pha_do_file_in.sql` →
-   `supabase/migrations/0004_sao_luu_khoi_phuc.sql` (từ v1.3.0) →
-   `supabase/migrations/0005_kiem_quyen_004.sql` (từ v1.5.1).
-   Cả năm file đều chạy lại nhiều lần không lỗi, không xóa dữ liệu; đã chạy
-   file nào rồi chạy lại vẫn an toàn. Không chắc mình đang ở bản nào thì cứ
-   chạy đủ cả năm theo thứ tự trên. Thiếu 0004 thì nút Sao lưu/Khôi phục báo
-   "Database chưa có hàm sao lưu", phần khác của app vẫn chạy.
-4. Đặt thêm biến server ở bước 6 nếu chưa có, rồi deploy lại và kiểm tra
-   số người, số đã xác nhận còn nguyên.
-5. Họ cài từ bản v1.0.0 đến v1.2.3 mà dùng ảnh khung in kèm theo: thêm biến
-   `VITE_KHUNG_IN_CO_SAN_CHU` = `1` trên Vercel rồi Redeploy, bản in mới
-   hết chữ chồng chữ. Không cần chạy SQL nào cho bước này.
-6. Họ đang bật nhắc giỗ qua email (từ v1.2.4): kiểm trên Vercel đã có biến
-   `CRON_SECRET` chưa; chưa có thì đặt một chuỗi ngẫu nhiên dài rồi Redeploy,
-   nếu không nhắc giỗ sẽ dừng.
-7. Từ v1.3.0: sau khi cập nhật, Admin bấm **Sao lưu** (mục "Vận hành và sao
-   lưu") để có ngay một bản đầy đủ. Muốn có nút lên Drive thì thêm
-   `VITE_GOOGLE_CLIENT_ID` rồi Redeploy (không bắt buộc).
-8. Từ v1.6.1: chỉ lấy code mới rồi Redeploy, không SQL, không thêm biến.
-   Máy nào đã mở app trước đây có thể còn giữ bản cũ một lượt: tải lại trang
-   (Ctrl+Shift+R trên máy tính, hoặc đóng hẳn app rồi mở lại trên điện thoại).
-9. Từ v1.6.2: chỉ lấy code mới rồi Redeploy, không SQL, không thêm biến.
-   Các nút ở thanh đầu chuyển vào nút ☰ (menu trượt), Xác nhận và Thêm người
-   vẫn nằm ngoài. Mở app thấy giao diện cũ thì tải lại trang một lần như bước 8.
+Đã cài bản trước thì **không bấm Use this template** và không chạy lại `schema.sql`. Làm theo thứ tự:
 
-**Cài mới từ đầu:** chỉ chạy `supabase/schema.sql` (đã gộp đủ 0001–0004),
-không chạy thêm migration. **Bản cũ nâng cấp:** không chạy lại `schema.sql`,
-chỉ chạy migration còn thiếu như bước 3. Từ nay migration mới đánh số liên
-tục `0005_...`, `0006_...` và ghi vào `CHANGELOG.md`.
+1. **Sao lưu** dữ liệu hiện tại trước khi cập nhật.
+2. Lấy code mới vào đúng repo hiện có, giữ nguyên dữ liệu/tùy chỉnh riêng.
+3. Trong Supabase **SQL Editor**, chạy các migration còn thiếu theo đúng thứ tự số (mỗi file đều chạy lại nhiều lần không lỗi, không xóa dữ liệu; xem thêm [supabase/migrations/README.md](supabase/migrations/README.md)):
 
-Bản mới bỏ nút Copy link chi trong bảng Tiến độ (nút copy link trong hồ sơ từng người vẫn còn). Trong Tiến độ xác nhận, chọn Tất cả/Đã/Chưa
-rồi bấm Hiển thị danh sách của từng chi; danh sách hiện họ tên, năm sinh,
-năm mất, ngày giỗ. Điền tên người xác nhận ở đầu bảng, bấm XÁC NHẬN màu cam
-một chạm để chuyển Đã xác nhận xanh lá.
+| Thứ tự | File | Nội dung | Đã có trong `schema.sql`? |
+|---|---|---|---|
+| 0001 | `supabase/migrations/0001_nhap_lieu.sql` | Biệt danh, nơi an táng, link bản đồ, ảnh mộ | Có |
+| 0002 | `supabase/migrations/0002_xoa_anh.sql` | Đề xuất xóa ảnh chờ Admin duyệt | Có |
+| 0003 | `supabase/migrations/0003_hien_thi_pha_do_file_in.sql` | Cột hiển thị trên phả đồ và file in | Có |
+| 0004 | `supabase/migrations/0004_sao_luu_khoi_phuc.sql` | Hàm Sao lưu 1 chạm + Khôi phục (v1.3.0) | Có |
+| 0005 | `supabase/migrations/0005_kiem_quyen_004.sql` | Chặn đường dẫn ảnh ngoài `avatars/<mã>/`, kiểm quyền hàm (v1.5.1) | Chưa |
+| 0006 | `supabase/migrations/0006_quan_tri_bai_viet.sql` | Bảng `article_categories`, `articles`, `events` | Chưa |
+| 0007 | `supabase/migrations/0007_dong_bo_quan_tri_quy.sql` | Bảng `fund_entries` + RLS cho bài viết/chuyên mục/sự kiện/sổ quỹ | Chưa |
 
-Nhà nhiều vợ: mở hồ sơ chồng, chọn một vợ rồi bấm lên/xuống; các vị trí còn
-lại tự đánh số lại. Admin áp dụng ngay, Thành viên xếp xong gửi đề xuất.
+4. Kiểm tra các biến môi trường ở bước 5 (đặc biệt `VITE_KHUNG_IN_CO_SAN_CHU=1` nếu nâng từ v1.0.0–v1.2.3 và `CRON_SECRET` nếu bật nhắc giỗ email từ v1.2.4).
+5. Deploy lại, sau đó tải lại trang (Ctrl+Shift+R trên máy tính hoặc đóng hẳn app mở lại trên điện thoại) để tránh giữ bản cũ trong Service Worker.
+6. Kiểm tra lại số người, số đã xác nhận còn nguyên và tạo ngay một bản sao lưu mới.
 
-Mỗi người có tích "Hiển thị trên phả đồ và file in", mặc định bật. Bỏ tích
-thì người đó ẩn khỏi cả phả đồ online và bản in, chỉ còn trong chi tiết mối
-quan hệ của chồng/con/cháu. Mục In ấn có Danh sách ẩn trên phả đồ và file in
-để xem và mở hồ sơ tích lại.
+Chi tiết lịch sử từng phiên bản xem tại [CHANGELOG.md](CHANGELOG.md).
 
-Tài khoản Thành viên là tài khoản dùng chung cho cả họ, nên app không biết
-chắc ai đang bấm: người có mật khẩu Thành viên có thể gõ tên người khác khi
-xác nhận hay đề xuất sửa. Bù lại, mọi thay đổi đều ghi vào nhật ký (tên đã
-gõ, thời gian, giá trị cũ và mới) và Admin hoàn tác được. Chỉ chia mật khẩu
-Thành viên trong con cháu trong họ, và đổi mật khẩu khi nghi bị lộ.
+## Hướng dẫn nhanh các tính năng
 
-Xuất ảnh in khổ 120×240 ra JPEG 9600×4800px chất lượng cao (khoảng
-10MB), bấm tải ngay trên điện thoại được; máy yếu tự thử lại khổ nhỏ hơn
-để vẫn tải được.
-
-Bản in 120×240 mới (từ v1.6.0): mục 5 trong hộp **In ấn** có thẻ **Bản in
-120×240 mới (file PDF nét)**. **Tải PDF in 120×240** cho file PDF đúng khổ, chữ
-và line nét ở mọi cỡ, mang thẳng ra tiệm in; **Tải ảnh xem trước** cho JPEG
-4800×2400 để gửi Zalo. Thẻ "Xuất bản in gia phả" ở mục 1 cũng vẽ theo kiểu này
-(line gọn, ô ngang cho suất đinh còn sống đời 5–6, nhãn đời tròn, ô chú thích
-có ngày in dương và âm, người lập, số người), vẫn xuất JPEG. Người đã mất chưa
-có năm mất ghi "Giỗ dd/mm" nếu có ngày giỗ, còn không thì "Đã mất". Đặt ảnh
-khung ≥9600px tên `public/images/print-frame-hd.jpg` thì viền và rồng in nét hơn.
-
-Họ đông người (khoảng trên 400 người hoặc một đời trên 130 người): dùng
-**Bộ tranh theo chi** (thẻ thứ ba ở mục 1 hộp In ấn) — một tờ tổng tới đời
-còn vừa khổ 120×240, cộng mỗi chi một tờ có đường lên tổ, mỗi tờ một file
-PDF đúng khổ ghi cạnh tên tờ. Họ có quy ước chia phái từ một đời (họ Lê Công:
-4 phái từ Đời 5) thì chọn ở ô **"Bắt đầu chia chi từ"**: tờ tổng là các đời
-trên và các nhánh ngoài phái, mỗi phái in gọn đúng một tờ (phái quá đông thì
-tờ của phái khổ dài hơn, vd 135×420, ô ngang đời 5–6 mở rộng ≥48mm, chữ giữ nguyên cỡ);
-để **Tự động** thì app tự chia ít tờ hơn nhưng không tách đúng từng phái.
-
-Kiểu in mới (từ v1.4.0): mục 5 trong hộp **In ấn** là các lựa chọn in thêm,
-đứng riêng.
-- **Phả ký theo đời**: cả gia phả thành sách khổ A4 (bìa, mục lục, mỗi đời bắt
-  đầu trang mới). Mỗi người ghi năm sinh, năm mất, ngày giỗ âm lịch, bố mẹ, vợ
-  và các con (bấm tên để nhảy tới mục người đó); người thiếu thông tin có dòng
-  "Còn thiếu". Bấm **In hoặc lưu PDF**, chọn "Lưu dưới dạng PDF" để có file.
-  Người bỏ tích "hiển thị in" không có trong sách.
-- **PDF in thử A4/A3**: chọn một trong 2 bản in 120×240, giấy A4 hoặc A3 và cỡ
-  25%, 50% hoặc đúng khổ; app báo trước số tờ (vd A4 50% = 20 tờ, A3 50% = 9
-  tờ) rồi tải file PDF để in máy in gia đình, ghép lại soát chữ. Mỗi tờ chừa lề
-  máy in 6mm, có nét đứt chỗ dán chồng 10mm và nhãn "Hàng, cột".
-
-Xem theo nhánh (từ v1.5.0): bấm vào một người, chọn **Xem theo nhánh**. Người
-đó ở trên cùng (nam có vợ cùng ô), hàng con bên dưới xếp từ lớn đến bé, dưới
-mỗi con là các cháu và tên chắt (chọn hiện 2, 3 hoặc 4 đời, mặc định 4). Dòng
-trên cùng là trực hệ từ Cụ Tổ xuống tới người đang xem. Bấm vào ai thì người
-đó lên trên cùng; nút ^, lăn chuột lên hoặc vuốt xuống ở đầu trang thì lên bố;
-nút ← quay lại người vừa xem; **Về cây đầy đủ** để thoát. Con gái liên tiếp (chưa có
-con nối theo) gộp chung một ô, mỗi người một dòng, giống trên cây online (bản in giữ
-luật cũ). Nút **Sao chép link**
-cho link mở thẳng chế độ này tại người đó (người nhận phải đăng nhập).
-
-Tôi là ai và đường nối (từ v1.5.0): trong bảng thông tin một người, chọn **Đây
-là tôi** (chỉ lưu trên máy đang dùng, không cấp quyền gì). Từ đó bấm vào ai cũng
-thấy "Bạn gọi người này là … · Người này gọi bạn là …" và nút **Xem đường nối
-với tôi**: cây sáng các ô từ hai người lên tới tổ chung, ô khác mờ đi. Hộp
-**Xưng hô** cũng có nút **Xem đường nối trên cây**.
-
-Thứ tự anh chị em và mẹ của con (từ v1.5.1): nhà đã gán mẹ cho mọi người con
-thì con gom theo mẹ (con vợ cả bên trái), trong cùng mẹ xếp từ lớn đến bé; còn
-người con chưa gán mẹ thì cả hàng xếp theo tuổi. Form **Thêm con** bắt chọn mẹ
-(bố 1 vợ thì chọn sẵn; chưa biết thì chọn "Chưa rõ mẹ"). Bảng **Kiểm tra gia
-phả** liệt kê người chưa gán đủ bố mẹ. Màu chữ theo vai trò: suất đinh đỏ,
-vợ/con dâu đen, con gái xanh.
+- **Tiến độ xác nhận:** chọn Tất cả/Đã/Chưa rồi bấm *Hiển thị danh sách* của từng chi; điền tên người xác nhận ở đầu bảng rồi bấm **XÁC NHẬN** màu cam một chạm. (Nút copy link nằm trong hồ sơ từng người.)
+- **Thứ tự vợ & anh chị em:** nhà nhiều vợ mở hồ sơ chồng, chọn vợ rồi bấm lên/xuống (Admin áp dụng ngay, Thành viên gửi đề xuất). Nhà đã gán mẹ cho mọi người con thì con gom theo mẹ (con vợ cả bên trái), trong cùng mẹ xếp từ lớn đến bé; còn người chưa gán mẹ thì xếp theo tuổi. Bảng **Kiểm tra gia phả** liệt kê người chưa gán đủ bố mẹ.
+- **Màu chữ theo vai trò:** suất đinh/Cụ Tổ màu đỏ, vợ/con dâu màu đen, con gái màu xanh.
+- **Ẩn khỏi phả đồ & bản in:** bỏ tích *"Hiển thị trên phả đồ và file in"* trong hồ sơ; người đó chỉ còn trong chi tiết mối quan hệ và liệt kê trong *Danh sách ẩn* (mục In ấn).
+- **Xem theo nhánh & Tôi là ai:** bấm một người → *Xem theo nhánh* (chọn hiện 2/3/4 đời, mặc định 4; bấm `^`, lăn chuột lên hoặc vuốt xuống để lên bố; *Sao chép link* gửi link trực tiếp). Chọn *Đây là tôi* (chỉ lưu trên máy) để xem xưng hô trực tiếp và **Xem đường nối với tôi**.
+- **In ấn:**
+  - *Bản in 120×240 (Vr6)*: JPEG 9600×4800px tải ngay trên điện thoại (máy yếu tự hạ khổ) hoặc **PDF vector 120×240** nét ở mọi cỡ (kèm ảnh xem trước 4800×2400 để gửi Zalo).
+  - *Bộ tranh theo chi*: hợp cho họ đông người (~trên 400 người hoặc một đời trên 130 người); chọn đời chia phái (ví dụ **Đời 5**), mỗi phái in gọn một tờ PDF đúng khổ.
+  - *Phả đồ một tờ*: toàn họ trên một tờ ngang, vợ chồng chung ô, đời 1–5 ô ngang, đời 6+ ô dọc tô màu 4 phái; khổ mặc định **176×480 cm**.
+  - *Phả ký theo đời* (sách A4) & *PDF in thử A4/A3* (ghép tờ soát chữ).
 
 ## Vận hành và sao lưu
 
-- Keep-alive của Vercel tự chạy hằng ngày để giữ project Supabase hoạt
-  động, với điều kiện app đã deploy đúng hướng dẫn và đủ biến môi trường.
-- Supabase gói Free không sao lưu tự động hằng ngày. Từ v1.3.0 Admin sao
-  lưu đầy đủ ngay trong app: đăng nhập Admin → **Xuất nhập file dữ liệu** →
-  khung **Sao lưu đầy đủ (dữ liệu + ảnh)**:
-  - **Sao lưu lên Google Drive** (khi có `VITE_GOOGLE_CLIENT_ID`): app tự tạo
-    thư mục "Sao lưu gia phả" trong Drive của người bấm, tải file lên và
-    kiểm mã sha256 trên Drive.
-  - **Tải file sao lưu về máy**: luôn có; tự lưu file lên Drive.
-  - Một bản sao lưu là 1 file `.zip`: toàn bộ người, nhật ký sửa, xác nhận,
-    đề xuất chờ duyệt, ảnh, ký ức, cài đặt, kèm 1 file CSV theo mẫu Excel
-    đơn giản để mở đọc bằng Excel. **Không chứa mật khẩu**, nhưng có email
-    tài khoản, số điện thoại, địa chỉ cả họ: chỉ lưu chỗ riêng, không chia sẻ
-    công khai. Không giải nén rồi nén lại, không sửa file bên trong.
-- Nên sao lưu mỗi tuần 1 lần, ngay trước mỗi lần cập nhật app và sau đợt
-  nhập liệu lớn. Giữ ít nhất 4 bản tuần gần nhất + 3 bản cuối tháng.
-- **Khôi phục:** cùng khung đó → **Khôi phục từ bản sao lưu** → chọn nguyên
-  file `.zip`. App kiểm file trước (sai một chữ là từ chối, không ghi gì).
-  App đang có người thì phải gõ `GHI DE <số người hiện có>`, và app tự tải
-  bản hiện tại về máy trước khi thay. Toàn bộ 9 bảng thay trong một lần:
-  lỗi ở đâu là hủy hết, dữ liệu cũ giữ nguyên. Email nhận nhắc giỗ đang đặt
-  ở app đích được giữ. Tài khoản đăng nhập không nằm trong file: khôi phục
-  sang project mới thì tạo lại 2 tài khoản theo bước 4.
-- Định kỳ thử khôi phục một bản sao lưu lên một project thử (không phải
-  project thật) để chắc bản sao lưu dùng được.
+- Keep-alive tự chạy hằng ngày khi deploy đúng hướng dẫn trên Vercel hoặc Cloudflare Workers.
+- **Sao lưu trong app (Admin → Xuất nhập file dữ liệu → Sao lưu đầy đủ):**
+  - **Sao lưu lên Google Drive** (khi đặt `VITE_GOOGLE_CLIENT_ID`): tự tạo thư mục *"Sao lưu gia phả"*, tải file lên và kiểm mã sha256.
+  - **Tải file sao lưu về máy**: luôn có sẵn.
+  - Mỗi bản là 1 file `.zip`: toàn bộ dữ liệu (9 bảng), ảnh, 1 file CSV dễ mở bằng Excel. **Không chứa mật khẩu**, nhưng chứa thông tin liên hệ cả họ — chỉ lưu nơi riêng tư, không giải nén rồi nén lại.
+  - Nên sao lưu **mỗi tuần 1 lần**, trước mỗi lần cập nhật app và sau đợt nhập liệu lớn; giữ ít nhất 4 bản tuần + 3 bản cuối tháng.
+- **Khôi phục:** chọn nguyên file `.zip`. App kiểm toàn vẹn trước (sai một chữ là từ chối); nếu đang có người thì phải gõ `GHI DE <số người hiện có>` và app tự tải bản hiện tại về máy trước khi thay. Tài khoản đăng nhập không nằm trong file: khôi phục sang project mới cần tạo lại 2 tài khoản ở bước 4.
 
-### Sao lưu lên Google Drive (tùy chọn)
+### Tạo khóa Google Drive (tùy chọn)
 
-1. Vào https://console.cloud.google.com bằng tài khoản Google của Admin, tạo
-   project mới (ví dụ `gia-pha-sao-luu`).
-2. APIs & Services → Library → bật **Google Drive API**.
-3. OAuth consent screen (Google Auth Platform): User type **External**, tên
-   app, email hỗ trợ; Data access/Scopes thêm đúng một quyền
-   `.../auth/drive.file`; Audience → **Publish app** (In production). Để ở
-   Testing thì phải thêm email người bấm vào Test users và Google bắt đăng
-   nhập lại sau 7 ngày.
-4. Credentials → Create credentials → **OAuth client ID** → Web application →
-   Authorized JavaScript origins: thêm đúng địa chỉ app, ví dụ
-   `https://ten-app-cua-ho.vercel.app` (không có dấu `/` cuối). Không cần
-   Redirect URI.
-5. Chép **Client ID** (dạng `...apps.googleusercontent.com`) vào Vercel biến
-   `VITE_GOOGLE_CLIENT_ID`, Redeploy. Không dán Client secret vào đâu cả.
-6. Lần đầu bấm, Google có thể hiện "Google hasn't verified this app": đó là
-   app của chính họ mình, bấm Advanced → tiếp tục. Quyền `drive.file` chỉ cho
-   app thấy file do chính app tạo, không đọc được file khác trong Drive.
-Đổi tên miền Vercel thì thêm tên miền mới vào bước 4, nếu không nút Drive báo
-lỗi (nút tải về máy vẫn dùng được).
+1. Vào <https://console.cloud.google.com> bằng tài khoản Google của Admin → tạo project mới (ví dụ `gia-pha-sao-luu`).
+2. **APIs & Services → Library** → bật **Google Drive API**.
+3. **OAuth consent screen**: chọn **External**, điền tên app và email hỗ trợ; thêm đúng một quyền `.../auth/drive.file`; **Audience → Publish app** (*In production*) để không phải đăng nhập lại sau 7 ngày.
+4. **Credentials → Create credentials → OAuth client ID** → **Web application** → *Authorized JavaScript origins*: thêm đúng địa chỉ app (không có dấu `/` cuối), ví dụ `https://ten-app-cua-ho.vercel.app`.
+5. Dán **Client ID** (`...apps.googleusercontent.com`) vào biến `VITE_GOOGLE_CLIENT_ID` trên Vercel/Cloudflare rồi Redeploy. Không dán Client secret vào đâu cả.
+
+## Cấu trúc thư mục chính
+
+| Thư mục / file | Vai trò |
+|---|---|
+| `src/App.tsx` | Giao diện chính và điều phối các màn |
+| `src/components/` | Các thành phần giao diện dùng chung (`admin/`, `common/`, `media/`, `modals/`, `print/`, `tree/`) |
+| `src/features/menu-truot/` | Menu trượt gọn và nút đóng tròn `NutDongTron` (v1.6.2) |
+| `src/features/tai-du-lieu/` | Màn chờ và xử lý mất mạng / chưa tải được dữ liệu (v1.6.1) |
+| `src/features/xem-cay/` | Xem theo nhánh, Tôi là ai, đường nối trên cây (v1.5.0) |
+| `src/features/in-moi/` | Bản in Vr6 (`ban-in-vr6/`), Bộ tranh theo chi (`bo-tranh-theo-chi/`), Phả đồ một tờ (`pha-do-mot-to/`), Phả ký & PDF chia tờ |
+| `src/features/cong-di-san/` | Trang chủ cổng di sản, thống kê mở rộng, tiện ích lịch âm/can chi/văn khấn, thuốc Nam |
+| `src/features/quan-tri/` | Trang quản trị thành viên, bài viết, chuyên mục, sự kiện, album, phân quyền |
+| `src/features/ho-so/` | Hồ sơ & xác nhận, kho ảnh, ký ức, lịch sử thay đổi, lịch sử ấn bản |
+| `src/features/dot-bon/` | Việc họ: xưng hô, mộ phần, quỹ họ/công đức, nhắc giỗ, mừng thọ, thống kê tổng hợp |
+| `src/features/dot-nam/` | Quản lý nâng cao: khôi phục lịch sử, bật/tắt tiện ích, chi phái, học vấn |
+| `src/features/dong-bo/` | Đồng bộ Supabase cho bài viết/chuyên mục/sự kiện/sổ quỹ họ |
+| `api/` | Serverless handlers (`keep-alive.ts`, `remind-gio.ts`, `doi-mat-khau.ts`) |
+| `public/` | Tài nguyên tĩnh & PWA (`manifest.json`, `sw.js`, `fonts/`, `images/`, `mau/mau-nhap-gia-pha.xlsx`, `icon-192.png`, `icon-512.png`) |
+| `worker/index.ts`, `wrangler.jsonc` | Adapter & cấu hình triển khai Cloudflare Workers |
+| `vercel.json` | Cấu hình build, rewrite và cron trên Vercel |
+| `supabase/` | `schema.sql` (gộp `0001`–`0004`) và `migrations/0001`–`0007` |
+| `scripts/` | Kiểm tra CSV, sinh file mẫu Excel và bộ test (`run-tests.mjs`) |
+| `data/` | Dữ liệu giả họ Mẫu (`gia-pha-mau.csv`) |
+| `docs/` | Ảnh minh họa dữ liệu mẫu và mã QR ủng hộ dự án |
+
+### Các API phía server (`api/`)
+
+Cả Vercel và Cloudflare Workers (`worker/index.ts`) đều chạy chung 3 endpoint sau:
+
+| Endpoint | Chức năng | Bảo mật / ghi chú |
+|---|---|---|
+| `GET /api/keep-alive` | Đọc nhẹ `app_settings` mỗi ngày (`0 0 * * *` UTC) để giữ Supabase Free không tạm dừng | `CRON_SECRET` tùy chọn; ưu tiên `SUPABASE_SERVICE_ROLE_KEY`, chưa đặt thì dùng anon key |
+| `GET /api/remind-gio` | Gửi email tổng hợp ngày giỗ sắp tới qua Resend (`0 1 * * *` UTC) | **Bắt buộc** `CRON_SECRET` + `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`; thiếu `RESEND_API_KEY` hoặc email nhận thì tự bỏ qua |
+| `POST /api/doi-mat-khau` | Admin đổi mật khẩu Admin hoặc Thành viên ngay trong app | Yêu cầu token phiên Admin + mật khẩu Admin hiện tại; giới hạn thử sai **5 lần / 15 phút**; cần `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` |
+
+## Đánh đổi mật khẩu chung
+
+App dùng 1 mật khẩu Admin và 1 mật khẩu Thành viên cho cả họ để người lớn tuổi dễ dùng. Đổi lại, không phân biệt được từng người đăng nhập (người có mật khẩu Thành viên có thể gõ tên người khác khi xác nhận hoặc đề xuất); bù lại mọi thay đổi đều ghi vào nhật ký (tên đã gõ, thời gian, giá trị cũ/mới) và Admin hoàn tác được. Chỉ phát mật khẩu Thành viên trong họ, đổi mật khẩu khi nghi bị lộ, và Admin chỉ giao cho người phụ trách gia phả.
 
 ## Giấy phép
 
-PolyForm Noncommercial License 1.0.0 — xem file `LICENSE`. Miễn phí cho
-mục đích phi thương mại (dòng họ, gia đình, cộng đồng); không dùng để
-kinh doanh, bán lại hay thu phí dịch vụ trên bản này. Đây là bản chia sẻ
-miễn phí, không phải giấy phép nguồn mở chuẩn OSI.
+PolyForm Noncommercial License 1.0.0 — xem file [LICENSE](LICENSE). Miễn phí cho mục đích phi thương mại (dòng họ, gia đình, cộng đồng); không dùng để kinh doanh, bán lại hay thu phí dịch vụ trên bản này. Đây là bản chia sẻ miễn phí, không phải giấy phép nguồn mở chuẩn OSI.
 
 Bản quyền © 2026 NGUYỄN VĂN HÁN - GIA TỘC HỌ NGUYỄN - Ô CÁCH
 
 ## Ủng hộ dự án
 
-App này miễn phí và sẽ luôn miễn phí cho mọi dòng họ. Tác giả là một người đi làm bình thường, dành nhiều tối và cuối tuần để làm ra nó, tác giả chỉ mong con cháu đời sau giữ được cội nguồn.
-
-Tác giả biết ai cũng có lúc khó khăn, chính tác giả cũng vậy. Nhưng tác giả tin cho đi rồi sẽ nhận lại, và gia phả là thứ dòng họ nào cũng nên có.
+App gốc miễn phí và sẽ luôn miễn phí cho mọi dòng họ. Tác giả là một người đi làm bình thường, dành nhiều tối và cuối tuần để làm ra nó, chỉ mong con cháu đời sau giữ được cội nguồn.
 
 Nếu app giúp dòng họ anh chị đỡ được công sức, anh chị có thể mời tác giả một ly cà phê. Khoản nào, dù nhỏ, cũng là động lực để tác giả tiếp tục sửa lỗi, thêm tính năng và hỗ trợ các dòng họ khác.
 
@@ -404,14 +322,6 @@ Không ủng hộ cũng không sao cả. Anh chị dùng app, giới thiệu cho
 
 ## Cần hỗ trợ khi cài đặt
 
-Phần mềm miễn phí, cài trên tài khoản của chính dòng họ bạn. Không rành
-công nghệ thì làm theo mục "Cài đặt từng bước" ở trên cùng một trợ lý AI
-dẫn từng bước; không gửi mật khẩu, khóa hay mã cho bất kỳ ai, kể cả tác giả.
-Báo lỗi hoặc góp ý: mục Issues của repo này.
+Phần mềm miễn phí, cài trên tài khoản của chính dòng họ bạn. Không rành công nghệ thì làm theo mục "Cài đặt từng bước" ở trên cùng một trợ lý AI dẫn từng bước; không gửi mật khẩu, khóa hay mã cho bất kỳ ai, kể cả tác giả. Báo lỗi hoặc góp ý: mục Issues của repo này.
 
 Nếu thấy hữu ích, hãy bấm Star cho repo.
-
-
-## Đánh đổi mật khẩu chung
-
-App dùng 1 mật khẩu Admin và 1 mật khẩu Thành viên cho cả họ để người lớn tuổi dễ dùng. Đổi lại, không phân biệt được từng người đăng nhập; chỉ phát mật khẩu Thành viên trong họ, đổi mật khẩu khi lộ, và Admin chỉ giao cho người phụ trách gia phả.
