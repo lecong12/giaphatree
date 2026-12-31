@@ -56,6 +56,8 @@ import { CongDiSan, type MucCong } from './features/cong-di-san/CongDiSan';
 import { QuanTri, type MucQuanTri } from './features/quan-tri/QuanTri';
 import { HoSo, type MucHoSo } from './features/ho-so/HoSo';
 import { DotBon, type MucDotBon } from './features/dot-bon/DotBon';
+import { DotNam, type MucDotNam } from './features/dot-nam/DotNam';
+import { docCaiDatTienIchTuMay, duocMoTienIch, type MaTienIch } from './features/dot-nam/duLieuDotNam';
 
 export function App() {
   const store = useGenealogyStore();
@@ -80,6 +82,8 @@ export function App() {
   const [hoSoMo, setHoSoMo] = useState<MucHoSo | null>(null);
   // Đợt 4 (31/12/2026): Việc họ (xưng hô, mộ phần, quỹ họ, nhắc giỗ). Ngoài luồng in.
   const [dotBonMo, setDotBonMo] = useState<MucDotBon | null>(null);
+  // Đợt 5 (31/12/2026): Quản lý nâng cao. Ngoài luồng in.
+  const [dotNamMo, setDotNamMo] = useState<MucDotNam | null>(null);
   // Mở thẳng cổng bằng đường dẫn #cong-di-san / #thong-ke-dong-toc / #tien-ich.
   useEffect(() => {
     const h = window.location.hash;
@@ -99,6 +103,10 @@ export function App() {
     else if (h === '#quy-ho' || h === '#cong-duc') setDotBonMo('quy-ho');
     else if (h === '#nhac-gio-email' || h === '#mung-tho') setDotBonMo('nhac-gio');
     else if (h === '#thong-ke-tong-hop') setDotBonMo('tong-hop');
+    else if (h === '#quan-ly-nang-cao' || h === '#khoi-phuc-lich-su') setDotNamMo('khoi-phuc');
+    else if (h === '#bat-tat-tien-ich') setDotNamMo('tien-ich');
+    else if (h === '#danh-muc-chi-phai') setDotNamMo('chi-phai');
+    else if (h === '#nhap-hoc-van') setDotNamMo('hoc-van');
   }, []);
 
   // Header starts collapsed so the tree gets the screen (esp. on phones);
@@ -589,12 +597,20 @@ export function App() {
     soKetQuaLoc: filteredMembers.length,
   };
   const chonMucMenu = (ma: MaMuc) => {
+    // Đợt 5: bật/tắt tiện ích (lưu trên máy này) áp dụng ngay khi mở từ menu.
+    if (ma === 'tien-ich' || ma === 'dot-bon' || ma === 'cong-di-san' || ma === 'ho-so') {
+      if (!duocMoTienIch(docCaiDatTienIchTuMay(), ma as MaTienIch, store.role)) {
+        store.showToast('Tiện ích này đang tắt hoặc chỉ dành cho thành viên (cài đặt trên máy này).', 'info');
+        return;
+      }
+    }
     switch (ma) {
       case 'cong-di-san': setCongMo('trang-chu'); break;
       case 'tien-ich': setCongMo('tien-ich'); break;
       case 'quan-tri': setQuanTriMo(store.role === 'admin' ? 'thanh-vien' : 'bai-viet'); break;
       case 'ho-so': setHoSoMo('xac-nhan'); break;
       case 'dot-bon': setDotBonMo('xung-ho'); break;
+      case 'dot-nam': setDotNamMo('khoi-phuc'); break;
       case 'so-do': setActiveTab('ORG_CHART'); break;
       case 'sua-noi': setActiveTab('ADMIN_EDITOR'); break;
       case 'loc': setActiveTab('ORG_CHART'); setShowFilterBar((v) => !v); break;
@@ -1203,6 +1219,19 @@ export function App() {
         members={store.members}
         media={store.media}
         role={store.role}
+        onXemNguoi={(m) => jumpAndFocusMember(m, true)}
+      />
+
+      <DotNam
+        open={dotNamMo !== null}
+        mucMo={dotNamMo ?? 'khoi-phuc'}
+        onClose={() => setDotNamMo(null)}
+        members={store.members}
+        role={store.role}
+        fetchChangeHistory={store.fetchChangeHistory}
+        onGhiNguoi={(m, nhan, ghiChu, nguon) => store.adminUpdateMembers(
+          [m], nhan, false, { source: nguon, confirmedBy: ghiChu },
+        )}
         onXemNguoi={(m) => jumpAndFocusMember(m, true)}
       />
 

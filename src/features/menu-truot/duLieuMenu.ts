@@ -12,6 +12,7 @@ export type MaMuc =
   | 'quan-tri'
   | 'ho-so'
   | 'dot-bon'
+  | 'dot-nam'
   | 'so-do'
   | 'sua-noi'
   | 'loc'
@@ -95,6 +96,7 @@ export function taoMenu(v: DauVaoMenu): NhomMenu[] {
       { ma: 'tien-ich', nhan: 'Tiện ích', moTa: 'Lịch âm dương, can chi, văn khấn, thuốc Nam' },
       { ma: 'ho-so', nhan: 'Hồ sơ & xác nhận', moTa: 'Xác nhận cả họ, kho ảnh, ký ức, lịch sử, ấn bản' },
       { ma: 'dot-bon', nhan: 'Việc họ', moTa: 'Xưng hô, mộ phần, quỹ họ, nhắc giỗ, mừng thọ' },
+      { ma: 'dot-nam', nhan: 'Quản lý nâng cao', moTa: 'Khôi phục lịch sử, bật/tắt tiện ích, chi phái, học vấn' },
       {
         ma: 'loc',
         nhan: 'Lọc người trên cây',
