@@ -85,7 +85,8 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
   const keep = new Set<string>();
   for (const m of sorted) {
     const q = ungVien.get(khoa(m)) ?? [];
-    const idx = q.findIndex((co) => khop(m, co));
+    let idx = q.findIndex((co) => co.thu_tu === m.thu_tu && khop(m, co));
+    if (idx < 0) idx = q.findIndex((co) => khop(m, co));
     if (idx >= 0) {
       remap.set(m.id, q.splice(idx, 1)[0].id);
       skippedIds.push(m.id);
@@ -127,7 +128,9 @@ export function timBanSaoNhapLap(members: Member[]): BanSaoResult {
   const cache = new Map<string, string>();
   const groups = new Map<string, Member[]>();
   for (const m of members) {
-    const sig = chuKyNguoi(m, byId, cache);
+    // Thứ tự phân biệt anh chị em ruột trùng tên/cùng bố mẹ (vd nhiều
+    // "Lê HVVD" khác Thứ) với bản sao nhập lặp (cùng Thứ như bản gốc).
+    const sig = `${chuKyNguoi(m, byId, cache)}|thu(${m.thu_tu})`;
     const g = groups.get(sig) ?? [];
     g.push(m);
     groups.set(sig, g);
@@ -138,7 +141,9 @@ export function timBanSaoNhapLap(members: Member[]): BanSaoResult {
   for (const g of groups.values()) {
     if (g.length < 2) continue;
     const mau = g[0];
-    const coQuanHe = Boolean(mau.id_bo || mau.id_me || mau.id_chong) || mau.doi <= 1;
+    // Chưa nối nhưng ghi chú định danh rõ (vd con rể ghi tên vợ) và chữ ký
+    // đã gồm ghi chú + Thứ tự: bản sao nhập lặp vẫn gỡ được an toàn.
+    const coQuanHe = Boolean(mau.id_bo || mau.id_me || mau.id_chong) || mau.doi <= 1 || Boolean(mau.ghi_chu.trim());
     if (!coQuanHe) continue;
     groupCount++;
     const sorted = [...g].sort(

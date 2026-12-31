@@ -275,7 +275,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
       // người đã có trên máy chủ là người mới rồi xung đột hàng loạt.
       const currentMembers = fetchFreshMembers ? await fetchFreshMembers() : members;
       const thayThe = importMode === 'replace';
-      const res = parseGiaPhaRows(rows, thayThe ? [] : currentMembers);
+      const res = parseGiaPhaRows(rows, currentMembers, { replaceAll: thayThe });
       setExcelIssues({ errors: res.errors, warnings: res.warnings });
       if (res.errors.length > 0) {
         setStatusMsg(`Chưa nhập được: file có ${res.errors.length} lỗi (chữ đỏ bên dưới). Sửa trong Excel rồi tải lại.`);
@@ -331,7 +331,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     try {
       const currentMembers = fetchFreshMembers ? await fetchFreshMembers() : members;
       const thayThe = importMode === 'replace';
-      const res = parseGedcom(await file.text(), thayThe ? [] : currentMembers);
+      const res = parseGedcom(await file.text(), currentMembers, { replaceAll: thayThe });
       setExcelIssues({ errors: res.errors, warnings: res.warnings });
       if (res.errors.length > 0) {
         setStatusMsg(`Chưa nhập được: file GEDCOM có ${res.errors.length} lỗi (chữ đỏ bên dưới).`);
@@ -437,8 +437,8 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
         const thayThe = Boolean(compareState.replaceAll);
         const res =
           kind === 'excel'
-            ? parseGiaPhaRows(await readImportFileRows(file), thayThe ? [] : fresh)
-            : parseGedcom(await file.text(), thayThe ? [] : fresh);
+            ? parseGiaPhaRows(await readImportFileRows(file), fresh, { replaceAll: thayThe })
+            : parseGedcom(await file.text(), fresh, { replaceAll: thayThe });
         setExcelIssues({ errors: res.errors, warnings: res.warnings });
         if (res.errors.length > 0) {
           setCompareState(null);

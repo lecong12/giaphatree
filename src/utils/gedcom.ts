@@ -190,7 +190,8 @@ function parseRecords(text: string): Rec[] {
   return recs;
 }
 
-export function parseGedcom(text: string, existing: Member[]): ExcelImportResult {
+export function parseGedcom(text: string, existing: Member[], opts: { replaceAll?: boolean } = {}): ExcelImportResult {
+  if (opts.replaceAll) existing = [];
   const errors: ExcelIssue[] = [];
   const warnings: ExcelIssue[] = [];
   const recs = parseRecords(text);

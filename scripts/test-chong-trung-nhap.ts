@@ -64,3 +64,26 @@ const chuaNoi: Member[] = [1, 2].map((n) => ({
 }));
 assert.equal(timBanSaoNhapLap(chuaNoi).removeIds.length, 0);
 console.log('test-chong-trung-nhap: đạt');
+
+// Thay thế toàn bộ: không bỏ qua người trong cùng file, kể cả anh em ruột
+// trùng tên/cùng bố mẹ khác Thứ tự (vd nhiều "Lê HVVD"), và không chống
+// trùng với cây cũ sắp bị xóa.
+const rowsTrungTen = [
+  ...rows,
+  ['D3_002', 'Lê HVVD', 'Con trai', 'Nam', 3, 2, 'D2_001', 'D2_001_V1', '', '', '', '', ''],
+  ['D3_003', 'Lê HVVD', 'Con trai', 'Nam', 3, 3, 'D2_001', 'D2_001_V1', '', '', '', '', ''],
+  ['D3_004', 'Lê HVVD', 'Con trai', 'Nam', 3, 4, 'D2_001', 'D2_001_V1', '', '', '', '', ''],
+];
+const thayThe = parseGiaPhaRows(rowsTrungTen, lan1.added, { replaceAll: true });
+assert.equal(thayThe.errors.length, 0, JSON.stringify(thayThe.errors));
+assert.equal(thayThe.added.length, 8, 'thay thế toàn bộ phải nhập đủ mọi dòng trong file');
+assert.equal(thayThe.skippedCount ?? 0, 0, 'thay thế toàn bộ không bỏ qua ai vì chống trùng');
+assert.equal(thayThe.added.filter((m) => m.ho_ten === 'Lê HVVD').length, 3);
+
+// Gỡ bản sao nhập lặp: giữ đủ anh em ruột trùng tên khác Thứ tự, chỉ gỡ
+// bản sao cùng Thứ tự như bản gốc (3 bản cây 8 người -> còn đúng 8).
+const cayLap = [...thayThe.added, ...sao(thayThe.added, '', 100), ...sao(thayThe.added, '', 200)];
+const goLap = timBanSaoNhapLap(cayLap);
+assert.equal(goLap.keepers.length, 8, 'gỡ bản sao không được xóa anh em ruột trùng tên khác Thứ');
+assert.equal(goLap.removeIds.length, 16);
+assert.equal(goLap.keepers.filter((m) => m.ho_ten === 'Lê HVVD').length, 3);

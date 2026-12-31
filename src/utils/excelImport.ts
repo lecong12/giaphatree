@@ -161,7 +161,10 @@ function gioiTinhOf(raw: string): 'Nam' | 'Nu' | null {
  * `existing`: cây hiện có, để nối vào người đã có (Bố ghi Mã như D6_012),
  * tính id không trùng và cảnh báo trùng tên.
  */
-export function parseGiaPhaRows(rows: unknown[][], existing: Member[]): ExcelImportResult {
+export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { replaceAll?: boolean } = {}): ExcelImportResult {
+  // Thay thế toàn bộ: file là toàn bộ cây mới, tuyệt đối không chống trùng
+  // với cây cũ và không bỏ qua người trùng tên/quan hệ trong cùng file.
+  if (opts.replaceAll) existing = [];
   const simple = parseSimpleExcelRows(rows, existing);
   if (simple) return simple;
   const errors: ExcelIssue[] = [];
