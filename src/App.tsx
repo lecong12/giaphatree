@@ -54,6 +54,7 @@ import { NutDongTron, ThanhVeCay } from './features/menu-truot/NutDongTron';
 import type { DauVaoMenu, MaMuc } from './features/menu-truot/duLieuMenu';
 import { CongDiSan, type MucCong } from './features/cong-di-san/CongDiSan';
 import { QuanTri, type MucQuanTri } from './features/quan-tri/QuanTri';
+import { HoSo, type MucHoSo } from './features/ho-so/HoSo';
 
 export function App() {
   const store = useGenealogyStore();
@@ -74,6 +75,8 @@ export function App() {
   const [congMo, setCongMo] = useState<MucCong | null>(null);
   // Đợt 2 (31/12/2026): trang Quản trị.
   const [quanTriMo, setQuanTriMo] = useState<MucQuanTri | null>(null);
+  // Đợt 3 (31/12/2026): trang Hồ sơ & xác nhận (ngoài luồng in).
+  const [hoSoMo, setHoSoMo] = useState<MucHoSo | null>(null);
   // Mở thẳng cổng bằng đường dẫn #cong-di-san / #thong-ke-dong-toc / #tien-ich.
   useEffect(() => {
     const h = window.location.hash;
@@ -84,6 +87,10 @@ export function App() {
     else if (h === '#bai-viet') setQuanTriMo('bai-viet');
     else if (h === '#su-kien') setQuanTriMo('su-kien');
     else if (h === '#album-anh') setQuanTriMo('album');
+    else if (h === '#ho-so' || h === '#xac-nhan-ca-ho') setHoSoMo('xac-nhan');
+    else if (h === '#kho-anh' || h === '#ky-uc') setHoSoMo('kho-anh');
+    else if (h === '#lich-su-thay-doi') setHoSoMo('lich-su');
+    else if (h === '#lich-su-an-ban' || h === '#xuat-jpeg') setHoSoMo('in-an');
   }, []);
 
   // Header starts collapsed so the tree gets the screen (esp. on phones);
@@ -578,6 +585,7 @@ export function App() {
       case 'cong-di-san': setCongMo('trang-chu'); break;
       case 'tien-ich': setCongMo('tien-ich'); break;
       case 'quan-tri': setQuanTriMo(store.role === 'admin' ? 'thanh-vien' : 'bai-viet'); break;
+      case 'ho-so': setHoSoMo('xac-nhan'); break;
       case 'so-do': setActiveTab('ORG_CHART'); break;
       case 'sua-noi': setActiveTab('ADMIN_EDITOR'); break;
       case 'loc': setActiveTab('ORG_CHART'); setShowFilterBar((v) => !v); break;
@@ -1162,6 +1170,22 @@ export function App() {
           onXemNguoi={(m) => jumpAndFocusMember(m, true)}
         />
       )}
+
+      <HoSo
+        open={hoSoMo !== null}
+        mucMo={hoSoMo ?? 'xac-nhan'}
+        onClose={() => setHoSoMo(null)}
+        members={store.members}
+        media={store.media}
+        stories={store.stories}
+        confirmations={store.confirmations}
+        role={store.role}
+        fetchChangeHistory={store.fetchChangeHistory}
+        onXemNguoi={(m) => jumpAndFocusMember(m, true)}
+        onMoDanhSachXacNhan={() => setConfirmationListOpen(true)}
+        onMoTienDoXacNhan={() => setConfirmationProgressOpen(true)}
+        onMoInAn={() => setPrintModalOpen(true)}
+      />
 
       <StatisticsModal
         open={statsModalOpen}

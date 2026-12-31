@@ -10,6 +10,7 @@ export type MaMuc =
   | 'cong-di-san'
   | 'tien-ich'
   | 'quan-tri'
+  | 'ho-so'
   | 'so-do'
   | 'sua-noi'
   | 'loc'
@@ -91,6 +92,7 @@ export function taoMenu(v: DauVaoMenu): NhomMenu[] {
     muc: [
       { ma: 'cong-di-san', nhan: 'Trang chủ cổng di sản', moTa: 'Tin nóng, giới thiệu, tộc ước, sự kiện' },
       { ma: 'tien-ich', nhan: 'Tiện ích', moTa: 'Lịch âm dương, can chi, văn khấn, thuốc Nam' },
+      { ma: 'ho-so', nhan: 'Hồ sơ & xác nhận', moTa: 'Xác nhận cả họ, kho ảnh, ký ức, lịch sử, ấn bản' },
       {
         ma: 'loc',
         nhan: 'Lọc người trên cây',

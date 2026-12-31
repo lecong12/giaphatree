@@ -80,6 +80,7 @@ const tsTests = [
   'scripts/test-nut-dong-062b.ts',
   'scripts/test-cong-di-san-063.ts',
   'scripts/test-quan-tri-064.ts',
+  'scripts/test-ho-so-065.ts',
   // .mjs nhưng import thẳng file .ts nên đóng gói qua esbuild như test .ts,
   // để CI Node 20 cũng chạy được (Node 20 chưa tự đọc file .ts).
   'scripts/test-seed-mau.mjs',
