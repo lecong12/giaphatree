@@ -15,7 +15,7 @@ const dv = (o: Partial<DauVaoMenu>): DauVaoMenu => ({
 const ma = (v: DauVaoMenu) => taoMenu(v).flatMap((n) => n.muc.map((m) => m.ma));
 const muc = (v: DauVaoMenu, m: MaMuc) => taoMenu(v).flatMap((n) => n.muc).find((x) => x.ma === m);
 
-const chung: MaMuc[] = ['cong-di-san', 'tien-ich', 'loc', 'lich-gio', 'thong-ke', 'xung-ho', 'xac-nhan', 'in-an', 'huong-dan', 'cai-app', 'tai-khoan'];
+const chung: MaMuc[] = ['cong-di-san', 'tien-ich', 'loc', 'lich-gio', 'thong-ke', 'thong-ke-dong-toc', 'xung-ho', 'xac-nhan', 'in-an', 'huong-dan', 'cai-app', 'tai-khoan'];
 const chiAdmin: MaMuc[] = ['so-do', 'sua-noi', 'du-lieu', 'duyet', 'doi-mat-khau', 'lich-su'];
 const chiThanhVien: MaMuc[] = ['de-xuat', 'them-nguoi'];
 
@@ -39,10 +39,10 @@ check('Vuốt trái đủ xa thì đóng', vuotDeDong(-80, 10) && !vuotDeDong(-3
 
 const app = readFileSync('src/App.tsx', 'utf8');
 const header = app.slice(app.indexOf('<header'), app.indexOf('</header>'));
-check('App nối menu một lần', (app.match(/<MenuTrangChinh /g) ?? []).length === 1 && header.includes('<MenuTrangChinh'));
+check('App nối menu thanh đầu + nút nổi', (app.match(/<MenuTrangChinh /g) ?? []).length === 2 && header.includes('<MenuTrangChinh') && app.includes('chonMucMenu} noi'));
 check('Thanh đầu không còn nút chức năng cũ', ['setLunarModalOpen(true)', 'setStatsModalOpen(true)', 'setPrintModalOpen(true)', 'setBackupModalOpen(true)', 'setChangeHistoryModalOpen(true)', 'setPwaModalOpen(true)', 'setLoginModalOpen(true)', 'setGuideOpen(true)', "setActiveTab('ADMIN_EDITOR')"].every((x) => !header.includes(x)));
 check('Phần đầu mở rộng chỉ còn chú giải', header.includes('{!headerCollapsed && <ChuGiaiDau />}'));
-const sw = app.slice(app.indexOf('const chonMucMenu'), app.indexOf('const chonMucMenu') + 2500);
+const sw = app.slice(app.indexOf('const chonMucMenu'), app.indexOf('const chonMucMenu') + 3500);
 const moiMa: MaMuc[] = [...chung, ...chiAdmin, ...chiThanhVien];
 check('App xử lý đủ mọi mục', moiMa.every((m) => sw.includes(`case '${m}':`)));
 const menu = readFileSync('src/features/menu-truot/MenuTrangChinh.tsx', 'utf8');
@@ -60,4 +60,12 @@ check('App gắn nút ngoài một lần, trong thanh đầu', (app.match(/<NutN
 check('Hai mục vẫn có trong menu', tv.includes('xac-nhan') && tv.includes('them-nguoi') && admin.includes('xac-nhan'));
 
 console.log(`test-menu-truot-062: ${passed} đạt, ${failed} không đạt`);
+if (failed) process.exit(1);
+
+const menuTsx = readFileSync('src/features/menu-truot/MenuTrangChinh.tsx', 'utf8');
+check('Nút Menu luôn có chữ Menu cả điện thoại', menuTsx.includes('<span>Menu</span>') && !menuTsx.includes('hidden sm:inline'));
+check('Có nút Menu nổi góc dưới trái, ẩn khi in', menuTsx.includes('fixed left-3 bottom-3') && menuTsx.includes('print:hidden'));
+check('Màn khách cũng thấy nút Menu', app.includes('data-nut-menu-khach'));
+check('Menu có Thống kê dòng tộc', tv.includes('thong-ke-dong-toc'));
+console.log(`test-menu-truot-062 bổ sung: ${passed} đạt, ${failed} không đạt`);
 if (failed) process.exit(1);

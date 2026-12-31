@@ -511,6 +511,15 @@ export function App() {
             Đăng nhập bằng mật khẩu Thành Viên hoặc Admin
           </p>
         </div>
+        <button
+          type="button"
+          data-nut-menu-khach
+          onClick={() => { danhDauDaXemChao(); setLoginModalOpen(true); }}
+          aria-label="Mở menu chức năng"
+          className="fixed left-3 bottom-3 z-[54] inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-amber-950 border-2 border-amber-200 shadow-xl font-extrabold text-sm cursor-pointer"
+        >
+          ☰ Menu
+        </button>
         <LoginModal
           open={loginModalOpen}
           currentRole={store.role}
@@ -604,8 +613,11 @@ export function App() {
         return;
       }
     }
+    setPrintModalOpen(false);
+    setCongMo(null); setQuanTriMo(null); setHoSoMo(null); setDotBonMo(null); setDotNamMo(null);
     switch (ma) {
       case 'cong-di-san': setCongMo('trang-chu'); break;
+      case 'thong-ke-dong-toc': setCongMo('thong-ke'); break;
       case 'tien-ich': setCongMo('tien-ich'); break;
       case 'quan-tri': setQuanTriMo(store.role === 'admin' ? 'thanh-vien' : 'bai-viet'); break;
       case 'ho-so': setHoSoMo('xac-nhan'); break;
@@ -735,6 +747,8 @@ export function App() {
         </div>
 
       </header>
+      {/* Nút Menu nổi: menu trượt bản trước luôn mở được, kể cả khi hộp in/trang phụ che thanh đầu */}
+      <MenuTrangChinh dauVao={dauVaoMenu} onChon={chonMucMenu} noi />
 
       {/* Collapsible Filter Bar (for Guest, Member, Admin on Org Chart) */}
       {showFilterBar && activeTab === 'ORG_CHART' && (

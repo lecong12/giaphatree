@@ -18,6 +18,7 @@ export type MaMuc =
   | 'loc'
   | 'lich-gio'
   | 'thong-ke'
+  | 'thong-ke-dong-toc'
   | 'xung-ho'
   | 'xac-nhan'
   | 'de-xuat'
@@ -106,6 +107,7 @@ export function taoMenu(v: DauVaoMenu): NhomMenu[] {
       },
       { ma: 'lich-gio', nhan: 'Lịch giỗ âm lịch', moTa: 'Ngày giỗ 12 tháng trong năm' },
       { ma: 'thong-ke', nhan: 'Thống kê dòng họ', moTa: 'Số người theo đời, sống / mất' },
+      { ma: 'thong-ke-dong-toc', nhan: 'Thống kê dòng tộc', moTa: 'Cơ cấu phái, đời, học vấn, giới tính' },
       { ma: 'xung-ho', nhan: 'Tra xưng hô', moTa: 'Gọi nhau thế nào giữa 2 người' },
     ],
   });
