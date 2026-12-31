@@ -514,24 +514,33 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   const errors: ExcelIssue[] = []; const warnings: ExcelIssue[] = [];
   const get=(cells:unknown[],names:string[])=>{ for(const n of names){ const i=[...col.entries()].find(([h])=>h.startsWith(n))?.[1]; if(i!==undefined) return cellText(cells[i], n.includes('gio')?'gio':'text').text; } return ''; };
   type R={row:number,id:string,ho_ten:string,vai:string,gt:'Nam'|'Nu'|null,doi:number,thu:number,bo:string,me:string,chong:string,nam_sinh:string,nam_mat:string,gio:string,ghi:string};
-  const parsed:R[]=[]; const counts=new Map<number,number>();
+  const parsed:R[]=[];
+  // Cột Mã người/Giới tính/Đời là công thức. File tạo bằng chương trình
+  // (chưa mở Excel tính lại) không có cached value nên đọc ra trống:
+  // tự suy Đời từ mã bố/mẹ/chồng (D3_001 -> con đời 4, vợ cùng đời chồng)
+  // và tự sinh mã người theo thứ tự dòng như công thức mẫu.
+  const startDoiRaw=rows.slice(0,headerIdx).flatMap(r=>r??[]).map(c=>cellText(c,'text').text);
+  const startDoi=(()=>{const i=startDoiRaw.findIndex(c=>boDau(c).startsWith('doi bat dau'));const n=i>=0?parseInt(startDoiRaw[i+1]??'',10):NaN;return n>=1?n:1;})();
+  const doiOfCode=(code:string)=>{const m=/^D(\d+)_/.exec(code);return m?parseInt(m[1],10):NaN;};
   rows.slice(headerIdx+1).forEach((cellsRaw,i)=>{
     const cells=cellsRaw??[]; const row=headerIdx+2+i; const ho=get(cells,['ho ten']);
     if(!ho) return;
     const vaiRaw=boDau(get(cells,['vai tro'])); const vai=(vaiRaw.includes('vo')||vaiRaw.includes('con dau'))?'vo_dau':vaiRaw.includes('con gai')?'con_gai':'xuat_dinh';
-    const doi=parseInt(get(cells,['doi']),10); const thu=parseInt(get(cells,['thu tu']),10);
+    const thu=parseInt(get(cells,['thu tu']),10);
     const chong=get(cells,['ma chong','id chong']).toUpperCase();
-    let id=get(cells,['ma nguoi','id tu sinh']).toUpperCase();
-    if(!id.startsWith('D')) {
-      if(vai==='vo_dau'&&chong) id=thu?`${chong}_V${thu}`:'';
-      else if(doi){ const n=(counts.get(doi)??0)+1; counts.set(doi,n); id=`D${doi}_${String(n).padStart(3,'0')}`; }
-    } else if((vai!=='vo_dau'||!chong)&&doi) counts.set(doi,(counts.get(doi)??0)+1);
+    const boCode=get(cells,['ma bo','id bo']).toUpperCase(); const meCode=get(cells,['ma me','id me']).toUpperCase();
+    let doi=parseInt(get(cells,['doi']),10);
+    if(!doi||doi<1){
+      if(vai==='vo_dau'&&chong)doi=doiOfCode(chong);
+      else if(boCode)doi=doiOfCode(boCode)+1;
+      else if(meCode)doi=doiOfCode(meCode)+1;
+      else doi=startDoi;
+    }
+    const id=get(cells,['ma nguoi','id tu sinh']).toUpperCase();
     const gtFile=gioiTinhOf(get(cells,['gioi tinh'])); const gtRole:'Nam'|'Nu'=(vaiRaw.includes('cu to')||vaiRaw.includes('con trai')||vai==='xuat_dinh')?'Nam':'Nu';
-    const r:R={row,id,ho_ten:ho.replace(/\s+/g,' '),vai,gt:gtRole,doi,thu,bo:get(cells,['ma bo','id bo']).toUpperCase(),me:get(cells,['ma me','id me']).toUpperCase(),chong,nam_sinh:get(cells,['nam sinh']),nam_mat:get(cells,['nam mat']),gio:get(cells,['ngay gio']),ghi:get(cells,['ghi chu'])};
+    const r:R={row,id,ho_ten:ho.replace(/\s+/g,' '),vai,gt:gtRole,doi,thu,bo:boCode,me:meCode,chong,nam_sinh:get(cells,['nam sinh']),nam_mat:get(cells,['nam mat']),gio:get(cells,['ngay gio']),ghi:get(cells,['ghi chu'])};
     if(gtFile&&gtFile!==gtRole)warnings.push({row,column:'Giới tính',message:'Giới tính lệch Vai trò, app tự sửa: NGÀI ĐẦU HỌ/Con trai = Nam, Con gái/Vợ/Con dâu = Nữ.'});
     parsed.push(r);
-    if(!r.id)errors.push({row,column:'ID',message:'Chưa sinh được mã người. Kiểm tra Đời, Thứ tự và Mã chồng.'});
-    if(!doi||doi<1)errors.push({row,column:'Đời',message:'Thiếu/sai số đời.'});
     if(!thu||thu<1)errors.push({row,column:'Thứ tự',message:'Thiếu thứ tự con/vợ.'});
     const yearOf=(v:string)=>{const m=/(\d{4})\s*$/.exec(v.trim());return m?parseInt(m[1],10):0;};
     const ySinh=yearOf(r.nam_sinh), yMat=yearOf(r.nam_mat), yNow=new Date().getFullYear();
@@ -539,7 +548,6 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     if(r.nam_mat&&(!yMat||yMat<1000||yMat>yNow))warnings.push({row,column:'Năm mất',message:'Năm mất sai hoặc ở tương lai, kiểm tra lại.'});
     if(ySinh&&yMat&&yMat<ySinh)errors.push({row,column:'Năm mất',message:'Năm mất trước năm sinh.'});
     if(r.gio&&!/^(?:0?[1-9]|[12]\d|30)\/(?:0?[1-9]|1[0-2])$/.test(r.gio.trim()))errors.push({row,column:'Ngày giỗ âm',message:'Ngày giỗ âm ghi ngày/tháng, ngày 1-30, tháng 1-12.'});
-    if(r.bo===r.id||r.me===r.id||r.chong===r.id)errors.push({row,column:'Mã bố',message:'Mã bố/mẹ/chồng không được trỏ chính mình.'});
     if(vai==='vo_dau'&&!chong)warnings.push({row,column:'Mã chồng',message:'Chưa rõ chồng, app ghi con dâu chưa rõ chồng.'});
     // Chống nhầm: quan hệ không áp dụng phải để trống.
     if(vai==='vo_dau'&&(r.bo||r.me))warnings.push({row,column:'Mã bố',message:'Vợ/con dâu để trống Mã bố và Mã mẹ, app bỏ qua hai ô này.'});
@@ -547,6 +555,18 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     if(doi<=1&&(r.bo||r.me))warnings.push({row,column:'Mã bố',message:'NGÀI ĐẦU HỌ để trống Mã bố và Mã mẹ, app bỏ qua hai ô này.'});
     if(vai!=='vo_dau'&&doi>1&&!r.bo)warnings.push({row,column:'Mã bố',message:'Chưa chọn Mã bố, người này sẽ ở hàng Chưa nối.'});
   });
+  { const counts=new Map<number,number>();
+    for(const r of parsed){
+      if(r.id.startsWith('D')){ if(r.vai!=='vo_dau')counts.set(r.doi,(counts.get(r.doi)??0)+1); continue; }
+      if(r.vai==='vo_dau'&&r.chong)r.id=r.thu?`${r.chong}_V${r.thu}`:'';
+      else if(r.doi>=1){const n=(counts.get(r.doi)??0)+1;counts.set(r.doi,n);r.id=`D${r.doi}_${String(n).padStart(3,'0')}`;}
+    }
+    for(const r of parsed){
+      if(!r.id)errors.push({row:r.row,column:'ID',message:'Chưa sinh được mã người. Kiểm tra Đời, Thứ tự và Mã chồng.'});
+      if(!r.doi||r.doi<1)errors.push({row:r.row,column:'Đời',message:'Thiếu/sai số đời.'});
+      if(r.bo===r.id||r.me===r.id||r.chong===r.id)errors.push({row:r.row,column:'Mã bố',message:'Mã bố/mẹ/chồng không được trỏ chính mình.'});
+    }
+  }
   if(!parsed.length)errors.push({row:0,message:'File Excel mẫu chưa có người nào.'});
   const byId=new Map<string,R>();
   for(const r of parsed){ if(byId.has(r.id))errors.push({row:r.row,column:'ID',message:`ID ${r.id} bị trùng với dòng ${byId.get(r.id)!.row}.`}); else if(r.id)byId.set(r.id,r); }

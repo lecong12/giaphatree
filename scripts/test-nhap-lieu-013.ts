@@ -162,5 +162,20 @@ for (const needle of ['add column if not exists biet_danh', 'add_grave_photo', '
   check(`schema.sql có ${needle}`, schema.includes(needle), true);
 }
 
+
+// 10. File mẫu tạo bằng chương trình: cột công thức Mã người/Giới tính/Đời
+// chưa có cached value (đọc ra trống) -> app tự suy đời + sinh mã.
+const noCache = parseGiaPhaRows([
+  ['Đời bắt đầu nhánh', 1],
+  [],
+  ['Mã người (tự sinh)', 'Họ tên', 'Vai trò', 'Giới tính\n(tự nhảy)', 'Đời\n(tự nhảy)', 'Thứ tự\n(con thứ / vợ thứ)', 'Mã bố\n(bấm chọn)', 'Tên bố\n(tự hiện)', 'Mã mẹ\n(bấm chọn)', 'Tên mẹ\n(tự hiện)', 'Mã chồng\n(bấm chọn)', 'Tên chồng\n(tự hiện)', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm\n(ngày/tháng)', 'Ghi chú', 'Kiểm tra'],
+  ['', 'Lê Công Mao', 'Cụ Tổ', '', '', 1],
+  ['', 'Tịnh Bà', 'Vợ', '', '', 1, '', '', '', '', 'D1_001'],
+  ['', 'Lê Công Nên', 'Con trai', '', '', 1, 'D1_001', '', 'D1_001_V1'],
+  ['', 'Bùi Thị Việt', 'Vợ', '', '', 1, '', '', '', '', 'D2_001'],
+], []);
+check('công thức chưa tính: không lỗi đỏ', noCache.errors.map(formatIssue), []);
+check('công thức chưa tính: mã/đời tự suy', noCache.added.map((m) => [m.id, m.doi]), [['D1_001', 1], ['D1_001_V1', 1], ['D2_001', 2], ['D2_001_V1', 2]]);
+
 console.log(`\n${passed} PASS, ${failed} FAIL`);
 if (failed > 0) process.exit(1);
