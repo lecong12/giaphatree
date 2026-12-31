@@ -35,6 +35,14 @@ export function phaiCua(m: Member, byId: Map<string, Member>): MaPhai {
   return 'chung';
 }
 
+/** Tên phái hiện trên ô cây: đời 1-4 chưa phân phái -> null; từ đời 5
+ *  theo cụ đầu phái, chưa nối được phái -> null (không hiện). */
+export function tenPhaiCua(m: Member, byId: Map<string, Member>): string | null {
+  if (m.doi < 5) return null;
+  const ma = phaiCua(m, byId);
+  return CAC_PHAI.find((p) => p.ma === ma)?.ten ?? null;
+}
+
 // ---------- Học vấn ----------
 export const MUC_HOC_VAN = [
   'Tiến sĩ',

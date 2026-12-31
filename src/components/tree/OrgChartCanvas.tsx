@@ -46,6 +46,7 @@ import { HIEN_CHU_DA_MAT, laDaMat, NEN_O_DA_MAT } from '../../utils/trangThaiHie
 import { duongNoiChoCay } from '../../features/xem-cay/duongNoi';
 import { useMoNhanhChoDuongNoi } from '../../features/xem-cay/useDuongNoiTrenCay';
 import { CON_GAI_MOT_O_ONLINE } from '../../features/xem-cay/xemCay';
+import { tenPhaiCua } from '../../features/cong-di-san/duLieuCong';
 
 interface OrgChartCanvasProps {
   members: Member[];
@@ -111,6 +112,13 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
     () => computeEldestSonIds(members),
     [members]
   );
+
+  // Nhãn phái trên ô cây (anh Lê chốt 31/12/2026): bỏ "Thứ 1/Thứ 2...",
+  // thay bằng Phái Nhất/Nhì/Ba/Bốn từ đời 5; đời 1-4 không hiện phái.
+  const tenPhaiTheoId = useMemo(() => {
+    const byId = new Map(members.map((m) => [m.id, m]));
+    return new Map(members.map((m) => [m.id, tenPhaiCua(m, byId)]));
+  }, [members]);
 
   // Default open Đời 1 -> Đời 4, collapse from Đời 5 downwards
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() =>
@@ -1036,6 +1044,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
               pendingTargetIds={pendingTargetIds}
               warningMemberIds={warningMemberIds}
               avatarUrls={avatarUrls}
+              tenPhai={tenPhaiTheoId.get(card.member.id) ?? null}
               eldestSonIds={eldestSonIds}
               directGrandsonIds={directGrandsonIds}
               selectedMemberId={selectedMemberId}
@@ -1120,6 +1129,8 @@ interface OrgMemberCardProps {
   /** Bản Nâng cấp: member_id → URL ảnh đại diện. */
   avatarUrls?: Map<string, string>;
   /** Ký hiệu gia phả: tập ID con trưởng + đích tôn (tính 1 lần ở component cha). */
+  /** Tên phái hiện trên đầu ô (null = không hiện: đời 1-4 / chưa nối phái). */
+  tenPhai: string | null;
   eldestSonIds: Set<string>;
   directGrandsonIds: Set<string>;
   selectedMemberId: string | null;
@@ -1151,6 +1162,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
     pendingTargetIds,
     warningMemberIds,
     avatarUrls,
+    tenPhai,
     eldestSonIds,
     directGrandsonIds,
     selectedMemberId,
@@ -1297,16 +1309,16 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
           className={`flex items-center justify-between px-2 py-1 rounded-t-[10px] text-[10px] font-semibold ${roleTheme.topBar}`}
         >
           <span className="truncate-vn">
-            Đời {member.doi} •{' '}
+            Đời {member.doi}
             {card.isFounder && member.vai_tro !== 'vo_dau'
-              ? 'CỤ TỔ'
+              ? ' • CỤ TỔ'
               : standaloneDaughterInLaw
-                ? 'Con dâu'
+                ? ' • Con dâu'
                 : member.vai_tro === 'vo_dau'
-                  ? roleTheme.roleTag
-                  : card.mergedDaughters?.length
-                    ? `Thứ ${member.thu_tu}–${card.mergedDaughters[card.mergedDaughters.length - 1].thu_tu}`
-                    : `Thứ ${member.thu_tu}`}
+                  ? ` • ${roleTheme.roleTag}`
+                  : tenPhai
+                    ? ` • ${tenPhai}`
+                    : ''}
           </span>
           <div className="flex items-center gap-1 shrink-0">
             {/* Ngày giỗ KHÔNG hiện trên thanh tiêu đề nữa — chuẩn hóa như dòng vợ
