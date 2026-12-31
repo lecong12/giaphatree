@@ -263,7 +263,7 @@ export function branchGuideLines(members: Member[], sel: BranchSelection, meta: 
     'CÁCH NHẬP LẠI VÀO APP',
     'Admin → Xuất / Nhập → mục "Nhập gia phả từ Excel mẫu đơn giản" → Chọn file Excel đã điền. App chỉ THÊM người mới, xem lại ở màn hình So sánh trước khi lưu.',
     'Nhập vào cây trống: giữ nguyên mã người, đời và quan hệ bố/mẹ/chồng như trong file.',
-    'Nhập vào cây đã có những người này (trùng mã người): app tự cấp mã người mới cho cả file và giữ nguyên quan hệ — sẽ thành một nhánh riêng, không ghi đè người cũ.',
+    'Nhập vào cây đã có những người này: app nhận diện cùng một người và bỏ qua, chỉ thêm người mới — nhập lại cùng file không nhân bản.',
     'Người đầu nhánh không có Mã bố trong file nên khi nhập sẽ nằm ở hàng "Chưa nối"; nối lại vào bố ở cây chính bằng chức năng nối/gán bố như thường.',
     '',
     'QUY TẮC SỬA / THÊM NGƯỜI TRONG FILE NÀY',

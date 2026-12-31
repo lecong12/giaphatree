@@ -8,6 +8,7 @@ import {
 } from '../../utils/excelBranchExport';
 import { HelpButton } from './Guide';
 import { downloadGedcom, parseGedcom } from '../../utils/gedcom';
+import { timBanSaoNhapLap } from '../../utils/chongTrungNhap';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   CloudUpload,
@@ -201,12 +202,19 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     unlinkedNewIds?: string[];
     /** File gốc để đọc lại + cấp lại mã khi bấm Tải bản mới nhất, áp lại. */
     sourceFile?: { kind: 'excel' | 'gedcom'; file: File };
+    mode?: 'partial' | 'replaceAll';
+    cleanup?: boolean;
+    replaceAll?: boolean;
     nonce: number;
   } | null>(null);
   // Lệnh 013 (Excel): hook phải đứng trước câu return bên dưới, kẻo mở hộp là trang trắng.
   const excelInputRef = useRef<HTMLInputElement>(null);
   const gedcomInputRef = useRef<HTMLInputElement>(null);
   const [excelIssues, setExcelIssues] = useState<{ errors: ExcelIssue[]; warnings: ExcelIssue[] } | null>(null);
+  // Nhập file 2 lựa chọn: thêm người mới bỏ qua trùng (mặc định) hoặc
+  // thay thế toàn bộ (xóa hết dữ liệu cũ rồi nhập file — phải sao lưu trước).
+  const [importMode, setImportMode] = useState<'add' | 'replace'>('add');
+  const [daSaoLuu, setDaSaoLuu] = useState(false);
   // Xuất file: tổng gia phả hoặc theo đời chọn.
   const [branchMode, setBranchMode] = useState<'total' | 'generation' | 'branch'>('total');
   const [branchRootId, setBranchRootId] = useState('');
@@ -266,18 +274,25 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
       // Tải bản mới nhất trước khi so: máy đang cầm dữ liệu cũ sẽ tưởng
       // người đã có trên máy chủ là người mới rồi xung đột hàng loạt.
       const currentMembers = fetchFreshMembers ? await fetchFreshMembers() : members;
-      const res = parseGiaPhaRows(rows, currentMembers);
+      const thayThe = importMode === 'replace';
+      const res = parseGiaPhaRows(rows, thayThe ? [] : currentMembers);
       setExcelIssues({ errors: res.errors, warnings: res.warnings });
       if (res.errors.length > 0) {
         setStatusMsg(`Chưa nhập được: file có ${res.errors.length} lỗi (chữ đỏ bên dưới). Sửa trong Excel rồi tải lại.`);
         return;
       }
-      const base = [...currentMembers, ...res.added];
-      const proposed = prepareProposed ? prepareProposed(base, false) : base;
+      if (!res.added.length) {
+        setStatusMsg(`File Excel không có người mới nào để thêm${res.skippedCount ? ` — ${res.skippedCount} người đã có trên cây, đã bỏ qua` : ''}.`);
+        return;
+      }
+      const base = thayThe ? res.added : [...currentMembers, ...res.added];
+      const proposed = prepareProposed ? prepareProposed(base, thayThe) : base;
       setCompareState({
         current: currentMembers,
         proposed,
-        label: `Nhập Excel "${file.name}" (thêm ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
+        label: thayThe
+          ? `THAY THẾ TOÀN BỘ bằng Excel "${file.name}" (xóa ${currentMembers.length} người cũ, nhập ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`
+          : `Nhập Excel "${file.name}" (thêm ${res.added.length} người${res.skippedCount ? `, bỏ qua ${res.skippedCount} người đã có` : ''}${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
         fileName: file.name,
         history: [],
         historyAvailable: false,
@@ -286,6 +301,8 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           : undefined,
         unlinkedNewIds: res.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).map((m) => m.id),
         sourceFile: { kind: 'excel', file },
+        mode: thayThe ? 'replaceAll' : 'partial',
+        replaceAll: thayThe,
         nonce: Date.now(),
       });
     } catch (err: any) {
@@ -313,22 +330,25 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     setExcelIssues(null);
     try {
       const currentMembers = fetchFreshMembers ? await fetchFreshMembers() : members;
-      const res = parseGedcom(await file.text(), currentMembers);
+      const thayThe = importMode === 'replace';
+      const res = parseGedcom(await file.text(), thayThe ? [] : currentMembers);
       setExcelIssues({ errors: res.errors, warnings: res.warnings });
       if (res.errors.length > 0) {
         setStatusMsg(`Chưa nhập được: file GEDCOM có ${res.errors.length} lỗi (chữ đỏ bên dưới).`);
         return;
       }
       if (!res.added.length) {
-        setStatusMsg('File GEDCOM không có người mới nào để thêm (đã có đủ trên app).');
+        setStatusMsg(`File GEDCOM không có người mới nào để thêm${res.skippedCount ? ` — ${res.skippedCount} người đã có trên cây, đã bỏ qua` : ' (đã có đủ trên app)'}.`);
         return;
       }
-      const base = [...currentMembers, ...res.added];
-      const proposed = prepareProposed ? prepareProposed(base, false) : base;
+      const base = thayThe ? res.added : [...currentMembers, ...res.added];
+      const proposed = prepareProposed ? prepareProposed(base, thayThe) : base;
       setCompareState({
         current: currentMembers,
         proposed,
-        label: `Nhập GEDCOM "${file.name}" (thêm ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
+        label: thayThe
+          ? `THAY THẾ TOÀN BỘ bằng GEDCOM "${file.name}" (xóa ${currentMembers.length} người cũ, nhập ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`
+          : `Nhập GEDCOM "${file.name}" (thêm ${res.added.length} người${res.skippedCount ? `, bỏ qua ${res.skippedCount} người đã có` : ''}${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
         fileName: file.name,
         history: [],
         historyAvailable: false,
@@ -337,6 +357,8 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           : undefined,
         unlinkedNewIds: res.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).map((m) => m.id),
         sourceFile: { kind: 'gedcom', file },
+        mode: thayThe ? 'replaceAll' : 'partial',
+        replaceAll: thayThe,
         nonce: Date.now(),
       });
     } catch (err: any) {
@@ -361,7 +383,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
         // Dữ liệu đã đổi trên máy khác: mở lại So sánh với bản mới nhất.
         const fresh = await fetchFreshMembers();
         const diff = buildMemberDiff(fresh, compareState.proposed, {
-          mode: replaceAllMode ? 'replaceAll' : 'partial',
+          mode: compareState.mode ?? (replaceAllMode ? 'replaceAll' : 'partial'),
         });
         const involvedIds = [...new Set(diff.cells.map((c) => c.memberId))];
         let history = compareState.history;
@@ -389,27 +411,53 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
   const handleReloadLatestCompare = async () => {
     if (!compareState || !fetchFreshMembers) return;
     const fresh = await fetchFreshMembers();
+    if (compareState.cleanup) {
+      const kq = timBanSaoNhapLap(fresh);
+      if (!kq.removeIds.length) {
+        setCompareState(null);
+        setStatusMsg('Đã tải dữ liệu mới nhất: không còn bản sao nhập lặp nào để gỡ.');
+        return;
+      }
+      setCompareState({
+        ...compareState,
+        current: fresh,
+        proposed: kq.keepers,
+        label: `Gỡ bản sao nhập lặp (xóa ${kq.removeIds.length} bản sao, còn ${kq.keepers.length} người)`,
+        notice: 'Đã tải dữ liệu mới nhất và rà lại bản sao. Soát các dòng xóa rồi bấm Lưu, hoặc Hủy.',
+        conflictCount: 0,
+        nonce: Date.now(),
+      });
+      return;
+    }
     // Đọc lại file gốc và cấp lại mã theo dữ liệu đầy đủ mới nhất, thay vì
     // giữ proposed cũ (mã cấp theo bản thiếu đời sâu sẽ trùng mãi, kẹt vòng lặp).
     if (compareState.sourceFile) {
       try {
         const { kind, file } = compareState.sourceFile;
+        const thayThe = Boolean(compareState.replaceAll);
         const res =
           kind === 'excel'
-            ? parseGiaPhaRows(await readImportFileRows(file), fresh)
-            : parseGedcom(await file.text(), fresh);
+            ? parseGiaPhaRows(await readImportFileRows(file), thayThe ? [] : fresh)
+            : parseGedcom(await file.text(), thayThe ? [] : fresh);
         setExcelIssues({ errors: res.errors, warnings: res.warnings });
         if (res.errors.length > 0) {
           setCompareState(null);
           setStatusMsg(`Chưa nhập được: file có ${res.errors.length} lỗi (chữ đỏ bên dưới). Sửa trong Excel rồi tải lại.`);
           return;
         }
-        const base = [...fresh, ...res.added];
+        if (!res.added.length) {
+          setCompareState(null);
+          setStatusMsg(`Đã tải dữ liệu mới nhất: file không còn người mới nào${res.skippedCount ? ` — ${res.skippedCount} người đã có trên cây, đã bỏ qua` : ''}.`);
+          return;
+        }
+        const base = thayThe ? res.added : [...fresh, ...res.added];
         setCompareState({
           ...compareState,
           current: fresh,
-          proposed: prepareProposed ? prepareProposed(base, false) : base,
-          label: `Nhập ${kind === 'excel' ? 'Excel' : 'GEDCOM'} "${file.name}" (thêm ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
+          proposed: prepareProposed ? prepareProposed(base, thayThe) : base,
+          label: thayThe
+            ? `THAY THẾ TOÀN BỘ bằng ${kind === 'excel' ? 'Excel' : 'GEDCOM'} "${file.name}" (xóa ${fresh.length} người cũ, nhập ${res.added.length} người)`
+            : `Nhập ${kind === 'excel' ? 'Excel' : 'GEDCOM'} "${file.name}" (thêm ${res.added.length} người${res.skippedCount ? `, bỏ qua ${res.skippedCount} người đã có` : ''}${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
           unlinkedNewIds: res.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).map((m) => m.id),
           notice: 'Đã tải dữ liệu mới nhất, đọc lại file và cấp lại mã. Soát các thay đổi rồi bấm Lưu, hoặc Hủy.',
           conflictCount: 0,
@@ -428,6 +476,38 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
       conflictCount: 0,
       nonce: Date.now(),
     });
+  };
+
+  // Gỡ bản sao do nhập lặp (vd nhập cùng file nhiều lần lên 3001 người):
+  // chỉ đề xuất xóa bản sao cùng chữ ký cấu trúc, qua So sánh + mật khẩu Admin.
+  const handleCleanupDuplicates = async () => {
+    if (busy) return;
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const fresh = fetchFreshMembers ? await fetchFreshMembers() : members;
+      const kq = timBanSaoNhapLap(fresh);
+      if (!kq.removeIds.length) {
+        setStatusMsg(`Đã rà ${fresh.length} người: không thấy bản sao nhập lặp nào đủ chắc chắn để gỡ tự động.`);
+        return;
+      }
+      setCompareState({
+        current: fresh,
+        proposed: kq.keepers,
+        label: `Gỡ bản sao nhập lặp (xóa ${kq.removeIds.length} bản sao, còn ${kq.keepers.length} người)`,
+        fileName: 'go-ban-sao-nhap-lap',
+        history: [],
+        historyAvailable: false,
+        notice: `Tìm thấy ${kq.removeIds.length} bản sao của ${kq.groupCount} người (cùng tên, đời, vai trò và quan hệ bố/mẹ/chồng). Chỉ xóa bản sao, giữ bản đầy đủ/mã gốc hơn và nối lại quan hệ sang bản giữ. Nên sao lưu trước khi lưu.`,
+        mode: 'replaceAll',
+        cleanup: true,
+        nonce: Date.now(),
+      });
+    } catch (err: any) {
+      setStatusMsg(`Chưa rà được bản sao: ${err?.message || 'lỗi không rõ'}`);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -516,14 +596,34 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-2.5">
             <div className="font-bold text-stone-900 text-sm flex items-center gap-1">Nhập file <HelpButton topic="nhap_excel" /></div>
             <input value={editorName} onChange={(e) => onEditorNameChange(e.target.value)} placeholder="Họ tên người nhập file" className="w-full min-h-[44px] px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white text-sm" />
+            <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label="Cách nhập file">
+              <button type="button" role="radio" aria-checked={importMode === 'add'} onClick={() => setImportMode('add')} className={`min-h-[48px] p-3 rounded-xl border text-left cursor-pointer ${importMode === 'add' ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-stone-800 border-stone-300'}`}>
+                <strong>Thêm người mới, bỏ qua trùng</strong>
+                <span className="block text-xs opacity-90">Giữ nguyên dữ liệu cũ; người đã có trong file sẽ bị bỏ qua, không nhân bản.</span>
+              </button>
+              <button type="button" role="radio" aria-checked={importMode === 'replace'} onClick={() => setImportMode('replace')} className={`min-h-[48px] p-3 rounded-xl border text-left cursor-pointer ${importMode === 'replace' ? 'bg-rose-700 text-white border-rose-700' : 'bg-white text-stone-800 border-stone-300'}`}>
+                <strong>Thay thế toàn bộ dữ liệu cũ</strong>
+                <span className="block text-xs opacity-90">Xóa hết {members.length} người hiện tại rồi nhập file này. Dùng để dọn dữ liệu nhập lặp.</span>
+              </button>
+            </div>
+            {importMode === 'replace' && (
+              <label className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-950 cursor-pointer">
+                <input type="checkbox" checked={daSaoLuu} onChange={(e) => setDaSaoLuu(e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0" />
+                <span>Tôi đã <strong>sao lưu</strong> dữ liệu hiện tại (mục Sao lưu phía trên) và hiểu toàn bộ dữ liệu cũ sẽ bị xóa khi lưu ở màn hình So sánh.</span>
+              </label>
+            )}
             <input ref={excelInputRef} type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={handleExcelFile} className="hidden" />
-            <button type="button" disabled={busy} onClick={() => excelInputRef.current?.click()} className="w-full min-h-[48px] p-3 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 text-sm cursor-pointer">
+            <button type="button" disabled={busy || (importMode === 'replace' && !daSaoLuu)} onClick={() => excelInputRef.current?.click()} className="w-full min-h-[48px] p-3 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 text-sm cursor-pointer">
               <Upload className="w-4 h-4" /> Nhập file Excel đã điền
             </button>
             <input ref={gedcomInputRef} type="file" accept=".ged,.gedcom,text/plain" onChange={handleGedcomFile} className="hidden" />
-            <button type="button" disabled={busy} onClick={() => gedcomInputRef.current?.click()} className="w-full min-h-[48px] p-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 text-sm cursor-pointer">
+            <button type="button" disabled={busy || (importMode === 'replace' && !daSaoLuu)} onClick={() => gedcomInputRef.current?.click()} className="w-full min-h-[48px] p-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 text-sm cursor-pointer">
               <Upload className="w-4 h-4" /> Nhập file GEDCOM (.ged)
             </button>
+            <button type="button" disabled={busy} onClick={() => void handleCleanupDuplicates()} className="w-full min-h-[48px] p-3 rounded-xl bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 text-sm cursor-pointer">
+              Gỡ bản sao nhập lặp ({members.length} người hiện tại)
+            </button>
+            <p className="text-xs text-stone-500">Nhập lại cùng file Excel/GEDCOM: người đã có sẽ bị bỏ qua, không nhân bản. Nếu đã lỡ nhập lặp, bấm nút trên để rà và gỡ bản sao qua màn hình So sánh.</p>
             <p className="text-xs text-stone-500">GEDCOM là định dạng trao đổi gia phả chung: xuất để mở ở app khác, nhập file .ged từ app khác vào đây (chỉ thêm người mới, xem So sánh trước khi lưu).</p>
             <p className="text-xs text-stone-500">File Excel trên 5MB: lưu dạng file bảng tính nhẹ (CSV) rồi nhập.</p>
             {excelIssues && (excelIssues.errors.length > 0 || excelIssues.warnings.length > 0) ? (
@@ -550,13 +650,13 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           title={compareState.label}
           current={compareState.current}
           proposed={compareState.proposed}
-          mode={replaceAllMode ? 'replaceAll' : 'partial'}
+          mode={compareState.mode ?? (replaceAllMode ? 'replaceAll' : 'partial')}
           history={compareState.history}
           historyAvailable={compareState.historyAvailable}
           notice={compareState.notice}
           conflictCount={compareState.conflictCount ?? 0}
           onReloadLatest={fetchFreshMembers ? handleReloadLatestCompare : undefined}
-          bulkImport
+          bulkImport={!compareState.cleanup}
           defaultBypassReason={
             compareState.unlinkedNewIds?.length
               ? (issue) =>
@@ -565,7 +665,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
                     : ''
               : undefined
           }
-          requireAdminPassword={replaceAllMode}
+          requireAdminPassword={replaceAllMode || Boolean(compareState.cleanup) || Boolean(compareState.replaceAll)}
           onCheckAdminPassword={onCheckAdminPassword}
           onCancel={() => {
             setCompareState(null);

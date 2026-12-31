@@ -74,15 +74,12 @@ function roundTrip(label: string, all: Member[], sel: BranchSelection) {
     }
   }
   check(mismatch === 0, `${label}: ${mismatch} người lệch sau vòng tròn`);
-  // Nhập vào cây đã có chính những người này: cấp ID mới, giữ quan hệ, không lỗi.
+  // Nhập lại vào cây đã có chính những người này: bỏ qua trùng, thêm 0,
+  // không cấp ID mới nhân bản (chống nhập lặp lên nhiều nghìn người).
   const r2 = parseGiaPhaRows(rows, all);
   check(r2.errors.length === 0, `${label} (trùng ID): lỗi ${r2.errors.map(formatIssue).join(' | ')}`);
-  check(r2.added.length === sel.members.length, `${label} (trùng ID): số người lệch`);
-  const ids2 = new Set(r2.added.map((m) => m.id));
-  check(
-    r2.added.every((m) => (!m.id_bo || ids2.has(m.id_bo)) && (!m.id_me || ids2.has(m.id_me)) && (!m.id_chong || ids2.has(m.id_chong))),
-    `${label} (trùng ID): quan hệ trỏ ra ngoài file`,
-  );
+  check(r2.added.length === 0, `${label} (trùng ID): nhập lại phải thêm 0, được ${r2.added.length}`);
+  check(r2.skippedCount === sel.members.length, `${label} (trùng ID): bỏ qua ${r2.skippedCount}/${sel.members.length}`);
   console.log(
     `${label}: ${sel.members.length} người, đời bắt đầu ${sel.startDoi}, ${sel.roots.length} đầu nhánh, cảnh báo nhập lại ${r.warnings.length}`,
   );

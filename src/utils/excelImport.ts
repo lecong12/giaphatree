@@ -6,6 +6,7 @@
 import type { Member } from '../types/genealogy';
 import { boDau, writeTenBoMarker } from './lineage';
 import { parseCSV } from './csv';
+import { locNguoiTrungLap } from './chongTrungNhap';
 
 export const EXCEL_MAX_BYTES = 2 * 1024 * 1024;
 export const EXCEL_MAX_ROWS = 5000;
@@ -82,6 +83,8 @@ export interface ExcelImportResult {
   warnings: ExcelIssue[];
   /** Số người không có Bố/Chồng, sẽ nằm ở hàng Chưa nối. */
   unlinkedCount: number;
+  /** Số người đã có trên cây bị bỏ qua (chống nhập trùng). */
+  skippedCount?: number;
 }
 
 export function formatIssue(i: ExcelIssue): string {
@@ -493,10 +496,13 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[]): ExcelImp
       warnings.push({ row: rowOfId.get(m.id)!, column: 'Họ và tên', message: `Trùng tên với ${where} ở cùng đời ${m.doi}. Nếu là một người thì xoá bớt một dòng.` });
     } else seen.set(k, m);
   }
-  if (unlinkedCount > 0) {
-    warnings.push({ row: 0, message: `${unlinkedCount} người chưa có Bố. Lưu xong, họ nằm ở hàng "Chưa nối" để nối sau.` });
+  const loc = locNguoiTrungLap(added, existing);
+  if (loc.skippedCount) warnings.push({ row: 0, message: `${loc.skippedCount} người đã có trên cây — bỏ qua, không cấp mã mới, chỉ thêm người mới.` });
+  const conChuaNoi = loc.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).length;
+  if (conChuaNoi > 0) {
+    warnings.push({ row: 0, message: `${conChuaNoi} người chưa có Bố. Lưu xong, họ nằm ở hàng "Chưa nối" để nối sau.` });
   }
-  return result(added, unlinkedCount);
+  return { added: loc.added, errors, warnings, unlinkedCount: conChuaNoi, skippedCount: loc.skippedCount };
 }
 
 
@@ -620,7 +626,6 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   if(collide){
     for(const r of parsed.filter(x=>x.vai!=='vo_dau'||!x.chong)){let n=(max.get(r.doi)??0)+1;while(used.has(`D${r.doi}_${String(n).padStart(3,'0')}`))n++;const id=`D${r.doi}_${String(n).padStart(3,'0')}`;max.set(r.doi,n);used.add(id);remap.set(r.id,id);}
     for(const r of parsed.filter(x=>x.vai==='vo_dau'&&x.chong)){const h=remap.get(r.chong)??r.chong;let n=r.thu;while(used.has(`${h}_V${n}`))n++;const id=`${h}_V${n}`;used.add(id);remap.set(r.id,id);}
-    warnings.push({row:0,message:'mã người trong file trùng cây hiện có, app đã cấp mã người mới và giữ nguyên quan hệ bố/mẹ/chồng.'});
   }
   const map=(id:string)=>remap.get(id)??id;
   let unlinkedCount=0;
@@ -629,7 +634,11 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     const dead=Boolean(r.nam_mat||r.gio);
     return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'?map(r.chong):'',thu_tu:r.thu,trang_thai:dead?'da_mat':'con_song',nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:r.ghi,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
   });
-  return{added,errors,warnings,unlinkedCount};
+  const loc=locNguoiTrungLap(added,existing);
+  if(loc.skippedCount)warnings.push({row:0,message:`${loc.skippedCount} người đã có trên cây — bỏ qua, không cấp mã mới, chỉ thêm người mới.`});
+  if(collide&&loc.added.some(m=>remap.has([...remap.entries()].find(([,v])=>v===m.id)?.[0]??'')))warnings.push({row:0,message:'một số mã người trong file trùng mã người khác trên cây, app đã cấp mã mới cho riêng những người đó và giữ nguyên quan hệ.'});
+  const conChuaNoi=loc.added.filter(m=>m.vai_tro!=='vo_dau'&&!m.id_bo&&m.doi>1).length;
+  return{added:loc.added,errors,warnings,unlinkedCount:conChuaNoi,skippedCount:loc.skippedCount};
 }
 
 /** Đọc file người dùng chọn (.xlsx hoặc .csv) thành mảng dòng. */

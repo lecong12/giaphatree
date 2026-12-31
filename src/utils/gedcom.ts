@@ -6,6 +6,7 @@
 // suy vai trò vợ theo FAM, đời theo quan hệ bố/chồng, chỉ THÊM người mới.
 import type { Member } from '../types/genealogy';
 import type { ExcelImportResult, ExcelIssue } from './excelImport';
+import { locNguoiTrungLap } from './chongTrungNhap';
 
 const esc = (s: string) => String(s ?? '').replace(/\r?\n/g, ' ').replace(/@/g, '@@').trim();
 const unesc = (s: string) => s.replace(/@@/g, '@').trim();
@@ -321,7 +322,10 @@ export function parseGedcom(text: string, existing: Member[]): ExcelImportResult
       version: 1,
     });
   }
-  if (skipped) warnings.push({ row: 0, message: `${skipped} người đã có trên app (trùng mã) — bỏ qua, chỉ thêm người mới.` });
-  const unlinkedCount = added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).length;
-  return { added, errors, warnings, unlinkedCount };
+  // Mã khác nhưng cùng một người (vd đã nhập bằng Excel trước) cũng bỏ qua.
+  const loc = locNguoiTrungLap(added, existing);
+  const tongBoQua = skipped + loc.skippedCount;
+  if (tongBoQua) warnings.push({ row: 0, message: `${tongBoQua} người đã có trên app — bỏ qua, không cấp mã mới, chỉ thêm người mới.` });
+  const unlinkedCount = loc.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).length;
+  return { added: loc.added, errors, warnings, unlinkedCount, skippedCount: tongBoQua };
 }
