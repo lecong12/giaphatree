@@ -20,6 +20,7 @@ import {
   XacNhanStatus,
 } from '../types/genealogy';
 import { parseMembersCsv } from '../utils/csv';
+import { newBlockingIssues } from '../utils/dataRules.mjs';
 import {
   CHANGE_CONTEXT_COLUMNS,
   isMissingChangeContextColumnError,
@@ -1885,6 +1886,20 @@ export function useGenealogyStore() {
         wifeRows = wifeOrderRows(members, req.target_id, newIds);
       }
       const approveRows = isWifeOrder ? wifeRows : withSpouseNoteSync([updatedMember]);
+      // Duyệt đề xuất cũng qua cổng quy tắc R1–R9 như mọi đường lưu.
+      {
+        const byId = new Map(approveRows.map((m) => [m.id, m]));
+        const proposed = members.map((m) => byId.get(m.id) ?? m);
+        for (const m of approveRows) if (!members.some((x) => x.id === m.id)) proposed.push(m);
+        const blocked = newBlockingIssues(members, proposed);
+        if (blocked.length > 0) {
+          const detail = blocked
+            .map((i) => `[${i.rule}] ${i.memberName} (${i.memberId}): ${i.message}`)
+            .join('; ');
+          showToast(`Chưa duyệt được vì quy tắc dữ liệu: ${detail}`, 'error');
+          throw new Error(`Quy tắc dữ liệu chặn duyệt đề xuất: ${detail}`);
+        }
+      }
       const approveExpected = new Map<string, number | null>(
         approveRows.map((row) => {
           const cur = members.find((m) => m.id === row.id);
@@ -2001,6 +2016,31 @@ export function useGenealogyStore() {
         requestId?: string;
       },
     ) => {
+      // Cổng quy tắc dữ liệu R1–R9 áp cho MỌI đường lưu qua hàm này
+      // (sửa trực tiếp, gán mẹ, sắp thứ tự vợ, ẩn/hiện in, khôi phục
+      // lịch sử, ghi người đợt 5…): lỗi Chặn mới phát sinh khóa lưu,
+      // trừ khi đã có lý do bỏ qua "[Bỏ qua Rx <id>: ...]" trong ngữ cảnh.
+      {
+        const proposed = replaceAll
+          ? updatedList
+          : (() => {
+              const byId = new Map(updatedList.map((m) => [m.id, m]));
+              const next = members.map((m) => byId.get(m.id) ?? m);
+              for (const m of updatedList) if (!members.some((x) => x.id === m.id)) next.push(m);
+              return next;
+            })();
+        const note = ctxPartial?.confirmedBy ?? '';
+        const blocked = newBlockingIssues(members, proposed).filter(
+          (i) => !note.includes(`[Bỏ qua ${i.rule} ${i.memberId}:`),
+        );
+        if (blocked.length > 0) {
+          const detail = blocked
+            .map((i) => `[${i.rule}] ${i.memberName} (${i.memberId}): ${i.message}`)
+            .join('; ');
+          showToast(`Chưa lưu được vì quy tắc dữ liệu: ${detail}`, 'error');
+          throw new Error(`Quy tắc dữ liệu chặn lưu: ${detail}`);
+        }
+      }
       pushUndo(actionLabel, members);
       const bumped = updatedList.map((m) => ({
         ...normalizeMemberRow(m),

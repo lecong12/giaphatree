@@ -144,7 +144,7 @@ check('cỡ chữ trang in đúng pt family-app',
 
 const tsxKieu = readFileSync('src/features/in-moi/CacKieuInMoi.tsx', 'utf8');
 check('sổ là mục 6 riêng, không gộp mục 5',
-  tsxKieu.includes('6. In sổ gia phả — Phục lục Phụ ý (theo family-app)')
+  tsxKieu.includes('6. In sổ gia phả — Phục lục Phụ ý') && tsxKieu.includes('Xem trước lật trang, in một mặt A4.') && !tsxKieu.includes('Luồng riêng port')
   && tsxKieu.indexOf('5. Kiểu in mới') < tsxKieu.indexOf('Xuất cuốn gia phả PDF')
   && tsxKieu.indexOf('Xuất cuốn gia phả PDF') < tsxKieu.indexOf('6. In sổ gia phả')
   && tsxKieu.indexOf('6. In sổ gia phả') < tsxKieu.indexOf('Tùy chọn và in sổ gia phả'));

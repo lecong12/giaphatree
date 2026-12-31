@@ -2,7 +2,7 @@
 // Chạy: node scripts/test-data-rules.mjs [đường dẫn CSV]
 import fs from 'node:fs';
 import path from 'node:path';
-import { checkDataRules, newBlockingIssues, bypassNoteFor } from '../src/utils/dataRules.mjs';
+import { checkDataRules, newBlockingIssues, newIssues, bypassNoteFor } from '../src/utils/dataRules.mjs';
 
 const csvPath =
   process.argv[2] ??
@@ -100,6 +100,25 @@ assert(
   assert(r4.every((i) => i.level === 'warn'), 'R4 mức cảnh báo, không chặn lưu');
   const thieuMe = r4.find((i) => i.memberId === 'THIEU_ME');
   assert(Boolean(thieuMe?.suggestion?.includes('VỢ NGÀI ĐẦU HỌ')), 'R4 thiếu mẹ kèm gợi ý vợ duy nhất của bố');
+}
+
+// Khôi phục 31/12/2026: vợ họ khác không cần nối bố mẹ; cảnh báo hiện ở cổng.
+{
+  const base = { thu_tu: 1, trang_thai: 'da_mat', nam_sinh: '1900', ngay_mat: '1950', id_bo: '', id_me: '', id_chong: '', ghi_chu: '' };
+  const fam = [
+    { ...base, id: 'TO', ho_ten: 'NGÀI ĐẦU HỌ', vai_tro: 'xuat_dinh', doi: 1 },
+    { ...base, id: 'VO_CHUA_CHONG', ho_ten: 'VỢ CHƯA RÕ CHỒNG', vai_tro: 'vo_dau', doi: 2 },
+    { ...base, id: 'VO_BO_LA', ho_ten: 'VỢ CÓ BỐ HỌ KHÁC', vai_tro: 'vo_dau', doi: 2, id_bo: 'KHONG_CO', id_me: 'KHONG_CO' },
+    { ...base, id: 'CON', ho_ten: 'CON THIẾU MẸ', vai_tro: 'xuat_dinh', doi: 2, id_bo: 'TO' },
+  ];
+  const res = checkDataRules(fam, { nowYear: 2026 });
+  const wifeIssues = res.issues.filter((i) => i.memberId.startsWith('VO_'));
+  assert(wifeIssues.every((i) => i.level === 'warn'), 'Vợ không bị lỗi Chặn vì bố mẹ/chưa rõ chồng');
+  assert(!wifeIssues.some((i) => /bố|mẹ/.test(i.message) && i.level === 'block'), 'Vợ không báo lỗi thiếu bố mẹ');
+  assert(res.counts.R4 === 1, 'R4 chỉ báo con thiếu mẹ, không báo vợ');
+  const ni = newIssues(fam.slice(0, 1), fam, { nowYear: 2026 });
+  assert(ni.some((i) => i.rule === 'R4' && i.level === 'warn'), 'newIssues gồm cảnh báo R4 cho cổng soát lỗi');
+  assert(ni.some((i) => i.rule === 'R2' && i.level === 'warn'), 'newIssues gồm cảnh báo vợ chưa rõ chồng');
 }
 
 if (failures) {

@@ -143,16 +143,13 @@ export function checkDataRules(members, opts = {}) {
 
     // --- R2 + R3: quan hệ bố/chồng/mẹ ---
     if (m.vai_tro === 'vo_dau') {
-      if (!m.id_chong && m.id_bo) {
-        // Con dâu chưa rõ chồng (chốt 13/12): nối theo id_bo đời trước, hợp lệ.
-        const father = byId.get(m.id_bo);
-        if (!father) push('R2', m, 'Người thân đã nối không tồn tại.');
-        else if (father.vai_tro === 'vo_dau')
-          push('R2', m, `Bố ${father.ho_ten} là vợ/con dâu, sai vai trò.`);
-        else if (num(father.doi) !== doi - 1)
-          push('R3', m, `Đời con dâu (${doi}) không bằng đời bố ${father.ho_ten} + 1 (chuẩn Đời ${num(father.doi) + 1}).`);
-      } else if (!m.id_chong) {
-        push('R2', m, 'Vợ/con dâu chưa nối chồng (và chưa nối bố/mẹ để nối nhánh riêng).');
+      // Vợ/phối ngẫu thuộc họ khác (anh chốt 31/12/2026): không cần nối
+      // bố mẹ, không xét id_bo/id_me của vợ. Chưa rõ chồng chỉ cảnh báo.
+      if (!m.id_chong) {
+        issues.push({
+          rule: 'R2', level: 'warn', memberId: m.id, memberName: m.ho_ten,
+          message: 'Vợ/con dâu chưa rõ chồng — bổ sung khi biết, không cần nối bố mẹ.',
+        });
       } else {
         const husband = byId.get(m.id_chong);
         if (!husband) push('R2', m, 'Người thân đã nối không tồn tại.');
@@ -192,7 +189,7 @@ export function checkDataRules(members, opts = {}) {
       }
     }
 
-    if (m.id_me) {
+    if (m.id_me && m.vai_tro !== 'vo_dau') {
       const mother = byId.get(m.id_me);
       if (!mother) push('R2', m, 'Người thân đã nối không tồn tại.');
       else if (mother.id === m.id) push('R2', m, 'Mẹ đang nối về chính mình.');
@@ -289,7 +286,7 @@ export function checkDataRules(members, opts = {}) {
     }
 
     // --- R7: vòng lặp bố–con ---
-    if (m.id_bo) {
+    if (m.id_bo && m.vai_tro !== 'vo_dau') {
       const seen = new Set([m.id]);
       let cur = byId.get(m.id_bo);
       let guard = 0;
@@ -331,6 +328,13 @@ export function newBlockingIssues(beforeMembers, afterMembers, opts = {}) {
   return blockingIssues(checkDataRules(afterMembers, opts).issues).filter(
     (i) => !before.has(key(i)),
   );
+}
+
+/** Mọi issue MỚI phát sinh (cả Chặn lẫn Cảnh báo R4/R5b/R6/R9). */
+export function newIssues(beforeMembers, afterMembers, opts = {}) {
+  const key = (i) => `${i.rule}|${i.memberId}|${i.message}`;
+  const before = new Set(checkDataRules(beforeMembers, opts).issues.map(key));
+  return checkDataRules(afterMembers, opts).issues.filter((i) => !before.has(key(i)));
 }
 
 /**

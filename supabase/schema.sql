@@ -2038,9 +2038,16 @@ begin
 
     -- R2/R3: chồng (vợ) hoặc bố (con). Tra người tham chiếu trong đợt
     -- ghi trước (nhập CSV thêm cả bố lẫn con), không có mới tra bảng.
+    -- R5a: đời 1-3 không được ghi còn sống (khôi phục 31/12/2026).
+    if v_rule is null and v_doi between 1 and 3
+       and coalesce(r ->> 'trang_thai', '') = 'con_song' then
+      v_rule := 'R5a'; v_msg := 'Đời ' || v_doi || ' không được ghi còn sống.';
+    end if;
+
     if v_rule is null and v_vai_tro = 'vo_dau' then
+      -- Vợ họ khác: không cần nối bố mẹ; chưa rõ chồng không chặn lưu.
       if v_id_chong = '' then
-        v_rule := 'R2'; v_msg := 'Vợ/con dâu chưa gắn id_chong.';
+        null;
       else
         select e.value ->> 'vai_tro', nullif(e.value ->> 'doi', '')::integer
           into ref_vai_tro, ref_doi
@@ -2084,7 +2091,7 @@ begin
 
     -- R2/R3: mẹ (id_me). Mẹ không phải vợ của bố chỉ cảnh báo phía app,
     -- máy chủ không chặn.
-    if v_rule is null and v_id_me <> '' then
+    if v_rule is null and v_id_me <> '' and v_vai_tro <> 'vo_dau' then
       if v_id_me = r_id then
         v_rule := 'R2'; v_msg := 'id_me trỏ về chính mình.';
       else
@@ -2111,7 +2118,7 @@ begin
     end if;
 
     -- R7: vòng lặp bố-con (đi theo id_bo trong đợt ghi + bảng).
-    if v_rule is null and v_id_bo <> '' then
+    if v_rule is null and v_id_bo <> '' and v_vai_tro <> 'vo_dau' then
       v_seen := array[r_id];
       v_cur := v_id_bo;
       v_guard := 0;

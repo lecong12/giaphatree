@@ -4,7 +4,7 @@ import { Member, MemberChange } from '../../types/genealogy';
 import { applySelectedDiff, buildMemberDiff, SelectedWritePlan } from '../../utils/diffCompare';
 import { changeSourceLabel, formatChangeValue } from '../../utils/changeLog';
 import { PasswordInput } from '../common/PasswordInput';
-import { newBlockingIssues, type DataRuleIssue } from '../../utils/dataRules.mjs';
+import { newIssues, type DataRuleIssue } from '../../utils/dataRules.mjs';
 import { DataRuleGate, allBypassed, bypassNoteFromReasons, dataIssueKey } from './DataRuleGate';
 
 export interface CompareChangesModalProps {
@@ -122,7 +122,7 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
     );
   })();
   const gateIssues =
-    diff.totalChanges > 0 ? newBlockingIssues(current, resultingMembers) : [];
+    diff.totalChanges > 0 ? newIssues(current, resultingMembers) : [];
   const effectiveReasons: Record<string, string> = { ...bypassReasons };
   if (defaultBypassReason) {
     for (const i of gateIssues) {

@@ -19,7 +19,7 @@ const TIER2_COLUMNS: CsvColumnKey[] = CSV_COLUMNS.filter(
 );
 import { ChangeContextFields } from './ChangeContextFields';
 import { canSaveWithChangeContext } from '../../utils/changeLog';
-import { newBlockingIssues } from '../../utils/dataRules.mjs';
+import { newIssues } from '../../utils/dataRules.mjs';
 import { DataRuleGate, allBypassed, bypassNoteFromReasons } from './DataRuleGate';
 import { NutDongTron } from '../../features/menu-truot/NutDongTron';
 
@@ -97,7 +97,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
   const proposedMembers = isNew
     ? [...allMembers, draft]
     : allMembers.map((m) => (m.id === draft.id ? draft : m));
-  const gateIssues = newBlockingIssues(allMembers, proposedMembers);
+  const gateIssues = newIssues(allMembers, proposedMembers);
   const gateOk = allBypassed(gateIssues, bypassReasons);
   const confirmedByWithBypass =
     gateIssues.length > 0

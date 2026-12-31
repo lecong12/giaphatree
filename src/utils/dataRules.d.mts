@@ -1,6 +1,6 @@
 import type { Member } from '../types/genealogy';
 
-export type DataRuleCode = 'R1' | 'R2' | 'R3' | 'R4' | 'R5a' | 'R5b' | 'R6' | 'R7' | 'R8';
+export type DataRuleCode = 'R1' | 'R2' | 'R3' | 'R4' | 'R5a' | 'R5b' | 'R6' | 'R7' | 'R8' | 'R9';
 export type DataRuleLevel = 'block' | 'warn';
 
 export interface DataRuleDef {
@@ -51,6 +51,11 @@ export function checkDataRules(
 ): DataRulesResult;
 export function blockingIssues(issues: DataRuleIssue[]): DataRuleIssue[];
 export function newBlockingIssues(
+  beforeMembers: Member[],
+  afterMembers: Member[],
+  opts?: { nowYear?: number },
+): DataRuleIssue[];
+export function newIssues(
   beforeMembers: Member[],
   afterMembers: Member[],
   opts?: { nowYear?: number },

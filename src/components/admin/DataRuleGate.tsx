@@ -11,7 +11,10 @@ export function allBypassed(
   issues: DataRuleIssue[],
   reasons: Record<string, string>,
 ): boolean {
-  return issues.every((i) => (reasons[dataIssueKey(i)] ?? '').trim().length > 0);
+  // Chỉ lỗi Chặn khóa lưu; cảnh báo hiện để rà soát, không khóa.
+  return issues
+    .filter((i) => i.level === 'block')
+    .every((i) => (reasons[dataIssueKey(i)] ?? '').trim().length > 0);
 }
 
 /** Chuỗi tiền tố ghi vào ngữ cảnh nhật ký (last_change_note). */
@@ -20,6 +23,7 @@ export function bypassNoteFromReasons(
   reasons: Record<string, string>,
 ): string {
   return issues
+    .filter((i) => i.level === 'block')
     .map((i) => bypassNoteFor(i, reasons[dataIssueKey(i)] ?? ''))
     .join(' ');
 }
@@ -44,13 +48,15 @@ export const DataRuleGate: React.FC<{
 }> = ({ issues, reasons, onReasonsChange, onFixDeceased, onFixAllDeceased }) => {
   const [commonReason, setCommonReason] = useState('');
   if (issues.length === 0) return null;
-  const r5aIssues = issues.filter((i) => i.rule === 'R5a');
-  const remaining = issues.filter((i) => !(reasons[dataIssueKey(i)] ?? '').trim());
+  const blockIssues = issues.filter((i) => i.level === 'block');
+  const warnIssues = issues.filter((i) => i.level !== 'block');
+  const r5aIssues = blockIssues.filter((i) => i.rule === 'R5a');
+  const remaining = blockIssues.filter((i) => !(reasons[dataIssueKey(i)] ?? '').trim());
   const applyCommonReason = () => {
     const r = commonReason.trim();
     if (!r) return;
     const next = { ...reasons };
-    for (const i of issues) {
+    for (const i of blockIssues) {
       const k = dataIssueKey(i);
       if (!(next[k] ?? '').trim()) next[k] = r;
     }
@@ -59,8 +65,11 @@ export const DataRuleGate: React.FC<{
   return (
     <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-xs space-y-2">
       <p className="font-bold text-red-900 inline-flex items-center gap-1.5">
-        <ShieldAlert className="w-4 h-4" /> {issues.length} lỗi mức Chặn — chưa lưu được
-        {remaining.length < issues.length && (
+        <ShieldAlert className="w-4 h-4" /> {blockIssues.length} lỗi mức Chặn — chưa lưu được
+        {warnIssues.length > 0 && (
+          <span className="font-semibold text-amber-800">· {warnIssues.length} cảnh báo cần rà soát</span>
+        )}
+        {remaining.length < blockIssues.length && (
           <span className="font-semibold text-red-700">
             (còn {remaining.length} lỗi chưa xử lý)
           </span>
@@ -95,7 +104,7 @@ export const DataRuleGate: React.FC<{
           Áp cho tất cả
         </button>
       </div>
-      {issues.map((issue) => {
+      {blockIssues.map((issue) => {
         const key = dataIssueKey(issue);
         return (
           <div key={key} className="bg-white rounded-lg border border-red-200 p-2.5 space-y-1.5">
@@ -122,6 +131,15 @@ export const DataRuleGate: React.FC<{
           </div>
         );
       })}
+      {warnIssues.map((issue) => (
+        <div key={dataIssueKey(issue)} className="bg-amber-50 rounded-lg border border-amber-300 p-2.5 space-y-1">
+          <p className="font-semibold text-amber-900">
+            [{issue.rule}] Cảnh báo: {issue.memberName} ({issue.memberId})
+          </p>
+          <p className="text-amber-900">{issue.message}</p>
+          {issue.suggestion && <p className="text-amber-800">{issue.suggestion}</p>}
+        </div>
+      ))}
     </div>
   );
 };

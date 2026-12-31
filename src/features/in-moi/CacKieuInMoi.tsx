@@ -227,20 +227,12 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
     </section>
     <section className="kieu-in-so-gia-pha mt-6">
         <h3 className="font-bold text-stone-800 mb-1 flex items-center gap-2">
-          <BookOpen className="w-4 h-4 text-amber-800" /> 6. In sổ gia phả — Phục lục Phụ ý (theo family-app)
+          <BookOpen className="w-4 h-4 text-amber-800" /> 6. In sổ gia phả — Phục lục Phụ ý
         </h3>
-        <p className="text-sm text-stone-600 mb-3">
-          Mục riêng, cơ chế riêng, không gộp chung với mục 5 — đúng luồng “Phục lục Phụ ý” (#book-tab) của family-app. Xem trước lật trang rồi mới in một mặt.
-        </p>
         <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-xl border-2 border-amber-700 bg-amber-50/60 p-3 flex flex-col">
-          <div className="font-bold text-sm text-stone-800">In sổ gia phả (theo family-app)</div>
-          <p className="text-xs text-stone-600 mt-1 flex-1">
-            Luồng riêng port cấu trúc sổ của family-app, khác “Xuất cuốn gia phả PDF” ở mục 5: bìa nâu sẫm,
-            mục lục, lời nói đầu / phả ký / ngoại phả / phụ khảo sửa được, thống kê, sơ đồ phả hệ,
-            cây thư mục, phả hệ theo đời (đời → phái → gia đình), dâu và rể, hồ sơ thành viên,
-            phụ lục người đã khuất. Bật/tắt từng phần, xem trước rồi xuất PDF A4. Năm luồng in cũ giữ nguyên.
-          </p>
+          <div className="font-bold text-sm text-stone-800">6. In sổ gia phả — Phục lục Phụ ý</div>
+          <p className="text-xs text-stone-600 mt-1 flex-1">Xem trước lật trang, in một mặt A4.</p>
           <button
             type="button"
             onClick={() => setSoOpen(true)}
