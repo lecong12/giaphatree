@@ -45,7 +45,7 @@ import {
 } from '../utils/genealogyRules';
 import { motherConfirmRows } from '../utils/motherProposal';
 import { decodeWifeOrder, WIFE_ORDER_CHANGE_FIELD, WIFE_ORDER_REQUEST_TYPE, wifeOrderRows, wivesOfHusband } from '../utils/wifeOrder';
-import type { SelectedWritePlan } from '../utils/diffCompare';
+import { summarizeVersionConflict, type SelectedWritePlan } from '../utils/diffCompare';
 import { compressGravePhoto, compressImage, deleteMediaFile, resolveMediaUrls, signedMediaUrl, uploadMediaFile } from '../utils/media';
 import { newPasswordProblem, type DoiMatKhauTarget } from '../utils/matKhau';
 import { CHO_XOA_THONG_BAO, graveRealCount, graveSlotLabel, graveSlotProblem, isChoXoa, slotFromCaption, SERVER_MAX_GRAVE_ROWS, upsertMediaById } from '../utils/moPhan';
@@ -227,9 +227,7 @@ export function isMissingMoPhanColumnError(error: { message?: string; code?: str
 export class VersionConflictError extends Error {
   conflictIds: string[];
   constructor(conflictIds: string[]) {
-    super(
-      `Dữ liệu đã đổi trên máy khác (${conflictIds.join(', ')}). Chưa ghi các dòng này — hãy xem lại màn hình So sánh với bản mới nhất.`,
-    );
+    super(summarizeVersionConflict(conflictIds));
     this.name = 'VersionConflictError';
     this.conflictIds = conflictIds;
   }
@@ -803,13 +801,18 @@ export function useGenealogyStore() {
 
       // 1) Kiểm tra version hiện tại trên máy chủ trước khi ghi bất cứ dòng nào.
       const ids = rows.map((r) => r.id);
-      const { data: currentRows, error: readError } = await supabase
-        .from('members')
-        .select('id, version')
-        .in('id', ids);
-      if (readError) {
-        showToast(`Lỗi kiểm tra phiên bản dữ liệu: ${readError.message}`, 'error');
-        throw readError;
+      // Chia nhỏ truy vấn: nhập hàng trăm người, .in() một lần dễ quá dài URL.
+      const currentRows: any[] = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error: readError } = await supabase
+          .from('members')
+          .select('id, version')
+          .in('id', ids.slice(i, i + 100));
+        if (readError) {
+          showToast(`Lỗi kiểm tra phiên bản dữ liệu: ${readError.message}`, 'error');
+          throw readError;
+        }
+        currentRows.push(...(data ?? []));
       }
       const serverVersion = new Map<string, number>(
         (currentRows ?? []).map((r: any) => [String(r.id), Math.max(1, Number(r.version) || 1)]),

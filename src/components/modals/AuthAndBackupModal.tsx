@@ -196,6 +196,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     history: MemberChange[];
     historyAvailable: boolean;
     notice?: string;
+    conflictCount?: number;
     /** Lệnh 013: id người mới nhập Excel chưa có bố (R2 điền sẵn lý do). */
     unlinkedNewIds?: string[];
     nonce: number;
@@ -260,16 +261,19 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     setExcelIssues(null);
     try {
       const rows = await readImportFileRows(file);
-      const res = parseGiaPhaRows(rows, members);
+      // Tải bản mới nhất trước khi so: máy đang cầm dữ liệu cũ sẽ tưởng
+      // người đã có trên máy chủ là người mới rồi xung đột hàng loạt.
+      const currentMembers = fetchFreshMembers ? await fetchFreshMembers() : members;
+      const res = parseGiaPhaRows(rows, currentMembers);
       setExcelIssues({ errors: res.errors, warnings: res.warnings });
       if (res.errors.length > 0) {
         setStatusMsg(`Chưa nhập được: file có ${res.errors.length} lỗi (chữ đỏ bên dưới). Sửa trong Excel rồi tải lại.`);
         return;
       }
-      const base = [...members, ...res.added];
+      const base = [...currentMembers, ...res.added];
       const proposed = prepareProposed ? prepareProposed(base, false) : base;
       setCompareState({
-        current: members,
+        current: currentMembers,
         proposed,
         label: `Nhập Excel "${file.name}" (thêm ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
         fileName: file.name,
@@ -305,7 +309,8 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     setStatusMsg('');
     setExcelIssues(null);
     try {
-      const res = parseGedcom(await file.text(), members);
+      const currentMembers = fetchFreshMembers ? await fetchFreshMembers() : members;
+      const res = parseGedcom(await file.text(), currentMembers);
       setExcelIssues({ errors: res.errors, warnings: res.warnings });
       if (res.errors.length > 0) {
         setStatusMsg(`Chưa nhập được: file GEDCOM có ${res.errors.length} lỗi (chữ đỏ bên dưới).`);
@@ -315,10 +320,10 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
         setStatusMsg('File GEDCOM không có người mới nào để thêm (đã có đủ trên app).');
         return;
       }
-      const base = [...members, ...res.added];
+      const base = [...currentMembers, ...res.added];
       const proposed = prepareProposed ? prepareProposed(base, false) : base;
       setCompareState({
-        current: members,
+        current: currentMembers,
         proposed,
         label: `Nhập GEDCOM "${file.name}" (thêm ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
         fileName: file.name,
@@ -368,12 +373,25 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           history,
           historyAvailable,
           notice: err.message,
+          conflictCount: err.conflictIds?.length ?? 0,
           nonce: Date.now(),
         });
         return;
       }
       throw err;
     }
+  };
+
+  const handleReloadLatestCompare = async () => {
+    if (!compareState || !fetchFreshMembers) return;
+    const fresh = await fetchFreshMembers();
+    setCompareState({
+      ...compareState,
+      current: fresh,
+      notice: 'Đã tải dữ liệu mới nhất và áp lại bản nhập. Soát các thay đổi rồi bấm Lưu, hoặc Hủy.',
+      conflictCount: 0,
+      nonce: Date.now(),
+    });
   };
 
   return (
@@ -500,6 +518,8 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           history={compareState.history}
           historyAvailable={compareState.historyAvailable}
           notice={compareState.notice}
+          conflictCount={compareState.conflictCount ?? 0}
+          onReloadLatest={fetchFreshMembers ? handleReloadLatestCompare : undefined}
           bulkImport
           defaultBypassReason={
             compareState.unlinkedNewIds?.length

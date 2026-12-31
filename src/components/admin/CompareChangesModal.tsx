@@ -31,6 +31,10 @@ export interface CompareChangesModalProps {
   /** Nhập hàng loạt GEDCOM/Excel: lỗi thiếu thông tin hạ thành cảnh báo,
    *  chỉ lỗi nguy hiểm thật (trùng mã, nối vòng, sai đời nghiêm trọng) khóa lưu. */
   bulkImport?: boolean;
+  /** Số người xung đột phiên bản (đã đổi trên máy khác), 0/không có = không xung đột. */
+  conflictCount?: number;
+  /** Tải dữ liệu mới nhất rồi áp lại bản nhập/so sánh này. */
+  onReloadLatest?: () => Promise<void> | void;
   onCancel: () => void;
   /** Người dùng xác nhận: nhận kế hoạch ghi theo các ô được giữ lại. */
   onConfirm: (plan: SelectedWritePlan) => Promise<void>;
@@ -68,6 +72,8 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
   onCheckAdminPassword,
   defaultBypassReason,
   bulkImport = false,
+  conflictCount = 0,
+  onReloadLatest,
   onCancel,
   onConfirm,
 }) => {
@@ -213,9 +219,37 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
 
         <div className="px-5 py-3 bg-amber-50 border-b border-amber-200 text-xs shrink-0">
           {notice && (
-            <p className="mb-1.5 font-bold text-red-800 inline-flex items-center gap-1">
-              <AlertTriangle className="w-3.5 h-3.5" /> {notice}
+            <p className="mb-1.5 font-bold text-red-800 flex items-start gap-1 max-h-24 overflow-y-auto break-words">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> <span>{notice}</span>
             </p>
+          )}
+          {conflictCount > 0 && (
+            <div className="mb-2 p-2.5 rounded-lg bg-red-50 border border-red-300 text-red-900 space-y-2">
+              <p className="font-bold">
+                {conflictCount} người đã đổi trên máy khác. Chọn một cách xử lý:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {onReloadLatest && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError('');
+                      try { await onReloadLatest(); } catch (err: any) {
+                        setError(err?.message || 'Không tải được bản mới nhất.');
+                      } finally { setBusy(false); }
+                    }}
+                    className="px-3 py-2 rounded-lg bg-red-800 text-white font-bold cursor-pointer disabled:opacity-40"
+                  >
+                    Tải bản mới nhất, áp lại
+                  </button>
+                )}
+                <span className="self-center font-semibold">
+                  hoặc tích “Tôi đã xem các thay đổi” rồi bấm nút ghi đè ở dưới, hoặc Hủy.
+                </span>
+              </div>
+            </div>
           )}
           {diff.totalChanges === 0 ? (
             <div className="flex items-center gap-2 font-bold text-emerald-800">
@@ -408,7 +442,9 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
               Còn {unackedRegression.length} dòng Lùi phiên bản chưa tích xác nhận riêng.
             </p>
           )}
-          {error && <p className="text-red-700 font-semibold">{error}</p>}
+          {error && (
+            <p className="text-red-700 font-semibold max-h-24 overflow-y-auto break-words">{error}</p>
+          )}
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -424,7 +460,11 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
               disabled={!canSave}
               className="px-4 py-2 rounded-xl bg-red-800 hover:bg-red-900 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold cursor-pointer"
             >
-              {busy ? 'Đang lưu...' : `Lưu ${selectedCells.length} thay đổi đã giữ`}
+              {busy
+                ? 'Đang lưu...'
+                : conflictCount > 0
+                  ? `Giữ bản nhập — ghi đè ${selectedCells.length} thay đổi`
+                  : `Lưu ${selectedCells.length} thay đổi đã giữ`}
             </button>
           </div>
         </div>

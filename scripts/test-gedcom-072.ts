@@ -2,6 +2,7 @@
 // quan hệ, đời, vai trò; nhập GEDCOM chuẩn không thẻ riêng vẫn suy đúng.
 import { readFileSync } from 'node:fs';
 import { generateGedcom, parseGedcom } from '../src/utils/gedcom';
+import { summarizeVersionConflict } from '../src/utils/diffCompare';
 import type { Member } from '../src/types/genealogy';
 // @ts-ignore dataRules.mjs
 import { checkDataRules, newIssues } from '../src/utils/dataRules.mjs';
@@ -114,6 +115,33 @@ check('cổng lỗi có sửa tất cả + lý do chung', gateSrc.includes('Đ�
     JSON.stringify(danger));
   check('hộp nhập file bật bulkImport', readFileSync('src/components/modals/AuthAndBackupModal.tsx', 'utf8').includes('bulkImport'));
   check('cổng lỗi ghi dấu bỏ qua chung cho máy chủ', gateSrc.includes('nhập hàng loạt'));
+}
+
+// Xung đột hàng loạt: tóm tắt số lượng, không liệt kê hàng trăm mã.
+{
+  const ids461 = Array.from({ length: 461 }, (_, i) => `GEDCOM_I${i + 1}`);
+  const msg = summarizeVersionConflict(ids461);
+  check('xung đột 461: tóm tắt số lượng', msg.includes('461 người') && msg.includes('458 người nữa'));
+  check('xung đột 461: không liệt kê mã tràn màn hình', !msg.includes('GEDCOM_I461') && msg.length < 260, String(msg.length));
+  // Máy cũ thiếu 461 người đã có trên máy chủ: so với bản mới nhất thì 0 người mới giả.
+  const ged461 = ['0 HEAD', '1 CHAR UTF-8',
+    ...ids461.flatMap((_, i) => [`0 @I${i + 1}@ INDI`, `1 NAME Người ${i + 1}`, '1 SEX M']),
+    '0 TRLR'].join('\n');
+  check('GEDCOM 461 so với máy cũ: tưởng 461 người mới', parseGedcom(ged461, []).added.length === 461);
+  const fresh461 = ids461.map((id, i) => mk({ id, ho_ten: `Người ${i + 1}` }));
+  check('GEDCOM 461 so với bản mới nhất: 0 người mới giả', parseGedcom(ged461, fresh461).added.length === 0);
+  const authSrc = readFileSync('src/components/modals/AuthAndBackupModal.tsx', 'utf8');
+  check('nhập GEDCOM/Excel tải bản mới nhất trước khi so',
+    (authSrc.match(/fetchFreshMembers \? await fetchFreshMembers\(\) : members/g) ?? []).length >= 2);
+  const modalSrc = readFileSync('src/components/admin/CompareChangesModal.tsx', 'utf8');
+  check('hộp so sánh: thông báo giới hạn chiều cao, nút tải bản mới/ghi đè/hủy',
+    modalSrc.includes('max-h-24 overflow-y-auto break-words') &&
+    modalSrc.includes('Tải bản mới nhất, áp lại') &&
+    modalSrc.includes('Giữ bản nhập — ghi đè') &&
+    modalSrc.includes('Hủy — không ghi gì'));
+  const storeSrc = readFileSync('src/hooks/useGenealogyStore.ts', 'utf8');
+  check('kiểm version chia nhỏ 100 mã, lỗi xung đột dùng tóm tắt',
+    storeSrc.includes('ids.slice(i, i + 100)') && storeSrc.includes('summarizeVersionConflict(conflictIds)'));
 }
 
 console.log(`test-gedcom-072: ${passed} đạt, ${failed} không đạt`);

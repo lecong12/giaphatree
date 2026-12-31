@@ -251,3 +251,11 @@ export function applySelectedDiff(
   }
   return { rowsToWrite, deleteIds, expectedVersions };
 }
+
+/** Tóm tắt xung đột phiên bản: chỉ số lượng + tối đa 3 mã đầu, không tràn màn hình. */
+export function summarizeVersionConflict(conflictIds: string[]): string {
+  const ids = [...new Set(conflictIds.filter(Boolean))];
+  const head = ids.slice(0, 3).join(', ');
+  const more = ids.length > 3 ? ` và ${ids.length - 3} người nữa` : '';
+  return `Dữ liệu đã đổi trên máy khác: ${ids.length} người (${head}${more}). Chưa ghi các dòng này — hãy chọn tải bản mới nhất rồi áp lại, giữ bản nhập để ghi đè, hoặc hủy.`;
+}

@@ -137,6 +137,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
     history: MemberChange[];
     historyAvailable: boolean;
     notice?: string;
+    conflictCount?: number;
     nonce: number;
     afterConfirm?: () => void;
   } | null>(null);
@@ -378,6 +379,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
           history,
           historyAvailable,
           notice: err.message,
+          conflictCount: err.conflictIds?.length ?? 0,
           nonce: Date.now(),
         });
         return;
@@ -1201,6 +1203,26 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
           history={compareState.history}
           historyAvailable={compareState.historyAvailable}
           notice={compareState.notice}
+          conflictCount={compareState.conflictCount ?? 0}
+          onReloadLatest={
+            fetchFreshMembers
+              ? async () => {
+                  const fresh = await fetchFreshMembers();
+                  setCompareState((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          current: fresh,
+                          notice:
+                            'Đã tải dữ liệu mới nhất và áp lại thay đổi. Soát rồi bấm Lưu, hoặc Hủy.',
+                          conflictCount: 0,
+                          nonce: Date.now(),
+                        }
+                      : prev,
+                  );
+                }
+              : undefined
+          }
           onCancel={() => setCompareState(null)}
           onConfirm={handleConfirmCompare}
         />
