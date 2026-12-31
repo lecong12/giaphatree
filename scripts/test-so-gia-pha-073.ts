@@ -149,5 +149,26 @@ check('sổ là mục 6 riêng, không gộp mục 5',
   && tsxKieu.indexOf('Xuất cuốn gia phả PDF') < tsxKieu.indexOf('6. In sổ gia phả')
   && tsxKieu.indexOf('6. In sổ gia phả') < tsxKieu.indexOf('Tùy chọn và in sổ gia phả'));
 
+// 11. Chống tràn/chồng chữ mọi trang (31/12/2026): cột xem trước co được,
+// trang không cố định chiều cao cắt chữ, line-height đủ cho dấu tiếng Việt,
+// dòng flex/tên dài xuống dòng trong mép trang, in không cắt dòng.
+check('cột xem trước min-width 0, không đẩy trang ra ngoài màn hình',
+  cssSo.includes('.sgp-than, .sgp-xem-truoc, .sgp-sach, .sgp-lat { min-width: 0; max-width: 100%; }')
+  && cssSo.includes('.sgp-xem-truoc { overflow-x: hidden; }'));
+check('trang rộng co theo cột, cao tự giãn không cắt chữ giữa dòng',
+  cssSo.includes('width: min(450px, 100%); height: auto; min-height: 650px;')
+  && cssSo.includes('overflow-x: clip; overflow-y: visible; overflow-wrap: anywhere;')
+  && cssSo.includes('content-visibility: visible;'));
+check('line-height đủ lớn cho chữ viết tay, không chồng dấu',
+  cssSo.includes('.sgp-the-ten b, .sgp-thu-muc-than b { line-height: 1.4; }')
+  && cssSo.includes('.sgp-thu-muc-than small, .sgp-mo-dau, .sgp-doan { line-height: 1.55; }'));
+check('dòng flex và tên dài xuống dòng trong mép trang',
+  cssSo.includes('.sgp-con-dong > * { min-width: 0; overflow-wrap: anywhere; }')
+  && cssSo.includes('.sgp-ke-that { white-space: normal; overflow-wrap: anywhere; }')
+  && cssSo.includes('.sgp-con-dong { flex-wrap: wrap; }'));
+check('in: trang đúng A4, dòng không bị cắt qua trang',
+  cssSo.includes('.sgp-trang { width: 210mm; max-width: 210mm; overflow: visible; padding-bottom: 64px; }')
+  && cssSo.includes('.sgp-thu-muc-dong, .sgp-con-dong, .sgp-ho-so dl div { break-inside: avoid; }'));
+
 console.log(`\nIn sổ gia phả (theo family-app): ${passed} đạt, ${failed} không đạt.`);
 if (failed > 0) process.exit(1);

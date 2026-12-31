@@ -472,3 +472,59 @@
   .sgp-con-ghi { font-size: 13pt; }
   .sgp-the, .sgp-ho-so { break-after: auto; }
 }
+
+/* ==== Sửa tràn/chồng chữ mọi trang sổ (31/12/2026) ====
+   Nguyên nhân: cột xem trước là flex item thiếu min-width:0 nên trang
+   450px đẩy tràn ra ngoài hộp/màn hình; trang cao cố định 650px cắt chữ
+   giữa dòng ở mép dưới; line-height 25px nhỏ hơn cỡ chữ viết tay
+   (1.3–2rem) làm dấu tiếng Việt chồng lên dòng trên/dưới; vài dòng flex
+   thiếu min-width:0 và .sgp-ke-that nowrap làm tên dài vượt mép trang. */
+.sgp-than, .sgp-xem-truoc, .sgp-sach, .sgp-lat { min-width: 0; max-width: 100%; }
+.sgp-xem-truoc { overflow-x: hidden; }
+.sgp-goi-y { min-width: min(220px, 100%); }
+.sgp-lat-dieu-khien { flex-wrap: wrap; }
+.sgp-trang {
+  width: min(450px, 100%); height: auto; min-height: 650px;
+  overflow-x: clip; overflow-y: visible; overflow-wrap: anywhere;
+  padding-bottom: 56px; /* chừa chỗ số trang góc dưới phải, không đè chữ */
+}
+.sgp-bia { padding-bottom: 30px; }
+@media screen {
+  .sgp-trang { content-visibility: visible; contain-intrinsic-size: none; }
+  .sgp-sach { line-height: 1.45; }
+  .sgp-sach h2, .sgp-doi-tieu-de, .sgp-doi-trang, .sgp-ten-chu-ho,
+  .sgp-me-info, .sgp-sinh-ha, .sgp-con-dong,
+  .sgp-the-ten b, .sgp-thu-muc-than b { line-height: 1.4; }
+  .sgp-thu-muc-than small, .sgp-mo-dau, .sgp-doan { line-height: 1.55; }
+}
+@media (max-width: 768px) {
+  .sgp-trang { width: min(400px, 100%); height: auto; min-height: min(600px, max(320px, calc(100vh - 180px))); }
+}
+/* Mọi dòng flex trong trang: con được co + xuống dòng, không vượt mép */
+.sgp-muc-luc-dong > *, .sgp-thong-ke-dong > *, .sgp-cap-dong > *,
+.sgp-phu-luc-dong > *, .sgp-doi-tieu-de > *, .sgp-phai-tieu-de > *,
+.sgp-gia-dinh-tieu-de > *, .sgp-thu-muc-dong > *, .sgp-the > *,
+.sgp-the-ten > *, .sgp-the-vo > *, .sgp-ho-so dl div > *,
+.sgp-con-dong > * { min-width: 0; overflow-wrap: anywhere; }
+.sgp-thu-muc-than { flex: 1; }
+.sgp-muc-luc-trang { width: auto; flex: none; }
+.sgp-voi { width: auto; flex: none; }
+.sgp-so-do-goc { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+.sgp-bia-dong-tren, .sgp-bia h1, .sgp-bia-dia-danh, .sgp-bia-chi-tiet {
+  overflow-wrap: anywhere;
+}
+.sgp-ke-that { white-space: normal; overflow-wrap: anywhere; }
+.sgp-con-dong { flex-wrap: wrap; }
+.sgp-ho-so dd { flex: 1; }
+@media (max-width: 560px) {
+  .sgp-ho-so dl div { flex-direction: column; gap: 0; }
+  .sgp-ho-so dt { width: auto; }
+  .sgp-trang { padding-left: 42px; padding-right: 18px; }
+}
+@media print {
+  .sgp-trang { width: 210mm; max-width: 210mm; overflow: visible; padding-bottom: 64px; }
+  .sgp-muc-luc-dong, .sgp-thong-ke-dong, .sgp-cap-dong, .sgp-phu-luc-dong,
+  .sgp-thu-muc-dong, .sgp-con-dong, .sgp-ho-so dl div { break-inside: avoid; }
+  .sgp-doi-tieu-de, .sgp-phai-tieu-de, .sgp-gia-dinh-tieu-de,
+  .sgp-sinh-ha, .sgp-dau-trang { break-after: avoid; }
+}
