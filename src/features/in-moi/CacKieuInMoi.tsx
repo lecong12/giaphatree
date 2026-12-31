@@ -22,6 +22,7 @@ import {
   type PrintScope,
 } from '../../utils/printExport';
 import { PhaKyBook } from './PhaKyBook';
+import { CuonGiaPha } from './cuon-gia-pha/CuonGiaPha';
 import { KHO_GIAY_MM, TI_LE_IN, keHoachChiaTo, taoPdfChiaTo, type KhoGiay, type TiLeIn } from './pdfChiaTo';
 import { KHO_VE_THU, canvasCoNet, giaiPhongCanvas } from './veAnToan';
 import { BanInVr6 } from './ban-in-vr6/BanInVr6';
@@ -46,6 +47,7 @@ const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1).replace('.', ',')}
 
 export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, calligraphyRight, posterSize }: Props) {
   const [phaKyOpen, setPhaKyOpen] = useState(false);
+  const [cuonOpen, setCuonOpen] = useState(false);
   const [banCat, setBanCat] = useState<BanCat>('hard');
   const [khoGiay, setKhoGiay] = useState<KhoGiay>('A4');
   const [tiLeIn, setTiLeIn] = useState<TiLeIn>(0.5);
@@ -115,6 +117,7 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
   return (
     <section className="kieu-in-moi">
       {phaKyOpen && <PhaKyBook members={members} tenHo={settings?.ten_ho} onClose={() => setPhaKyOpen(false)} />}
+      {cuonOpen && <CuonGiaPha members={members} onClose={() => setCuonOpen(false)} />}
       <h3 className="font-bold text-stone-800 mb-1 flex items-center gap-2">
         <BookOpen className="w-4 h-4 text-red-800" /> 5. Kiểu in mới (lựa chọn thêm)
       </h3>
@@ -122,6 +125,21 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
         Các kiểu in thêm, đứng riêng. Hai lựa chọn in 120×240 ở mục 1 giữ nguyên như cũ.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border-2 border-red-800 bg-red-50/60 p-3 flex flex-col">
+          <div className="font-bold text-sm text-stone-800">Xuất cuốn gia phả PDF</div>
+          <p className="text-xs text-stone-600 mt-1 flex-1">
+            Đóng cả gia phả thành cuốn sách A4: bấm vào để chọn 1 trong 5 mẫu (cổ điển trang trọng,
+            hiện đại tối giản, tạp chí di sản, tra cứu nhanh đen trắng, ấn phẩm kỷ niệm A4 ngang),
+            sửa bìa, bật/tắt chương, xem trước rồi mới xuất PDF. Bốn bản in phả đồ khổ lớn giữ nguyên.
+          </p>
+          <button
+            type="button"
+            onClick={() => setCuonOpen(true)}
+            className="mt-2 self-start px-4 py-2 rounded-xl bg-red-800 hover:bg-red-900 text-white text-sm font-bold cursor-pointer inline-flex items-center gap-2"
+          >
+            <BookOpen className="w-4 h-4" /> Tùy chỉnh và xuất cuốn gia phả PDF
+          </button>
+        </div>
         <div className="rounded-xl border border-stone-200 bg-white p-3 flex flex-col">
           <div className="font-bold text-sm text-stone-800">Phả ký theo đời (sách A4)</div>
           <p className="text-xs text-stone-600 mt-1 flex-1">
