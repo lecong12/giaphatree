@@ -528,7 +528,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     } else if((vai!=='vo_dau'||!chong)&&doi) counts.set(doi,(counts.get(doi)??0)+1);
     const gtFile=gioiTinhOf(get(cells,['gioi tinh'])); const gtRole:'Nam'|'Nu'=(vaiRaw.includes('cu to')||vaiRaw.includes('con trai')||vai==='xuat_dinh')?'Nam':'Nu';
     const r:R={row,id,ho_ten:ho.replace(/\s+/g,' '),vai,gt:gtRole,doi,thu,bo:get(cells,['ma bo','id bo']).toUpperCase(),me:get(cells,['ma me','id me']).toUpperCase(),chong,nam_sinh:get(cells,['nam sinh']),nam_mat:get(cells,['nam mat']),gio:get(cells,['ngay gio']),ghi:get(cells,['ghi chu'])};
-    if(gtFile&&gtFile!==gtRole)warnings.push({row,column:'Giới tính',message:'Giới tính lệch Vai trò, app tự sửa: Cụ Tổ/Con trai = Nam, Con gái/Vợ/Con dâu = Nữ.'});
+    if(gtFile&&gtFile!==gtRole)warnings.push({row,column:'Giới tính',message:'Giới tính lệch Vai trò, app tự sửa: NGÀI ĐẦU HỌ/Con trai = Nam, Con gái/Vợ/Con dâu = Nữ.'});
     parsed.push(r);
     if(!r.id)errors.push({row,column:'ID',message:'Chưa sinh được mã người. Kiểm tra Đời, Thứ tự và Mã chồng.'});
     if(!doi||doi<1)errors.push({row,column:'Đời',message:'Thiếu/sai số đời.'});
@@ -543,8 +543,8 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     if(vai==='vo_dau'&&!chong)warnings.push({row,column:'Mã chồng',message:'Chưa rõ chồng, app ghi con dâu chưa rõ chồng.'});
     // Chống nhầm: quan hệ không áp dụng phải để trống.
     if(vai==='vo_dau'&&(r.bo||r.me))warnings.push({row,column:'Mã bố',message:'Vợ/con dâu để trống Mã bố và Mã mẹ, app bỏ qua hai ô này.'});
-    if(vai!=='vo_dau'&&chong)warnings.push({row,column:'Mã chồng',message:'Con trai/con gái/Cụ Tổ để trống Mã chồng, app bỏ qua ô này.'});
-    if(doi<=1&&(r.bo||r.me))warnings.push({row,column:'Mã bố',message:'Cụ Tổ để trống Mã bố và Mã mẹ, app bỏ qua hai ô này.'});
+    if(vai!=='vo_dau'&&chong)warnings.push({row,column:'Mã chồng',message:'Con trai/con gái/NGÀI ĐẦU HỌ để trống Mã chồng, app bỏ qua ô này.'});
+    if(doi<=1&&(r.bo||r.me))warnings.push({row,column:'Mã bố',message:'NGÀI ĐẦU HỌ để trống Mã bố và Mã mẹ, app bỏ qua hai ô này.'});
     if(vai!=='vo_dau'&&doi>1&&!r.bo)warnings.push({row,column:'Mã bố',message:'Chưa chọn Mã bố, người này sẽ ở hàng Chưa nối.'});
   });
   if(!parsed.length)errors.push({row:0,message:'File Excel mẫu chưa có người nào.'});
@@ -566,7 +566,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     if(chong&&r.doi!==chong.doi)errors.push({row:r.row,column:'Đời',message:`Vợ phải cùng đời chồng (${chong.doi}).`});
   }
 
-  // Trùng thứ tự vợ cùng nhà / con cùng bố; nhiều Cụ Tổ.
+  // Trùng thứ tự vợ cùng nhà / con cùng bố; nhiều NGÀI ĐẦU HỌ.
   const seenThu=new Map<string,number>();
   for(const r of parsed){
     const k=r.vai==='vo_dau'&&r.chong?`vo|${r.chong}|${r.thu}`:r.vai!=='vo_dau'&&r.bo?`con|${r.bo}|${r.thu}`:'';
@@ -580,7 +580,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     if(r.chong&&rowOfId.has(r.chong)&&rowOfId.get(r.chong)!>r.row)warnings.push({row:r.row,column:'Mã chồng',message:'Mã chồng ở dòng dưới, nên khai chồng trước vợ theo từng nhà.'});
   }
   const cuTos=parsed.filter(r=>r.doi===1&&r.vai==='xuat_dinh');
-  if(cuTos.length>1)warnings.push({row:cuTos[1].row,column:'Vai trò',message:'Có hơn một người đời 1, kiểm tra Cụ Tổ.'});
+  if(cuTos.length>1)warnings.push({row:cuTos[1].row,column:'Vai trò',message:'Có hơn một người đời 1, kiểm tra NGÀI ĐẦU HỌ.'});
 
   // Cảnh báo trùng lặp: tên+năm sinh+năm mất trong file/với app; Mã bố=mẹ.
   const dupKey=(name:string,birth:string,death:string)=>`${boDau(name)}|${birth||''}|${death||''}`;

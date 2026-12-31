@@ -1,4 +1,4 @@
-// Lệnh 030: rê chuột / xem chi tiết một ô thì sáng ánh kim vàng đường từ cụ tổ
+// Lệnh 030: rê chuột / xem chi tiết một ô thì sáng ánh kim vàng đường từ NGÀI ĐẦU HỌ
 // xuống ô đó (ô tổ tiên + đoạn nối). Chỉ màn hình: bản in, phả đồ không đổi.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,7 +26,7 @@ const maxDoi = Math.max(...cards.map((c) => c.member.doi));
 
 // 1. Ô gốc không có ô cha; mọi ô khác có ô cha đúng là bố (hoặc chồng của bố… theo cây).
 const roots = cards.filter((c) => !c.parentCardId);
-check('có đúng 1 ô gốc (cụ tổ) trên cây mẫu', roots.length === 1, `có ${roots.length}`);
+check('có đúng 1 ô gốc (NGÀI ĐẦU HỌ) trên cây mẫu', roots.length === 1, `có ${roots.length}`);
 check('ô gốc là đời 1', roots[0]?.member.doi === 1);
 let badParent = 0;
 for (const c of cards) {
@@ -37,10 +37,10 @@ for (const c of cards) {
 }
 check('ô cha của mỗi ô trùng người bố trong dữ liệu', badParent === 0, `${badParent} ô lệch`);
 
-// 2. Đường từ ô sâu nhất: bắt đầu ở cụ tổ, mỗi bước xuống đúng 1 ô cha → con.
+// 2. Đường từ ô sâu nhất: bắt đầu ở NGÀI ĐẦU HỌ, mỗi bước xuống đúng 1 ô cha → con.
 const deepest = cards.filter((c) => c.member.doi === maxDoi)[0];
 const ids = duongToIds(layout.cardById, deepest.member.id);
-check('đường bắt đầu ở cụ tổ', ids[0] === roots[0].member.id);
+check('đường bắt đầu ở NGÀI ĐẦU HỌ', ids[0] === roots[0].member.id);
 check('đường kết thúc ở ô đang rê', ids[ids.length - 1] === deepest.member.id);
 check('đường đi qua đủ số đời', ids.length === maxDoi, `${ids.length} ô / ${maxDoi} đời`);
 let chainOk = true;
@@ -80,7 +80,7 @@ if (wifeCard) {
 }
 
 // 5. Cụ tổ / id lạ / rỗng: không sáng gì.
-check('rê vào cụ tổ: không có đường', duongToIds(layout.cardById, roots[0].member.id).length === 0);
+check('rê vào NGÀI ĐẦU HỌ: không có đường', duongToIds(layout.cardById, roots[0].member.id).length === 0);
 check('id không có trên cây: không có đường', duongToIds(layout.cardById, 'khong-co').length === 0);
 check('không chọn ai: không có đường', duongToIds(layout.cardById, null).length === 0);
 

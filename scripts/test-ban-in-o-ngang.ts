@@ -52,11 +52,11 @@ const root = members.find((m) => m.doi === 1)!;
 const wives = members.filter((m) => m.vai_tro === 'vo_dau' && m.id_chong === root.id);
 const wThuong = boxWidthMm(root, wives, 20.5, { font: 'cond', oneLineNames: 'early' });
 const wTo = boxWidthMm(root, wives, 20.5, o);
-check('ô Cụ Tổ cứng một cỡ, không giãn theo chữ', wTo === wThuong, `${wThuong} -> ${wTo}`);
-check('ô Cụ Tổ cao không đổi',
+check('ô NGÀI ĐẦU HỌ cứng một cỡ, không giãn theo chữ', wTo === wThuong, `${wThuong} -> ${wTo}`);
+check('ô NGÀI ĐẦU HỌ cao không đổi',
   Math.abs(boxHeightMm(root, wives, wTo, o) - boxHeightMm(root, wives, wThuong, { font: 'cond', oneLineNames: 'early' })) < 0.001);
 const lines = personTextLines(root, wives, wTo - 3, o);
-check('tên Cụ Tổ một dòng', lines.filter((l) => l.kind === 'main').length === 1);
+check('tên NGÀI ĐẦU HỌ một dòng', lines.filter((l) => l.kind === 'main').length === 1);
 
 // 3. Cả hai bản in chọn ô ngang đời 1–4 + chữ to, vẫn vừa khổ, ô không chồng.
 const overlap = (bs: { x: number; y: number; w: number; h: number }[]) => {

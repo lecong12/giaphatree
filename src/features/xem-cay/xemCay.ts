@@ -60,7 +60,7 @@ export function nguoiDungO(members: Member[], memberId: string | null | undefine
 }
 
 /**
- * Dòng trực hệ từ Cụ Tổ xuống tới người đó (theo id_bo), người đó đứng cuối.
+ * Dòng trực hệ từ NGÀI ĐẦU HỌ xuống tới người đó (theo id_bo), người đó đứng cuối.
  * Không có bố trên cây thì chỉ một người. Nối vòng thì dừng, không treo.
  */
 export function dongTrucHe(members: Member[], memberId: string): Member[] {

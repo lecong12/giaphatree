@@ -63,7 +63,7 @@ const byId = new Map(members.map((m) => [m.id, m]));
 const gen9 = byId.get('D9_001');
 const root = byId.get('D1_001');
 const kin = calculateVietnameseKinship(gen9, root, members);
-console.log('Đời 9 gọi Cụ Tổ đời 1:', kin);
+console.log('Đời 9 gọi NGÀI ĐẦU HỌ đời 1:', kin);
 check(Boolean(kin) && String(kin.call ?? kin.aCallsB ?? '').includes('Tổ đời 1'),
   'xưng hô 9 đời: đời 9 gọi tổ đời 1 là "Tổ đời 1"');
 

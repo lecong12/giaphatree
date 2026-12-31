@@ -308,7 +308,7 @@ export function ConfirmationProgressModal({
                 <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
                   <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
                     <div className="min-w-0">
-                      <div className="font-bold text-stone-900">Đời trên đầu chi (Cụ Tổ…)</div>
+                      <div className="font-bold text-stone-900">Đời trên đầu chi (NGÀI ĐẦU HỌ…)</div>
                       <div className="text-xs text-stone-600">Đã xác nhận {progress.ancestors.confirmed}/{progress.ancestors.total}</div>
                     </div>
                     {nutDanhSach('ancestors')}

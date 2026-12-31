@@ -5,7 +5,7 @@
 ## Tính năng chính
 
 ### Cây gia phả & tra cứu
-- Xem cây theo đời (không giới hạn số đời trên web), chạm/rê chuột vào ô để hiện đường kim vàng về Cụ Tổ.
+- Xem cây theo đời (không giới hạn số đời trên web), chạm/rê chuột vào ô để hiện đường kim vàng về NGÀI ĐẦU HỌ.
 - **Nhãn ô cây** bỏ chữ "Thứ", hiện nhãn phái (**Phái Nhất / Nhì / Ba / Bốn**) từ đời 5; **thanh tìm kiếm** không dấu hoạt động ở cả chế độ đầy đủ và thu gọn.
 - **Xem theo nhánh** (bảng thông tin → *Xem theo nhánh*), link mở thẳng tới một người (`#nguoi=<mã>`), **Tôi là ai** và **đường nối hai người** lên tổ chung.
 - **Menu trượt gọn (v1.6.2)** trong nút **☰**, nút **X tròn to (48px)** ở góc trên phải mọi màn; chống hiện họ "Mẫu" khi đã nối Supabase và có màn chờ khi mất mạng (**v1.6.1**).
@@ -238,7 +238,7 @@ Chi tiết lịch sử từng phiên bản xem tại [CHANGELOG.md](CHANGELOG.md
 
 - **Tiến độ xác nhận:** chọn Tất cả/Đã/Chưa rồi bấm *Hiển thị danh sách* của từng chi; điền tên người xác nhận ở đầu bảng rồi bấm **XÁC NHẬN** màu cam một chạm. (Nút copy link nằm trong hồ sơ từng người.)
 - **Thứ tự vợ & anh chị em:** nhà nhiều vợ mở hồ sơ chồng, chọn vợ rồi bấm lên/xuống (Admin áp dụng ngay, Thành viên gửi đề xuất). Nhà đã gán mẹ cho mọi người con thì con gom theo mẹ (con vợ cả bên trái), trong cùng mẹ xếp từ lớn đến bé; còn người chưa gán mẹ thì xếp theo tuổi. Bảng **Kiểm tra gia phả** liệt kê người chưa gán đủ bố mẹ.
-- **Màu chữ theo vai trò:** suất đinh/Cụ Tổ màu đỏ, vợ/con dâu màu đen, con gái màu xanh.
+- **Màu chữ theo vai trò:** suất đinh/NGÀI ĐẦU HỌ màu đỏ, vợ/con dâu màu đen, con gái màu xanh.
 - **Ẩn khỏi phả đồ & bản in:** bỏ tích *"Hiển thị trên phả đồ và file in"* trong hồ sơ; người đó chỉ còn trong chi tiết mối quan hệ và liệt kê trong *Danh sách ẩn* (mục In ấn).
 - **Xem theo nhánh & Tôi là ai:** bấm một người → *Xem theo nhánh* (chọn hiện 2/3/4 đời, mặc định 4; bấm `^`, lăn chuột lên hoặc vuốt xuống để lên bố; *Sao chép link* gửi link trực tiếp). Chọn *Đây là tôi* (chỉ lưu trên máy) để xem xưng hô trực tiếp và **Xem đường nối với tôi**.
 - **In ấn:**

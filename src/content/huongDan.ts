@@ -87,8 +87,8 @@ export const TRO_GIUP = {
     noiDung: [
       'Bấm "Tải file mẫu", đọc sheet Huong_dan trong file trước.',
       'Điền ô Đời bắt đầu nhánh (B1) trước: trưởng họ điền 1, trưởng chi điền đời đầu chi.',
-      'Chỉ điền cột vàng ở sheet Dien_gia_pha; cột xanh ID/Giới tính/Đời/Tên bố mẹ tự nhảy (Cụ Tổ/Con trai Nam, Con gái/Vợ/Con dâu Nữ). Ô đỏ khóa không điền. Mã bố/mẹ/chồng bấm chọn trong danh sách.',
-      'Vợ/con dâu để trống Mã bố và Mã mẹ; con trai/con gái để trống Mã chồng; Cụ Tổ để trống cả ba.',
+      'Chỉ điền cột vàng ở sheet Dien_gia_pha; cột xanh ID/Giới tính/Đời/Tên bố mẹ tự nhảy (NGÀI ĐẦU HỌ/Con trai Nam, Con gái/Vợ/Con dâu Nữ). Ô đỏ khóa không điền. Mã bố/mẹ/chồng bấm chọn trong danh sách.',
+      'Vợ/con dâu để trống Mã bố và Mã mẹ; con trai/con gái để trống Mã chồng; NGÀI ĐẦU HỌ để trống cả ba.',
       'Cột Kiểm tra trống là đạt; có chữ thì sửa theo chữ đó rồi nhập lại.',
     ],
   },

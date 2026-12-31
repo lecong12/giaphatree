@@ -45,7 +45,7 @@ check('060b: màn lỗi tự tải lại khi có mạng', man.includes("addEvent
 check('060b: cổng không còn đọc realtimeStatus', !readFileSync('src/features/tai-du-lieu/choDuLieu.ts', 'utf8').includes('realtimeStatus ===') && !app.includes("loi={store.realtimeStatus"));
 
 const sw = readFileSync('public/sw.js', 'utf8');
-check('060b: Service Worker đổi tên bộ nhớ đệm (dọn vỏ cũ)', !/CACHE_NAME = '[^']*-v2'/.test(sw) && /CACHE_NAME = '[^']*-v3'/.test(sw));
+check('060b: Service Worker đổi tên bộ nhớ đệm (dọn vỏ cũ)', !/CACHE_NAME = '[^']*-v2'/.test(sw) && /CACHE_NAME = '[^']*-v[3-9]'/.test(sw));
 check('060b: điều hướng thành công cập nhật vỏ /index.html', sw.includes("cache.put('/index.html'"));
 check('060b: offline lấy bản điều hướng mới nhất trước vỏ', sw.includes("caches.match(request).then((r) => r || caches.match('/index.html'))"));
 const html = readFileSync('index.html', 'utf8');

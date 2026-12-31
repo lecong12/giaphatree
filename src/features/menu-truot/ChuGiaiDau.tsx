@@ -4,7 +4,7 @@ import React from 'react';
 import { SymbolLegend } from '../../components/tree/SymbolBadges';
 
 const MAU = [
-  { cls: 'bg-red-700', nhan: 'Cụ Tổ / Suất đinh (con trai)' },
+  { cls: 'bg-red-700', nhan: 'NGÀI ĐẦU HỌ / Suất đinh (con trai)' },
   { cls: 'bg-stone-800', nhan: 'Vợ / Con dâu' },
   { cls: 'bg-sky-700', nhan: 'Con gái' },
 ];

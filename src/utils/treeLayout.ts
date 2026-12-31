@@ -11,7 +11,7 @@ export const CARD_WIDTH_SCREEN = 168;
 // name overlapped the header bar and the 2nd wife's years were cut off at the bottom.
 export const CARD_HEIGHT = 104; // legacy fallback / default; layout uses familyCardHeight
 
-// Cụ Tổ (Đời 1) card is rendered 2x other cards, with a golden dragon strip on
+// NGÀI ĐẦU HỌ (Đời 1) card is rendered 2x other cards, with a golden dragon strip on
 // top. The layout reserves the doubled (visual) width/height so children and
 // connectors sit below the enlarged card; the renderer draws the card at 1x
 // and scales it with CSS so all inner text stays proportional and crisp.
@@ -252,7 +252,7 @@ export interface PositionedCard {
   isCollapsed: boolean;
   hasMismatchWithParent: boolean;
   isFounder: boolean; // true for the Đời 1 founder card (2x size, no dragon strip)
-  /** Lệnh 030: id người chính của ô cha (dùng sáng "đường về cụ tổ"). */
+  /** Lệnh 030: id người chính của ô cha (dùng sáng "đường về NGÀI ĐẦU HỌ"). */
   parentCardId?: string;
   /** Bố cục mỗi người một ô: vợ là ô riêng bên phải chồng, nối đường ngang. */
   moiNguoiMotO?: boolean;
@@ -501,7 +501,7 @@ export function buildOrgTreeLayout(
           isFounder
             ? familyCardHeight(primary, [], editableMode, badgeChars, avatarIds) * ROOT_SCALE
             : familyCardHeight(primary, [], editableMode, badgeChars, avatarIds),
-          // Vợ Cụ Tổ cùng cỡ phóng với chồng, ngang hàng bên cạnh
+          // Vợ NGÀI ĐẦU HỌ cùng cỡ phóng với chồng, ngang hàng bên cạnh
           // (28/12/2026), không thẻ nhỏ lệch lên trên.
           ...wives.map((w) => isFounder
             ? familyCardHeight(w, [], editableMode, 0, avatarIds) * ROOT_SCALE
@@ -713,7 +713,7 @@ export function buildOrgTreeLayout(
     if (moiNguoiMotO) {
       // Mỗi vợ một ô riêng bên phải chồng, vợ 1 trước vợ 2, nối đường
       // ngang. Vợ chồng NGANG HÀNG: cùng y, cùng bề rộng/chiều cao thẻ
-      // (vợ Cụ Tổ cùng cỡ phóng 2x với chồng), đường nối ngang ở giữa
+      // (vợ NGÀI ĐẦU HỌ cùng cỡ phóng 2x với chồng), đường nối ngang ở giữa
       // chiều cao thẻ, cùng cao độ hai đầu (28/12/2026).
       let prevRight = primaryX + node.cardWidth;
       node.wives.forEach((wife, wi) => {

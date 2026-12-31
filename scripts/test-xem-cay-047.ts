@@ -69,7 +69,7 @@ check('hash rỗng khi bỏ chọn', hashChoNguoi(null) === '' && hashChoNguoi('
 // 2. Xem theo nhánh: dòng trực hệ, con xếp lớn → bé, vợ cùng ô, số con cháu.
 const sau = mau.filter((m) => m.vai_tro === 'xuat_dinh' && m.doi >= 4 && mau.filter((c) => c.id_bo === m.id).length >= 2)[0];
 const dong = dongTrucHe(mau, sau.id);
-check('dòng trực hệ bắt đầu ở Cụ Tổ, kết thúc ở người đó', dong[0].doi === 1 && !dong[0].id_bo && dong[dong.length - 1].id === sau.id);
+check('dòng trực hệ bắt đầu ở NGÀI ĐẦU HỌ, kết thúc ở người đó', dong[0].doi === 1 && !dong[0].id_bo && dong[dong.length - 1].id === sau.id);
 check('dòng trực hệ đi đúng theo bố', dong.every((m, i) => i === 0 || m.id_bo === dong[i - 1].id));
 const anhEm = mau.filter((m) => m.id_bo === sau.id_bo && m.id !== sau.id);
 check('dòng trực hệ không có anh chị em', anhEm.every((m) => !dong.some((d) => d.id === m.id)));
@@ -84,7 +84,7 @@ const voX = voCua(mau, coVo.id)[0];
 check('bấm vào vợ thì người đứng ô là chồng', nguoiDungO(mau, voX.id)?.id === coVo.id);
 check('dòng trực hệ của vợ lấy theo chồng', dongTrucHe(mau, voX.id).map((m) => m.id).join() === dongTrucHe(mau, coVo.id).map((m) => m.id).join());
 const cuTo = mau.find((m) => m.doi === 1 && m.vai_tro === 'xuat_dinh')!;
-check('số con cháu của Cụ Tổ = mọi người con cháu, không tính vợ', soConChau(mau, cuTo.id) === mau.filter((m) => m.vai_tro !== 'vo_dau').length - 1);
+check('số con cháu của NGÀI ĐẦU HỌ = mọi người con cháu, không tính vợ', soConChau(mau, cuTo.id) === mau.filter((m) => m.vai_tro !== 'vo_dau').length - 1);
 check('người chưa có con thì số con cháu 0', soConChau(mau, mau.find((m) => m.vai_tro === 'xuat_dinh' && conCua(mau, m.id).length === 0)!.id) === 0);
 check('mã lạ thì rỗng', dongTrucHe(mau, 'KHONG_CO').length === 0 && nguoiDungO(mau, 'KHONG_CO') === null);
 const vong = mau.map((m) => (m.id === dong[0].id ? { ...m, id_bo: sau.id } : m));

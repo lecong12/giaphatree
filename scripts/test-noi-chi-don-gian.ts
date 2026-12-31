@@ -31,7 +31,7 @@ const M = (id: string, ho_ten: string, vai_tro: string, extra: Record<string, un
   ...extra,
 });
 
-// Cây chính: Cụ Tổ đời 1 -> con đời 2 (2 vợ) ; chi rời: đầu chi đời 4 + vợ + con đời 5.
+// Cây chính: NGÀI ĐẦU HỌ đời 1 -> con đời 2 (2 vợ) ; chi rời: đầu chi đời 4 + vợ + con đời 5.
 const members = [
   M('TO', 'MẪU VĂN TỔ', 'xuat_dinh', { doi: 1 }),
   M('TO_V1', 'VỢ TỔ', 'vo_dau', { doi: 1, id_chong: 'TO' }),
@@ -52,7 +52,7 @@ const members = [
 // --- Danh sách đầu chi ---
 {
   const heads = branchHeads(members);
-  eq(heads.map((h) => h.head.id), ['GOC2', 'DAU'], 'chỉ đầu chi rời, Cụ Tổ/con cháu/vợ lẻ không liệt kê');
+  eq(heads.map((h) => h.head.id), ['GOC2', 'DAU'], 'chỉ đầu chi rời, NGÀI ĐẦU HỌ/con cháu/vợ lẻ không liệt kê');
   const dau = heads.find((h) => h.head.id === 'DAU')!;
   eq(dau.count, 4, 'đếm cả chi gồm vợ đầu chi + con + vợ con');
   eq(dau.maxDoi, 5, 'đời sâu nhất trong chi');

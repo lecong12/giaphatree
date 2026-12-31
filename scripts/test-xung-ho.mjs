@@ -10,9 +10,9 @@ const base = {
 };
 const M = (id, ho_ten, vai_tro, gioi_tinh, doi, extra = {}) => ({ ...base, id, ho_ten, vai_tro, gioi_tinh, doi, ...extra });
 
-// Họ giả "HỌ THỬ". Đời 1: cụ tổ T1 + cụ bà. Đời 2: A (trưởng), Bg (gái, thứ 2), C (thứ 3, 2 vợ), Dg (gái út).
+// Họ giả "HỌ THỬ". Đời 1: NGÀI ĐẦU HỌ T1 + cụ bà. Đời 2: A (trưởng), Bg (gái, thứ 2), C (thứ 3, 2 vợ), Dg (gái út).
 export const members = [
-  M('T1', 'CỤ TỔ', 'xuat_dinh', 'Nam', 1, { trang_thai: 'da_mat' }),
+  M('T1', 'NGÀI ĐẦU HỌ', 'xuat_dinh', 'Nam', 1, { trang_thai: 'da_mat' }),
   M('T1_V1', 'CỤ BÀ', 'vo_dau', 'Nu', 1, { id_chong: 'T1', trang_thai: 'da_mat' }),
   M('A', 'ÔNG A (trưởng)', 'xuat_dinh', 'Nam', 2, { id_bo: 'T1', id_me: 'T1_V1', thu_tu: 1 }),
   M('A_V1', 'BÀ A (vợ A)', 'vo_dau', 'Nu', 2, { id_chong: 'A' }),

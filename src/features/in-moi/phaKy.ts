@@ -50,7 +50,7 @@ export interface PhaKyMuc extends PhaKyNguoi {
   vo: PhaKyVo[];
   conTrai: PhaKyLienKet[];
   conGai: PhaKyLienKet[];
-  /** Chưa nối được bố (không phải Cụ Tổ). */
+  /** Chưa nối được bố (không phải NGÀI ĐẦU HỌ). */
   chuaNoiBo: boolean;
 }
 
@@ -112,7 +112,7 @@ function coMucRieng(m: Member, byId: Map<string, Member>): boolean {
   return !(m.id_chong && byId.has(m.id_chong));
 }
 
-/** Họ in trên bìa: tên họ trong cài đặt, không có thì lấy chữ đầu tên Cụ Tổ. */
+/** Họ in trên bìa: tên họ trong cài đặt, không có thì lấy chữ đầu tên NGÀI ĐẦU HỌ. */
 export function tenHoPhaKy(members: Member[], tenHoCaiDat?: string): string {
   const t = String(tenHoCaiDat || '').trim();
   if (t) return t.toUpperCase();
@@ -125,7 +125,7 @@ export function tenHoPhaKy(members: Member[], tenHoCaiDat?: string): string {
 /**
  * Dựng sách Phả ký từ toàn bộ danh sách. Chỉ lấy người hiện trên bản in
  * (membersForPrint: bỏ tích "hiển thị in" thì không có trong sách). Trong mỗi
- * đời, người xếp theo cành (duyệt cây từ Cụ Tổ, anh chị em theo thứ tự cây)
+ * đời, người xếp theo cành (duyệt cây từ NGÀI ĐẦU HỌ, anh chị em theo thứ tự cây)
  * để con cùng một nhà đứng liền nhau; người chưa nối bố xếp cuối đời.
  */
 export function buildPhaKy(allMembers: Member[], opts?: { tenHo?: string }): PhaKy {

@@ -383,7 +383,7 @@ function badgeSpecs(symbols: PersonSymbols): BadgeSpec[] {
   return out;
 }
 
-/** Chiều rộng cụm huy hiệu (k = hệ số phóng to của thẻ, 1 hoặc 2 với Cụ Tổ). */
+/** Chiều rộng cụm huy hiệu (k = hệ số phóng to của thẻ, 1 hoặc 2 với NGÀI ĐẦU HỌ). */
 function badgesWidth(ctx: CanvasRenderingContext2D, specs: BadgeSpec[], k: number): number {
   if (specs.length === 0) return 0;
   setFont(ctx, 700, 9 * k);
@@ -579,7 +579,8 @@ function drawFamilyCard(
   ctx.textAlign = 'left';
   // Ngày giỗ không hiện trên thanh tiêu đề — chuẩn hóa pill "Giỗ X" bên phải
   // dòng tên như dòng vợ (anh dặn 11/12).
-  const headerText = `Đời ${m.doi} • ${card.isFounder && m.vai_tro !== 'vo_dau' ? 'CỤ TỔ' : standalone ? 'Con dâu' : m.vai_tro === 'vo_dau' ? (card.isFounder ? 'Vợ Cụ Tổ' : 'Vợ/Dâu') : `Thứ ${m.thu_tu}`}`;
+  const headerNhan = card.isFounder && m.vai_tro !== 'vo_dau' ? 'NGÀI ĐẦU HỌ' : standalone ? 'Con dâu' : m.vai_tro === 'vo_dau' ? (card.isFounder ? 'Vợ NGÀI ĐẦU HỌ' : m.thu_tu > 1 ? `Vợ${m.thu_tu}` : '') : `Thứ ${m.thu_tu}`;
+  const headerText = headerNhan ? `Đời ${m.doi} • ${headerNhan}` : `Đời ${m.doi}`;
   const headerAvail = hw - 16 * k;
   ctx.fillText(truncateTo(ctx, headerText, headerAvail), hx + 8 * k, hy + hh / 2);
   ctx.textAlign = 'left';

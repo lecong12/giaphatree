@@ -422,9 +422,9 @@ export function App() {
                   }`}
                 >
                   {m.vai_tro === 'xuat_dinh' && m.doi === 1
-                    ? 'Cụ Tổ'
+                    ? 'NGÀI ĐẦU HỌ'
                     : m.vai_tro === 'vo_dau' && m.doi === 1 && m.id_chong
-                      ? 'Vợ Cụ Tổ'
+                      ? 'Vợ NGÀI ĐẦU HỌ'
                       : m.vai_tro === 'xuat_dinh'
                         ? 'Suất đinh'
                         : m.vai_tro === 'vo_dau'

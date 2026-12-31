@@ -125,7 +125,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   // Bước chọn người: mở chung (không có targetMember) thì tìm/chọn tên
-  // hoặc thêm mới trước, không mặc định Cụ Tổ. Mở từ chi tiết một người
+  // hoặc thêm mới trước, không mặc định NGÀI ĐẦU HỌ. Mở từ chi tiết một người
   // cụ thể (có targetMember) thì vào thẳng form với người đó.
   const [step, setStep] = useState<'pick' | 'form'>('form');
   const [pickedMember, setPickedMember] = useState<Member | null>(null);

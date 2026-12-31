@@ -416,7 +416,7 @@ check('Khoảng hở line–mép ô nhà khác ≥5mm (bus thoáng Vr5)', gapsLi
     `${blocks.length} khối/${blocks.reduce((s, b) => s + b.persons.length, 0)} người, khối chứa suất đinh đời 1–4 ${bad.length}`);
 }
 
-// Cụ Tổ giữa hẳn + tâm từng hàng đời về giữa vùng cây.
+// NGÀI ĐẦU HỌ giữa hẳn + tâm từng hàng đời về giữa vùng cây.
 {
   const zoneCx = L.zone.x + L.zone.w / 2;
   const centers = [];
@@ -430,9 +430,9 @@ check('Khoảng hở line–mép ô nhà khác ≥5mm (bus thoáng Vr5)', gapsLi
   // Lệnh 023: chữ phóng textScale lần thì ô rộng theo, độ lệch do con xếp
   // dưới cha cũng tăng theo tỉ lệ đó, nên trần đời 6–8 = 35mm × textScale.
   const ts = Math.max(1, m.chosen.textScale ?? 1);
-  check(`Cụ Tổ giữa vùng cây, tâm hàng đời 1–5 và đời cuối lệch ≤1mm, đời 6–8 lệch ≤${(35 * ts).toFixed(0)}mm (35mm × phóng chữ ${ts})`,
+  check(`NGÀI ĐẦU HỌ giữa vùng cây, tâm hàng đời 1–5 và đời cuối lệch ≤1mm, đời 6–8 lệch ≤${(35 * ts).toFixed(0)}mm (35mm × phóng chữ ${ts})`,
     Math.abs(rootOff) <= 1 && centers.every((c) => Math.abs(c.off) <= (c.d <= 5 || c.d === centers[centers.length - 1].d ? 1 : 35 * ts)),
-    `Cụ Tổ lệch ${rootOff.toFixed(2)}mm; ${centers.map((c) => `đời ${c.d} ${c.off >= 0 ? '+' : ''}${c.off.toFixed(1)}mm`).join('; ')} (tâm vùng cây ${zoneCx}mm)`);
+    `NGÀI ĐẦU HỌ lệch ${rootOff.toFixed(2)}mm; ${centers.map((c) => `đời ${c.d} ${c.off >= 0 ? '+' : ''}${c.off.toFixed(1)}mm`).join('; ')} (tâm vùng cây ${zoneCx}mm)`);
 }
 
 // Tiêu đề trong ô giấy cuộn thư + nhãn Đời không đè câu đối (CL 017 mục 1-2):
@@ -468,9 +468,9 @@ check('Khoảng hở line–mép ô nhà khác ≥5mm (bus thoáng Vr5)', gapsLi
   }
   const minDoi = Math.min(...L.boxes.map((b) => b.doi));
   const rootTop = Math.min(...L.boxes.filter((b) => b.doi === minDoi).map((b) => b.y));
-  check('Nhãn Đời cách mép chữ câu đối trái ≥3mm; ô Cụ Tổ top ≥265mm',
+  check('Nhãn Đời cách mép chữ câu đối trái ≥3mm; ô NGÀI ĐẦU HỌ top ≥265mm',
     minLabelGap >= 3 - 0.01 && rootTop >= 265 - 0.01,
-    `hở nhãn nhỏ nhất ${minLabelGap.toFixed(1)}mm (chữ câu đối trái x ${CZ.leftTextX0}-${CZ.leftTextX1}, phải x ${CZ.rightTextX0}-${CZ.rightTextX1}), top ô Cụ Tổ ${rootTop.toFixed(1)}mm`);
+    `hở nhãn nhỏ nhất ${minLabelGap.toFixed(1)}mm (chữ câu đối trái x ${CZ.leftTextX0}-${CZ.leftTextX1}, phải x ${CZ.rightTextX0}-${CZ.rightTextX1}), top ô NGÀI ĐẦU HỌ ${rootTop.toFixed(1)}mm`);
   // Câu đối thật: đo từng từ in hoa, font semi 600 cùng cỡ vòng lặp posterDraw,
   // kiểm chữ nằm trong cột x 42-106 / 2294-2358 (không lấy sẵn hằng số).
   const coupletFit=(t)=>{const words=t.trim().split(/\s+/);const step=Math.min(72,600/words.length);let size=Math.min(40,step*0.72);

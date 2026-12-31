@@ -2,7 +2,7 @@ import type { Member } from '../types/genealogy';
 
 /**
  * Một nguồn màu vai trò duy nhất, khớp phả đồ bên ngoài:
- * - Suất đinh / Cụ Tổ: đỏ
+ * - Suất đinh / NGÀI ĐẦU HỌ: đỏ
  * - Vợ / Con dâu: tím nhạt
  * - Con gái: xanh
  * Dùng chung cho thẻ phả đồ và khung chi tiết người (đầu khung, tên bố/mẹ/

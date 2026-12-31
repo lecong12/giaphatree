@@ -515,7 +515,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
     if (prevObjective - obj < 0.01) { prevObjective = obj; break; }
     prevObjective = obj;
   }
-  // Cụ Tổ căn giữa hẳn; các đời khác cân tâm từng hàng
+  // NGÀI ĐẦU HỌ căn giữa hẳn; các đời khác cân tâm từng hàng
   // về giữa vùng cây — dịch cứng cả hàng (giữ thứ tự/khoảng cách trong
   // hàng), kẹp trong vùng cây. Line/tầng tính sau bước này nên tự nối
   // theo vị trí mới và vẫn xếp tầng tô-pô giữ 0 chỗ cắt.

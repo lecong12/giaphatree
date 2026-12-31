@@ -1000,8 +1000,8 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                                 onChange={(e) => updateExcelCell(row.id, col, e.target.value)}
                                 className="w-32 px-1.5 py-1 rounded bg-transparent focus:bg-white focus:outline-none focus:ring-1 focus:ring-red-700 font-semibold"
                               >
-                                <option value="xuat_dinh">{merged.doi === 1 ? 'Cụ Tổ (Đỏ)' : 'Con trai / Suất đinh (Đỏ)'}</option>
-                                <option value="vo_dau">{merged.doi === 1 ? 'Vợ Cụ Tổ (Đen)' : 'Vợ / Con dâu (Đen)'}</option>
+                                <option value="xuat_dinh">{merged.doi === 1 ? 'NGÀI ĐẦU HỌ (Đỏ)' : 'Con trai / Suất đinh (Đỏ)'}</option>
+                                <option value="vo_dau">{merged.doi === 1 ? 'Vợ NGÀI ĐẦU HỌ (Đen)' : 'Vợ / Con dâu (Đen)'}</option>
                                 <option value="con_gai">Con gái (Xanh)</option>
                               </select>
                             </td>
@@ -1011,7 +1011,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                           // Tự nhảy theo vai trò, khóa không sửa tay.
                           const gt = merged.vai_tro === 'xuat_dinh' ? 'Nam' : 'Nữ';
                           return (
-                            <td key={col} aria-disabled="true" title="Giới tính tự theo vai trò — Cụ Tổ/Con trai Nam, Con gái/Vợ/Con dâu Nữ" className="px-2.5 py-1 border-r border-stone-200 bg-[#E2EFDA] text-center font-semibold">
+                            <td key={col} aria-disabled="true" title="Giới tính tự theo vai trò — NGÀI ĐẦU HỌ/Con trai Nam, Con gái/Vợ/Con dâu Nữ" className="px-2.5 py-1 border-r border-stone-200 bg-[#E2EFDA] text-center font-semibold">
                               {gt}
                             </td>
                           );
@@ -1046,7 +1046,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                         // Quan hệ không thuộc vai trò: ô đỏ khóa hẳn,
                         // không bấm chọn/gán được, không hiện chữ
                         // "Chưa nối/Chưa gán" gây confuse:
-                        // vợ/con dâu không Bố/Mẹ (mẹ đẻ ở ngoại), Cụ Tổ
+                        // vợ/con dâu không Bố/Mẹ (mẹ đẻ ở ngoại), NGÀI ĐẦU HỌ
                         // đời 1 không Bố/Mẹ/Chồng, con trai/con gái không
                         // Chồng trong gia phả nhà nội.
                         if (
@@ -1077,7 +1077,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                         }
 
                         if (col === 'id_me' && (merged.vai_tro === 'vo_dau' || Number(merged.doi) <= 1)) {
-                          // Vợ/con dâu và Cụ Tổ không nối mẹ: ô đỏ khóa.
+                          // Vợ/con dâu và NGÀI ĐẦU HỌ không nối mẹ: ô đỏ khóa.
                           return <td key={col} aria-disabled="true" title="Ô đỏ đã khóa theo vai trò — không điền" className="p-0.5 border-r border-stone-200 bg-[#F8696B]" />;
                         }
                         if (col === 'id_me') {

@@ -167,12 +167,12 @@ export interface BranchProgress {
   /** Câu giải thích cách chia chi để hiện trong UI/báo cáo. */
   note: string;
   branches: BranchHead[];
-  /** Người ở đời trên đầu chi (Cụ Tổ, vợ Cụ Tổ, đời 2 khi chia theo đời 3…). */
+  /** Người ở đời trên đầu chi (NGÀI ĐẦU HỌ, vợ NGÀI ĐẦU HỌ, đời 2 khi chia theo đời 3…). */
   ancestors: { memberIds: Set<string>; total: number; confirmed: number };
 }
 
 /**
- * Chia chi cho bảng Tiến độ xác nhận: chi = nhánh con của Cụ Tổ — lấy các
+ * Chia chi cho bảng Tiến độ xác nhận: chi = nhánh con của NGÀI ĐẦU HỌ — lấy các
  * con đời 2 (không phải vợ) làm đầu chi; nếu chỉ có 1–2 chi thì xuống
  * đời 3. Với dữ liệu dòng tộc hiện tại đời 2 có 2 con nên chia theo
  * đời 3. Người đời trên đầu chi gom vào nhóm "đời trên" để tổng khớp.
@@ -212,8 +212,8 @@ export function branchProgress(members: Member[]): BranchProgress {
   ).length;
   const note =
     headDoi === 2
-      ? `Chi = nhánh con của Cụ Tổ: lấy ${heads.length} người đời 2 làm đầu chi (gồm vợ của họ và toàn bộ con cháu theo bố/mẹ).`
-      : `Đời 2 chỉ có ${doi2Heads.length} chi nên chia nhỏ theo đời 3: lấy ${heads.length} người đời 3 (không phải vợ) làm đầu chi, gồm vợ của họ và toàn bộ con cháu theo bố/mẹ. Cụ Tổ và đời trên đầu chi gom riêng ở dòng đầu bảng.`;
+      ? `Chi = nhánh con của NGÀI ĐẦU HỌ: lấy ${heads.length} người đời 2 làm đầu chi (gồm vợ của họ và toàn bộ con cháu theo bố/mẹ).`
+      : `Đời 2 chỉ có ${doi2Heads.length} chi nên chia nhỏ theo đời 3: lấy ${heads.length} người đời 3 (không phải vợ) làm đầu chi, gồm vợ của họ và toàn bộ con cháu theo bố/mẹ. NGÀI ĐẦU HỌ và đời trên đầu chi gom riêng ở dòng đầu bảng.`;
   return {
     headDoi,
     note,

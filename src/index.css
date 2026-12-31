@@ -86,7 +86,7 @@
   }
   .tree-dragging .org-card-zoom:hover { scale: 1; transition-delay: 0ms; }
 }
-/* Lệnh 030: đường về cụ tổ — viền + quầng ánh kim vàng (chỉ màn hình). */
+/* Lệnh 030: đường về NGÀI ĐẦU HỌ — viền + quầng ánh kim vàng (chỉ màn hình). */
 .org-card.org-card-duong-to {
   box-shadow: 0 0 0 3px #d4a72c, 0 0 14px 5px rgba(234, 179, 8, 0.5);
 }

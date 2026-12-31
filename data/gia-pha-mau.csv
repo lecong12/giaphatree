@@ -1,5 +1,5 @@
 ﻿id,ho_ten,vai_tro,gioi_tinh,doi,id_bo,id_chong,thu_tu,trang_thai,nam_sinh,ngay_mat,ngay_gio_am,thong_tin_chong,nghe_nghiep,noi_cong_tac,hoc_vi,hoc_ham,giai_thuong,so_dien_thoai,dia_chi,ghi_chu,chua_xac_minh,id_me
-D1_001,MẪU VĂN TỔ,xuat_dinh,Nam,1,,,1,da_mat,1780,1/1/1852,1/1,,,,,,,,,Dữ liệu giả họ Mẫu — Cụ Tổ,0,
+D1_001,MẪU VĂN TỔ,xuat_dinh,Nam,1,,,1,da_mat,1780,1/1/1852,1/1,,,,,,,,,Dữ liệu giả họ Mẫu — NGÀI ĐẦU HỌ,0,
 D1_001_V1,NGOÀI THỊ MAI,vo_dau,Nu,1,,D1_001,1,da_mat,1783,2/2/1855,2/2,,,,,,,,,Người ngoài họ lấy vào (dữ liệu giả),0,
 D2_001,MẪU VĂN AN KHANG,xuat_dinh,Nam,2,D1_001,,1,da_mat,1805,1/1/1877,1/1,,,,,,,,,Dữ liệu giả họ Mẫu,0,D1_001_V1
 D2_001_V1,NGOÀI THỊ ĐÀO,vo_dau,Nu,2,,D2_001,1,da_mat,1808,2/2/1880,2/2,,,,,,,,,Người ngoài họ lấy vào (dữ liệu giả),0,

@@ -77,7 +77,7 @@ for (const d of sach.cacDoi) {
   }
 }
 check('con cùng bố đứng liền nhau', lienNhau);
-check('Cụ Tổ là mục 1 đời đầu', sach.cacDoi[0].muc[0].bo === null && sach.cacDoi[0].muc[0].stt === 1);
+check('NGÀI ĐẦU HỌ là mục 1 đời đầu', sach.cacDoi[0].muc[0].bo === null && sach.cacDoi[0].muc[0].stt === 1);
 check('con có liên kết tới mục của con', sach.cacDoi.every((d) => d.muc.every((m) =>
   [...m.conTrai, ...m.conGai].every((c) => !c.coMuc || idMuc.has(c.id)))));
 
@@ -110,7 +110,7 @@ check('dòng năm', dongNam({ namSinh: '1937', namMat: '2005', daMat: true }) ==
   && dongNam({ namSinh: '1937', namMat: '', daMat: true }) === '1937 – ?'
   && dongNam({ namSinh: '', namMat: '', daMat: false }) === '');
 check('tên họ từ cài đặt', tenHoPhaKy(mau, 'Nguyễn') === 'NGUYỄN');
-check('không có cài đặt thì lấy họ Cụ Tổ', tenHoPhaKy(mau) === 'MẪU');
+check('không có cài đặt thì lấy họ NGÀI ĐẦU HỌ', tenHoPhaKy(mau) === 'MẪU');
 
 // 8. Vòng bố con không làm treo.
 const vong = mau.map((m) => (m.id === mau[0].id ? { ...m, id_bo: mau[2].id } : m));

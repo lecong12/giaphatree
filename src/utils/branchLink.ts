@@ -25,7 +25,7 @@ function hasValidParent(m: Member, byId: Map<string, Member>): boolean {
 
 /**
  * Các đầu chi chưa nối bố/mẹ: người không phải vợ/dâu, không có bố/mẹ hợp
- * lệ, và không phải Cụ Tổ của cây chính. Cụ Tổ = gốc đời 1 có chi lớn nhất
+ * lệ, và không phải NGÀI ĐẦU HỌ của cây chính. NGÀI ĐẦU HỌ = gốc đời 1 có chi lớn nhất
  * (nhiều gốc đời 1 thì các gốc còn lại là đầu chi nhập riêng, vẫn liệt kê).
  * Con cháu của một đầu chi không liệt kê riêng — nối đầu chi là cả chi theo.
  */
@@ -41,7 +41,7 @@ export function branchHeads(members: Member[]): BranchHeadInfo[] {
     }
     return { head, branchIds, count: branchIds.size, maxDoi };
   });
-  // Cụ Tổ cây chính: gốc đời 1 đông nhất. Không có gốc đời 1 (mới nhập một
+  // NGÀI ĐẦU HỌ cây chính: gốc đời 1 đông nhất. Không có gốc đời 1 (mới nhập một
   // chi riêng) thì mọi gốc đều là đầu chi cần nối.
   const founder = infos
     .filter((i) => i.head.doi === 1 && i.head.vai_tro === 'xuat_dinh')

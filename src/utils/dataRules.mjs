@@ -15,7 +15,7 @@ export const DATA_RULES = [
   { code: 'R1', level: 'block', label: 'Hai người đang trùng mã, cần kiểm tra lại', shortLabel: 'Trùng người' },
   { code: 'R2', level: 'block', label: 'Bố, mẹ hoặc chồng chưa nối đúng người', shortLabel: 'Chưa nối đúng người thân' },
   { code: 'R3', level: 'block', label: 'Đời con và đời vợ chưa khớp bố mẹ/chồng', shortLabel: 'Sai đời' },
-  { code: 'R4', level: 'warn', label: 'Chưa gán đủ bố mẹ (trừ Cụ Tổ)', shortLabel: 'Chưa đủ bố mẹ' },
+  { code: 'R4', level: 'warn', label: 'Chưa gán đủ bố mẹ (trừ NGÀI ĐẦU HỌ)', shortLabel: 'Chưa đủ bố mẹ' },
   { code: 'R5a', level: 'block', label: 'Người đời 1–3 đang ghi còn sống, cần sửa', shortLabel: 'Đời đầu ghi còn sống' },
   { code: 'R5b', level: 'warn', label: 'Người còn sống quá lâu, cần xác nhận lại', shortLabel: 'Tuổi thọ cần xác nhận' },
   { code: 'R6', level: 'warn', label: 'Năm sinh, năm mất của con và bố chưa hợp lý', shortLabel: 'Năm sinh/mất chưa hợp lý' },
@@ -217,7 +217,7 @@ export function checkDataRules(members, opts = {}) {
       }
     }
 
-    // --- R4: chưa gán đủ bố mẹ (trừ Cụ Tổ; vợ/con dâu không xét bố mẹ
+    // --- R4: chưa gán đủ bố mẹ (trừ NGÀI ĐẦU HỌ; vợ/con dâu không xét bố mẹ
     // vì bố mẹ vợ không nằm trong cây; con nối theo mẹ thì mẹ là người ở
     // id_bo, bố ngoài họ nên không cảnh báo thiếu bố) ---
     if (m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai') {

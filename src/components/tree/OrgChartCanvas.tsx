@@ -292,7 +292,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
   );
 
   // Sau Đời 1–4/Mở hết/Thu gọn (hoặc đổi gốc nhánh): layout mới xong mới
-  // căn khung nhìn về Cụ Tổ/gốc nhánh, cây luôn trong tầm nhìn.
+  // căn khung nhìn về NGÀI ĐẦU HỌ/gốc nhánh, cây luôn trong tầm nhìn.
   useEffect(() => {
     if (pendingCenterRef.current && layout.cards.length > 0) {
       pendingCenterRef.current = false;
@@ -665,8 +665,8 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
     );
   }, [layout.cards, transform.scale, transform.x, transform.y, viewportSize.height, viewportSize.width]);
 
-  // Lệnh 030: "đường về cụ tổ" — sáng ánh kim vàng các ô và đường nối từ
-  // cụ tổ xuống ô đang rê chuột (máy tính). Bấm/chạm xem chi tiết một ô thì
+  // Lệnh 030: "đường về NGÀI ĐẦU HỌ" — sáng ánh kim vàng các ô và đường nối từ
+  // NGÀI ĐẦU HỌ xuống ô đang rê chuột (máy tính). Bấm/chạm xem chi tiết một ô thì
   // đường tới ô đó giữ sáng cả sau khi đóng bảng (điện thoại không có rê
   // chuột); bấm/chạm chỗ trống trên cây để tắt. Chỉ trên màn hình, bản in và
   // phả đồ không đổi. Chế độ Sửa & Nối không sáng đường (tránh lẫn viền xanh nối).
@@ -894,7 +894,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
           type="button"
           onClick={() => centerOnRoot()}
           className="zoom-btn rounded-lg hover:bg-stone-100 text-stone-700 cursor-pointer flex items-center justify-center"
-          title="Về Cụ Tổ / Gốc nhánh"
+          title="Về NGÀI ĐẦU HỌ / Gốc nhánh"
         >
           <Crosshair className="w-6 h-6" />
         </button>
@@ -980,7 +980,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                 />
               );
             })}
-            {/* Lệnh 030: đường về cụ tổ — quầng vàng nhạt dưới, nét kim vàng trên. */}
+            {/* Lệnh 030: đường về NGÀI ĐẦU HỌ — quầng vàng nhạt dưới, nét kim vàng trên. */}
             {duongTo.lines.length > 0 && (
               <g data-duong-to="true">
                 {duongTo.lines.map((l) => (
@@ -1119,7 +1119,7 @@ interface OrgMemberCardProps {
   isSelected: boolean;
   isHighlighted: boolean;
   isDimmed: boolean;
-  /** Lệnh 030: ô nằm trên đường về cụ tổ đang sáng. */
+  /** Lệnh 030: ô nằm trên đường về NGÀI ĐẦU HỌ đang sáng. */
   onDuongTo?: boolean;
   onHoverPath?: (memberId: string | null) => void;
   hasPending: boolean;
@@ -1199,14 +1199,16 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
       roleTag:
         member.vai_tro === 'xuat_dinh'
           ? member.doi === 1
-            ? 'Cụ Tổ'
+            ? 'NGÀI ĐẦU HỌ'
             : 'Suất đinh'
           : member.vai_tro === 'vo_dau'
             ? member.doi === 1 && member.id_chong
-              ? 'Vợ Cụ Tổ'
+              ? 'Vợ NGÀI ĐẦU HỌ'
               : !member.id_chong && member.id_bo
                 ? 'Con dâu'
-                : `Vợ${member.thu_tu > 1 ? `${member.thu_tu}` : '/Dâu'}`
+                : member.thu_tu > 1
+                  ? `Vợ${member.thu_tu}`
+                  : ''
             : 'Con gái',
     };
 
@@ -1250,7 +1252,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
           left: card.x,
           top: card.y,
           width: CARD_WIDTH_SCREEN,
-          // Cụ Tổ card is laid out at 2x (visual) size but drawn at 1x and scaled
+          // NGÀI ĐẦU HỌ card is laid out at 2x (visual) size but drawn at 1x and scaled
           // with CSS, so all inner text/paddings stay proportional and crisp.
           height: card.isFounder ? card.height / ROOT_SCALE : card.height,
           transform: card.isFounder ? `scale(${ROOT_SCALE})` : undefined,
@@ -1311,10 +1313,10 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
           <span className="truncate-vn">
             Đời {member.doi}
             {card.isFounder && member.vai_tro !== 'vo_dau'
-              ? ' • CỤ TỔ'
+              ? ' • NGÀI ĐẦU HỌ'
               : standaloneDaughterInLaw
                 ? ' • Con dâu'
-                : member.vai_tro === 'vo_dau'
+                : member.vai_tro === 'vo_dau' && roleTheme.roleTag
                   ? ` • ${roleTheme.roleTag}`
                   : tenPhai
                     ? ` • ${tenPhai}`
@@ -1680,7 +1682,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                       ? 'bg-amber-500 text-white'
                       : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900'
                   }`}
-                  title="Kéo thả (PC) hoặc chạm (Điện thoại) để nối vào thẻ Cụ Tổ / Suất đinh (Đỏ)"
+                  title="Kéo thả (PC) hoặc chạm (Điện thoại) để nối vào thẻ NGÀI ĐẦU HỌ / Suất đinh (Đỏ)"
                 >
                   <Link2 className="w-2.5 h-2.5" />
                   <span>Nối</span>

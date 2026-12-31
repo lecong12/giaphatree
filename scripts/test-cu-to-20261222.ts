@@ -1,5 +1,5 @@
-// Kiểm nhãn Cụ Tổ (22/12/2026): CỤ TỔ MẪU đời 1 hiện "Cụ Tổ",
-// không hiện "Suất đinh / Con thứ 1"; vợ đời 1 hiện "Vợ Cụ Tổ".
+// Kiểm nhãn NGÀI ĐẦU HỌ (22/12/2026): CỤ TỔ MẪU đời 1 hiện "NGÀI ĐẦU HỌ",
+// không hiện "Suất đinh / Con thứ 1"; vợ đời 1 hiện "Vợ NGÀI ĐẦU HỌ".
 // Dữ liệu nội bộ giữ xuat_dinh/vo_dau nên thống kê màu đỏ không đổi.
 import { isCuTo, isVoCuTo, thuTuHienThi, vaiTroHienThi } from '../src/types/genealogy';
 import { computeStatistics } from '../src/utils/statistics';
@@ -29,18 +29,18 @@ const conTrai = member({ id: 'D2_001', vai_tro: 'xuat_dinh', doi: 2, thu_tu: 1, 
 const voThuong = member({ id: 'D2_001_V1', vai_tro: 'vo_dau', gioi_tinh: 'Nu', doi: 2, id_chong: 'D2_001', thu_tu: 1 });
 const conGai = member({ id: 'D2_002', vai_tro: 'con_gai', gioi_tinh: 'Nu', doi: 2, thu_tu: 2, id_bo: 'D1_001' });
 
-check('Cụ Tổ nhận diện đời 1 suất đinh', isCuTo(cuTo) && !isCuTo(conTrai));
-check('Nhãn Cụ Tổ', vaiTroHienThi(cuTo) === 'Cụ Tổ', vaiTroHienThi(cuTo));
-check('Cụ Tổ không Con thứ 1', thuTuHienThi(cuTo) === 'Cụ Tổ dòng tộc', thuTuHienThi(cuTo));
-check('Vợ Cụ Tổ nhận diện', isVoCuTo(voCuTo) && !isVoCuTo(voThuong));
-check('Nhãn Vợ Cụ Tổ', vaiTroHienThi(voCuTo) === 'Vợ Cụ Tổ', vaiTroHienThi(voCuTo));
-check('Thứ tự vợ Cụ Tổ', thuTuHienThi(voCuTo) === 'Vợ Cụ Tổ', thuTuHienThi(voCuTo));
+check('NGÀI ĐẦU HỌ nhận diện đời 1 suất đinh', isCuTo(cuTo) && !isCuTo(conTrai));
+check('Nhãn NGÀI ĐẦU HỌ', vaiTroHienThi(cuTo) === 'NGÀI ĐẦU HỌ', vaiTroHienThi(cuTo));
+check('NGÀI ĐẦU HỌ không Con thứ 1', thuTuHienThi(cuTo) === 'NGÀI ĐẦU HỌ dòng tộc', thuTuHienThi(cuTo));
+check('Vợ NGÀI ĐẦU HỌ nhận diện', isVoCuTo(voCuTo) && !isVoCuTo(voThuong));
+check('Nhãn Vợ NGÀI ĐẦU HỌ', vaiTroHienThi(voCuTo) === 'Vợ NGÀI ĐẦU HỌ', vaiTroHienThi(voCuTo));
+check('Thứ tự vợ NGÀI ĐẦU HỌ', thuTuHienThi(voCuTo) === 'Vợ NGÀI ĐẦU HỌ', thuTuHienThi(voCuTo));
 check('Con trai đời 2 vẫn Suất đinh/Con thứ 1', vaiTroHienThi(conTrai) === 'Suất đinh' && thuTuHienThi(conTrai) === 'Con thứ 1');
 check('Vợ thường vẫn Vợ/Con dâu, Vợ thứ 1', vaiTroHienThi(voThuong) === 'Vợ / Con dâu' && thuTuHienThi(voThuong) === 'Vợ thứ 1');
 check('Con gái giữ nguyên', vaiTroHienThi(conGai) === 'Con gái' && thuTuHienThi(conGai) === 'Con thứ 2');
 
 const stats = computeStatistics([cuTo, voCuTo, conTrai, voThuong, conGai]);
-check('Thống kê vẫn đếm Cụ Tổ vào cột đỏ', stats.totals.xuat_dinh === 2 && stats.totals.vo_dau === 2 && stats.totals.con_gai === 1,
+check('Thống kê vẫn đếm NGÀI ĐẦU HỌ vào cột đỏ', stats.totals.xuat_dinh === 2 && stats.totals.vo_dau === 2 && stats.totals.con_gai === 1,
   JSON.stringify(stats.totals));
 const doi1 = stats.byGeneration.find(([doi]) => doi === 1)?.[1];
 check('Đời 1 thống kê 1 đỏ + 1 đen', doi1?.xuat_dinh === 1 && doi1?.vo_dau === 1);

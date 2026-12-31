@@ -170,7 +170,7 @@ export function collectAllMembers(members: Member[]): BranchSelection {
 function vaiTroLabel(m: Member): string {
   if (m.vai_tro === 'vo_dau') return m.id_chong ? 'Vợ' : 'Con dâu chưa rõ chồng';
   if (m.vai_tro === 'con_gai') return 'Con gái';
-  return m.doi === 1 ? 'Cụ Tổ' : 'Con trai';
+  return m.doi === 1 ? 'NGÀI ĐẦU HỌ' : 'Con trai';
 }
 
 /** Giá trị thô 17 cột cho 1 người; quan hệ trỏ ra ngoài nhánh để trống. */
@@ -253,8 +253,8 @@ export function branchGuideLines(members: Member[], sel: BranchSelection, meta: 
     ...rootLines,
     '',
     '🟨 VÀNG: điền tay / bấm chọn.  🟩 XANH: công thức tự nhảy — không gõ, không sửa (mã người, Tên bố, Tên mẹ, Tên chồng, Kiểm tra).  🟥 ĐỎ: ô đã khóa, không điền, không bấm chọn.',
-    'Chọn Vai trò trước: ô Mã bố/mẹ/chồng không thuộc vai trò đó tự đỏ và khóa; ô thuộc vai trò mở vàng để bấm chọn. Cụ Tổ đỏ cả Mã bố/mẹ/chồng; Vợ/con dâu đỏ Mã bố/mẹ; Con trai/con gái đỏ Mã chồng.',
-    'Giới tính tự nhảy theo Vai trò và đã khóa xanh: Cụ Tổ/Con trai = Nam; Con gái/Vợ/Con dâu = Nữ. Không gõ cột Giới tính.',
+    'Chọn Vai trò trước: ô Mã bố/mẹ/chồng không thuộc vai trò đó tự đỏ và khóa; ô thuộc vai trò mở vàng để bấm chọn. NGÀI ĐẦU HỌ đỏ cả Mã bố/mẹ/chồng; Vợ/con dâu đỏ Mã bố/mẹ; Con trai/con gái đỏ Mã chồng.',
+    'Giới tính tự nhảy theo Vai trò và đã khóa xanh: NGÀI ĐẦU HỌ/Con trai = Nam; Con gái/Vợ/Con dâu = Nữ. Không gõ cột Giới tính.',
     'Khai theo từng nhà: chồng → vợ → các con; đời sau con trai lại khai vợ → các con của nhà đó. Luôn khai bố/chồng ở dòng trên trước con/vợ. Excel có lộn xộn, lên app vẫn tự sắp con mẹ cả bên trái, mẹ thứ bên phải, trong cùng mẹ theo tuổi khi đủ năm sinh.',
     'Cột Kiểm tra tự báo: giới tính lệch vai trò, trùng ID/tên+năm, trùng thứ tự vợ trong cùng nhà/trùng thứ tự con cùng bố, Mã bố/mẹ/chồng sai giới tính/vai trò/đời hoặc tự trỏ chính mình, mẹ không phải vợ của bố, năm mất trước năm sinh, năm ở tương lai, ngày giỗ âm sai ngày/tháng.',
     `1) Ô B1 sheet Dien_gia_pha là Đời bắt đầu nhánh (${sel.startDoi}). Trưởng họ điền 1; trưởng chi điền đời đầu chi và Mã bố/mẹ ở cây tổng đời trước vào dòng đầu chi để nối nhánh.`,
@@ -269,7 +269,7 @@ export function branchGuideLines(members: Member[], sel: BranchSelection, meta: 
     'QUY TẮC SỬA / THÊM NGƯỜI TRONG FILE NÀY',
     '• Người đã có trong file giữ nguyên mã người thật để không đứt quan hệ. Không sửa ID/Đời xanh của người đã có.',
     '• Thêm người mới ở dòng trống cuối: điền cột vàng, mã người + Đời tự sinh; vợ tự sinh {Mã chồng}_V{thứ}. Không sắp xếp lại dòng, không xóa dòng ở giữa.',
-    '• Vợ: Vai trò = Vợ, Thứ tự = vợ thứ mấy, bấm chọn Mã chồng; Mã bố và Mã mẹ để trống (mẹ đẻ ở ngoại, không cần nối mẹ). Con trai/con gái: Thứ tự = con thứ mấy, bấm chọn Mã bố và Mã mẹ (nhà nhiều vợ chọn đúng mẹ), Mã chồng để trống; Đời tự nhảy. Cụ Tổ: Mã bố, Mã mẹ và Mã chồng đều để trống.',
+    '• Vợ: Vai trò = Vợ, Thứ tự = vợ thứ mấy, bấm chọn Mã chồng; Mã bố và Mã mẹ để trống (mẹ đẻ ở ngoại, không cần nối mẹ). Con trai/con gái: Thứ tự = con thứ mấy, bấm chọn Mã bố và Mã mẹ (nhà nhiều vợ chọn đúng mẹ), Mã chồng để trống; Đời tự nhảy. NGÀI ĐẦU HỌ: Mã bố, Mã mẹ và Mã chồng đều để trống.',
     '• Con dâu chưa rõ chồng: Vai trò = Con dâu chưa rõ chồng, để trống cả Mã bố, Mã mẹ và Mã chồng; gõ số Đời của bà vào cột Đời.',
     '• Thiếu thông tin nào để trống ô đó. Ngày giỗ ghi âm lịch dạng ngày/tháng, ví dụ 15/8. Điền ngày giỗ thì app tự hiểu người đã mất.',
     '• Không đổi tên cột, không xoá dòng tiêu đề. Lưu dạng .xlsx rồi tải lên app.',
@@ -319,7 +319,7 @@ function formulaCell(formula: string, col: number, backgroundColor = CELL_GREEN)
 
 const FIRST = BRANCH_FIRST_DATA_ROW;
 export function genderFormula(row: number): string {
-  return `=IF(C${row}="","",IF(OR(C${row}="Cụ Tổ",C${row}="Con trai"),"Nam","Nữ"))`;
+  return `=IF(C${row}="","",IF(OR(C${row}="NGÀI ĐẦU HỌ",C${row}="Con trai"),"Nam","Nữ"))`;
 }
 function doiFormula(row: number): string {
   // Vợ theo đời chồng; con dâu chưa rõ chồng không có Bố/Chồng để suy đời
@@ -347,9 +347,9 @@ function checkFormula(row: number, end: number): string {
     `IF(AND(ROW()=${FIRST},$B$1>1,G${r}="",I${r}=""),"Đầu chi thiếu Mã bố/mẹ ở cây tổng. ","")&` +
     `IF(AND(A${r}<>"",COUNTIF(${A},A${r})>1),"Trùng mã người. ","")&` +
     `IF(C${r}="","Thiếu vai trò. ","")&` +
-    `IF(AND(C${r}<>"",D${r}<>IF(OR(C${r}="Cụ Tổ",C${r}="Con trai"),"Nam","Nữ")),"Giới tính lệch Vai trò: Cụ Tổ/Con trai phải Nam, Con gái/Vợ/Con dâu phải Nữ. ","")&` +
-    `IF(AND(C${r}="Cụ Tổ",$B$1<>1),"Cụ Tổ chỉ ở Đời bắt đầu nhánh 1. ","")&` +
-    `IF(AND(C${r}="Cụ Tổ",COUNTIF(${C},"Cụ Tổ")>1),"Trùng Cụ Tổ, chỉ có một Cụ Tổ. ","")&` +
+    `IF(AND(C${r}<>"",D${r}<>IF(OR(C${r}="NGÀI ĐẦU HỌ",C${r}="Con trai"),"Nam","Nữ")),"Giới tính lệch Vai trò: NGÀI ĐẦU HỌ/Con trai phải Nam, Con gái/Vợ/Con dâu phải Nữ. ","")&` +
+    `IF(AND(C${r}="NGÀI ĐẦU HỌ",$B$1<>1),"NGÀI ĐẦU HỌ chỉ ở Đời bắt đầu nhánh 1. ","")&` +
+    `IF(AND(C${r}="NGÀI ĐẦU HỌ",COUNTIF(${C},"NGÀI ĐẦU HỌ")>1),"Trùng NGÀI ĐẦU HỌ, chỉ có một NGÀI ĐẦU HỌ. ","")&` +
     `IF(E${r}="","Thiếu đời. ","")&` +
     `IF(F${r}="","Thiếu thứ tự. ","")&` +
     `IF(AND(F${r}<>"",OR(F${r}<1,F${r}<>INT(F${r}))),"Thứ tự phải là số nguyên từ 1. ","")&` +
@@ -358,9 +358,9 @@ function checkFormula(row: number, end: number): string {
     `IF(AND(C${r}="Vợ",K${r}=""),"Thiếu Mã chồng. ","")&` +
     `IF(AND(C${r}="Vợ",K${r}<>"",F${r}<>"",A${r}<>K${r}&"_V"&F${r}),"Mã vợ phải là Mã chồng_V thứ tự. ","")&` +
     `IF(AND(OR(C${r}="Vợ",C${r}="Con dâu chưa rõ chồng"),OR(G${r}<>"",I${r}<>"")),"Vợ/con dâu để trống Mã bố và Mã mẹ. ","")&` +
-    `IF(AND(C${r}<>"Vợ",C${r}<>"Con dâu chưa rõ chồng",C${r}<>"",K${r}<>""),"Con trai/con gái/Cụ Tổ để trống Mã chồng. ","")&` +
-    `IF(AND(C${r}="Cụ Tổ",OR(G${r}<>"",I${r}<>"")),"Cụ Tổ để trống Mã bố và Mã mẹ. ","")&` +
-    `IF(AND(C${r}<>"Vợ",C${r}<>"Con dâu chưa rõ chồng",C${r}<>"Cụ Tổ",C${r}<>"",ROW()>${FIRST},G${r}=""),"Thiếu Mã bố. ","")&` +
+    `IF(AND(C${r}<>"Vợ",C${r}<>"Con dâu chưa rõ chồng",C${r}<>"",K${r}<>""),"Con trai/con gái/NGÀI ĐẦU HỌ để trống Mã chồng. ","")&` +
+    `IF(AND(C${r}="NGÀI ĐẦU HỌ",OR(G${r}<>"",I${r}<>"")),"NGÀI ĐẦU HỌ để trống Mã bố và Mã mẹ. ","")&` +
+    `IF(AND(C${r}<>"Vợ",C${r}<>"Con dâu chưa rõ chồng",C${r}<>"NGÀI ĐẦU HỌ",C${r}<>"",ROW()>${FIRST},G${r}=""),"Thiếu Mã bố. ","")&` +
     `IF(OR(AND(G${r}<>"",G${r}=A${r}),AND(I${r}<>"",I${r}=A${r}),AND(K${r}<>"",K${r}=A${r})),"Mã bố/mẹ/chồng không được trỏ chính mình. ","")&` +
     `IF(AND(G${r}<>"",G${r}=I${r},${look('G', 4)}="Nam"),"Trùng Mã bố/mẹ. ","")&` +
     `IF(AND(G${r}<>"",${look('G', 2)}<>"",${look('G', 4)}<>"Nam",NOT(AND(${look('G', 3)}="Con gái",G${r}=I${r}))),"Mã bố phải là Nam. ","")&` +
@@ -729,7 +729,7 @@ export function finalizeBranchWorkbook(bytes: Uint8Array, sel: BranchSelection):
   // Dropdown phụ thuộc Vai trò: ô không thuộc vai trò nhận danh sách rỗng
   // (DS_Rong) + lỗi Stop nên không chọn/gán được; ô thuộc vai trò mở vàng.
   const dvParts: string[] = [
-    `<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorStyle="stop" errorTitle="Chọn Vai trò" sqref="C${FIRST}:C${end}"><formula1>"Cụ Tổ,Con trai,Con gái,Vợ,Con dâu chưa rõ chồng"</formula1></dataValidation>`,
+    `<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorStyle="stop" errorTitle="Chọn Vai trò" sqref="C${FIRST}:C${end}"><formula1>"NGÀI ĐẦU HỌ,Con trai,Con gái,Vợ,Con dâu chưa rõ chồng"</formula1></dataValidation>`,
   ];
   for (let row = FIRST; row <= end; row++) {
     const i = row - FIRST;

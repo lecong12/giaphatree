@@ -229,7 +229,7 @@ export function kiemNam(label: string, value: unknown): string {
   return `${label}: chỉ gõ năm, 4 chữ số, ví dụ 1937. Ngày giỗ âm lịch ghi ở ô Ngày giỗ.`;
 }
 
-/** Cụ Tổ đời 1: tuyệt đối không đổi vai trò/giới tính qua form sửa. */
+/** NGÀI ĐẦU HỌ đời 1: tuyệt đối không đổi vai trò/giới tính qua form sửa. */
 export function isRootRoleGenderChange(
   original: Member,
   draft: Partial<Record<string, string | number>>,
@@ -440,7 +440,7 @@ export function siblingComparator(members: Member[]): (a: Member, b: Member) => 
  * nhưng tuổi đứng Thứ 2) — bản sao hiển thị đánh lại 1..N theo thứ tự
  * trái → phải, không sửa dữ liệu gốc. Tính trên toàn bộ danh sách nên
  * người bị ẩn vẫn giữ chỗ, nhãn không nhảy số khi ẩn/hiện. Vợ giữ thứ
- * vợ, Cụ Tổ/người không có bố giữ nguyên.
+ * vợ, NGÀI ĐẦU HỌ/người không có bố giữ nguyên.
  */
 export function normalizeSiblingThuTu(members: Member[]): Member[] {
   const order = motherWifeOrder(members);

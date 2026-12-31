@@ -183,7 +183,7 @@ const csvPath = path.resolve(process.cwd(), 'data/gia-pha-mau.csv');
 const members = parseMembersCsv(fs.readFileSync(csvPath, 'utf8'));
 check('CSV bundle seed mẫu 44 người', members.length === 44, `thấy ${members.length}`);
 check(
-  'con cháu Cụ Tổ D1_001 gồm vợ = 44',
+  'con cháu NGÀI ĐẦU HỌ D1_001 gồm vợ = 44',
   descendantIds(members, 'D1_001').size === 44,
   `thấy ${descendantIds(members, 'D1_001').size}`,
 );

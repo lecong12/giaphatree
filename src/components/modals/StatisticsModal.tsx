@@ -84,7 +84,7 @@ export function StatisticsModal({ open, onClose, members }: Props) {
               <tr className="bg-red-900 text-amber-50">
                 <th className="px-2 py-2 text-left font-semibold">Đời</th>
                 <th className="px-2 py-2 text-right font-semibold">Tổng</th>
-                <th className="px-2 py-2 text-right font-semibold">Cụ Tổ / Suất đinh (Đỏ)</th>
+                <th className="px-2 py-2 text-right font-semibold">NGÀI ĐẦU HỌ / Suất đinh (Đỏ)</th>
                 <th className="px-2 py-2 text-right font-semibold">Vợ / Con dâu (Đen)</th>
                 <th className="px-2 py-2 text-right font-semibold">Con gái (Xanh)</th>
               </tr>

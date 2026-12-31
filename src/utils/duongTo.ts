@@ -1,5 +1,5 @@
 /**
- * Lệnh 030: "đường về cụ tổ" trên cây màn hình.
+ * Lệnh 030: "đường về NGÀI ĐẦU HỌ" trên cây màn hình.
  *
  * Rê chuột vào một ô (hoặc vừa xem chi tiết một ô) thì sáng ánh kim vàng các ô
  * tổ tiên từ đời 1 xuống tới ô đó cùng các đoạn đường nối giữa chúng.
@@ -21,7 +21,7 @@ export interface DuongToLine {
 }
 
 /**
- * Danh sách id người chính của các ô trên đường từ ô gốc (cụ tổ) xuống ô chứa
+ * Danh sách id người chính của các ô trên đường từ ô gốc (NGÀI ĐẦU HỌ) xuống ô chứa
  * `memberId` (vợ / con gái gộp ô thì lấy ô gia đình). Trả [] khi không có ô,
  * hoặc ô không có ô cha nào (đứng một mình thì không cần sáng đường).
  */

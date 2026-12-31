@@ -48,7 +48,7 @@ export function nenOTrucQuan(member: Member): string {
 
 
 // Tiêu đề trên dải chiếu thư đỏ của ảnh nền không chữ: vẽ chữ vàng
-// "GIA PHẢ DÒNG TỘC HỌ <họ của Cụ Tổ>" để bản chia sẻ không trống tên họ.
+// "GIA PHẢ DÒNG TỘC HỌ <họ của NGÀI ĐẦU HỌ>" để bản chia sẻ không trống tên họ.
 export interface PosterTextSettings {
   ten_ho?: string; cau_doi_trai?: string; cau_doi_phai?: string;
   calligraphyLeft?: string; calligraphyRight?: string;

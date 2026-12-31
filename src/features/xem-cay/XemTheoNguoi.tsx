@@ -1,7 +1,7 @@
 // Lệnh 047 — chế độ "Xem theo nhánh": một người ở trên cùng, hàng con ở dưới
 // (kiểu sơ đồ tổ chức). Bấm bất kỳ ai thì người đó lên trên cùng. Đi lên bố
 // bằng nút ^, lăn chuột lên / vuốt xuống ở đầu trang, hoặc phím mũi tên lên.
-// Dòng trực hệ (Cụ Tổ → người đang xem) nằm ở thanh trên cùng.
+// Dòng trực hệ (NGÀI ĐẦU HỌ → người đang xem) nằm ở thanh trên cùng.
 // Nam: vợ nằm cùng ô ngay dưới tên. Con xếp từ lớn đến bé. Con gái liên tiếp
 // (không có con nối theo) gộp chung một ô như trên cây, mỗi người một dòng.
 // Độ sâu 2 / 3 / 4 đời (tối đa và mặc định 4): dưới mỗi con là dải cháu thu

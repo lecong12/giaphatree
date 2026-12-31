@@ -157,7 +157,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                     <select
                       value={draft.vai_tro}
                       disabled={!isNew && member?.doi === 1}
-                      title={!isNew && member?.doi === 1 ? 'Cụ Tổ đời 1: không đổi vai trò qua form sửa' : undefined}
+                      title={!isNew && member?.doi === 1 ? 'NGÀI ĐẦU HỌ đời 1: không đổi vai trò qua form sửa' : undefined}
                       onChange={(e) => {
                         const vt = e.target.value as Member['vai_tro'];
                         setDraft((prev) =>
@@ -175,8 +175,8 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       }}
                       className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white font-semibold"
                     >
-                      <option value="xuat_dinh">{draft.doi === 1 ? 'Cụ Tổ (Đỏ)' : 'Con trai / Suất đinh (Đỏ)'}</option>
-                      <option value="vo_dau">{draft.doi === 1 ? 'Vợ Cụ Tổ (Đen)' : 'Vợ / Con dâu (Đen)'}</option>
+                      <option value="xuat_dinh">{draft.doi === 1 ? 'NGÀI ĐẦU HỌ (Đỏ)' : 'Con trai / Suất đinh (Đỏ)'}</option>
+                      <option value="vo_dau">{draft.doi === 1 ? 'Vợ NGÀI ĐẦU HỌ (Đen)' : 'Vợ / Con dâu (Đen)'}</option>
                       <option value="con_gai">Con gái (Xanh)</option>
                     </select>
                   </div>
@@ -190,7 +190,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                     <select
                       value={draft.gioi_tinh}
                       disabled={!isNew && member?.doi === 1}
-                      title={!isNew && member?.doi === 1 ? 'Cụ Tổ đời 1: không đổi giới tính qua form sửa' : undefined}
+                      title={!isNew && member?.doi === 1 ? 'NGÀI ĐẦU HỌ đời 1: không đổi giới tính qua form sửa' : undefined}
                       onChange={(e) =>
                         setDraft((prev) =>
                           prev ? { ...prev, gioi_tinh: e.target.value as Member['gioi_tinh'] } : prev
@@ -440,7 +440,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
               <div className="text-[11px] text-red-200 mt-1">
                 Kiểm tra đúng người này trước khi sửa — chồng và vợ nằm chung một ô trên cây.
                 {member.doi === 1
-                  ? ' Cụ Tổ đời 1: vai trò và giới tính bị khóa, không đổi được qua form này.'
+                  ? ' NGÀI ĐẦU HỌ đời 1: vai trò và giới tính bị khóa, không đổi được qua form này.'
                   : ''}
               </div>
             </div>
@@ -484,8 +484,8 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
 
           {rootBlocked && member && (
             <div className="p-3.5 rounded-xl bg-red-50 border-2 border-red-600 text-red-900 font-bold text-sm">
-              ⛔ Chặn lưu: không được đổi vai trò/giới tính của Cụ Tổ đời 1 ({member.ho_ten}). Nếu đang
-              muốn sửa cho vợ của Cụ Tổ, hãy đóng form này và chọn đúng dòng tên của bà trong ô gia đình.
+              ⛔ Chặn lưu: không được đổi vai trò/giới tính của NGÀI ĐẦU HỌ đời 1 ({member.ho_ten}). Nếu đang
+              muốn sửa cho vợ của NGÀI ĐẦU HỌ, hãy đóng form này và chọn đúng dòng tên của bà trong ô gia đình.
             </div>
           )}
           {!rootBlocked && identityWarnings.length > 0 && member && (

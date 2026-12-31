@@ -173,7 +173,7 @@ export interface AppSettings {
   reminder_email?: string;
   /** Nhắc trước ngày giỗ bao nhiêu ngày (mặc định 3). */
   reminder_days_before?: number;
-  /** Tên họ in trên cuộn thư bản in (trống = lấy họ Cụ Tổ). */
+  /** Tên họ in trên cuộn thư bản in (trống = lấy họ NGÀI ĐẦU HỌ). */
   ten_ho?: string;
   cau_doi_trai?: string;
   cau_doi_phai?: string;
@@ -276,31 +276,31 @@ export const VAI_TRO_LABELS: Record<VaiTro, string> = {
   con_gai: 'Con gái',
 };
 
-/** Cụ Tổ: người suất đinh đời 1 (gốc dòng tộc, không phải "con thứ" của ai). */
+/** NGÀI ĐẦU HỌ: người suất đinh đời 1 (gốc dòng tộc, không phải "con thứ" của ai). */
 export function isCuTo(m: Pick<Member, 'vai_tro' | 'doi'>): boolean {
   return m.vai_tro === 'xuat_dinh' && m.doi === 1;
 }
 
-/** Vợ của Cụ Tổ: vợ đời 1 có chồng. */
+/** Vợ của NGÀI ĐẦU HỌ: vợ đời 1 có chồng. */
 export function isVoCuTo(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong'>): boolean {
   return m.vai_tro === 'vo_dau' && m.doi === 1 && Boolean(m.id_chong);
 }
 
 /**
- * Nhãn vai trò hiển thị cho người dùng: Cụ Tổ đời 1 hiện "Cụ Tổ"
- * (không hiện "Suất đinh"), vợ Cụ Tổ hiện "Vợ Cụ Tổ".
+ * Nhãn vai trò hiển thị cho người dùng: NGÀI ĐẦU HỌ đời 1 hiện "NGÀI ĐẦU HỌ"
+ * (không hiện "Suất đinh"), vợ NGÀI ĐẦU HỌ hiện "Vợ NGÀI ĐẦU HỌ".
  * Dữ liệu nội bộ vẫn là xuat_dinh/vo_dau nên đếm màu/thống kê không đổi.
  */
 export function vaiTroHienThi(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong'>): string {
-  if (isCuTo(m)) return 'Cụ Tổ';
-  if (isVoCuTo(m)) return 'Vợ Cụ Tổ';
+  if (isCuTo(m)) return 'NGÀI ĐẦU HỌ';
+  if (isVoCuTo(m)) return 'Vợ NGÀI ĐẦU HỌ';
   return VAI_TRO_LABELS[m.vai_tro];
 }
 
-/** Dòng thứ tự trong chi tiết: Cụ Tổ không có "Con thứ", vợ Cụ Tổ ghi rõ. */
+/** Dòng thứ tự trong chi tiết: NGÀI ĐẦU HỌ không có "Con thứ", vợ NGÀI ĐẦU HỌ ghi rõ. */
 export function thuTuHienThi(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong' | 'thu_tu'>): string {
-  if (isCuTo(m)) return 'Cụ Tổ dòng tộc';
-  if (isVoCuTo(m)) return m.thu_tu > 1 ? `Vợ thứ ${m.thu_tu} của Cụ Tổ` : 'Vợ Cụ Tổ';
+  if (isCuTo(m)) return 'NGÀI ĐẦU HỌ dòng tộc';
+  if (isVoCuTo(m)) return m.thu_tu > 1 ? `Vợ thứ ${m.thu_tu} của NGÀI ĐẦU HỌ` : 'Vợ NGÀI ĐẦU HỌ';
   if (m.vai_tro === 'vo_dau' && m.id_chong) return `Vợ thứ ${m.thu_tu}`;
   if (m.vai_tro === 'vo_dau') return 'Con dâu chưa rõ chồng';
   return `Con thứ ${m.thu_tu}`;
