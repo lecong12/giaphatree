@@ -154,7 +154,12 @@ export function familyCardHeight(
     8 +
     husbandBlock +
     wivesBlock +
-    (editableMode ? EDIT_ROW_H : 0)
+    (editableMode ? EDIT_ROW_H : 0) +
+    // Đệm đáy dự phòng (01/01/2027): trước đây chiều cao vừa khít
+    // header+thân+chồng+vợ, iPhone lệch metric font là dòng vợ chữ tím
+    // bị flex nén/cắt ở đáy ô thành vệt mực (ô NGÀI ĐẦU HỌ phóng 2x
+    // càng rõ). Cộng đệm đáy như thẻ con gái gộp để không bao giờ cắt.
+    CARD_BOTTOM_PAD_H
   );
 }
 /**

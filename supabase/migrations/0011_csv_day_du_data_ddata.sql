@@ -2,7 +2,7 @@
 alter table public.members add column if not exists branch text not null default '';
 alter table public.members add column if not exists image text not null default '';
 alter table public.members add column if not exists biography text not null default '';
-alter table public.members add column if not exists user text not null default '';
+alter table public.members add column if not exists "user" text not null default '';
 alter table public.members add column if not exists timestamp text not null default '';
 alter table public.members add column if not exists check_pid text not null default '';
 alter table public.members add column if not exists birth_calendar text not null default '';

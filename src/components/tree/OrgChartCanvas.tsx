@@ -1383,7 +1383,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
             }}
             style={laDaMat(member) && selectedMemberId !== member.id && highlightedMemberId !== member.id
               ? { backgroundColor: NEN_O_DA_MAT } : undefined}
-            className={`rounded-lg overflow-hidden px-1 py-0.5 min-h-[35px] flex flex-col justify-center cursor-pointer touch-manipulation active:bg-amber-100/80 ${
+            className={`shrink-0 rounded-lg overflow-hidden px-1 py-0.5 min-h-[35px] flex flex-col justify-center cursor-pointer touch-manipulation active:bg-amber-100/80 ${
               selectedMemberId === member.id ? 'bg-amber-100/80' : ''
             } ${highlightedMemberId === member.id ? 'bg-amber-200/70' : ''}`}
           >
@@ -1450,7 +1450,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 onClick={(e) => { e.stopPropagation(); onClickCard(d); }}
                 style={laDaMat(d) && selectedMemberId !== d.id && highlightedMemberId !== d.id
                   ? { backgroundColor: NEN_O_DA_MAT } : undefined}
-                className={`border-t border-sky-300/70 rounded-lg px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
+                className={`shrink-0 border-t border-sky-300/70 rounded-lg px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
                   selectedMemberId === d.id ? 'bg-amber-100/80' : ''
                 } ${highlightedMemberId === d.id ? 'bg-amber-200/70' : ''}`}
               >
@@ -1502,7 +1502,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                   ...(laDaMat(wife) && !wifeSelected && !wifeHighlighted
                     ? { backgroundColor: NEN_O_DA_MAT } : {}),
                 }}
-                className={`border-t border-stone-300/70 rounded-lg px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
+                className={`shrink-0 border-t border-stone-300/70 rounded-lg px-1 py-0.5 cursor-pointer flex items-center gap-1.5 overflow-hidden ${
                   wifeSelected ? 'bg-amber-100/80' : ''
                 } ${wifeHighlighted ? 'bg-amber-200/70' : ''}`}
               >

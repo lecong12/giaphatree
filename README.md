@@ -10,13 +10,15 @@
 - **Xem theo nhánh** (bảng thông tin → *Xem theo nhánh*), link mở thẳng tới một người (`#nguoi=<mã>`), **Tôi là ai** và **đường nối hai người** lên tổ chung.
 - **Menu trượt gọn (v1.6.2)** trong nút **☰ Menu** trên đầu trang (luôn hiện cả chữ; không nút Menu nổi góc dưới trái vì che nội dung), nút **X tròn to (48px)** ở góc trên phải mọi màn; đầu trang nền đỏ trên điện thoại thu gọn thành thanh mỏng, chú thích màu thẻ ẩn mặc định; chống hiện họ "Mẫu" khi đã nối Supabase và có màn chờ khi mất mạng (**v1.6.1**).
 - Tra xưng hô, lịch giỗ âm lịch, nhắc ngày giỗ (email tùy chọn), ảnh đại diện/ảnh mộ, biệt danh, nơi an táng, link bản đồ.
+- **Ảnh đồng thời Cloudinary + up trực tiếp**: link ảnh Cloudinary trong cột `image` (CSV/Data/dData) hiện ngay trên cây, chi tiết và bản in (hai app family-app/giaphatree dùng chung một link khi thông tin người giống nhau); up ảnh mới từ thiết bị được đẩy lên Cloudinary (thư mục `family-app/members`), link trả về lưu vào Supabase `members.image` — không tốn dung lượng Supabase. Chưa cấu hình Cloudinary thì tự lưu Supabase Storage như cũ; có cả hai thì ảnh up trực tiếp ưu tiên.
+- **Chi tiết người**: nhãn các con và anh chị em chỉ hiện **số thứ tự (1) (2) (3)…** (không ghi "(thứ 1)"), đúng thứ tự thật; anh chị em bỏ chính người đang xem nên số nhảy qua vị trí của người đó.
 
 ### Xác nhận, nhập liệu & an toàn dữ liệu
 - **Tiến độ xác nhận** theo chi (Tất cả / Đã / Chưa, nút **XÁC NHẬN** một chạm).
 - Đề xuất sửa thông tin và đề xuất xóa ảnh có phê duyệt của Admin; **nhật ký sửa kể cả Admin** và kiểm tra dữ liệu tự động.
 - **Sắp xếp thứ tự vợ** lên/xuống (tự đánh số lại); quy tắc **thứ tự anh chị em theo mẹ rồi theo tuổi**; form **Thêm con** chọn mẹ.
 - Tích **"Hiển thị trên phả đồ và file in"** cho từng người; xem **Danh sách ẩn** trong mục In ấn.
-- Nhập/xuất **CSV đầy đủ 41 cột Data/dData** (kèm pid/nguồn sheet + cột riêng app; file CSV cũ 22–27 cột vẫn nhập được), **Excel** (mẫu khóa ô theo vai trò) và **GEDCOM (.ged)**; hộp Xuất nhập xếp theo bước **1 Sao lưu → 2 Chọn cách nhập (Thêm người mới, bỏ qua trùng / Thay thế toàn bộ dữ liệu cũ) → 3 Chọn file**, chống nhập trùng, tải dữ liệu theo trang nên họ đông người (khoảng 1.000 người) không bị cắt ở 1.000 dòng.
+- Nhập/xuất **CSV đầy đủ 41 cột Data/dData** (kèm pid/nguồn sheet + cột riêng app, tổng 57 cột; file CSV cũ 22–27 cột vẫn nhập được). Nút **"Xuất CSV một file duy nhất (gộp Data + dData)"** tải thẳng một file `.csv` gộp cả hai sheet (không zip, không tách hai file; CSV trong gói sao lưu zip cũng là một file gộp này), **Excel** (mẫu khóa ô theo vai trò) và **GEDCOM (.ged)**; hộp Xuất nhập xếp theo bước **1 Sao lưu → 2 Chọn cách nhập (Thêm người mới, bỏ qua trùng / Thay thế toàn bộ dữ liệu cũ) → 3 Chọn file**, chống nhập trùng, tải dữ liệu theo trang nên họ đông người (khoảng 1.000 người) không bị cắt ở 1.000 dòng.
 - **Nối con rể với vợ** (vai trò `con_re`): con rể hiện trong ô của vợ là con gái trong họ, hết hàng "Chưa nối"; sửa thông tin có ô chọn Vợ và gợi ý nối một chạm. Vợ thuộc họ khác nên không cần nối bố mẹ.
 - **Nhập Excel/GEDCOM chế độ Thêm cập nhật người trùng**: người đã có trên cây không bị bỏ qua hẳn mà được cập nhật thông tin bổ sung từ file qua màn So sánh (trạng thái `is_live` 0 = đã mất/1 = còn sống và cột Trạng thái, năm sinh/mất, ngày giỗ, ghi chú... điền chỗ còn trống, nối quan hệ còn thiếu); tự nối con rể theo ghi chú "Con rể, chồng của X (mã vợ)" là quy tắc chung cho mọi trường hợp, không hardcode tên — kể cả người đã có trên cây chưa nối. Chế độ Thay thế toàn bộ xóa sạch dữ liệu cũ rồi nhập đủ file.
 - **Quy tắc soát lỗi R1–R9** khi sửa từng người và phía máy chủ (trùng mã, nối sai người thân, sai đời, chưa đủ bố mẹ, tuổi thọ, nối vòng…); nhập hàng loạt GEDCOM/Excel chỉ chặn lỗi nguy hiểm thật, thiếu thông tin chỉ cảnh báo vàng.
@@ -101,9 +103,9 @@ Tạo project mới của riêng dòng họ bạn, chọn vùng gần Việt Nam
 
 ### 3. Chạy file SQL
 
-Mở **SQL Editor → New query**, dán toàn bộ **`supabase/schema-chinh-thuc.sql`** và chạy **một lần duy nhất**. Đây là file SQL chính thức, đã gom `schema.sql` + toàn bộ migration **`0001`–`0010`** theo đúng thứ tự phụ thuộc: tạo đủ **13 bảng**, bucket ảnh `gia-pha-media`, hàm lưu chỉ Admin, bật RLS (chưa đăng nhập `anon` không đọc/ghi được; Thành viên chỉ đọc + gửi đề xuất; chỉ Admin ghi dữ liệu chính), bảng bài viết/chuyên mục/sự kiện/sổ quỹ họ, sao lưu/khôi phục 13 bảng, quy tắc soát lỗi R1–R9 phía máy chủ và vai trò con rể `con_re`.
+Mở **SQL Editor → New query**, dán toàn bộ **`supabase/schema-chinh-thuc.sql`** và chạy **một lần duy nhất**. Đây là file SQL chính thức, đã gom `schema.sql` + toàn bộ migration **`0001`–`0011`** theo đúng thứ tự phụ thuộc: tạo đủ **13 bảng**, bucket ảnh `gia-pha-media`, hàm lưu chỉ Admin, bật RLS (chưa đăng nhập `anon` không đọc/ghi được; Thành viên chỉ đọc + gửi đề xuất; chỉ Admin ghi dữ liệu chính), bảng bài viết/chuyên mục/sự kiện/sổ quỹ họ, sao lưu/khôi phục 13 bảng, quy tắc soát lỗi R1–R9 phía máy chủ, vai trò con rể `con_re` và cột phụ Data/dData đầy đủ cho CSV (kể cả cột link ảnh `image`; cột tên `user` phải trích dẫn `"user"` vì là từ khóa PostgreSQL).
 
-> **Không chạy lẻ** `supabase/schema.sql` hay từng file `supabase/migrations/0001`–`0010` nữa — các file lẻ chỉ giữ làm lịch sử (xem [supabase/migrations/README.md](supabase/migrations/README.md)). File chính thức **idempotent**: chạy lại an toàn, không xóa dữ liệu, nên bản cũ không chắc đã chạy file nào cũng cứ chạy lại toàn bộ file này. Nếu Supabase hỏi Row Level Security, bấm nút xanh **"Run and enable RLS"**. File này không tạo tài khoản — vẫn phải tạo 2 tài khoản Admin/Thành viên và gán vai trò ở bước 4.
+> **Không chạy lẻ** `supabase/schema.sql` hay từng file `supabase/migrations/0001`–`0011` nữa — các file lẻ chỉ giữ làm lịch sử (xem [supabase/migrations/README.md](supabase/migrations/README.md)). File chính thức **idempotent**: chạy lại an toàn, không xóa dữ liệu, nên bản cũ không chắc đã chạy file nào cũng cứ chạy lại toàn bộ file này. Nếu Supabase hỏi Row Level Security, bấm nút xanh **"Run and enable RLS"**. File này không tạo tài khoản — vẫn phải tạo 2 tài khoản Admin/Thành viên và gán vai trò ở bước 4.
 
 ### 4. Tạo tài khoản đăng nhập
 
@@ -154,6 +156,9 @@ Sao chép `.env.example` thành `.env` và điền thông tin từ Supabase (**S
 | `RESEND_API_KEY` | Nhắc giỗ qua email | API key của Resend |
 | `REMINDER_FROM_EMAIL` | Nhắc giỗ qua email | Email người gửi đã xác minh trên Resend |
 | `CRON_SECRET` | Nhắc giỗ qua email (bắt buộc nếu bật) | Chuỗi ngẫu nhiên dài tự đặt (ví dụ 32 ký tự); thiếu biến này `/api/remind-gio` từ chối chạy |
+| `CLOUDINARY_CLOUD_NAME` | Up ảnh mới lên Cloudinary (tùy chọn) | Tên cloud Cloudinary; thiếu thì ảnh up mới tự lưu Supabase Storage |
+| `CLOUDINARY_API_KEY` | Up ảnh mới lên Cloudinary (tùy chọn) | API key Cloudinary (biến bí mật phía server, tự điền giá trị, không gửi vào chat/repo) |
+| `CLOUDINARY_API_SECRET` | Up ảnh mới lên Cloudinary (tùy chọn) | API secret Cloudinary (biến bí mật phía server, tự điền giá trị, không gửi vào chat/repo) |
 
 ### 6. Chạy thử, kiểm tra và triển khai
 
@@ -217,7 +222,7 @@ Nếu đăng nhập báo sai mật khẩu dù đã tạo tài khoản, kiểm tr
 
 1. **Sao lưu** dữ liệu hiện tại trước khi cập nhật.
 2. Lấy code mới vào đúng repo hiện có, giữ nguyên dữ liệu/tùy chỉnh riêng.
-3. Trong Supabase **SQL Editor → New query**, chạy **một lần** toàn bộ **`supabase/schema-chinh-thuc.sql`** (file chính thức gom `0001`–`0010`, idempotent, chạy lại an toàn, không xóa dữ liệu). **Không chạy lẻ** từng migration nữa; bảng dưới chỉ để tra lịch sử (xem thêm [supabase/migrations/README.md](supabase/migrations/README.md)):
+3. Trong Supabase **SQL Editor → New query**, chạy **một lần** toàn bộ **`supabase/schema-chinh-thuc.sql`** (file chính thức gom `0001`–`0011`, idempotent, chạy lại an toàn, không xóa dữ liệu). **Không chạy lẻ** từng migration nữa; bảng dưới chỉ để tra lịch sử (xem thêm [supabase/migrations/README.md](supabase/migrations/README.md)):
 
 | Thứ tự | File lịch sử | Nội dung | Đã gộp vào `schema-chinh-thuc.sql`? |
 |---|---|---|---|
@@ -231,8 +236,9 @@ Nếu đăng nhập báo sai mật khẩu dù đã tạo tài khoản, kiểm tr
 | 0008 | `supabase/migrations/0008_sao_luu_mo_rong.sql` | Mở rộng sao lưu/khôi phục sang 13 bảng, tương thích ngược v1/v2 | Có |
 | 0009 | `supabase/migrations/0009_quy_tac_soat_loi.sql` | Quy tắc soát lỗi R1–R9 phía máy chủ | Có |
 | 0010 | `supabase/migrations/0010_con_re.sql` | Vai trò con rể `con_re` nối với vợ | Có |
+| 0011 | `supabase/migrations/0011_csv_day_du_data_ddata.sql` | Cột phụ Data/dData đầy đủ cho CSV 41 cột (gồm link ảnh `image`, `"user"` trích dẫn) | Có |
 
-Migration phát sinh sau này: thêm file số tiếp theo (`0011`…) **và gộp luôn vào `schema-chinh-thuc.sql`**, ghi CHANGELOG, không sửa/đổi tên file cũ.
+Migration phát sinh sau này: thêm file số tiếp theo (`0012`…) **và gộp luôn vào `schema-chinh-thuc.sql`**, ghi CHANGELOG, không sửa/đổi tên file cũ.
 
 4. Kiểm tra các biến môi trường ở bước 5 (đặc biệt `VITE_KHUNG_IN_CO_SAN_CHU=1` nếu nâng từ v1.0.0–v1.2.3 và `CRON_SECRET` nếu bật nhắc giỗ email từ v1.2.4).
 5. Deploy lại, sau đó tải lại trang (Ctrl+Shift+R trên máy tính hoặc đóng hẳn app mở lại trên điện thoại) để tránh giữ bản cũ trong Service Worker.
@@ -293,7 +299,7 @@ Chi tiết lịch sử từng phiên bản xem tại [CHANGELOG.md](CHANGELOG.md
 | `public/` | Tài nguyên tĩnh & PWA (`manifest.json`, `sw.js`, `fonts/`, `images/`, `mau/mau-nhap-gia-pha.xlsx`, `icon-192.png`, `icon-512.png`) |
 | `worker/index.ts`, `wrangler.jsonc` | Adapter & cấu hình triển khai Cloudflare Workers |
 | `vercel.json` | Cấu hình build, rewrite và cron trên Vercel |
-| `supabase/` | **`schema-chinh-thuc.sql`** (SQL chính thức chạy một lần, gom `0001`–`0010`); `schema.sql` và `migrations/0001`–`0010` chỉ giữ làm lịch sử |
+| `supabase/` | **`schema-chinh-thuc.sql`** (SQL chính thức chạy một lần, gom `0001`–`0011`); `schema.sql` và `migrations/0001`–`0011` chỉ giữ làm lịch sử |
 | `scripts/` | Kiểm tra CSV, sinh file mẫu Excel và bộ test (`run-tests.mjs`) |
 | `data/` | Dữ liệu giả họ Mẫu (`gia-pha-mau.csv`) |
 | `docs/` | Ảnh minh họa dữ liệu mẫu và mã QR ủng hộ dự án |
