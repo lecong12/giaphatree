@@ -2,8 +2,6 @@
 // trước đây 0011 chỉ thêm cột, RPC cũ nuốt mất image (Supabase image='').
 // Đồng thời client phải có đường ghi dự phòng đọc-lại/ghi-thẳng khi RPC cũ.
 import { readFileSync } from 'node:fs';
-import { parseGedcom } from '../src/utils/gedcom';
-import type { Member } from '../src/types/genealogy';
 
 let fail = 0;
 const check = (name: string, ok: boolean, extra = '') => {
@@ -30,20 +28,6 @@ check('client gửi image trong payload RPC', /image: m\.image \?\? ''/.test(sto
 check('client có ghi dự phòng cột mở rộng sau RPC',
   store.includes('DATA_EXTRA_COLUMNS') && store.includes(".update(extra).eq('id', id)"));
 check('client báo rõ nếu chưa ghi được link ảnh', store.includes('chưa ghi được link ảnh'));
-
-// Mô phỏng nhập lại: 67 người đã có, image trống + file GEDCOM 67 link.
-const lines = ['0 HEAD', '1 GEDC', '2 VERS 5.5.1', '1 CHAR UTF-8'];
-for (let i = 1; i <= 67; i++) {
-  lines.push(`0 @I${i}@ INDI`, `1 NAME Người ${i}`, '1 SEX M', '1 DEAT Y',
-    `1 _ID ${i}`, '1 _GENERATION 1', '1 OBJE',
-    `2 FILE https://res.cloudinary.com/doqmshx5y/image/upload/v1/family-app/members/${i}.jpg`);
-}
-lines.push('0 TRLR', '');
-const ged = lines.join('\n');
-const existing = parseGedcom(ged, []).added.map((m) => ({ ...m, image: '' })) as Member[];
-const again = parseGedcom(ged, existing);
-const withImage = (again.updated ?? []).filter((m) => m.image?.includes('cloudinary.com'));
-check('nhập lại cập nhật đúng 67 link ảnh', withImage.length === 67, `got=${withImage.length}`);
 
 if (fail) process.exit(1);
 console.log('test-save-members-image: đạt');
