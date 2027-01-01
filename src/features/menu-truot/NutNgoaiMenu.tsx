@@ -17,10 +17,10 @@ export function NutNgoaiMenu({
       <button
         type="button"
         onClick={() => onChon('xac-nhan')}
-        className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
+        className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] leading-tight font-bold inline-flex items-center gap-1 transition cursor-pointer"
         title="Danh sách đã xác nhận / chưa xác nhận"
       >
-        <ShieldCheck className="w-4 h-4" />
+        <ShieldCheck className="w-3.5 h-3.5" />
         <span className="whitespace-nowrap">
           <span className="hidden sm:inline">Xác nhận: </span>
           {dauVao.daXacNhan} / {dauVao.tongNguoi}
