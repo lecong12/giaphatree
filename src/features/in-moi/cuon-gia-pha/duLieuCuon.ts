@@ -65,8 +65,8 @@ export const mauTheoId = (id: MauCuonId): MauCuon => CAC_MAU_CUON.find((m) => m.
 // ---------- Bìa (mặc định đúng lời anh Lê chốt, sửa được trên giao diện) ----------
 export interface BiaCuon { tieuDe: string; phuDe: string }
 export const BIA_MAC_DINH: BiaCuon = {
-  tieuDe: 'CUỐN GIA PHẢ DÒNG TỘC HỌ MÃ',
-  phuDe: 'Thôn Khuổi Phầy, Hải Yến, Cao Lộc, Lạng Sơn',
+  tieuDe: 'GIA PHẢ HỌ LÊ CÔNG',
+  phuDe: 'Thôn Linh An, xã Nam Cửa Việt, tỉnh Quảng Trị',
 };
 
 // ---------- Chương ----------

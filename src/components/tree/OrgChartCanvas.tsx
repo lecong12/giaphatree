@@ -924,13 +924,14 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       >
         <div
           style={{
-            transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
+            // translate (không translate3d/will-change): tránh lớp GPU raster 1x làm nhòe chữ thẻ khi zoom
+            transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
             transformOrigin: '0 0',
             width: layout.bounds.width,
             height: layout.bounds.height,
             ['--hz' as string]: Math.min(2.5, Math.max(1.15, 16 / (12 * transform.scale))),
           }}
-          className="relative will-change-transform"
+          className="relative antialiased"
         >
           {/* Orthogonal SVG Connector Layer */}
           <svg

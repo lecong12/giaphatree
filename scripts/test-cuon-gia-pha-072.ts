@@ -36,8 +36,8 @@ check('mẫu 5 A4 ngang navy/vàng cát Merriweather+Inter',
   && m5.fontTieuDe.includes('Merriweather') && m5.fontThan.includes('Inter'));
 
 // 2. Bìa mặc định đúng nguyên văn anh chốt.
-check('tiêu đề bìa mặc định', BIA_MAC_DINH.tieuDe === 'CUỐN GIA PHẢ DÒNG TỘC HỌ MÃ');
-check('địa danh bìa mặc định', BIA_MAC_DINH.phuDe === 'Thôn Khuổi Phầy, Hải Yến, Cao Lộc, Lạng Sơn');
+check('tiêu đề bìa mặc định', BIA_MAC_DINH.tieuDe === 'GIA PHẢ HỌ LÊ CÔNG');
+check('địa danh bìa mặc định', BIA_MAC_DINH.phuDe === 'Thôn Linh An, xã Nam Cửa Việt, tỉnh Quảng Trị');
 
 // 3. Chương: đủ 6 chương, mặc định bật hết.
 check('đủ 6 chương', CAC_CHUONG.length === 6);

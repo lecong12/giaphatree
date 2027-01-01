@@ -40,7 +40,7 @@ interface Props {
 export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
   const dl = useMemo(() => dungDuLieuSo(members), [members]);
   const suat = dl.trangSuat;
-  const tongTrang = suat.length + 2; // bìa trước + suất + bìa sau = 466
+  const tongTrang = suat.length * 2 + 2; // bìa + (trang trống + suất) mỗi suất + bìa sau, như family-app: suất luôn ở trang phải, mặt trái trống
   // trang: 0 = bìa, 1..N = suất, N+1 = bìa sau. Màn rộng mở hai trang.
   const [trang, setTrang] = useState(0);
   const [cheDoSua, setCheDoSua] = useState(false);
@@ -75,7 +75,7 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
 
   const capNhatTrang = useCallback((t: number) => {
     setTrang(t);
-    setOSoTrang(t >= 1 && t <= suat.length ? String(t) : '');
+    setOSoTrang(t >= 2 && t % 2 === 0 && t / 2 <= suat.length ? String(t / 2) : '');
   }, [suat.length]);
   const latToiTrang = (t: number) => {
     const dich = Math.min(Math.max(t, 0), tongTrang - 1);
@@ -94,7 +94,7 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
   const diToiSoTrang = () => {
     const n = parseInt(oSoTrang, 10);
     if (!Number.isFinite(n)) return;
-    latToiTrang(Math.min(Math.max(n, 1), suat.length));
+    latToiTrang(Math.min(Math.max(n, 1), suat.length) * 2);
   };
 
   // Tìm trên toàn bộ thành viên, bấm kết quả nhảy tới trang suất của
@@ -109,14 +109,14 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
 
   const trangCuaNguoi = (m: Member): number => {
     const idx = suat.findIndex((s) => s.muc.id === m.id);
-    if (idx >= 0) return idx + 1;
+    if (idx >= 0) return (idx + 1) * 2;
     const bo = m.id_bo ? dl.theoId.get(m.id_bo) : undefined;
-    if (bo) { const i = suat.findIndex((s) => s.muc.id === bo.id); if (i >= 0) return i + 1; }
+    if (bo) { const i = suat.findIndex((s) => s.muc.id === bo.id); if (i >= 0) return (i + 1) * 2; }
     const me = m.id_me ? dl.theoId.get(m.id_me) : undefined;
     const chongMe = me?.id_chong ? dl.theoId.get(me.id_chong) : undefined;
-    if (chongMe) { const i = suat.findIndex((s) => s.muc.id === chongMe.id); if (i >= 0) return i + 1; }
+    if (chongMe) { const i = suat.findIndex((s) => s.muc.id === chongMe.id); if (i >= 0) return (i + 1) * 2; }
     const chong = m.id_chong ? dl.theoId.get(m.id_chong) : undefined;
-    if (chong) { const i = suat.findIndex((s) => s.muc.id === chong.id); if (i >= 0) return i + 1; }
+    if (chong) { const i = suat.findIndex((s) => s.muc.id === chong.id); if (i >= 0) return (i + 1) * 2; }
     return -1;
   };
 
@@ -133,9 +133,6 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
       <div className="sgp-thanh">
         <span className="sgp-thanh-ten"><BookMarked className="w-5 h-5" /> In sổ gia phả — Phục lục Phụ ý</span>
         <span className="sgp-goi-y">{suat.length} suất nam huyết thống · {tongTrang} trang kể cả bìa</span>
-        <button type="button" className="sgp-nut sgp-nut-chinh" disabled={dangIn} onClick={() => setDangIn(true)}>
-          <Printer className="w-4 h-4" /> {dangIn ? 'Đang dựng bản in…' : 'In sổ'}
-        </button>
         <button type="button" className="sgp-nut" onClick={onClose} aria-label="Đóng sổ gia phả">
           <X className="w-4 h-4" /> Đóng
         </button>
@@ -165,7 +162,7 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
             </button>
             <span className="sgp-o-so-trang">
               <input value={oSoTrang} inputMode="numeric" aria-label="Số trang"
-                placeholder={trang >= 1 && trang <= suat.length ? String(trang) : ''}
+                placeholder={trang >= 2 && trang % 2 === 0 ? String(trang / 2) : ''}
                 onChange={(e) => setOSoTrang(e.target.value.replace(/[^\d]/g, ''))}
                 onKeyDown={(e) => { if (e.key === 'Enter') diToiSoTrang(); }} />
               <span>/ {suat.length}</span>
@@ -176,6 +173,9 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
             <button type="button" className="sgp-nut" disabled={trang >= tongTrang - 1}
               onClick={() => lat(1)} aria-label="Trang sau">
               <ChevronRight className="w-4 h-4" />
+            </button>
+            <button type="button" className="sgp-nut" disabled={dangIn} onClick={() => setDangIn(true)}>
+              <Printer className="w-4 h-4" /> {dangIn ? 'Đang dựng…' : 'In sổ'}
             </button>
             {onSuaNguoi && (
               <button type="button" className="sgp-nut" aria-pressed={cheDoSua}
@@ -250,8 +250,11 @@ const SachLatTrang = memo(function SachLatTrang({ dl, suat, onSuaNguoi, trangBat
     <div ref={sachElRef} className="sgp-pageflip" aria-label="Sổ gia phả lật trang">
       <BiaSo />
       {suat.map((m, i) => (
-        <TrangSuat key={m.muc.id} dl={dl} m={m} soTrangIn={i + 1}
-          cheDoSua={false} onSuaNguoi={onSuaNguoi} />
+        <>
+          <section key={`trong-${m.muc.id}`} className="sgp-trang sgp-trang-trong" aria-hidden="true" />
+          <TrangSuat key={m.muc.id} dl={dl} m={m} soTrangIn={i + 1}
+            cheDoSua={false} onSuaNguoi={onSuaNguoi} />
+        </>
       ))}
       <section className="sgp-trang sgp-bia sgp-bia-sau" aria-label="Bìa sau" />
     </div>

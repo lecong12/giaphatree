@@ -640,3 +640,54 @@
 @media print {
   .sgp-mo-sach { display: none !important; }
 }
+
+/* ==== Bìa + trang trong đúng ảnh family-app (01/01/2027) ====
+   Bìa nâu sẫm, khung viền trắng mảnh, chữ serif trắng (không viết tay),
+   Năm ở chân bìa. Trang trong giấy kem kẻ ngang, mặt trái trống,
+   suất ở trang phải. Thanh điều khiển tối như ảnh; nút Đóng đậm rõ. */
+.sgp-bia { background: #472a20 !important; background-image: none !important; padding: 18px !important; }
+.sgp-bia-vien {
+  border: 1px solid rgba(255,255,255,.85) !important; height: 100%; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 0 24px 28px;
+}
+.sgp-bia, .sgp-bia *:not(.sgp-nut-sua) {
+  font-family: 'Playfair Display', 'Times New Roman', Georgia, serif !important; color: #fff;
+}
+.sgp-bia h1 { margin-top: 42%; font-size: 34px; line-height: 1.35; font-weight: 700; letter-spacing: 1px; }
+.sgp-bia-dia-danh { margin-top: 18px; font-size: 15px; }
+.sgp-bia-nam { margin-top: auto; font-size: 14px; }
+.sgp-trang:not(.sgp-bia) {
+  background-color: #fbf6e9;
+  background-image: linear-gradient(rgba(180,150,110,.22) 1px, transparent 1px);
+  background-size: 100% 25px;
+}
+.sgp-trang-trong { background-color: #fbf6e9; }
+.sgp-doi-trang { color: #e57373; }
+.sgp-ten-chu-ho { color: #e01b1b; border-bottom: 2px solid #0b2f4a; }
+.sgp-me-info, .sgp-sinh-ha, .sgp-con-dong { color: #0b2f4a; }
+.sgp-me-info strong { font-weight: 700; }
+.sgp-so-trang { color: #8d6e63; }
+/* Thanh điều khiển tối, nút bo góc chữ trắng như ảnh family-app */
+.sgp-dieu-khien-so .sgp-nut,
+.sgp-dieu-khien-so .sgp-tim,
+.sgp-dieu-khien-so .sgp-o-so-trang input {
+  background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 10px;
+}
+.sgp-dieu-khien-so .sgp-nut svg, .sgp-dieu-khien-so .sgp-tim svg { color: #f8fafc; }
+.sgp-dieu-khien-so .sgp-tim input, .sgp-dieu-khien-so .sgp-o-so-trang input { color: #f8fafc; }
+.sgp-dieu-khien-so .sgp-tim input::placeholder { color: #cbd5e1; }
+.sgp-dieu-khien-so .sgp-o-so-trang { color: #f8fafc; }
+.sgp-dieu-khien-so .sgp-nut:disabled { color: #94a3b8; opacity: .7; }
+/* Nút Đóng (và nút ở thanh tiêu đề) đậm rõ cả sáng/tối */
+.sgp-thanh .sgp-nut { background: #1e293b; color: #fff; border-color: #334155; font-weight: 700; }
+.sgp-thanh .sgp-nut svg { color: #fff; }
+@media print {
+  .sgp-bia { padding: 18px !important; border: 0; }
+  .sgp-bia-vien { border: 1px solid rgba(255,255,255,.85) !important; width: auto; height: 100%; }
+  .sgp-bia h1 { font-size: 34pt; margin-top: 42%; }
+  .sgp-trang:not(.sgp-bia):not(.sgp-mat-sau-trang) {
+    background-image: linear-gradient(rgba(180,150,110,.22) 1px, transparent 1px);
+    background-size: 100% 25px;
+  }
+}
