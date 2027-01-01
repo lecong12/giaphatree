@@ -123,15 +123,9 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
       {phaKyOpen && <PhaKyBook members={members} tenHo={settings?.ten_ho} onClose={() => setPhaKyOpen(false)} />}
       {cuonOpen && <CuonGiaPha members={members} onClose={() => setCuonOpen(false)} />}
       {soOpen && <SoGiaPha members={members} onClose={() => setSoOpen(false)} onSuaNguoi={onOpenMember} />}
-      <h3 className="font-bold text-stone-800 mb-1 flex items-center gap-2">
-        <BookOpen className="w-4 h-4 text-red-800" /> 5. Kiểu in mới (lựa chọn thêm)
-      </h3>
-      <p className="text-sm text-stone-600 mb-3">
-        Các kiểu in thêm, đứng riêng. Hai lựa chọn in 120×240 ở mục 1 giữ nguyên như cũ.
-      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-xl border-2 border-red-800 bg-red-50/60 p-3 flex flex-col">
-          <div className="font-bold text-sm text-stone-800">Xuất cuốn gia phả PDF</div>
+          <div className="font-bold text-sm text-stone-800">5. Xuất cuốn gia phả PDF</div>
           <p className="text-xs text-stone-600 mt-1 flex-1">
             Đóng cả gia phả thành cuốn sách A4: bấm vào để chọn 1 trong 5 mẫu (cổ điển trang trọng,
             hiện đại tối giản, tạp chí di sản, tra cứu nhanh đen trắng, ấn phẩm kỷ niệm A4 ngang),
@@ -145,6 +139,18 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
             <BookOpen className="w-4 h-4" /> Tùy chỉnh và xuất cuốn gia phả PDF
           </button>
         </div>
+        <div className="rounded-xl border-2 border-amber-700 bg-amber-50/60 p-3 flex flex-col">
+          <div className="font-bold text-sm text-stone-800">6. In sổ gia phả — Phục lục Phụ ý</div>
+          <p className="text-xs text-stone-600 mt-1 flex-1">Xem trước lật trang, in một mặt A4.</p>
+          <button
+            type="button"
+            onClick={() => setSoOpen(true)}
+            className="mt-2 self-start px-4 py-2 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-sm font-bold cursor-pointer inline-flex items-center gap-2"
+          >
+            <BookOpen className="w-4 h-4" /> Tùy chọn và in sổ gia phả
+          </button>
+        </div>
+        <h3 className="font-bold text-stone-800 sm:col-span-2 flex items-center gap-2 mt-2"><BookOpen className="w-4 h-4 text-red-800" /> Kiểu in thêm (ngoài 6 luồng chính)</h3>
         <div className="rounded-xl border border-stone-200 bg-white p-3 flex flex-col">
           <div className="font-bold text-sm text-stone-800">Phả ký theo đời (sách A4)</div>
           <p className="text-xs text-stone-600 mt-1 flex-1">
@@ -226,24 +232,6 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
         <BanInVr6 members={members} settings={settings} scope={scope} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} posterSize={posterSize} />
       </div>
     </section>
-    <section className="kieu-in-so-gia-pha mt-6">
-        <h3 className="font-bold text-stone-800 mb-1 flex items-center gap-2">
-          <BookOpen className="w-4 h-4 text-amber-800" /> 6. In sổ gia phả — Phục lục Phụ ý
-        </h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border-2 border-amber-700 bg-amber-50/60 p-3 flex flex-col">
-          <div className="font-bold text-sm text-stone-800">6. In sổ gia phả — Phục lục Phụ ý</div>
-          <p className="text-xs text-stone-600 mt-1 flex-1">Xem trước lật trang, in một mặt A4.</p>
-          <button
-            type="button"
-            onClick={() => setSoOpen(true)}
-            className="mt-2 self-start px-4 py-2 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-sm font-bold cursor-pointer inline-flex items-center gap-2"
-          >
-            <BookOpen className="w-4 h-4" /> Tùy chọn và in sổ gia phả
-          </button>
-        </div>
-        </div>
-      </section>
     </>
   );
 }

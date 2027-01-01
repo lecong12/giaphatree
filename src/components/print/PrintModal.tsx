@@ -67,25 +67,25 @@ type PrintChoice = 'hard' | 'poster' | 'bo-tranh' | 'pha-do-mot-to';
 const PRINT_CHOICES: { id: PrintChoice; title: string; desc: string; fileName: string }[] = [
   {
     id: 'hard',
-    title: 'Xuất bản in gia phả',
+    title: '1. Xuất bản in gia phả',
     desc: 'Hàng ngang mỗi đời một hàng, line đỏ/xanh không chồng — in cứng treo nhà thờ họ',
     fileName: 'ban-in-gia-pha-120x240.jpg',
   },
   {
     id: 'poster',
-    title: 'Xuất phả đồ trực quan',
+    title: '2. Xuất phả đồ trực quan',
     desc: 'Xếp theo cành, ô nền màu theo vai trò, có chú thích — xem trực quan',
     fileName: 'pha-do-truc-quan-120x240.jpg',
   },
   {
     id: 'bo-tranh',
-    title: 'Bộ tranh theo phái',
+    title: '3. Bộ tranh theo phái',
     desc: 'Chia nhiều tờ 120×240: tờ tổng Đời 1–5 + mỗi phái từ Đời 5 tờ riêng, có đường lên tổ',
     fileName: 'bo-tranh-theo-phai.pdf',
   },
   {
     id: 'pha-do-mot-to',
-    title: 'Phả đồ một tờ',
+    title: '4. Phả đồ một tờ',
     desc: 'Toàn họ một bức tranh ngang: vợ chồng chung ô, màu theo 4 phái, nền cuốn thư rồng chầu',
     fileName: 'pha-do-mot-to.pdf',
   },
@@ -509,11 +509,11 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           {/* B1 — Chọn phạm vi + xem trước + tải ảnh */}
           <section>
             <h3 className="font-bold text-stone-800 mb-2 flex items-center gap-2">
-              <ImageIcon className="w-4 h-4 text-red-800" /> 1. Xuất ảnh JPEG / file PDF khổ lớn nét cao
+              <ImageIcon className="w-4 h-4 text-red-800" /> Các luồng in 1–6 (1–4 khổ lớn, 5–6 sách)
             </h3>
             <p className="text-sm text-stone-600 mb-3">
               Ảnh đủ đời, nền rồng + chiếu thư, chồng đỏ, vợ tím nhạt,
-              con gái xanh. Chọn một trong bốn bản dưới đây để mang ra tiệm in khổ lớn.
+              con gái xanh. Luồng 1–4: Xuất ảnh JPEG / file PDF khổ lớn nét cao (~10MB) để in khổ lớn; luồng 5–6 ngay bên dưới.
             </p>
             {onMobile && (
               <div
@@ -541,6 +541,8 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
                 </button>
               ))}
             </div>
+            {/* Luồng 5–6 ngay dưới 1–4, liền nhau 1,2,3,4,5,6 */}
+            <CacKieuInMoi members={members} settings={settings} scope={scope} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} posterSize={posterSize} onOpenMember={onOpenMember} />
             {printChoice === 'bo-tranh' ? (
               <BoTranhTheoChi members={members} settings={settings} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} />
             ) : printChoice === 'pha-do-mot-to' ? (
@@ -709,7 +711,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           {/* B2 — Lịch sử ấn bản */}
           <section>
             <h3 className="font-bold text-stone-800 mb-2 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-red-800" /> 3. Lịch sử ấn bản (chu kỳ 5–10 năm)
+              <BookOpen className="w-4 h-4 text-red-800" /> Lịch sử ấn bản (chu kỳ 5–10 năm)
             </h3>
             <p className="text-sm text-stone-600 mb-2">
               Mỗi lần tải ảnh sẽ lưu 1 ấn bản (ngày in + phạm vi + số người) để lần in sau
@@ -747,7 +749,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           {/* B3 — Tra cứu phạm húy */}
           <section>
             <h3 className="font-bold text-stone-800 mb-2 flex items-center gap-2">
-              <Search className="w-4 h-4 text-red-800" /> 4. Tra cứu phạm húy (đặt tên cho con)
+              <Search className="w-4 h-4 text-red-800" /> Tra cứu phạm húy (đặt tên cho con)
             </h3>
             <p className="text-sm text-stone-600 mb-2">
               Nhập tên định đặt cho con — app kiểm tra tên gọi có trùng với bề trên nào
@@ -800,7 +802,6 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           </section>
 
           {/* Lệnh 046: kiểu in mới, lựa chọn thêm (module riêng) */}
-          <CacKieuInMoi members={members} settings={settings} scope={scope} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} posterSize={posterSize} onOpenMember={onOpenMember} />
         </div>
       </div>
     </div>
