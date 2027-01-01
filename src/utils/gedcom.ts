@@ -130,6 +130,11 @@ export function generateGedcom(members: Member[]): string {
     push(1, '_GIAI_THUONG', m.giai_thuong);
     push(1, '_NOI_CONG_TAC', m.noi_cong_tac);
     push(1, '_THONG_TIN_CHONG', m.thong_tin_chong);
+    // Link ảnh (Cloudinary...) xuất dạng OBJE/FILE chuẩn để app khác đọc được.
+    if (/^https?:\/\//i.test(String(m.image ?? '').trim())) {
+      out.push('1 OBJE');
+      push(2, 'FILE', String(m.image).trim());
+    }
     for (const f of fams) {
       if (f.husb === m.id || f.wife === m.id) out.push(`1 FAMS ${famXref.get(f)}`);
       if (f.chil.includes(m.id)) out.push(`1 FAMC ${famXref.get(f)}`);
@@ -161,6 +166,7 @@ function parseRecords(text: string): Rec[] {
   const recs: Rec[] = [];
   let cur: Rec | null = null;
   let lastTag = '';
+  let lastKey = '';
   for (const raw of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
     const m = /^(\d+) (?:(@[^@]+@) )?([A-Za-z0-9_]+)(?: (.*))?$/.exec(raw.trim());
     if (!m) continue;
@@ -170,16 +176,17 @@ function parseRecords(text: string): Rec[] {
       cur = m[2] ? { xref: m[2], tag: m[3], fields: new Map() } : null;
       if (cur) recs.push(cur);
       lastTag = '';
+      lastKey = '';
       continue;
     }
     if (!cur) continue;
-    if (m[3] === 'CONC' && lastTag) {
-      const arr = cur.fields.get(lastTag)!;
+    if (m[3] === 'CONC' && lastKey) {
+      const arr = cur.fields.get(lastKey)!;
       arr[arr.length - 1] += value;
       continue;
     }
-    if (m[3] === 'CONT' && lastTag) {
-      const arr = cur.fields.get(lastTag)!;
+    if (m[3] === 'CONT' && lastKey) {
+      const arr = cur.fields.get(lastKey)!;
       arr[arr.length - 1] += ` ${value}`;
       continue;
     }
@@ -187,6 +194,7 @@ function parseRecords(text: string): Rec[] {
     const key = level >= 2 && lastTag ? `${lastTag}.${m[3]}` : m[3];
     if (!cur.fields.has(key)) cur.fields.set(key, []);
     cur.fields.get(key)!.push(value);
+    lastKey = key;
     if (level === 1) lastTag = m[3];
   }
   return recs;
@@ -203,7 +211,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
     return { added: [], errors: [{ row: 0, message: 'Tệp GEDCOM không có bản ghi cá nhân (INDI).' }], warnings, unlinkedCount: 0 };
   }
   const get = (r: Rec, k: string) => unesc(r.fields.get(k)?.[0] ?? '');
-  const existingIds = new Set(existing.map((m) => m.id));
+  const existingById = new Map(existing.map((m) => [m.id, m]));
 
   // Mã người: ưu tiên _ID (file giaphatree/family-app), không có thì GEDCOM_<xref>.
   const idOf = new Map<string, string>();
@@ -315,14 +323,21 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
   };
 
   const added: Member[] = [];
-  let skipped = 0;
   for (const x of raw) {
-    if (existingIds.has(x.id)) { skipped += 1; continue; }
     const r = x.r;
     const doi = tinhDoi(x.id);
     // Đời 1–3 không thể còn sống (quy tắc R5a): file GEDCOM thiếu thẻ DEAT
     // thì suy luận đã mất, tránh sinh hàng loạt lỗi chặn khi nhập.
     const dead = r.fields.has('DEAT') || doi <= 3;
+    // Ảnh: OBJE/FILE chuẩn (file family-app chứa link Cloudinary) hoặc thẻ
+    // riêng; có người link chỉ nằm trong NOTE/_NOTE (nguyên ghi chú là URL ảnh).
+    const ghiChuRaw = get(r, 'NOTE') || get(r, '_NOTE');
+    const anhTuNote = /^https?:\/\/\S+\.(?:jpe?g|png|webp|gif)(?:\?\S*)?$/i.test(ghiChuRaw.trim())
+      ? ghiChuRaw.trim()
+      : '';
+    const image = [get(r, '_IMAGE'), ...(r.fields.get('OBJE.FILE') ?? []).map((v) => unesc(v)), anhTuNote]
+      .map((v) => v.trim())
+      .find((v) => /^https?:\/\//i.test(v)) ?? '';
     added.push({
       id: x.id,
       ho_ten: x.ho_ten,
@@ -346,11 +361,12 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
       giai_thuong: get(r, '_GIAI_THUONG'),
       so_dien_thoai: get(r, 'PHON'),
       dia_chi: get(r, 'RESI.ADDR'),
-      ghi_chu: get(r, 'NOTE') || get(r, '_NOTE'),
+      ghi_chu: ghiChuRaw.trim() === image ? '' : ghiChuRaw,
       chua_xac_minh: false,
       biet_danh: get(r, '_BIET_DANH'),
       noi_an_tang: get(r, '_NOI_AN_TANG'),
       link_ban_do: get(r, '_LINK_BAN_DO'),
+      image,
       hien_thi_in: true,
       xac_nhan: 'chua',
       xac_nhan_boi: '',
@@ -358,10 +374,38 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
       version: 1,
     });
   }
+  // Trùng mã với cây hiện có: không bỏ qua hẳn — cập nhật thông tin bổ sung
+  // còn trống từ file (đặc biệt link ảnh OBJE/FILE vào members.image), qua
+  // màn So sánh như người trùng khác mã. Trước đây bỏ qua nên nhập lại file
+  // GEDCOM có 68 link Cloudinary mà cột image trên Supabase vẫn trống.
+  const TRUONG_BO_SUNG_GED = [
+    'image', 'nam_sinh', 'ngay_mat', 'ngay_gio_am', 'thong_tin_chong', 'nghe_nghiep',
+    'noi_cong_tac', 'hoc_vi', 'hoc_ham', 'giai_thuong', 'so_dien_thoai',
+    'dia_chi', 'ghi_chu', 'biet_danh', 'noi_an_tang', 'link_ban_do',
+  ] as const;
+  const updatedCungMa: Member[] = [];
+  let skipped = 0;
+  const nguoiMoi: Member[] = [];
+  for (const m of added) {
+    const co = existingById.get(m.id);
+    if (!co) { nguoiMoi.push(m); continue; }
+    skipped += 1;
+    const moi: Member = { ...co };
+    let doi = false;
+    for (const truong of TRUONG_BO_SUNG_GED) {
+      const giaTriFile = String(m[truong] ?? '').trim();
+      if (giaTriFile && !String(co[truong] ?? '').trim()) {
+        (moi as unknown as Record<string, string>)[truong] = m[truong] as string;
+        doi = true;
+      }
+    }
+    if (doi) updatedCungMa.push(moi);
+  }
   // Mã khác nhưng cùng một người (vd đã nhập bằng Excel trước) cũng bỏ qua.
-  const loc = locNguoiTrungLap(added, existing);
+  const loc = locNguoiTrungLap(nguoiMoi, existing);
+  const updated = [...updatedCungMa, ...loc.updated];
   const tongBoQua = skipped + loc.skippedCount;
-  if (tongBoQua) warnings.push({ row: 0, message: `${tongBoQua} người đã có trên app — không cấp mã mới${loc.updatedCount ? `, cập nhật thông tin bổ sung cho ${loc.updatedCount} người` : ''}, chỉ thêm người mới.` });
+  if (tongBoQua) warnings.push({ row: 0, message: `${tongBoQua} người đã có trên app — không cấp mã mới${updated.length ? `, cập nhật thông tin bổ sung cho ${updated.length} người` : ''}, chỉ thêm người mới.` });
   const unlinkedCount = loc.added.filter((m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && !m.id_bo && m.doi > 1).length;
-  return { added: loc.added, updated: loc.updated, updatedCount: loc.updatedCount, errors, warnings, unlinkedCount, skippedCount: tongBoQua };
+  return { added: loc.added, updated, updatedCount: updated.length, errors, warnings, unlinkedCount, skippedCount: tongBoQua };
 }

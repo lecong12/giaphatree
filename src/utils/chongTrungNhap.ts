@@ -42,7 +42,7 @@ export interface LocTrungResult {
 const TRUONG_BO_SUNG = [
   'nam_sinh', 'ngay_mat', 'ngay_gio_am', 'thong_tin_chong', 'nghe_nghiep',
   'noi_cong_tac', 'hoc_vi', 'hoc_ham', 'giai_thuong', 'so_dien_thoai',
-  'dia_chi', 'ghi_chu', 'biet_danh', 'noi_an_tang', 'link_ban_do',
+  'dia_chi', 'ghi_chu', 'biet_danh', 'noi_an_tang', 'link_ban_do', 'image',
 ] as const;
 
 const boCoTrangThaiFile = (m: Member): Member => {
@@ -140,7 +140,7 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
     for (const truong of TRUONG_BO_SUNG) {
       const giaTriFile = String(them[truong] ?? '').trim();
       if (giaTriFile && !String(co[truong] ?? '').trim()) {
-        (moi as unknown as Record<string, string>)[truong] = them[truong];
+        (moi as unknown as Record<string, string>)[truong] = them[truong] as string;
         doi = true;
       }
     }
