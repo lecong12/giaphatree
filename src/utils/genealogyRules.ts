@@ -370,6 +370,25 @@ export function compareSiblings(a: Member, b: Member, order?: MotherWifeOrder): 
 const byThuTu = (a: Member, b: Member): number =>
   (a.thu_tu || 999) - (b.thu_tu || 999) || a.id.localeCompare(b.id);
 
+/**
+ * Thứ tự gốc (cột `order` của Data/dData, lưu vào thu_tu): order đánh
+ * theo từng mẹ (con vợ cả 1..N, con vợ hai 1..M), không đánh gộp cả bố
+ * và không sắp lại theo tuổi. Chi tiết người căn cứ đúng order này:
+ * gom theo thứ tự vợ của mẹ, trong mẹ tăng dần order.
+ */
+export function originalOrderComparator(members: Member[]): (a: Member, b: Member) => number {
+  const order = motherWifeOrder(members);
+  return (a, b) => {
+    const ma = motherRank(a, order);
+    const mb = motherRank(b, order);
+    if (ma !== mb) return ma - mb;
+    if (ma !== Number.MAX_SAFE_INTEGER && a.id_me !== b.id_me) {
+      return String(a.id_me).localeCompare(String(b.id_me));
+    }
+    return byThuTu(a, b);
+  };
+}
+
 /** Xếp theo tuổi khi đủ từ 2 năm sinh; ít hơn thì giữ thứ tự giấy thu_tu. */
 function sortByAgeIfDated(kids: Member[]): Member[] {
   const dated = kids.filter((k) => birthYearOf(k) !== null).length;
@@ -506,11 +525,17 @@ export function applySiblingOrderShift(
     if (!deleted.has(m.id)) nextById.set(m.id, m);
   }
 
-  // Các nhà bị ảnh hưởng: id_bo cũ + mới của hàng sắp ghi/xoá.
+  // Các nhóm bị ảnh hưởng: (id_bo, id_me) cũ + mới của hàng sắp ghi/xoá.
+  // Order gốc đánh theo từng mẹ nên dịch thứ tự chỉ trong cùng mẹ,
+  // không đánh số lại gộp cả bố (con vợ hai giữ order 1..M riêng).
+  const groupKey = (m: Member): string =>
+    `${String(m.id_bo).trim()}|${isStandaloneDaughterInLaw(m) ? '__dau__' : String(m.id_me || '').trim()}`;
   const affectedFathers = new Set<string>();
   const noteFather = (m: Member | undefined) => {
     if (m && (isNumberedChild(m) || isStandaloneDaughterInLaw(m))) {
-      affectedFathers.add(String(m.id_bo).trim());
+      affectedFathers.add(groupKey(m));
+      // Dãy con đổi thì con dâu chưa rõ chồng cùng bố cũng dịch theo cuối dãy.
+      affectedFathers.add(`${String(m.id_bo).trim()}|__dau__`);
     }
   };
   for (const row of updatedRows) {
@@ -523,10 +548,10 @@ export function applySiblingOrderShift(
 
   for (const fatherId of affectedFathers) {
     const prevKids = prevMembers
-      .filter((m) => !deleted.has(m.id) && isNumberedChild(m) && String(m.id_bo).trim() === fatherId)
+      .filter((m) => !deleted.has(m.id) && (isNumberedChild(m) || isStandaloneDaughterInLaw(m)) && groupKey(m) === fatherId)
       .sort((a, b) => (a.thu_tu || 999) - (b.thu_tu || 999) || a.id.localeCompare(b.id));
     const finalKids = [...nextById.values()].filter(
-      (m) => isNumberedChild(m) && String(m.id_bo).trim() === fatherId,
+      (m) => (isNumberedChild(m) || isStandaloneDaughterInLaw(m)) && groupKey(m) === fatherId,
     );
     const finalIds = new Set(finalKids.map((m) => m.id));
 
@@ -538,6 +563,7 @@ export function applySiblingOrderShift(
       return (
         prev.thu_tu !== m.thu_tu ||
         String(prev.id_bo || '').trim() !== String(m.id_bo || '').trim() ||
+        String(prev.id_me || '').trim() !== String(m.id_me || '').trim() ||
         prev.vai_tro !== m.vai_tro
       );
     };
@@ -547,7 +573,7 @@ export function applySiblingOrderShift(
     // Hàng nền lấy bản cuối (id_me mới) và sắp xét cả nhà như hiển thị
     // (gán đủ mẹ gom theo mẹ, còn người chưa gán mẹ theo tuổi) để đổi mẹ
     // là tự sang đúng chỗ, thu_tu đánh lại khớp trái → phải.
-    const bySiblingOrder = siblingComparator([...nextById.values()]);
+    const bySiblingOrder = originalOrderComparator([...nextById.values()]);
     const ordered: Member[] = prevKids
       .filter((m) => finalIds.has(m.id) && !isExplicit(nextById.get(m.id)!))
       .map((m) => nextById.get(m.id)!)
@@ -571,13 +597,13 @@ export function applySiblingOrderShift(
       .sort(bySiblingOrder)) {
       ordered.push(kid);
     }
-    ordered.forEach((m, i) => assignedThuTu.set(m.id, i + 1));
-
-    // Con dâu chưa rõ chồng: luôn sau dãy con, giữ thứ tự tương đối cũ.
-    const standalone = [...nextById.values()]
-      .filter((m) => isStandaloneDaughterInLaw(m) && String(m.id_bo).trim() === fatherId)
-      .sort((a, b) => (a.thu_tu || 999) - (b.thu_tu || 999) || a.id.localeCompare(b.id));
-    standalone.forEach((m, i) => assignedThuTu.set(m.id, ordered.length + i + 1));
+    // Con dâu chưa rõ chồng xếp sau dãy con của cùng bố.
+    const dauOffset = ordered.some((m) => isStandaloneDaughterInLaw(m))
+      ? [...nextById.values()].filter(
+          (m) => isNumberedChild(m) && String(m.id_bo).trim() === String(ordered[0]?.id_bo || '').trim(),
+        ).length
+      : 0;
+    ordered.forEach((m, i) => assignedThuTu.set(m.id, dauOffset + i + 1));
   }
 
   const changedById = new Map<string, Member>();
@@ -1173,8 +1199,8 @@ export function reassignThuTuByAge(members: Member[]): Member[] {
     );
     const groupOrderDiffers = grouped.some((m, i) => m.thu_tu !== i + 1);
     if (!anyAgeSortable && !groupOrderDiffers) continue;
-    let next = 1;
     for (const [, group] of orderedGroups) {
+      let next = 1; // order theo từng mẹ, không đánh gộp cả bố
       const current = [...group].sort(
         (a, b) => (a.thu_tu || 999) - (b.thu_tu || 999) || a.id.localeCompare(b.id),
       );
@@ -1252,7 +1278,7 @@ export function getFamilyRelations(members: Member[], memberId: string): FamilyR
   const spouse: Member | null = getSpouses(members, member)[0] ?? null;
   // Con của một người: suất đinh/con_gai theo bố/mẹ (cây vẫn nhóm theo bố);
   // vợ/con dâu theo id_me (các con đã gán mẹ là người này).
-  const bySiblingOrder = siblingComparator(members);
+  const bySiblingOrder = originalOrderComparator(members);
   const children = members
     .filter((m) =>
       member.vai_tro === 'vo_dau'
@@ -1282,6 +1308,7 @@ export function titleCaseName(name: string): string {
     .split(/\s+/)
     .filter(Boolean)
     .map((w) => {
+      if (w.toLocaleUpperCase('vi-VN') === 'HVVD') return 'HVVD';
       const lower = w.toLocaleLowerCase('vi-VN');
       return lower.charAt(0).toLocaleUpperCase('vi-VN') + lower.slice(1);
     })

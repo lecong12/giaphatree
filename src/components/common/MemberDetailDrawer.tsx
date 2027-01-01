@@ -8,7 +8,7 @@ import { TRANG_THAI_LABELS, XAC_NHAN_LABELS, isCuTo, showsHusbandInfo, showsCont
 import { confirmerLabel, untickNote } from '../../utils/confirmation';
 import { canRemindGio } from '../../utils/gioReminder';
 import { confirmationStatusBadgeClass } from './ConfirmationPage';
-import { chiNam, computeEldestSonIds, getFamilyRelations, getPersonSymbols, normalizeSiblingThuTu } from '../../utils/genealogyRules';
+import { chiNam, computeEldestSonIds, getFamilyRelations, getPersonSymbols, titleCaseName } from '../../utils/genealogyRules';
 import { SymbolBadges } from '../tree/SymbolBadges';
 import { MemberHistorySection } from '../admin/ChangeHistory';
 import type { MemberChangesResult } from '../../hooks/useGenealogyStore';
@@ -174,9 +174,9 @@ export function MemberDetailDrawer({
   const confirmTime = member.xac_nhan_luc ? new Date(member.xac_nhan_luc).toLocaleString('vi-VN') : '';
 
 
-  // Nhãn Thứ hiển thị khớp vị trí hàng con (quy tắc chung); member gốc
-  // giữ nguyên cho sửa/lưu.
-  const displayMembers = normalizeSiblingThuTu(allMembers);
+  // Thứ tự anh chị em căn cứ order gốc (thu_tu theo từng mẹ), không
+  // đánh số lại gộp cả bố/theo tuổi.
+  const displayMembers = allMembers;
   const displayMember = displayMembers.find((m) => m.id === member.id) ?? member;
   const family = getFamilyRelations(displayMembers, member.id);
   const memberPendingList = pendingRequests.filter(
@@ -650,8 +650,7 @@ export function MemberDetailDrawer({
                       className={`px-2 py-1 rounded-lg border text-base font-semibold cursor-pointer ${roleColors(c.vai_tro).chipClass}`}
                       onClick={() => onNavigateToMember(c)}
                     >
-                      {c.ho_ten}
-                      {c.thu_tu ? ` (${c.thu_tu})` : ''}
+                      {c.thu_tu ? `${c.thu_tu}. ` : ''}{titleCaseName(c.ho_ten)}
                     </button>
                   ))}
                 </div>
@@ -670,8 +669,7 @@ export function MemberDetailDrawer({
                       className={`px-2 py-1 rounded-lg border text-base font-semibold cursor-pointer ${roleColors(s.vai_tro).chipClass}`}
                       onClick={() => onNavigateToMember(s)}
                     >
-                      {s.ho_ten}
-                      {s.thu_tu ? ` (${s.thu_tu})` : ''}
+                      {s.thu_tu ? `${s.thu_tu}. ` : ''}{titleCaseName(s.ho_ten)}
                     </button>
                   ))}
                 </div>
@@ -722,8 +720,7 @@ export function MemberDetailDrawer({
                           />
                           <span className="min-w-0">
                             <span className={`font-semibold ${roleColors(child.vai_tro).linkTextClass}`}>
-                              {child.ho_ten}
-                              {child.thu_tu ? ` (${child.thu_tu})` : ''}
+                              {child.thu_tu ? `${child.thu_tu}. ` : ''}{titleCaseName(child.ho_ten)}
                               {child.nam_sinh ? ` • sinh ${chiNam(child.nam_sinh)}` : ''}
                             </span>
                             <span className="block text-base text-stone-500">
@@ -760,8 +757,7 @@ export function MemberDetailDrawer({
                         className={`px-2 py-1 rounded-lg border text-base font-semibold cursor-pointer ${roleColors(c.vai_tro).chipClass}`}
                         onClick={() => onNavigateToMember(c)}
                       >
-                        {c.ho_ten}
-                        {c.thu_tu ? ` (${c.thu_tu})` : ''}
+                        {c.thu_tu ? `${c.thu_tu}. ` : ''}{titleCaseName(c.ho_ten)}
                       </button>
                     ))}
                   </div>
@@ -781,7 +777,7 @@ export function MemberDetailDrawer({
                       className={`px-2 py-1 rounded-lg border text-base font-semibold cursor-pointer ${roleColors(d.vai_tro).chipClass}`}
                       onClick={() => onNavigateToMember(d)}
                     >
-                      {d.ho_ten}
+                      {titleCaseName(d.ho_ten)}
                     </button>
                   ))}
                 </div>

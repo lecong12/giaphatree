@@ -151,7 +151,7 @@ const family = [
   const full = (family as { id: string }[]).filter((m) => m.id !== 'X1' && m.id !== 'DAU_LE') as never[];
   const fullNext = reassignThuTuByAge(full) as { id: string; thu_tu: number }[];
   const fullThuTu = Object.fromEntries(fullNext.map((m) => [m.id, m.thu_tu]));
-  eq([fullThuTu.A1, fullThuTu.A2, fullThuTu.B1, fullThuTu.B2], [1, 2, 3, 4], 'gán đủ mẹ: thu_tu theo nhóm mẹ');
+  eq([fullThuTu.A1, fullThuTu.A2, fullThuTu.B1, fullThuTu.B2], [1, 2, 1, 2], 'gán đủ mẹ: order theo từng mẹ');
 }
 // Đổi mẹ (id_me) qua đường dịch thứ tự: nhà còn X1 chưa gán mẹ nên số
 // đánh lại theo tuổi cả hàng, khớp hiển thị; gán đủ mẹ mới gom nhóm mẹ.
@@ -159,18 +159,14 @@ const family = [
   const prev = (family as { id: string }[]).filter((m) => m.id !== 'DAU_LE') as never[];
   const moved = { ...(prev as { id: string }[]).find((m) => m.id === 'B1')!, id_me: 'V1' } as never;
   const r = applySiblingOrderShift(prev, [moved]);
-  const order = r.members
-    .filter((m) => m.id_bo === 'CHA')
-    .sort((a, b) => a.thu_tu - b.thu_tu)
-    .map((m) => m.id);
-  eq(order, ['X1', 'B1', 'B2', 'A1', 'A2'], 'còn người chưa gán mẹ: đổi mẹ vẫn đánh số theo tuổi');
+  const thu = Object.fromEntries(r.members.map((m) => [m.id, m.thu_tu]));
+  // Order theo từng mẹ: B1 sang mẹ V1 giữ order 1 của mình, nhóm V2 còn
+  // B2 đóng hở thành 1, X1 chưa gán mẹ giữ 1, A1/A2 nhóm V1 dịch sau B1.
+  eq([thu.B1, thu.A1, thu.A2, thu.B2, thu.X1], [1, 2, 3, 1, 1], 'đổi mẹ: order theo từng mẹ');
   const fullPrev = (prev as { id: string }[]).filter((m) => m.id !== 'X1') as never[];
   const fullMoved = { ...(fullPrev as { id: string }[]).find((m) => m.id === 'B1')!, id_me: 'V1' } as never;
-  const fullOrder = applySiblingOrderShift(fullPrev, [fullMoved]).members
-    .filter((m) => m.id_bo === 'CHA')
-    .sort((a, b) => a.thu_tu - b.thu_tu)
-    .map((m) => m.id);
-  eq(fullOrder, ['B1', 'A1', 'A2', 'B2'], 'gán đủ mẹ: đổi sang vợ cả vào nhóm trái theo thu_tu cũ');
+  const fullThu = Object.fromEntries(applySiblingOrderShift(fullPrev, [fullMoved]).members.map((m) => [m.id, m.thu_tu]));
+  eq([fullThu.B1, fullThu.A1, fullThu.A2, fullThu.B2], [1, 2, 3, 1], 'gán đủ mẹ: đổi sang vợ cả, order từng mẹ');
 }
 
 // --- Giao diện: lối vào sơ đồ đã thay bằng Nối chi, lưu qua So sánh, có Hoàn tác ---
