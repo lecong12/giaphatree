@@ -16,7 +16,7 @@
 - Đề xuất sửa thông tin và đề xuất xóa ảnh có phê duyệt của Admin; **nhật ký sửa kể cả Admin** và kiểm tra dữ liệu tự động.
 - **Sắp xếp thứ tự vợ** lên/xuống (tự đánh số lại); quy tắc **thứ tự anh chị em theo mẹ rồi theo tuổi**; form **Thêm con** chọn mẹ.
 - Tích **"Hiển thị trên phả đồ và file in"** cho từng người; xem **Danh sách ẩn** trong mục In ấn.
-- Nhập/xuất **CSV (23 cột)**, **Excel** (mẫu khóa ô theo vai trò) và **GEDCOM (.ged)**; hộp Xuất nhập xếp theo bước **1 Sao lưu → 2 Chọn cách nhập (Thêm người mới, bỏ qua trùng / Thay thế toàn bộ dữ liệu cũ) → 3 Chọn file**, chống nhập trùng, tải dữ liệu theo trang nên họ đông người (khoảng 1.000 người) không bị cắt ở 1.000 dòng.
+- Nhập/xuất **CSV đầy đủ 41 cột Data/dData** (kèm pid/nguồn sheet + cột riêng app; file CSV cũ 22–27 cột vẫn nhập được), **Excel** (mẫu khóa ô theo vai trò) và **GEDCOM (.ged)**; hộp Xuất nhập xếp theo bước **1 Sao lưu → 2 Chọn cách nhập (Thêm người mới, bỏ qua trùng / Thay thế toàn bộ dữ liệu cũ) → 3 Chọn file**, chống nhập trùng, tải dữ liệu theo trang nên họ đông người (khoảng 1.000 người) không bị cắt ở 1.000 dòng.
 - **Nối con rể với vợ** (vai trò `con_re`): con rể hiện trong ô của vợ là con gái trong họ, hết hàng "Chưa nối"; sửa thông tin có ô chọn Vợ và gợi ý nối một chạm. Vợ thuộc họ khác nên không cần nối bố mẹ.
 - **Nhập Excel/GEDCOM chế độ Thêm cập nhật người trùng**: người đã có trên cây không bị bỏ qua hẳn mà được cập nhật thông tin bổ sung từ file qua màn So sánh (trạng thái `is_live` 0 = đã mất/1 = còn sống và cột Trạng thái, năm sinh/mất, ngày giỗ, ghi chú... điền chỗ còn trống, nối quan hệ còn thiếu); tự nối con rể theo ghi chú "Con rể, chồng của X (mã vợ)" là quy tắc chung cho mọi trường hợp, không hardcode tên — kể cả người đã có trên cây chưa nối. Chế độ Thay thế toàn bộ xóa sạch dữ liệu cũ rồi nhập đủ file.
 - **Quy tắc soát lỗi R1–R9** khi sửa từng người và phía máy chủ (trùng mã, nối sai người thân, sai đời, chưa đủ bố mẹ, tuổi thọ, nối vòng…); nhập hàng loạt GEDCOM/Excel chỉ chặn lỗi nguy hiểm thật, thiếu thông tin chỉ cảnh báo vàng.
@@ -196,7 +196,7 @@ Repo đã có sẵn `wrangler.jsonc` và adapter `worker/index.ts` bọc lại t
 ### 7. Nạp dữ liệu mẫu, rồi nhập họ của bạn
 
 - Đăng nhập Admin, dùng nút nạp dữ liệu mẫu để xem thử họ "Mẫu" (`data/gia-pha-mau.csv`, 23 cột).
-- Khi dùng thật: xóa dữ liệu mẫu, chuẩn bị file CSV theo đúng 23 cột (hoặc Excel theo mẫu trong app), kiểm tra bằng `node scripts/validate-csv.mjs <file.csv>`, rồi đăng nhập Admin nhập qua giao diện (có màn hình So sánh trước khi lưu).
+- Khi dùng thật: xóa dữ liệu mẫu, chuẩn bị file CSV đầy đủ 41 cột Data/dData (hoặc CSV cũ 22–27 cột) (hoặc Excel theo mẫu trong app), kiểm tra bằng `node scripts/validate-csv.mjs <file.csv>`, rồi đăng nhập Admin nhập qua giao diện (có màn hình So sánh trước khi lưu).
 - Muốn đổi ảnh riêng của dòng họ thì thay trong `public/images/`, `public/icon-192.png`, `public/icon-512.png`. Nếu ảnh khung mới **không** có chữ sẵn thì để trống `VITE_KHUNG_IN_CO_SAN_CHU` và Redeploy.
 - Đặt thêm ảnh khung nét cao ≥9600px tên `public/images/print-frame-hd.jpg` thì bản in Vr6 sẽ tự dùng để viền và rồng nét hơn.
 

@@ -1,5 +1,7 @@
 import {
   CSV_COLUMNS,
+  FULL_CSV_COLUMNS,
+  MEMBER_EXTRA_FIELDS,
   OPTIONAL_CSV_COLUMNS,
   CsvColumnKey,
   GioiTinh,
@@ -67,7 +69,8 @@ export function parseCSVToMembers(content: string): {
 } {
   const rows = parseCSV(content);
   if (rows.length === 0) return { members: [], errors: ['File CSV trống.'], hasIdMeColumn: false };
-  const header = rows[0].map((h) => h.trim());
+  const header = rows[0].map((h) => h.trim().replace(/\uFEFF/g, ''));
+  if (header.includes('full_name')) return parseFullCsvRows(rows, header);
   // Chuẩn mới 23 cột; file cũ 22 cột thiếu id_me vẫn nhập được (mẹ mặc định trống).
   const optional = OPTIONAL_CSV_COLUMNS as unknown as string[];
   const required = (CSV_COLUMNS as unknown as string[]).filter((col) => !optional.includes(col));
@@ -163,6 +166,59 @@ export function parseCSVToMembers(content: string): {
   };
 }
 
+
+/** Nhập CSV đầy đủ Data/dData (41 cột) + cột phụ app; file Data/dData gốc cũng nhận. */
+function parseFullCsvRows(rows: string[][], header: string[]): ReturnType<typeof parseCSVToMembers> {
+  const idx = new Map(header.map((h, i) => [h, i]));
+  const members: Member[] = []; const errors: string[] = []; const seen = new Set<string>();
+  for (let line = 1; line < rows.length; line++) {
+    const r = rows[line];
+    if (r.every((c) => (c ?? '').trim() === '')) continue;
+    const get = (k: string) => { const i = idx.get(k); return i === undefined ? '' : (r[i] ?? '').trim(); };
+    const id = get('id');
+    if (!id) { errors.push(`Dòng ${line + 1}: thiếu id.`); continue; }
+    if (seen.has(id)) { errors.push(`Dòng ${line + 1}: ID "${id}" bị trùng.`); continue; }
+    seen.add(id);
+    const genderRaw = get('gender');
+    const gioi_tinh: GioiTinh = /^(nu|nữ|f|gai)$/i.test(genderRaw) ? 'Nu' : 'Nam';
+    const pid = get('pid');
+    const id_chong = get('id_chong') || pid;
+    let vai_tro: VaiTro;
+    const vt = get('vai_tro');
+    if (vt === 'vo_dau' || vt === 'con_gai' || vt === 'con_re' || vt === 'xuat_dinh') vai_tro = vt;
+    else if (get('nguon_sheet') === 'dData' || pid) vai_tro = gioi_tinh === 'Nam' ? 'con_re' : 'vo_dau';
+    else vai_tro = gioi_tinh === 'Nam' ? 'xuat_dinh' : 'con_gai';
+    const annivM = get('death_anniv_lunar_month'), annivD = get('death_anniv_lunar_day');
+    const ngay_gio_am = get('ngay_gio_am') || (annivD && annivM ? `${annivD.padStart(2,'0')}/${annivM.padStart(2,'0')}` : '');
+    const isLive = get('is_live');
+    const trang_thai: TrangThai =
+      get('trang_thai') === 'da_mat' || isLive === '0' || isLive === '0.0' || get('death_date').trim() || ngay_gio_am ? 'da_mat' : 'con_song';
+    const extra: Record<string, string> = {};
+    for (const f of MEMBER_EXTRA_FIELDS) extra[f] = get(f);
+    members.push({
+      id, ho_ten: normalizeHoTen(get('full_name')), vai_tro, gioi_tinh,
+      doi: Math.max(1, parseInt(get('generation') || '1', 10) || 1),
+      id_bo: vai_tro === 'vo_dau' || vai_tro === 'con_re' ? '' : get('fid'),
+      id_chong: vai_tro === 'vo_dau' || vai_tro === 'con_re' ? id_chong : '',
+      thu_tu: Math.max(1, parseInt(get('order') || '1', 10) || 1),
+      trang_thai, trang_thai_tu_file: idx.has('is_live') || idx.has('trang_thai'),
+      nam_sinh: get('birth_date'), ngay_mat: get('death_date'), ngay_gio_am,
+      thong_tin_chong: get('thong_tin_chong'), nghe_nghiep: get('job'),
+      noi_cong_tac: get('noi_cong_tac'), hoc_vi: get('hoc_vi'), hoc_ham: get('hoc_ham'),
+      giai_thuong: get('giai_thuong'), so_dien_thoai: get('phone'), dia_chi: get('address'),
+      ghi_chu: get('note'),
+      chua_xac_minh: get('chua_xac_minh') === '1' || get('chua_xac_minh').toLowerCase() === 'true',
+      id_me: vai_tro === 'vo_dau' || vai_tro === 'con_re' ? '' : get('mid'),
+      biet_danh: get('biet_danh'), noi_an_tang: get('noi_an_tang'),
+      link_ban_do: safeLink(get('link_ban_do')),
+      hien_thi_in: !idx.has('hien_thi_in') || !['0','false'].includes(get('hien_thi_in').toLowerCase()),
+      xac_nhan: 'chua', xac_nhan_boi: '', xac_nhan_luc: null, version: 1,
+      ...extra,
+    } as Member);
+  }
+  return { members, errors, hasIdMeColumn: true, present013Columns: ['biet_danh','noi_an_tang','link_ban_do'].filter(c=>idx.has(c)) };
+}
+
 /** Parse the bundled CSV into members (used by the store to seed the app). */
 export function parseMembersCsv(content: string): Member[] {
   const { members, errors } = parseCSVToMembers(content);
@@ -183,18 +239,48 @@ function csvCell(value: string | number | boolean | null | undefined): string {
   return csvEscape(value as string | number);
 }
 
+
+/** Một dòng CSV đầy đủ: 41 cột Data + pid/nguon_sheet + cột riêng app. */
+export function fullCsvRow(m: Member, byId: Map<string, Member>): (string|number)[] {
+  const spouse = m.id_chong ? byId.get(m.id_chong) : undefined;
+  const vals: Record<string, string|number> = {
+    id: m.id, full_name: normalizeHoTen(m.ho_ten), gender: m.gioi_tinh === 'Nu' ? 'Nữ' : 'Nam',
+    fid: m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? '' : m.id_bo,
+    mid: m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? '' : m.id_me,
+    birth_date: m.nam_sinh, death_date: m.ngay_mat,
+    is_live: m.trang_thai === 'da_mat' ? 0 : 1,
+    branch: m.branch ?? '', generation: m.doi, order: m.thu_tu,
+    phone: m.so_dien_thoai, address: m.dia_chi, job: m.nghe_nghiep, note: m.ghi_chu,
+    image: m.image ?? '', biography: m.biography ?? '', user: m.user ?? '',
+    timestamp: m.timestamp ?? m.updated_at ?? '',
+    check_pid: m.check_pid || (spouse ? spouse.ho_ten : ''),
+    pid: m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? m.id_chong : '',
+    nguon_sheet: m.vai_tro === 'vo_dau' ? 'dData' : 'Data',
+    vai_tro: m.vai_tro, id_chong: m.id_chong, trang_thai: m.trang_thai,
+    ngay_gio_am: m.ngay_gio_am, thong_tin_chong: m.thong_tin_chong,
+    noi_cong_tac: m.noi_cong_tac, hoc_vi: m.hoc_vi, hoc_ham: m.hoc_ham,
+    giai_thuong: m.giai_thuong, chua_xac_minh: m.chua_xac_minh ? 1 : 0,
+    biet_danh: m.biet_danh, noi_an_tang: m.noi_an_tang, link_ban_do: m.link_ban_do,
+    hien_thi_in: m.hien_thi_in === false ? 0 : 1,
+  };
+  for (const f of MEMBER_EXTRA_FIELDS) if (!(f in vals)) vals[f] = (m[f] as string) ?? '';
+  // Ngày giỗ âm chi tiết suy từ ngay_gio_am nếu chưa có.
+  if (!vals.death_anniv_lunar_day && m.ngay_gio_am) {
+    const mm = /^(\d{1,2})\/(\d{1,2})$/.exec(m.ngay_gio_am.trim());
+    if (mm) { vals.death_anniv_lunar_day = mm[1]; vals.death_anniv_lunar_month = mm[2]; }
+  }
+  return FULL_CSV_COLUMNS.map((c) => vals[c] ?? '');
+}
+export function serializeFullCsv(members: Member[]): string {
+  const byId = new Map(members.map((m) => [m.id, m]));
+  const lines = [FULL_CSV_COLUMNS.join(','), ...members.map((m) => fullCsvRow(m, byId).map(csvEscape).join(','))];
+  return '\uFEFF' + lines.join('\n');
+}
+
 export function exportCSV(members: Member[], pendingRequests: PendingRequest[]): string {
-  const header = CSV_COLUMNS.join(',');
-  const rows = members.map((m) => {
-    const line = CSV_COLUMNS.map((col) =>
-      csvCell(
-        col === 'ho_ten'
-          ? normalizeHoTen(m.ho_ten)
-          : (m[col as keyof Member] as string | number | boolean),
-      ),
-    );
-    return line.join(',');
-  });
+  const header = FULL_CSV_COLUMNS.join(',');
+  const byId = new Map(members.map((m) => [m.id, m]));
+  const rows = members.map((m) => fullCsvRow(m, byId).map(csvEscape).join(','));
   const pending = pendingRequests
     .filter((r) => r.status === 'PENDING')
     .map((r) => {
@@ -315,20 +401,9 @@ export function parseExportFile(content: string): {
   return { members, pending, errors };
 }
 
-/** Serialize members to the 26-column CSV (UTF-8 BOM for Excel). */
+/** CSV đầy đủ 41 cột Data/dData + cột app (UTF-8 BOM cho Excel). */
 export function serializeMembersCsv(members: Member[]): string {
-  const header = CSV_COLUMNS.join(',');
-  const rows = members.map((m) => {
-    const line = CSV_COLUMNS.map((col) =>
-      csvCell(
-        col === 'ho_ten'
-          ? normalizeHoTen(m.ho_ten)
-          : (m[col as keyof Member] as string | number | boolean),
-      ),
-    );
-    return line.join(',');
-  });
-  return '\uFEFF' + [header, ...rows].join('\n');
+  return serializeFullCsv(members);
 }
 
 /** Serialize a full backup (members + pending requests) as JSON. */

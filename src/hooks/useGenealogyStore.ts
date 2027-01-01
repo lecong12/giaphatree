@@ -175,6 +175,35 @@ function stripToDbMember(m: Member, ctx?: ChangeContext) {
     xac_nhan_luc: m.xac_nhan_luc ?? null,
     version: Math.max(1, Number(m.version) || 1),
     updated_at: new Date().toISOString(),
+    // Cột Data/dData đầy đủ (migration 0011; chưa chạy thì đường ghi tự bỏ nhóm này).
+    branch: m.branch ?? '',
+    image: m.image ?? '',
+    biography: m.biography ?? '',
+    user: m.user ?? '',
+    timestamp: m.timestamp ?? '',
+    check_pid: m.check_pid ?? '',
+    birth_calendar: m.birth_calendar ?? '',
+    birth_lunar_year: m.birth_lunar_year ?? '',
+    birth_lunar_month: m.birth_lunar_month ?? '',
+    birth_lunar_day: m.birth_lunar_day ?? '',
+    birth_lunar_is_leap: m.birth_lunar_is_leap ?? '',
+    death_calendar: m.death_calendar ?? '',
+    death_lunar_year: m.death_lunar_year ?? '',
+    death_lunar_month: m.death_lunar_month ?? '',
+    death_lunar_day: m.death_lunar_day ?? '',
+    death_lunar_is_leap: m.death_lunar_is_leap ?? '',
+    death_anniv_lunar_month: m.death_anniv_lunar_month ?? '',
+    death_anniv_lunar_day: m.death_anniv_lunar_day ?? '',
+    death_anniv_lunar_is_leap: m.death_anniv_lunar_is_leap ?? '',
+    latitude: m.latitude ?? '',
+    longitude: m.longitude ?? '',
+    gps_province: m.gps_province ?? '',
+    gps_province_code: m.gps_province_code ?? '',
+    gps_ward: m.gps_ward ?? '',
+    gps_ward_code: m.gps_ward_code ?? '',
+    gps_hamlet: m.gps_hamlet ?? '',
+    gps_precision: m.gps_precision ?? '',
+
     // Ngữ cảnh nhật ký sửa: trigger chép sang member_changes.
     ...(ctx ? changeContextColumns(ctx) : {}),
   };
@@ -213,6 +242,7 @@ export function isMissingConfirmationError(error: {
 
 /** Lệnh 013: 3 cột mới của members. */
 export const MO_PHAN_COLUMNS = ['biet_danh', 'noi_an_tang', 'link_ban_do'] as const;
+export const DATA_EXTRA_COLUMNS = ['branch', 'image', 'biography', 'user', 'timestamp', 'check_pid', 'birth_calendar', 'birth_lunar_year', 'birth_lunar_month', 'birth_lunar_day', 'birth_lunar_is_leap', 'death_calendar', 'death_lunar_year', 'death_lunar_month', 'death_lunar_day', 'death_lunar_is_leap', 'death_anniv_lunar_month', 'death_anniv_lunar_day', 'death_anniv_lunar_is_leap', 'latitude', 'longitude', 'gps_province', 'gps_province_code', 'gps_ward', 'gps_ward_code', 'gps_hamlet', 'gps_precision'] as const;
 
 /** Lỗi do chưa chạy 0001_nhap_lieu.sql (thiếu cột biet_danh/noi_an_tang/link_ban_do)? */
 export function isMissingMoPhanColumnError(error: { message?: string; code?: string } | null | undefined): boolean {
@@ -272,7 +302,7 @@ function normalizeMemberRow(row: any): Member {
     id: String(row.id ?? '').trim(),
     // Hiển thị luôn hoa hoàn toàn, kể cả bản ghi cũ còn chữ thường.
     ho_ten: normalizeHoTen(row.ho_ten),
-    vai_tro: ['xuat_dinh', 'vo_dau', 'con_gai'].includes(row.vai_tro) ? row.vai_tro : 'xuat_dinh',
+    vai_tro: ['xuat_dinh', 'vo_dau', 'con_gai', 'con_re'].includes(row.vai_tro) ? row.vai_tro : 'xuat_dinh',
     gioi_tinh: row.gioi_tinh === 'Nu' ? 'Nu' : 'Nam',
     doi: Math.max(1, Number(row.doi) || 1),
     id_bo: String(row.id_bo ?? '').trim(),
@@ -305,6 +335,33 @@ function normalizeMemberRow(row: any): Member {
     xac_nhan_luc: row.xac_nhan_luc ? String(row.xac_nhan_luc) : null,
     version: Math.max(1, Number(row.version) || 1),
     updated_at: row.updated_at,
+    branch: String(row.branch ?? '').trim(),
+    image: String(row.image ?? '').trim(),
+    biography: String(row.biography ?? '').trim(),
+    user: String(row.user ?? '').trim(),
+    timestamp: String(row.timestamp ?? '').trim(),
+    check_pid: String(row.check_pid ?? '').trim(),
+    birth_calendar: String(row.birth_calendar ?? '').trim(),
+    birth_lunar_year: String(row.birth_lunar_year ?? '').trim(),
+    birth_lunar_month: String(row.birth_lunar_month ?? '').trim(),
+    birth_lunar_day: String(row.birth_lunar_day ?? '').trim(),
+    birth_lunar_is_leap: String(row.birth_lunar_is_leap ?? '').trim(),
+    death_calendar: String(row.death_calendar ?? '').trim(),
+    death_lunar_year: String(row.death_lunar_year ?? '').trim(),
+    death_lunar_month: String(row.death_lunar_month ?? '').trim(),
+    death_lunar_day: String(row.death_lunar_day ?? '').trim(),
+    death_lunar_is_leap: String(row.death_lunar_is_leap ?? '').trim(),
+    death_anniv_lunar_month: String(row.death_anniv_lunar_month ?? '').trim(),
+    death_anniv_lunar_day: String(row.death_anniv_lunar_day ?? '').trim(),
+    death_anniv_lunar_is_leap: String(row.death_anniv_lunar_is_leap ?? '').trim(),
+    latitude: String(row.latitude ?? '').trim(),
+    longitude: String(row.longitude ?? '').trim(),
+    gps_province: String(row.gps_province ?? '').trim(),
+    gps_province_code: String(row.gps_province_code ?? '').trim(),
+    gps_ward: String(row.gps_ward ?? '').trim(),
+    gps_ward_code: String(row.gps_ward_code ?? '').trim(),
+    gps_hamlet: String(row.gps_hamlet ?? '').trim(),
+    gps_precision: String(row.gps_precision ?? '').trim(),
   };
 }
 
@@ -736,6 +793,10 @@ export function useGenealogyStore() {
           if (missingIdMeCol && chunk.some((r) => 'id_me' in r)) {
             chunk = chunk.map(({ id_me: _idMe, ...rest }) => rest);
             result.droppedIdMe = true;
+            continue;
+          }
+          if (/branch|biography|check_pid|birth_lunar|death_lunar|death_anniv|gps_|latitude|longitude/.test(error.message) && (error.code === 'PGRST204' || error.code === '42703' || /column|schema cache/i.test(error.message)) && chunk.some((r) => 'branch' in r)) {
+            chunk = chunk.map((r) => { const copy = { ...r }; for (const col of DATA_EXTRA_COLUMNS) delete copy[col]; return copy; });
             continue;
           }
           if (isMissingMoPhanColumnError(error) && chunk.some((r) => 'biet_danh' in r)) {

@@ -3454,3 +3454,32 @@ revoke execute on function public.khoi_phuc_du_lieu(jsonb, text) from anon, publ
 grant execute on function public.khoi_phuc_du_lieu(jsonb, text) to authenticated;
 
 commit;
+
+-- 0011_csv_day_du_data_ddata: cột Data/dData đầy đủ cho CSV 41 cột.
+alter table public.members add column if not exists branch text not null default '';
+alter table public.members add column if not exists image text not null default '';
+alter table public.members add column if not exists biography text not null default '';
+alter table public.members add column if not exists user text not null default '';
+alter table public.members add column if not exists timestamp text not null default '';
+alter table public.members add column if not exists check_pid text not null default '';
+alter table public.members add column if not exists birth_calendar text not null default '';
+alter table public.members add column if not exists birth_lunar_year text not null default '';
+alter table public.members add column if not exists birth_lunar_month text not null default '';
+alter table public.members add column if not exists birth_lunar_day text not null default '';
+alter table public.members add column if not exists birth_lunar_is_leap text not null default '';
+alter table public.members add column if not exists death_calendar text not null default '';
+alter table public.members add column if not exists death_lunar_year text not null default '';
+alter table public.members add column if not exists death_lunar_month text not null default '';
+alter table public.members add column if not exists death_lunar_day text not null default '';
+alter table public.members add column if not exists death_lunar_is_leap text not null default '';
+alter table public.members add column if not exists death_anniv_lunar_month text not null default '';
+alter table public.members add column if not exists death_anniv_lunar_day text not null default '';
+alter table public.members add column if not exists death_anniv_lunar_is_leap text not null default '';
+alter table public.members add column if not exists latitude text not null default '';
+alter table public.members add column if not exists longitude text not null default '';
+alter table public.members add column if not exists gps_province text not null default '';
+alter table public.members add column if not exists gps_province_code text not null default '';
+alter table public.members add column if not exists gps_ward text not null default '';
+alter table public.members add column if not exists gps_ward_code text not null default '';
+alter table public.members add column if not exists gps_hamlet text not null default '';
+alter table public.members add column if not exists gps_precision text not null default '';

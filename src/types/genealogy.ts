@@ -35,6 +35,17 @@ export const OPTIONAL_CSV_COLUMNS = ['id_me', 'biet_danh', 'noi_an_tang', 'link_
 
 export type CsvColumnKey = (typeof CSV_COLUMNS)[number];
 
+/** 41 cột sheet Data của file chuẩn (dData 40 cột: pid thay fid/mid). */
+export const DATA_CSV_COLUMNS = [
+  'id','full_name','gender','fid','mid','birth_date','death_date','is_live','branch','generation','order','phone','address','job','note','image','biography','user','timestamp','check_pid','birth_calendar','birth_lunar_year','birth_lunar_month','birth_lunar_day','birth_lunar_is_leap','death_calendar','death_lunar_year','death_lunar_month','death_lunar_day','death_lunar_is_leap','death_anniv_lunar_month','death_anniv_lunar_day','death_anniv_lunar_is_leap','latitude','longitude','gps_province','gps_province_code','gps_ward','gps_ward_code','gps_hamlet','gps_precision',
+] as const;
+/** Cột phụ app ghi sau 41 cột Data để nhập lại không mất vai trò/con rể. */
+export const CSV_APP_COLUMNS = ['pid','nguon_sheet','vai_tro','id_chong','trang_thai','ngay_gio_am','thong_tin_chong','noi_cong_tac','hoc_vi','hoc_ham','giai_thuong','chua_xac_minh','biet_danh','noi_an_tang','link_ban_do','hien_thi_in'] as const;
+export const FULL_CSV_COLUMNS = [...DATA_CSV_COLUMNS, ...CSV_APP_COLUMNS] as const;
+/** Trường phụ Data/dData lưu kèm người (chuỗi, giữ nguyên văn file chuẩn). */
+export const MEMBER_EXTRA_FIELDS = ['branch','image','biography','user','timestamp','check_pid','birth_calendar','birth_lunar_year','birth_lunar_month','birth_lunar_day','birth_lunar_is_leap','death_calendar','death_lunar_year','death_lunar_month','death_lunar_day','death_lunar_is_leap','death_anniv_lunar_month','death_anniv_lunar_day','death_anniv_lunar_is_leap','latitude','longitude','gps_province','gps_province_code','gps_ward','gps_ward_code','gps_hamlet','gps_precision'] as const;
+export type MemberExtraField = (typeof MEMBER_EXTRA_FIELDS)[number];
+
 /** con_re: chồng của con_gai trong họ; id_chong lưu mã VỢ (con_gai), doi = đời vợ, không cần id_bo. */
 export type VaiTro = 'xuat_dinh' | 'vo_dau' | 'con_gai' | 'con_re';
 
@@ -100,6 +111,11 @@ export interface Member {
   hang_me?: number;
   /** Chỉ khi nhập file: trạng thái ghi rõ trong file (is_live/Trạng thái/DEAT), để chế độ Thêm cập nhật người trùng; không lưu DB. */
   trang_thai_tu_file?: boolean;
+  branch?: string; image?: string; biography?: string; user?: string; timestamp?: string; check_pid?: string;
+  birth_calendar?: string; birth_lunar_year?: string; birth_lunar_month?: string; birth_lunar_day?: string; birth_lunar_is_leap?: string;
+  death_calendar?: string; death_lunar_year?: string; death_lunar_month?: string; death_lunar_day?: string; death_lunar_is_leap?: string;
+  death_anniv_lunar_month?: string; death_anniv_lunar_day?: string; death_anniv_lunar_is_leap?: string;
+  latitude?: string; longitude?: string; gps_province?: string; gps_province_code?: string; gps_ward?: string; gps_ward_code?: string; gps_hamlet?: string; gps_precision?: string;
 }
 
 export interface NewMemberInput {

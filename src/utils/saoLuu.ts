@@ -6,7 +6,7 @@
 //   sha256.txt                   sha256 của file JSON (kiểm bằng sha256sum -c)
 //   anh/<đường dẫn>              toàn bộ kho ảnh gia-pha-media
 //   anh/danh-sach-anh.tsv        đường dẫn, byte, sha256, loại của từng ảnh
-//   gia-pha-<ngày>.csv           danh sách người theo mẫu Excel đơn giản 17 cột (mở bằng Excel,
+//   gia-pha-<ngày>.csv           danh sách người đầy đủ 41 cột Data/dData (mở bằng Excel,
 //                                nhập lại được bằng nút "Nhập file Excel đã điền")
 //   DOC-TRUOC.txt                giải thích cho người mở file
 // Dữ liệu lấy bằng hàm database sao_luu_du_lieu() (migration 0004, chỉ Admin),
@@ -14,7 +14,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Member } from '../types/genealogy';
-import { BRANCH_HEADERS, branchRowValues, collectAllMembers } from './excelBranchExport';
+import { serializeFullCsv } from './csv';
 
 export const KHO_ANH = 'gia-pha-media';
 export const DANH_SACH_ANH = 'danh-sach-anh.tsv';
@@ -78,19 +78,12 @@ export function kiemBanSaoLuu(b: unknown): string[] {
   return loi;
 }
 
-function csvCell(v: string | number): string {
-  const s = String(v ?? '');
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+/** CSV đầy đủ 41 cột Data/dData + cột app (BOM Excel), nhập lại nhận đủ. */
+export function taoCsvDayDu(members: Member[]): string {
+  return serializeFullCsv(members);
 }
-
-/** CSV theo mẫu Excel đơn giản 17 cột (có BOM để Excel đọc đúng tiếng Việt). */
-export function taoCsvMauDonGian(members: Member[]): string {
-  const sel = collectAllMembers(members);
-  const inBranch = new Map(sel.members.map((m) => [m.id, m]));
-  const lines = [BRANCH_HEADERS.map((h) => csvCell(h)).join(',')];
-  for (const m of sel.members) lines.push(branchRowValues(m, inBranch).map(csvCell).join(','));
-  return '\uFEFF' + lines.join('\r\n') + '\r\n';
-}
+/** Tên cũ giữ cho tương thích test/gọi cũ — nay xuất đầy đủ Data/dData. */
+export const taoCsvMauDonGian = taoCsvDayDu;
 
 function ngayGio(d: Date): { ngay: string; gio: string } {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -107,7 +100,7 @@ function docTruoc(b: BanSaoLuu, tenJson: string, tenCsv: string, soAnh: number):
     'Trong file nén này:',
     `- ${tenJson}: toàn bộ dữ liệu app (người, nhật ký sửa, xác nhận, đề xuất chờ duyệt, ảnh, ký ức, cài đặt; kèm bài viết, chuyên mục, sự kiện và sổ quỹ họ nếu đã chạy migration 0008).`,
     '  Đây là file dùng để KHÔI PHỤC. Không sửa file này: sửa một chữ là app từ chối khôi phục.',
-    `- ${tenCsv}: danh sách người mở bằng Excel để đọc. Là bản phụ: chỉ có khung gia phả,`,
+    `- ${tenCsv}: danh sách người mở bằng Excel để đọc. Là bản phụ: đầy đủ cột Data/dData,`,
     '  không có xác nhận, nhật ký, đề xuất, ảnh. Nhập lại được bằng nút "Nhập file Excel đã điền".',
     '- anh/: toàn bộ ảnh trong kho, anh/danh-sach-anh.tsv ghi cỡ và mã kiểm từng ảnh.',
     '- kiem-...json, sha256.txt: số kiểm để biết file còn nguyên vẹn.',

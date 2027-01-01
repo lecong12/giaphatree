@@ -5,7 +5,7 @@
 // Không dùng gói npm `xlsx` (SheetJS). Đọc .xlsx bằng `read-excel-file`.
 import type { Member } from '../types/genealogy';
 import { boDau, writeTenBoMarker } from './lineage';
-import { parseCSV } from './csv';
+import { parseCSV, parseCSVToMembers } from './csv';
 import { locNguoiTrungLap } from './chongTrungNhap';
 import { tuNoiConReTuGhiChu } from './genealogyRules';
 
@@ -186,6 +186,25 @@ export function trangThaiTuExcel(trangThaiRaw: string, isLiveRaw: string, namMat
  * tính id không trùng và cảnh báo trùng tên.
  */
 export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { replaceAll?: boolean } = {}): ExcelImportResult {
+  // CSV/sheet Data-dData đầy đủ 41 cột (full_name...): nhận đủ mọi cột.
+  const headRow = rows.findIndex((r) => (r ?? []).some((c) => String(c ?? '').trim() === 'full_name'));
+  if (headRow >= 0) {
+    const text = rows.slice(headRow).map((r) => (r ?? []).map((c) => {
+      const t = cellText(c, 'text').text;
+      return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    }).join(',')).join('\n');
+    const parsedCsv = parseCSVToMembers(text);
+    const errors: ExcelIssue[] = parsedCsv.errors.map((message) => ({ row: 0, message }));
+    if (errors.length) return { added: [], errors, warnings: [], unlinkedCount: 0 };
+    const ex = opts.replaceAll ? [] : existing;
+    const noiRe = tuNoiConReTuGhiChu([...ex, ...parsedCsv.members]);
+    const addedAll = noiRe.members.slice(ex.length);
+    const loc = locNguoiTrungLap(addedAll, ex);
+    const warnings: ExcelIssue[] = [];
+    if (loc.skippedCount) warnings.push({ row: 0, message: `${loc.skippedCount} người đã có trên cây — không cấp mã mới${loc.updatedCount ? `, cập nhật thông tin bổ sung cho ${loc.updatedCount} người` : ''}, chỉ thêm người mới.` });
+    const unlinkedCount = loc.added.filter((m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && !m.id_bo && m.doi > 1).length;
+    return { added: loc.added, updated: loc.updated, updatedCount: loc.updatedCount, errors, warnings, unlinkedCount, skippedCount: loc.skippedCount };
+  }
   // Thay thế toàn bộ: file là toàn bộ cây mới, tuyệt đối không chống trùng
   // với cây cũ và không bỏ qua người trùng tên/quan hệ trong cùng file.
   if (opts.replaceAll) existing = [];
@@ -698,6 +717,20 @@ export async function readImportFileRows(file: File): Promise<unknown[][]> {
   }
   const { default: readXlsxFile } = await import('read-excel-file/browser');
   const sheets = await readXlsxFile(file);
+  const dataSheet = sheets.find((s) => s.sheet === 'Data');
+  const dDataSheet = sheets.find((s) => s.sheet === 'dData');
+  if (dataSheet && dDataSheet && !sheets.some((s) => s.sheet === 'Dien_gia_pha')) {
+    // File chuẩn: chỉ lấy hai sheet Data + dData, gộp đủ cột (pid của dData).
+    const head = (dataSheet.data[0] ?? []).map((c) => String(c ?? '').trim());
+    const dHead = (dDataSheet.data[0] ?? []).map((c) => String(c ?? '').trim());
+    const cols = [...head, ...dHead.filter((h) => h && !head.includes(h)), 'nguon_sheet'];
+    const mapRows = (data: unknown[][], src: string) => {
+      const h = (data[0] ?? []).map((c) => String(c ?? '').trim());
+      return data.slice(1).filter((r) => (r ?? []).some((c) => c !== null && c !== undefined && String(c).trim() !== ''))
+        .map((r) => cols.map((c) => (c === 'nguon_sheet' ? src : r[h.indexOf(c)] ?? '')));
+    };
+    return [cols, ...mapRows(dataSheet.data as unknown[][], 'Data'), ...mapRows(dDataSheet.data as unknown[][], 'dData')];
+  }
   const pick =
     sheets.find((s) => s.sheet === 'Dien_gia_pha') ??
     sheets.find((s) => s.sheet === EXCEL_SHEET_NAME) ??

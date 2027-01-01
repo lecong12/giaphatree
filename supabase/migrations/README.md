@@ -2,7 +2,7 @@
 
 **Cài mới / nâng cấp: chạy MỘT LẦN file chính thức
 `supabase/schema-chinh-thuc.sql`** (gom schema.sql + migration
-0001–0010 theo đúng thứ tự phụ thuộc, idempotent, chạy lại an toàn,
+0001–0011 theo đúng thứ tự phụ thuộc, idempotent, chạy lại an toàn,
 không xóa dữ liệu). Không chạy lẻ từng file nữa.
 
 Các file lẻ dưới đây chỉ giữ làm lịch sử. Migration phát sinh sau này:
@@ -21,3 +21,4 @@ CHANGELOG, không sửa/đổi tên file cũ.
 | 0008 | `0008_sao_luu_mo_rong.sql` | Sao lưu/khôi phục đủ 13 bảng, tương thích ngược |
 | 0009 | `0009_quy_tac_soat_loi.sql` | Quy tắc soát lỗi R1–R9 phía máy chủ |
 | 0010 | `0010_con_re.sql` | Vai trò con rể `con_re` nối với vợ |
+| 0011 | `0011_csv_day_du_data_ddata.sql` | Cột Data/dData đầy đủ cho CSV 41 cột |
