@@ -305,16 +305,16 @@ export function MemberDetailDrawer({
   const avatarColor = roleColors(member.vai_tro).headerHex;
 
   return (
-    <div className="fixed inset-0 z-40" onClick={onClose}>
+    <div className="fixed inset-0 z-40 overflow-hidden" onClick={onClose}>
       <div className="absolute inset-0 bg-black/40" />
       <div
-        className="absolute right-0 top-0 h-dvh w-full max-w-md bg-white shadow-2xl flex flex-col overflow-hidden"
+        className="absolute right-0 top-0 h-dvh w-[min(28rem,100dvw)] max-w-[100dvw] bg-white shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Lệnh 027: khung 3 phần. Đầu (tên) và chân (xác nhận + nút) cố định, chỉ phần giữa cuộn. */}
         <div data-vung="dau" className="shrink-0 relative z-20 px-5 py-5 pr-16 text-white shadow-md" style={{ background: avatarColor }}>
           <NutDongTron onClick={onClose} className="absolute top-3 right-3 z-10" />
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             {avatarUrl ? (
               <button
                 type="button"
@@ -350,14 +350,14 @@ export function MemberDetailDrawer({
               </p>
               <p className="text-base text-white/85">
                 {member.gioi_tinh === 'Nam' ? 'Nam' : 'Nữ'}
-                {isCuTo(member) ? ` • ${thuTuHienThi(displayMember)}` : ` • Thứ tự: ${thuTuHienThi(displayMember)}`}
+                {isCuTo(member) ? ` • ${thuTuHienThi({ ...displayMember, thu_tu: family.memberOrder || displayMember.thu_tu })}` : ` • Thứ tự: ${thuTuHienThi({ ...displayMember, thu_tu: family.memberOrder || displayMember.thu_tu })}`}
               </p>
             </div>
           </div>
         </div>
 
         <div data-vung="giua" className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-        <div className="p-5 space-y-5 text-sm">
+        <div className="p-5 space-y-5 text-sm min-w-0 overflow-x-hidden">
           {phanThem?.(member).giua}
           {memberPendingList.length > 0 && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3">
@@ -640,9 +640,9 @@ export function MemberDetailDrawer({
             {family.children.length > 0 && member.vai_tro !== 'vo_dau' && (
               <div className="mt-2">
                 <p className="text-stone-600">
-                  Các con ({family.children.length} người, xếp trái → phải theo thứ tự):
+                  Các con ({family.children.length} người, dưới 5 người 1 cột, từ 5 người 2 cột):
                 </p>
-                <div className="mt-1 flex flex-wrap gap-1.5">
+                <div className={`mt-1 grid gap-1.5 justify-items-start ${family.children.length >= 5 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   {family.children.map((c) => (
                     <button
                       key={c.id}
@@ -661,7 +661,7 @@ export function MemberDetailDrawer({
                 <p className="text-stone-600">
                   {isMotherLink ? 'Anh chị em cùng mẹ' : 'Anh chị em cùng bố'} ({family.siblings.length}):
                 </p>
-                <div className="mt-1 flex flex-wrap gap-1.5">
+                <div className={`mt-1 grid gap-1.5 justify-items-start ${family.siblings.length >= 5 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   {family.siblings.map((s) => (
                     <button
                       key={s.id}
@@ -749,7 +749,7 @@ export function MemberDetailDrawer({
                   </div>
                 )}
                 {!onAssignChildMother && family.children.length > 0 ? (
-                  <div className="mt-1 flex flex-wrap gap-1.5">
+                  <div className={`mt-1 grid gap-1.5 justify-items-start ${family.children.length >= 5 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                     {family.children.map((c) => (
                       <button
                         key={c.id}
@@ -769,7 +769,7 @@ export function MemberDetailDrawer({
             {family.daughters.length > 0 && member.vai_tro !== 'vo_dau' && (
               <div className="mt-2">
                 <p className="text-stone-600">Con gái ({family.daughters.length}):</p>
-                <div className="mt-1 flex flex-wrap gap-1.5">
+                <div className={`mt-1 grid gap-1.5 justify-items-start ${family.daughters.length >= 5 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   {family.daughters.map((d) => (
                     <button
                       key={d.id}

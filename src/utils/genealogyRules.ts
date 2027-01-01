@@ -1246,6 +1246,8 @@ export interface FamilyRelations {
   children: Member[];
   siblings: Member[];
   daughters: Member[];
+  /** Order hiển thị của chính người này trong nhóm mẹ. */
+  memberOrder: number;
 }
 
 export function getFamilyRelations(members: Member[], memberId: string): FamilyRelations {
@@ -1261,6 +1263,7 @@ export function getFamilyRelations(members: Member[], memberId: string): FamilyR
       children: [],
       siblings: [],
       daughters: [],
+      memberOrder: 0,
     };
   }
   const parentLink = member.id_bo ? (byId.get(member.id_bo) ?? null) : null;
@@ -1294,8 +1297,31 @@ export function getFamilyRelations(members: Member[], memberId: string): FamilyR
         .filter((m) => m.id !== member.id && m.id_bo === parentLink.id)
         .sort(bySiblingOrder)
     : [];
-  const daughters = children.filter((c) => c.vai_tro === 'con_gai');
-  return { father, mother, parentLink, fatherWives, spouse, children, siblings, daughters };
+  // Hiển thị order gốc từng mẹ: đánh lại 1..N trong từng nhóm mẹ theo
+  // thứ tự đã sắp, không dùng thu_tu đã bị đánh gộp/đẩy lệch trong DB
+  // (vd con vợ cả lưu 5..12 vẫn hiện 1..8, con vợ hai hiện 1,3,4).
+  const rankPerMother = (list: Member[], self?: Member): Member[] => {
+    const full = self ? [...list, self].sort(bySiblingOrder) : list;
+    const count = new Map<string, number>();
+    const rank = new Map<string, number>();
+    for (const m of full) {
+      const key = String(m.id_me || '');
+      const n = (count.get(key) ?? 0) + 1;
+      count.set(key, n);
+      rank.set(m.id, n);
+    }
+    return list.map((m) => ({ ...m, thu_tu: rank.get(m.id) ?? m.thu_tu }));
+  };
+  const rankedChildren = rankPerMother(children);
+  const rankedSiblings = rankPerMother(siblings, member);
+  const memberOrder = (() => { const full=[...siblings,member].sort(bySiblingOrder); return full.filter(m=>String(m.id_me||'')===String(member.id_me||'')).findIndex(m=>m.id===member.id)+1; })();
+  return {
+    father, mother, parentLink, fatherWives, spouse,
+    children: rankedChildren,
+    siblings: rankedSiblings,
+    memberOrder,
+    daughters: rankedChildren.filter((c) => c.vai_tro === 'con_gai'),
+  };
 }
 
 /**

@@ -50,6 +50,14 @@ check('nhap toan bo giu order goc',
   imported.find((m) => m.id === 'NGOAN')?.thu_tu === 1 &&
   imported.find((m) => m.id === 'DANG2')?.thu_tu === 8);
 
+// DB bị đánh gộp: con vợ cả lưu 5..12, con vợ hai 1..4 — hiển thị
+// vẫn phải 1..8 rồi 1,3,4 (ca Lê Thị Nhàn).
+const merged = members.map((m) => m.id_me === 'XAN' ? { ...m, thu_tu: m.thu_tu + 4 } : m);
+const famNhan = getFamilyRelations(merged, 'NHAN');
+check('db danh gop van hien order tung me',
+  famNhan.siblings.map((s) => s.thu_tu).join(',') === '1,2,3,4,5,6,7,8,1,3,4' &&
+  famNhan.memberOrder === 2);
+
 const src = readFileSync('src/components/common/MemberDetailDrawer.tsx', 'utf8');
 check('khong danh so lai trong chi tiet', !src.includes('normalizeSiblingThuTu'));
 check('hien thi dang 1. Ten', (src.match(/`\$\{[a-z]+\.thu_tu\}\. `/g) ?? []).length === 4);

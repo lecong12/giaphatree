@@ -368,8 +368,8 @@ export function App() {
         placeholder="Tìm họ tên, năm sinh, ngày giỗ..."
         className={
           variant === 'header'
-            ? 'w-full pl-9 pr-8 py-1.5 rounded-xl bg-red-950/70 border border-amber-300/35 text-xs sm:text-sm text-white placeholder:text-amber-200/55 focus:outline-none focus:ring-2 focus:ring-amber-400'
-            : 'w-full pl-9 pr-8 py-1.5 rounded-xl bg-white border border-amber-300 text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-400'
+            ? 'w-full pl-9 pr-8 py-1.5 rounded-xl bg-red-950/70 border border-amber-300/35 text-base text-white placeholder:text-amber-200/55 focus:outline-none focus:ring-2 focus:ring-amber-400'
+            : 'w-full pl-9 pr-8 py-1.5 rounded-xl bg-white border border-amber-300 text-base text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-400'
         }
       />
       {searchQuery && (
@@ -404,6 +404,7 @@ export function App() {
                 type="button"
                 onClick={() => {
                   setSearchDropdownOpen(false);
+                  (document.activeElement as HTMLElement | null)?.blur();
                   jumpAndFocusMember(m, true);
                 }}
                 className="w-full px-3.5 py-2 text-left hover:bg-amber-50 flex items-center justify-between gap-2 cursor-pointer"

@@ -342,3 +342,5 @@ Không ủng hộ cũng không sao cả. Anh chị dùng app, giới thiệu cho
 Phần mềm miễn phí, cài trên tài khoản của chính dòng họ bạn. Không rành công nghệ thì làm theo mục "Cài đặt từng bước" ở trên cùng một trợ lý AI dẫn từng bước; không gửi mật khẩu, khóa hay mã cho bất kỳ ai, kể cả tác giả. Báo lỗi hoặc góp ý: mục Issues của repo này.
 
 Nếu thấy hữu ích, hãy bấm Star cho repo.
+
+- Chi tiết người trên điện thoại: ô tìm kiếm chữ 16px tránh iOS tự phóng to làm modal lệch trái/mất ảnh; modal rộng tối đa 100dvw. Danh sách con cái/anh chị em/con gái dưới 5 người xếp 1 cột, từ 5 người xếp 2 cột.
