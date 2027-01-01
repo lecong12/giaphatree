@@ -717,7 +717,13 @@ export function buildOrgTreeLayout(
       width: node.cardWidth,
       height: node.cardHeight,
       isPrimary: true,
-      wives: node.wives,
+      // Mỗi người một ô: phối ngẫu đã có ô riêng bên phải nên ô người
+      // chính KHÔNG chứa dòng vợ/chồng nữa (tránh lặp tên hai chỗ, vd
+      // Tịnh Bà hiện cả trong ô Lê Công Mao lẫn ô tím riêng — anh chốt
+      // 01/01/2027). Chiều cao ô ở chế độ này cũng không tính dòng vợ,
+      // vẽ thêm dòng vợ sẽ bị cắt thành vệt tím ở đáy ô. Chỉ chế độ ô
+      // gia đình (bản in) mới giữ wives trong ô.
+      wives: moiNguoiMotO ? [] : node.wives,
       mergedDaughters: node.mergedDaughters,
       childrenCount: node.directChildrenCount,
       descendantCount: node.descendantCount,

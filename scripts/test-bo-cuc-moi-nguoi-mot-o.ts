@@ -35,6 +35,15 @@ const card = (id: string) => layout.cards.find((c) => c.member.id === id);
 const cx = (id: string) => { const c = card(id)!; return c.x + c.width / 2; };
 
 check('mỗi người một ô (13 người = 13 ô)', layout.cards.length === 13, `có ${layout.cards.length}`);
+// Phối ngẫu có ô riêng bên phải thì ô người chính không chứa dòng vợ
+// nữa — không lặp tên hai chỗ (Tịnh Bà trong ô Lê Công Mao + ô tím
+// riêng, anh chốt 01/01/2027); mỗi người xuất hiện đúng một lần.
+check('ô chồng không lặp tên vợ đã có ô riêng',
+  layout.cards.every((c) => c.wives.length === 0),
+  layout.cards.filter((c) => c.wives.length).map((c) => c.member.id).join(','));
+check('mỗi người hiện đúng một lần trên cây',
+  new Set(layout.cards.map((c) => c.member.id)).size === 13 &&
+  layout.cards.reduce((s, c) => s + 1 + c.wives.length, 0) === 13);
 check('chồng trái vợ phải', cx('A') < cx('AW1') && cx('B1') < cx('B1W1'));
 check('vợ 1 trước vợ 2', cx('AW1') < cx('AW2') && cx('B1W1') < cx('B1W2'));
 check('anh trước em, em gái sau', cx('B1') < cx('B2') && cx('B2') < cx('G1'));
@@ -120,6 +129,8 @@ check('không chồng chéo ô', !overlap, overlap);
 // Mặc định tắt: cây online giữ ô gia đình cũ khi không bật cờ.
 const old = buildOrgTreeLayout(members, new Set(), null, false);
 check('mặc định vẫn ô gia đình', old.cards.length < 13 && old.connectors.every((l) => l.kind !== 'spouse'));
+check('ô gia đình (bản in) vẫn giữ dòng vợ trong ô chồng',
+  old.cards.some((c) => c.member.id === 'A' && c.wives.map((w) => w.id).join(',') === 'AW1,AW2'));
 
 // Bản in gia phả (hàng ngang) + phả đồ trực quan (theo cành): mỗi người một ô.
 for (const [ten, lay] of [

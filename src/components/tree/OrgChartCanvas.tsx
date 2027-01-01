@@ -1186,7 +1186,14 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
     // dòng trên đỏ "- CHƯA RÕ CHỒNG" (không phải người thật, không bấm được),
     // con dâu chữ tím nhạt ở dưới như dòng vợ.
     const standaloneDaughterInLaw = isStandaloneDaughterInLaw(member) && !card.moiNguoiMotO;
-    const displayWives = standaloneDaughterInLaw ? [member, ...card.wives] : card.wives;
+    // Mỗi người một ô: phối ngẫu đã có ô riêng bên phải, ẩn tên phối
+    // ngẫu trong ô người chính để không lặp hai chỗ (Tịnh Bà trong ô
+    // Lê Công Mao + ô tím riêng). Lớp phòng thủ thứ hai sau treeLayout.
+    const displayWives = standaloneDaughterInLaw
+      ? [member, ...card.wives]
+      : card.moiNguoiMotO
+        ? []
+        : card.wives;
 
     // Màu vai trò lấy từ một nguồn chung (roleColors) để thẻ phả đồ và
     // khung chi tiết luôn khớp: suất đinh đỏ, vợ/con dâu đen, con gái xanh.
@@ -1415,7 +1422,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                   </div>
                   {/* Dòng năm sinh/mất chỉ hiện khi có năm để hiện — người không có năm nào
                       thì huy hiệu M bên phải đã nói trạng thái rồi. */}
-                  {!(editableMode && card.wives.length >= 3) &&
+                  {!(editableMode && displayWives.length >= 3) &&
                     (member.nam_sinh || member.ngay_mat) && (
                       <div className="flex items-center justify-between gap-1 text-[10px] leading-[14px] text-stone-600">
                         <span className="truncate-vn">{lifeText}</span>

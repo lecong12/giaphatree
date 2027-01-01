@@ -7,6 +7,7 @@
 ### Cây gia phả & tra cứu
 - Xem cây theo đời (không giới hạn số đời trên web), chạm/rê chuột vào ô để hiện đường kim vàng về NGÀI ĐẦU HỌ.
 - **Nhãn ô cây** bỏ chữ "Thứ", hiện nhãn phái (**Phái Nhất / Nhì / Ba / Bốn**) từ đời 5; **thanh tìm kiếm** không dấu hoạt động ở cả chế độ đầy đủ và thu gọn.
+- **Mỗi người một ô trên cây màn hình**: phối ngẫu có **ô riêng bên phải** người chính (vợ bên phải chồng, con rể bên phải vợ), nối đường ngang; ô người chính **không lặp tên phối ngẫu** bên trong nữa (vd Tịnh Bà chỉ hiện ở ô tím riêng, không hiện thêm trong ô Lê Công Mao). Chế độ ô gia đình của bản in vẫn giữ dòng vợ trong ô chồng như cũ.
 - **Xem theo nhánh** (bảng thông tin → *Xem theo nhánh*), link mở thẳng tới một người (`#nguoi=<mã>`), **Tôi là ai** và **đường nối hai người** lên tổ chung.
 - **Menu trượt gọn (v1.6.2)** trong nút **☰ Menu** trên đầu trang (luôn hiện cả chữ; không nút Menu nổi góc dưới trái vì che nội dung), nút **X tròn to (48px)** ở góc trên phải mọi màn; đầu trang nền đỏ trên điện thoại thu gọn thành thanh mỏng, chú thích màu thẻ ẩn mặc định; chống hiện họ "Mẫu" khi đã nối Supabase và có màn chờ khi mất mạng (**v1.6.1**).
 - Tra xưng hô, lịch giỗ âm lịch, nhắc ngày giỗ (email tùy chọn), ảnh đại diện/ảnh mộ, biệt danh, nơi an táng, link bản đồ.
