@@ -111,7 +111,7 @@ check('CSS trang sách đúng pt family-app',
   && cssSo.includes('border: 3pt solid #d7ccc8'));
 
 // 9. Thứ tự từng trang giống comparePdfMembers family-app + lật trang xem trước.
-import { soSanhThanhVienSo } from '../src/features/in-moi/so-gia-pha/duLieuSo';
+import { soSanhThanhVienSo, tenVietHoaDauTu } from '../src/features/in-moi/so-gia-pha/duLieuSo';
 const byIdTest = new Map(members.map((m) => [m.id, m]));
 const sapXep = [...members].sort((a, b) => soSanhThanhVienSo(a, b, byIdTest)).map((m) => m.id);
 check('thứ tự đời > phái > thứ tự > tên như family-app',
@@ -195,6 +195,7 @@ check('tsx sổ có bìa Linh An + điều khiển tìm/số trang/Chỉnh sửa
   && tsxSo.includes('Chưa có thông tin đời sau.'));
 check('CSS hai trang + mặt sau trắng khi in một mặt',
   cssSo.includes('.sgp-hai-trang') && cssSo.includes('.sgp-mat-sau-trang'));
+check('họ tên sổ chỉ hoa đầu từ', tenVietHoaDauTu('LÊ CÔNG NÊN') === 'Lê Công Nên' && tenVietHoaDauTu('BÙI THỊ VIỆT') === 'Bùi Thị Việt' && tenVietHoaDauTu('LÊ THỊ TÌNH(BA)') === 'Lê Thị Tình(Ba)' && tenVietHoaDauTu('LÊ HVVD') === 'Lê HVVD');
 console.log(`Suất sổ: ${dl.trangSuat.length} (mẫu test)`);
 console.log(`\nIn sổ gia phả (theo family-app): ${passed} đạt, ${failed} không đạt.`);
 if (failed > 0) process.exit(1);

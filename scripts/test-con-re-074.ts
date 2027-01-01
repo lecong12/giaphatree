@@ -182,5 +182,20 @@ const csvBack = parseCSVToMembers(serializeMembersCsv(members).replace(/^\uFEFF/
 const reCsv = csvBack.members.find((m) => m.id === 'D3_002');
 check('CSV giữ con_re/mã vợ/Nam', csvBack.errors.length === 0 && reCsv?.vai_tro === 'con_re' && reCsv?.id_chong === 'D3_001' && reCsv?.gioi_tinh === 'Nam');
 
+// Nhập lại file chuẩn: Con trai tạm + ghi chú con rể -> tự nối vợ, hết Chưa nối
+const chuanRows: unknown[][] = [
+  [], [],
+  ['Mã người (tự sinh)', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã bố', 'Tên bố', 'Mã mẹ', 'Tên mẹ', 'Mã chồng', 'Tên chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Kiểm tra'],
+  ['D1_001', 'LÊ CÔNG TỔ', 'NGÀI ĐẦU HỌ', 'Nam', 1, 1, '', '', '', '', '', '', '', '1900', '', '', ''],
+  ['D1_001_V1', 'VỢ TỔ', 'Vợ', 'Nữ', 1, 1, '', '', '', '', 'D1_001', '', '', '1901', '', '', ''],
+  ['D2_001', 'LÊ THỊ TÌNH(BA)', 'Con gái', 'Nữ', 2, 1, 'D1_001', '', 'D1_001_V1', '', '', '', '1925', '', '', '', ''],
+  ['D2_002', 'NGUYỄN VĂN SƠN', 'Con trai', 'Nam', 2, 1, '', '', '', '', '', '', '', '', '', 'Con rể của họ Lê Công, chồng của Lê Thị Tình(Ba) (D2_001). Mẫu Excel không có vai trò “Con rể” nên tạm ghi “Con trai”.', 'Thiếu Mã bố.'],
+];
+const impChuan = parseGiaPhaRows(chuanRows, []);
+const reChuan = impChuan.added.find((m) => m.id === 'D2_002');
+check('nhập file chuẩn tự nối con rể với vợ', impChuan.errors.length === 0 && reChuan?.vai_tro === 'con_re' && reChuan?.id_chong === 'D2_001' && reChuan?.doi === 2 && reChuan?.id_bo === '', JSON.stringify(impChuan.errors));
+check('nhập file chuẩn con rể hết Chưa nối', impChuan.unlinkedCount === 0);
+check('nhập file chuẩn báo đã tự nối', impChuan.warnings.some((w) => w.message.includes('Đã tự nối con rể NGUYỄN VĂN SƠN')));
+
 console.log(`\n${passed} đạt, ${failed} không đạt.`);
 if (failed > 0) process.exit(1);

@@ -7,6 +7,7 @@ import type { Member } from '../types/genealogy';
 import { boDau, writeTenBoMarker } from './lineage';
 import { parseCSV } from './csv';
 import { locNguoiTrungLap } from './chongTrungNhap';
+import { tuNoiConReTuGhiChu } from './genealogyRules';
 
 export const EXCEL_MAX_BYTES = 2 * 1024 * 1024;
 export const EXCEL_MAX_ROWS = 5000;
@@ -523,7 +524,10 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
       warnings.push({ row: rowOfId.get(m.id)!, column: 'Họ và tên', message: `Trùng tên với ${where} ở cùng đời ${m.doi}. Nếu là một người thì xoá bớt một dòng.` });
     } else seen.set(k, m);
   }
-  const loc = locNguoiTrungLap(added, existing);
+  const noiRe = tuNoiConReTuGhiChu([...existing, ...added]);
+  const addedNoiRe = noiRe.members.slice(existing.length);
+  for (const { husband, wife } of noiRe.linked) if (addedNoiRe.some((m) => m.id === husband.id)) warnings.push({ row: 0, message: `Đã tự nối con rể ${husband.ho_ten} với vợ ${wife.ho_ten} (Đời ${wife.doi}) theo ghi chú.` });
+  const loc = locNguoiTrungLap(addedNoiRe, existing);
   if (loc.skippedCount) warnings.push({ row: 0, message: `${loc.skippedCount} người đã có trên cây — bỏ qua, không cấp mã mới, chỉ thêm người mới.` });
   const conChuaNoi = loc.added.filter((m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && !m.id_bo && m.doi > 1).length;
   if (conChuaNoi > 0) {
@@ -663,7 +667,8 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     if(r.vai!=='vo_dau'&&r.vai!=='con_re'&&!r.bo&&r.doi>1)unlinkedCount++;
     return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'||r.vai==='con_re'?map(r.chong):'',thu_tu:r.thu,trang_thai:r.trang_thai,nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:r.ghi,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
   });
-  const loc=locNguoiTrungLap(added,existing);
+  const noiRe=tuNoiConReTuGhiChu([...existing,...added]);const addedNoiRe=noiRe.members.slice(existing.length);for(const{husband,wife}of noiRe.linked)if(addedNoiRe.some(m=>m.id===husband.id))warnings.push({row:0,message:`Đã tự nối con rể ${husband.ho_ten} với vợ ${wife.ho_ten} (Đời ${wife.doi}) theo ghi chú.`});
+  const loc=locNguoiTrungLap(addedNoiRe,existing);
   if(loc.skippedCount)warnings.push({row:0,message:`${loc.skippedCount} người đã có trên cây — bỏ qua, không cấp mã mới, chỉ thêm người mới.`});
   if(collide&&loc.added.some(m=>remap.has([...remap.entries()].find(([,v])=>v===m.id)?.[0]??'')))warnings.push({row:0,message:'một số mã người trong file trùng mã người khác trên cây, app đã cấp mã mới cho riêng những người đó và giữ nguyên quan hệ.'});
   const conChuaNoi=loc.added.filter(m=>m.vai_tro!=='vo_dau'&&m.vai_tro!=='con_re'&&!m.id_bo&&m.doi>1).length;

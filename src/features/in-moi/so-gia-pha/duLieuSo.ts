@@ -477,3 +477,16 @@ export function uocTinhMucLuc(dl: DuLieuSo, chon: ChonPhanSo, noiDung: NoiDungSo
   }
   return mucLuc;
 }
+
+/** Họ tên trong sổ: chỉ viết hoa ký tự đầu mỗi từ (Lê Công Nên), giữ HVVD. */
+export function tenVietHoaDauTu(hoTen: unknown): string {
+  return String(hoTen ?? '').normalize('NFC').trim().replace(/\s+/g, ' ')
+    .split(' ')
+    .map((tu) => {
+      if (!tu) return tu;
+      if (tu.toLocaleUpperCase('vi-VN') === 'HVVD') return 'HVVD';
+      const thap = tu.toLocaleLowerCase('vi-VN');
+      return thap.replace(/(^|[(\-])(\p{L})/gu, (_m, dau: string, chu: string) => dau + chu.toLocaleUpperCase('vi-VN'));
+    })
+    .join(' ');
+}

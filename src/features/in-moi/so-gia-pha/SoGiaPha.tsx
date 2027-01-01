@@ -10,7 +10,7 @@ import { PageFlip } from 'page-flip';
 import { createPortal } from 'react-dom';
 import { BookMarked, ChevronLeft, ChevronRight, Pencil, Printer, Search, X } from 'lucide-react';
 import type { Member } from '../../../types/genealogy';
-import { dungDuLieuSo, type DuLieuSo, type MucSo } from './duLieuSo';
+import { dungDuLieuSo, tenVietHoaDauTu, type DuLieuSo, type MucSo } from './duLieuSo';
 import './SoGiaPha.css';
 
 const FONT_URL =
@@ -323,7 +323,7 @@ function TrangSuat({ dl, m, soTrangIn, cheDoSua, onSuaNguoi, inMotMat }: {
           return (
             <div key={c.id} className="sgp-con-dong">
               <span className="sgp-con-so">{demCon}.</span>
-              <span className="sgp-con-ten">{c.hoTen || 'Chưa rõ tên'}</span>
+              <span className="sgp-con-ten">{tenVietHoaDauTu(c.hoTen) || 'Chưa rõ tên'}</span>
               {chong && <span className="sgp-con-ghi">(gả tại {chong})</span>}
               <NutSua dl={dl} id={c.id} cheDoSua={cheDoSua} onSuaNguoi={onSuaNguoi} />
             </div>
@@ -343,12 +343,12 @@ function TrangSuat({ dl, m, soTrangIn, cheDoSua, onSuaNguoi, inMotMat }: {
           </h2>
           <div className="sgp-vo-chong-chinh">
             <p className="sgp-ten-chu-ho">
-              {muc.hoTen || 'Chưa rõ tên'}
+              {tenVietHoaDauTu(muc.hoTen) || 'Chưa rõ tên'}
               <NutSua dl={dl} id={muc.id} cheDoSua={cheDoSua} onSuaNguoi={onSuaNguoi} />
             </p>
             {chinhThat && (
               <p className="sgp-me-info">
-                Chính thất: <strong>{chinhThat.hoTen || 'Chưa rõ tên'}</strong>
+                Chính thất: <strong>{tenVietHoaDauTu(chinhThat.hoTen) || 'Chưa rõ tên'}</strong>
                 <NutSua dl={dl} id={chinhThat.id} cheDoSua={cheDoSua} onSuaNguoi={onSuaNguoi} />
               </p>
             )}
@@ -361,7 +361,7 @@ function TrangSuat({ dl, m, soTrangIn, cheDoSua, onSuaNguoi, inMotMat }: {
                 <>
                   <div className="sgp-ke-that-ke" aria-hidden="true" />
                   <p className="sgp-me-info sgp-ke-that">
-                    Kế thất: <strong>{vo.hoTen || 'Chưa rõ tên'}</strong>
+                    Kế thất: <strong>{tenVietHoaDauTu(vo.hoTen) || 'Chưa rõ tên'}</strong>
                     <NutSua dl={dl} id={vo.id} cheDoSua={cheDoSua} onSuaNguoi={onSuaNguoi} />
                   </p>
                 </>

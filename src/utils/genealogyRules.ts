@@ -1432,3 +1432,22 @@ export function buildLunarAnniversaryCalendar(members: Member[]): {
   }
   return { byMonth, missingLunarDate };
 }
+
+/**
+ * Tự nối con rể từ ghi chú khi nhập dữ liệu: người ghi tạm Con trai,
+ * không có bố, ghi chú "Con rể..., chồng của X (mã)" thì đổi thành
+ * con_re, id_chong = mã vợ, cùng đời vợ. Chỉ nối khi nhận diện chắc
+ * chắn một vợ con_gai; còn lại giữ nguyên.
+ */
+export function tuNoiConReTuGhiChu(members: Member[]): { members: Member[]; linked: { husband: Member; wife: Member }[] } {
+  const linked: { husband: Member; wife: Member }[] = [];
+  const out = members.map((m) => {
+    if (m.vai_tro !== 'xuat_dinh' || m.id_bo || m.doi <= 1) return m;
+    const wife = goiYVoConRe(members, m);
+    if (!wife) return m;
+    const husband: Member = { ...m, vai_tro: 'con_re', gioi_tinh: 'Nam', id_bo: '', id_me: '', id_chong: wife.id, doi: wife.doi };
+    linked.push({ husband, wife });
+    return husband;
+  });
+  return { members: out, linked };
+}
