@@ -11,6 +11,7 @@ import {
   VaiTro,
 } from '../types/genealogy';
 import { normalizeHoTen } from './genealogyRules';
+import { trichAnhTuGhiChu } from './anhTuGhiChu';
 
 export function parseCSV(content: string): string[][] {
   const rows: string[][] = [];
@@ -122,8 +123,10 @@ export function parseCSVToMembers(content: string): {
     // Khóa liên động: có ngày giỗ thì đã mất.
     const trang_thai: TrangThai =
       trangThaiRaw === 'da_mat' || get('ngay_gio_am').trim() ? 'da_mat' : 'con_song';
+    const trichGhiChu = trichAnhTuGhiChu(get('ghi_chu'));
     members.push({
       id,
+      image: trichGhiChu.image,
       ho_ten: normalizeHoTen(get('ho_ten')),
       vai_tro,
       gioi_tinh,
@@ -143,7 +146,7 @@ export function parseCSVToMembers(content: string): {
       giai_thuong: get('giai_thuong'),
       so_dien_thoai: get('so_dien_thoai'),
       dia_chi: get('dia_chi'),
-      ghi_chu: get('ghi_chu'),
+      ghi_chu: trichGhiChu.ghi_chu,
       chua_xac_minh: get('chua_xac_minh') === '1' || get('chua_xac_minh').toLowerCase() === 'true',
       id_me: get('id_me'),
       biet_danh: colIdx.biet_danh >= 0 ? get('biet_danh') : '',
@@ -195,6 +198,9 @@ function parseFullCsvRows(rows: string[][], header: string[]): ReturnType<typeof
       get('trang_thai') === 'da_mat' || isLive === '0' || isLive === '0.0' || get('death_date').trim() || ngay_gio_am ? 'da_mat' : 'con_song';
     const extra: Record<string, string> = {};
     for (const f of MEMBER_EXTRA_FIELDS) extra[f] = get(f);
+    // Cột image trống mà note chứa "image\n<URL Cloudinary>" thì lấy từ note.
+    const trichNote = trichAnhTuGhiChu(get('note'));
+    if (!extra.image.trim() && trichNote.image) extra.image = trichNote.image;
     members.push({
       id, ho_ten: normalizeHoTen(get('full_name')), vai_tro, gioi_tinh,
       doi: Math.max(1, parseInt(get('generation') || '1', 10) || 1),
@@ -206,7 +212,7 @@ function parseFullCsvRows(rows: string[][], header: string[]): ReturnType<typeof
       thong_tin_chong: get('thong_tin_chong'), nghe_nghiep: get('job'),
       noi_cong_tac: get('noi_cong_tac'), hoc_vi: get('hoc_vi'), hoc_ham: get('hoc_ham'),
       giai_thuong: get('giai_thuong'), so_dien_thoai: get('phone'), dia_chi: get('address'),
-      ghi_chu: get('note'),
+      ghi_chu: trichNote.ghi_chu,
       chua_xac_minh: get('chua_xac_minh') === '1' || get('chua_xac_minh').toLowerCase() === 'true',
       id_me: vai_tro === 'vo_dau' || vai_tro === 'con_re' ? '' : get('mid'),
       biet_danh: get('biet_danh'), noi_an_tang: get('noi_an_tang'),

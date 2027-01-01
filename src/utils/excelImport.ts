@@ -8,6 +8,7 @@ import { boDau, writeTenBoMarker } from './lineage';
 import { parseCSV, parseCSVToMembers } from './csv';
 import { locNguoiTrungLap } from './chongTrungNhap';
 import { tuNoiConReTuGhiChu } from './genealogyRules';
+import { trichAnhTuGhiChu } from './anhTuGhiChu';
 
 export const EXCEL_MAX_BYTES = 2 * 1024 * 1024;
 export const EXCEL_MAX_ROWS = 5000;
@@ -500,8 +501,10 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
       unlinkedCount++;
       if (r.ten_bo) ghi_chu = writeTenBoMarker(ghi_chu, r.ten_bo);
     }
+    const trichGhiChu = trichAnhTuGhiChu(ghi_chu);
     added.push({
       id,
+      image: trichGhiChu.image,
       ho_ten: r.ho_ten,
       vai_tro,
       gioi_tinh: r.gioi_tinh,
@@ -522,7 +525,7 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
       giai_thuong: '',
       so_dien_thoai: '',
       dia_chi: '',
-      ghi_chu,
+      ghi_chu: trichGhiChu.ghi_chu,
       chua_xac_minh: false,
       hien_thi_in: true,
       id_me: isWife || isConRe ? '' : refId(r.me),
@@ -690,7 +693,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   let unlinkedCount=0;
   const added:Member[]=parsed.map(r=>{
     if(r.vai!=='vo_dau'&&r.vai!=='con_re'&&!r.bo&&r.doi>1)unlinkedCount++;
-    return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'||r.vai==='con_re'?map(r.chong):'',thu_tu:r.thu,trang_thai:r.trang_thai,trang_thai_tu_file:r.trang_thai_tu_file,nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:r.ghi,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
+    return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'||r.vai==='con_re'?map(r.chong):'',thu_tu:r.thu,trang_thai:r.trang_thai,trang_thai_tu_file:r.trang_thai_tu_file,nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:trichAnhTuGhiChu(r.ghi).ghi_chu,image:trichAnhTuGhiChu(r.ghi).image,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
   });
   const noiRe=tuNoiConReTuGhiChu([...existing,...added]);const addedNoiRe=noiRe.members.slice(existing.length);for(const{husband,wife}of noiRe.linked)if(addedNoiRe.some(m=>m.id===husband.id))warnings.push({row:0,message:`Đã tự nối con rể ${husband.ho_ten} với vợ ${wife.ho_ten} (Đời ${wife.doi}) theo ghi chú.`});
   const loc=locNguoiTrungLap(addedNoiRe,existing);

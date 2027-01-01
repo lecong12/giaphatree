@@ -7,6 +7,7 @@
 import type { Member } from '../types/genealogy';
 import type { ExcelImportResult, ExcelIssue } from './excelImport';
 import { locNguoiTrungLap } from './chongTrungNhap';
+import { trichAnhTuGhiChu } from './anhTuGhiChu';
 
 const esc = (s: string) => String(s ?? '').replace(/\r?\n/g, ' ').replace(/@/g, '@@').trim();
 const unesc = (s: string) => s.replace(/@@/g, '@').trim();
@@ -331,10 +332,10 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
     const dead = r.fields.has('DEAT') || doi <= 3;
     // Ảnh: OBJE/FILE chuẩn (file family-app chứa link Cloudinary) hoặc thẻ
     // riêng; có người link chỉ nằm trong NOTE/_NOTE (nguyên ghi chú là URL ảnh).
-    const ghiChuRaw = get(r, 'NOTE') || get(r, '_NOTE');
-    const anhTuNote = /^https?:\/\/\S+\.(?:jpe?g|png|webp|gif)(?:\?\S*)?$/i.test(ghiChuRaw.trim())
-      ? ghiChuRaw.trim()
-      : '';
+    const ghiChuRaw = [...(r.fields.get('NOTE') ?? []), ...(r.fields.get('_NOTE') ?? [])].map((v) => unesc(v)).filter(Boolean).join('\n');
+    // NOTE dạng "image\n<URL>" / "image\t<URL>" (dữ liệu cũ) cũng lấy.
+    const trichNote = trichAnhTuGhiChu(ghiChuRaw);
+    const anhTuNote = trichNote.image;
     const image = [get(r, '_IMAGE'), ...(r.fields.get('OBJE.FILE') ?? []).map((v) => unesc(v)), anhTuNote]
       .map((v) => v.trim())
       .find((v) => /^https?:\/\//i.test(v)) ?? '';
@@ -361,7 +362,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
       giai_thuong: get(r, '_GIAI_THUONG'),
       so_dien_thoai: get(r, 'PHON'),
       dia_chi: get(r, 'RESI.ADDR'),
-      ghi_chu: ghiChuRaw.trim() === image ? '' : ghiChuRaw,
+      ghi_chu: trichNote.ghi_chu,
       chua_xac_minh: false,
       biet_danh: get(r, '_BIET_DANH'),
       noi_an_tang: get(r, '_NOI_AN_TANG'),
