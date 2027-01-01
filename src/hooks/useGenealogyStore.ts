@@ -2665,11 +2665,17 @@ export function useGenealogyStore() {
   /** Map member_id → URL ảnh đại diện (mới nhất) cho ô cây + bản in. */
   const avatarUrls = useMemo(() => {
     const map = new Map<string, string>();
+    // Ảnh link ngoài (Cloudinary từ CSV Data/dData) hiện ngay; ảnh up trực
+    // tiếp Supabase/member_media ghi đè sau nên được ưu tiên.
+    for (const m of members) {
+      const link = String((m as any).image ?? '').trim();
+      if (/^https:\/\//i.test(link)) map.set(m.id, link);
+    }
     for (const item of media) {
       if (item.kind === 'avatar' && item.url) map.set(item.member_id, item.url);
     }
     return map;
-  }, [media]);
+  }, [media, members]);
 
   const requireMediaTables = useCallback(() => {
     if (!isSupabaseConfigured || !supabase) {
@@ -2690,7 +2696,16 @@ export function useGenealogyStore() {
         throw new Error(CHO_XOA_THONG_BAO);
       }
       const blob = await compressImage(file, 1024);
-      const url = await uploadMediaFile(memberId, 'avatar', blob);
+      let url = '';
+      try {
+        const { data: sess } = await sb.auth.getSession();
+        const fd = new FormData();
+        fd.set('file', blob, 'avatar.jpg'); fd.set('memberId', memberId);
+        const r = await fetch('/api/cloudinary-upload', { method: 'POST', headers: { authorization: `Bearer ${sess.session?.access_token ?? ''}` }, body: fd });
+        if (r.ok) url = String((await r.json()).url || '');
+      } catch { /* chưa cấu hình Cloudinary -> fallback Supabase */ }
+      if (!url) url = await uploadMediaFile(memberId, 'avatar', blob);
+      else void sb.from('members').update({ image: url }).eq('id', memberId);
       if (role === 'member') {
         // Lệnh 004: Thành viên qua RPC, bắt buộc tên người tải, ghi lịch sử.
         let ten = editorName.trim();

@@ -17,6 +17,7 @@ const mjsTests = [
 ];
 const tsTests = [
   'scripts/test-csv-day-du-data.ts',
+  'scripts/test-anh-cloudinary.ts',
   'scripts/test-bo-cuc-moi-nguoi-mot-o.ts',
   'scripts/test-diff-compare.ts',
   'scripts/test-xac-nhan-016.ts',
