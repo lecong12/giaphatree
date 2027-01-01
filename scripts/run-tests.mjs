@@ -19,6 +19,7 @@ const tsTests = [
   'scripts/test-csv-day-du-data.ts',
   'scripts/test-anh-cloudinary.ts',
   'scripts/test-gedcom-anh-obje.ts',
+  'scripts/test-save-members-image.ts',
   'scripts/test-so-thu-tu-chi-tiet.ts',
   'scripts/test-vet-tim-vo.ts',
   'scripts/test-bo-cuc-moi-nguoi-mot-o.ts',

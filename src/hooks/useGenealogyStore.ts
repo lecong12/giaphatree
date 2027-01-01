@@ -917,6 +917,50 @@ export function useGenealogyStore() {
           // Đua ghi giữa bước kiểm tra và RPC: các dòng còn lại đã ghi xong.
           throw new VersionConflictError(failed);
         }
+        // Dự phòng RPC cũ (chưa chạy lại schema chính thức sau 0011): RPC cũ
+        // không ghi cột mở rộng Data/dData nên link ảnh image bị nuốt mất.
+        // Đọc lại các cột mở rộng, dòng nào lệch bản app gửi thì ghi thẳng
+        // (Admin) đúng các cột đó — không cần chờ chạy lại SQL mới có ảnh.
+        try {
+          const extraOf = (m: Member) => {
+            const src = stripToDbMember(m) as Record<string, unknown>;
+            const out: Record<string, unknown> = {};
+            for (const col of DATA_EXTRA_COLUMNS) out[col] = src[col] ?? '';
+            return out;
+          };
+          const wanted = new Map(rows.map((m) => [m.id, extraOf(m)]));
+          const mismatched: { id: string; extra: Record<string, unknown> }[] = [];
+          for (let i = 0; i < ids.length; i += 100) {
+            const { data: back, error: backError } = await supabase!
+              .from('members')
+              .select(['id', ...DATA_EXTRA_COLUMNS].join(','))
+              .in('id', ids.slice(i, i + 100));
+            if (backError) throw backError;
+            for (const row of (back ?? []) as any[]) {
+              const want = wanted.get(String(row.id));
+              if (!want) continue;
+              if (DATA_EXTRA_COLUMNS.some((col) => String(row[col] ?? '') !== String(want[col] ?? ''))) {
+                mismatched.push({ id: String(row.id), extra: want });
+              }
+            }
+          }
+          for (let i = 0; i < mismatched.length; i += 25) {
+            const results2 = await Promise.all(
+              mismatched.slice(i, i + 25).map(({ id, extra }) =>
+                supabase!.from('members').update(extra).eq('id', id)),
+            );
+            const firstError = results2.find((r) => r.error)?.error;
+            if (firstError) throw firstError;
+          }
+        } catch (fallbackError: any) {
+          // Cột mở rộng chưa có (chưa chạy 0011/schema chính thức): báo rõ
+          // thay vì im lặng mất link ảnh như trước.
+          showToast(
+            `Đã lưu người nhưng chưa ghi được link ảnh/cột mở rộng: ${fallbackError?.message ?? fallbackError}. Hãy chạy lại supabase/schema-chinh-thuc.sql trên Supabase rồi nhập lại file.`,
+            'error',
+          );
+          throw fallbackError;
+        }
         return result;
       }
       const rpcMissing =
