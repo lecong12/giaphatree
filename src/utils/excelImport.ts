@@ -24,6 +24,7 @@ type ColKey =
   | 'chong'
   | 'nam_sinh'
   | 'trang_thai'
+  | 'is_live'
   | 'nam_mat'
   | 'ngay_gio'
   | 'biet_danh'
@@ -60,6 +61,7 @@ const HEADER_PATTERNS: [ColKey, RegExp][] = [
   ['doi', /^doi\b/],
   ['nam_sinh', /^(nam|ngay) sinh\b/],
   ['trang_thai', /^trang thai\b/],
+  ['is_live', /^is[_ ]?live\b/],
   ['nam_mat', /^(nam|ngay) mat\b/],
   ['ngay_gio', /^ngay gio\b/],
   ['biet_danh', /^biet danh\b/],
@@ -157,6 +159,23 @@ function gioiTinhOf(raw: string): 'Nam' | 'Nu' | null {
 }
 
 /**
+ * Ánh xạ trạng thái khi nhập: cột is_live của file chuẩn (0 = đã mất,
+ * 1 = còn sống) và cột Trạng thái (Đã mất/Còn sống/da_mat/con_song/0/1)
+ * đều ghi vào trường trang_thai của app. Có năm mất/ngày giỗ thì đã mất.
+ * Trả null nếu cả hai cột đều trống/không hiểu (mặc định còn sống).
+ */
+export function trangThaiTuExcel(trangThaiRaw: string, isLiveRaw: string, namMat = '', ngayGio = ''): Member['trang_thai'] | null {
+  if (String(namMat).trim() || String(ngayGio).trim()) return 'da_mat';
+  const il = boDau(String(isLiveRaw ?? '')).trim();
+  if (il === '0' || il === 'false' || il === 'da mat') return 'da_mat';
+  if (il === '1' || il === 'true' || il === 'con song') return 'con_song';
+  const tt = boDau(String(trangThaiRaw ?? '')).trim();
+  if (tt === '0' || tt === 'da_mat' || /mat|qua doi|liet sy/.test(tt)) return 'da_mat';
+  if (tt === '1' || tt === 'con_song' || /song/.test(tt)) return 'con_song';
+  return null;
+}
+
+/**
  * Đọc bảng (mảng dòng, dòng tiêu đề nằm trong 10 dòng đầu) thành người mới.
  * `existing`: cây hiện có, để nối vào người đã có (Bố ghi Mã như D6_012),
  * tính id không trùng và cảnh báo trùng tên.
@@ -250,13 +269,13 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
       if (/^\d+$/.test(doiRaw) && parseInt(doiRaw, 10) >= 1) doiCol = parseInt(doiRaw, 10);
       else errors.push({ row: excelRow, column: 'Đời', message: `"${doiRaw}" không phải số đời. Ví dụ 7.` });
     }
-    const ttRaw = boDau(get(cells, 'trang_thai', 'text', excelRow));
+    const ttRaw = get(cells, 'trang_thai', 'text', excelRow);
     const nam_mat = get(cells, 'nam_mat', 'nam', excelRow);
-    let trang_thai: Member['trang_thai'] = 'con_song';
-    if (/mat|qua doi|liet sy/.test(ttRaw)) trang_thai = 'da_mat';
-    else if (!ttRaw && nam_mat) trang_thai = 'da_mat';
-    else if (ttRaw && !/song/.test(ttRaw)) {
-      warnings.push({ row: excelRow, column: 'Trạng thái', message: `"${ttRaw}" không hiểu, tạm ghi Còn sống.` });
+    const ngay_gio = get(cells, 'ngay_gio', 'gio', excelRow);
+    const mapped = trangThaiTuExcel(ttRaw, get(cells, 'is_live', 'text', excelRow), nam_mat, ngay_gio);
+    let trang_thai: Member['trang_thai'] = mapped ?? 'con_song';
+    if (!mapped && ttRaw.trim()) {
+      warnings.push({ row: excelRow, column: 'Trạng thái', message: `"${boDau(ttRaw)}" không hiểu, tạm ghi Còn sống.` });
     }
     if (bad) return;
     const row: Row = {
@@ -272,7 +291,7 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
       nam_sinh: get(cells, 'nam_sinh', 'nam', excelRow),
       trang_thai,
       nam_mat,
-      ngay_gio: get(cells, 'ngay_gio', 'gio', excelRow),
+      ngay_gio,
       biet_danh: get(cells, 'biet_danh', 'text', excelRow).slice(0, 200),
       noi_an_tang: get(cells, 'noi_an_tang', 'text', excelRow).slice(0, 500),
       ghi_chu: get(cells, 'ghi_chu', 'text', excelRow),
@@ -527,7 +546,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   if (headerIdx < 0) return null;
   const errors: ExcelIssue[] = []; const warnings: ExcelIssue[] = [];
   const get=(cells:unknown[],names:string[])=>{ for(const n of names){ const i=[...col.entries()].find(([h])=>h.startsWith(n))?.[1]; if(i!==undefined) return cellText(cells[i], n.includes('gio')?'gio':'text').text; } return ''; };
-  type R={row:number,id:string,ho_ten:string,vai:string,gt:'Nam'|'Nu'|null,doi:number,thu:number,bo:string,me:string,chong:string,nam_sinh:string,nam_mat:string,gio:string,ghi:string};
+  type R={row:number,id:string,ho_ten:string,vai:string,gt:'Nam'|'Nu'|null,doi:number,thu:number,bo:string,me:string,chong:string,nam_sinh:string,nam_mat:string,gio:string,ghi:string,trang_thai:Member['trang_thai']};
   const parsed:R[]=[];
   // Cột Mã người/Giới tính/Đời là công thức. File tạo bằng chương trình
   // (chưa mở Excel tính lại) không có cached value nên đọc ra trống:
@@ -552,7 +571,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     }
     const id=get(cells,['ma nguoi','id tu sinh']).toUpperCase();
     const gtFile=gioiTinhOf(get(cells,['gioi tinh'])); const gtRole:'Nam'|'Nu'=(vaiRaw.includes('cu to')||vaiRaw.includes('con trai')||vai==='xuat_dinh'||vai==='con_re')?'Nam':'Nu';
-    const r:R={row,id,ho_ten:ho.replace(/\s+/g,' '),vai,gt:gtRole,doi,thu,bo:boCode,me:meCode,chong,nam_sinh:get(cells,['nam sinh']),nam_mat:get(cells,['nam mat']),gio:get(cells,['ngay gio']),ghi:get(cells,['ghi chu'])};
+    const namMatSimple=get(cells,['nam mat']); const gioSimple=get(cells,['ngay gio']); const ttSimple=get(cells,['trang thai']); const isLiveSimple=get(cells,['is_live','is live']); const mappedSimple=trangThaiTuExcel(ttSimple,isLiveSimple,namMatSimple,gioSimple); if(!mappedSimple&&ttSimple.trim())warnings.push({row,column:'Trạng thái',message:`"${boDau(ttSimple)}" không hiểu, tạm ghi Còn sống.`}); const r:R={row,id,ho_ten:ho.replace(/\s+/g,' '),vai,gt:gtRole,doi,thu,bo:boCode,me:meCode,chong,nam_sinh:get(cells,['nam sinh']),nam_mat:namMatSimple,gio:gioSimple,ghi:get(cells,['ghi chu']),trang_thai:mappedSimple??'con_song'};
     if(gtFile&&gtFile!==gtRole)warnings.push({row,column:'Giới tính',message:'Giới tính lệch Vai trò, app tự sửa: NGÀI ĐẦU HỌ/Con trai/Con rể = Nam, Con gái/Vợ/Con dâu = Nữ.'});
     parsed.push(r);
     if(!thu||thu<1)errors.push({row,column:'Thứ tự',message:'Thiếu thứ tự con/vợ.'});
@@ -642,8 +661,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   let unlinkedCount=0;
   const added:Member[]=parsed.map(r=>{
     if(r.vai!=='vo_dau'&&r.vai!=='con_re'&&!r.bo&&r.doi>1)unlinkedCount++;
-    const dead=Boolean(r.nam_mat||r.gio);
-    return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'||r.vai==='con_re'?map(r.chong):'',thu_tu:r.thu,trang_thai:dead?'da_mat':'con_song',nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:r.ghi,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
+    return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'||r.vai==='con_re'?map(r.chong):'',thu_tu:r.thu,trang_thai:r.trang_thai,nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:r.ghi,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
   });
   const loc=locNguoiTrungLap(added,existing);
   if(loc.skippedCount)warnings.push({row:0,message:`${loc.skippedCount} người đã có trên cây — bỏ qua, không cấp mã mới, chỉ thêm người mới.`});

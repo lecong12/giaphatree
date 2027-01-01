@@ -177,5 +177,27 @@ const noCache = parseGiaPhaRows([
 check('công thức chưa tính: không lỗi đỏ', noCache.errors.map(formatIssue), []);
 check('công thức chưa tính: mã/đời tự suy', noCache.added.map((m) => [m.id, m.doi]), [['D1_001', 1], ['D1_001_V1', 1], ['D2_001', 2], ['D2_001_V1', 2]]);
 
+
+// 11. Ánh xạ is_live (0=đã mất, 1=còn sống) + cột Trạng thái vào trang_thai.
+const simpleHead = ['Mã người (tự sinh)', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã bố', 'Tên bố', 'Mã mẹ', 'Tên mẹ', 'Mã chồng', 'Tên chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Kiểm tra', 'Trạng thái', 'is_live'];
+const rLive = parseGiaPhaRows([
+  ['Đời bắt đầu nhánh', 1], [], simpleHead,
+  ['D1_001', 'Tổ', 'Cụ Tổ', 'Nam', 1, 1, '', '', '', '', '', '', '', '', '', '', '', 'Đã mất', 0],
+  ['D1_001_V1', 'Vợ Tổ', 'Vợ', 'Nữ', 1, 1, '', '', '', '', 'D1_001', '', '', '', '', '', '', '', 0],
+  ['D2_001', 'Con', 'Con trai', 'Nam', 2, 1, 'D1_001', '', 'D1_001_V1', '', '', '', '', '', '', '', '', 'Đã mất', ''],
+  ['D3_001', 'Cháu', 'Con trai', 'Nam', 3, 1, 'D2_001', '', '', '', '', '', '', '', '', '', '', '', 0],
+  ['D4_001', 'Chắt', 'Con trai', 'Nam', 4, 1, 'D3_001', '', '', '', '', '', 1990, '', '', '', '', 'Còn sống', 1],
+], [], { replaceAll: true });
+check('is_live/Trạng thái: không lỗi đỏ', rLive.errors.map(formatIssue), []);
+check('is_live 0=đã mất, 1=còn sống, Trạng thái ánh xạ đúng', rLive.added.map((m) => m.trang_thai), ['da_mat', 'da_mat', 'da_mat', 'da_mat', 'con_song']);
+const r5a = (checkDataRules(rLive.added).issues as { rule: string }[]).filter((i) => i.rule === 'R5a');
+check('đời 1-3 đã mất hết, không còn R5a', r5a.length, 0);
+const rLiveStt = parseGiaPhaRows([
+  [...HEAD, 'is_live'],
+  [1, 'Tổ STT', 'Nam', 1, '', '', '', '', '', '', '', '', '', '', '', 0],
+  [2, 'Con STT', 'Nam', '', 1, '', '', '', 1990, '', '', '', '', '', '', 1],
+], []);
+check('STT + is_live ánh xạ đúng', rLiveStt.added.map((m) => m.trang_thai), ['da_mat', 'con_song']);
+
 console.log(`\n${passed} PASS, ${failed} FAIL`);
 if (failed > 0) process.exit(1);
