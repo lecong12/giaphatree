@@ -193,6 +193,11 @@ export interface DuLieuSo {
   /** Mỗi suất (mục) một trang notebook như getSortedBookPages family-app:
       đời tăng dần > phái Nhất→Bốn > gia đình > thứ tự anh em. Gần 800 trang. */
   trangSuot: MucSo[];
+  /** Suất sổ Phục lục Phụ ý như getSortedBookPages family-app: chỉ nam
+      huyết thống (xuat_dinh, Nam, đời 1 hoặc có bố/mẹ; con rể/vợ/con gái
+      không có trang riêng), sắp Đời > Phái > chuỗi thứ tự tổ tiên.
+      Dữ liệu 999 người: 464 suất + bìa + bìa sau = 466 trang như video. */
+  trangSuat: MucSo[];
   dauRe: CapDauRe[];
   hoSo: HoSoSo[];
   phuLuc: DongPhuLuc[];
@@ -298,6 +303,44 @@ export function dungDuLieuSo(allMembers: Member[]): DuLieuSo {
   const tongMuc = nhom.reduce((s, d) => s + d.nhanh.reduce((x, n) => x + n.giaDinh.reduce((y, g) => y + g.muc.length, 0), 0), 0);
   const trangSuot = nhom.flatMap((d) => d.nhanh.flatMap((n) => n.giaDinh.flatMap((g) => g.muc)));
 
+  // Suất nam huyết thống (getSortedBookPages family-app): gender Nam +
+  // (gốc hoặc có fid/mid). Ở giaphatree: vai_tro xuat_dinh (loại con_re,
+  // vo_dau, con_gai), gioi_tinh Nam, đời 1 hoặc có id_bo/id_me.
+  const chuoiToTien = (m: Member): number[] => {
+    const chuoi: number[] = [];
+    let cur: Member | undefined = m;
+    const daTham = new Set<string>();
+    while (cur && chuoi.length < 10 && !daTham.has(cur.id)) {
+      daTham.add(cur.id);
+      chuoi.unshift(Number.isFinite(cur.thu_tu) && cur.thu_tu > 0 ? cur.thu_tu : 999);
+      const chaId: string = cur.id_bo || cur.id_me || '';
+      cur = chaId ? byId.get(chaId) : undefined;
+    }
+    return chuoi;
+  };
+  const rankPhaiSuat = (m: Member) => {
+    const i = CAC_PHAI.findIndex((x) => x.ten === nhanPhai(m, byId));
+    return i === -1 ? -1 : i + 1; // gốc/chưa phân phái = 0 như branch '0'
+  };
+  const mucTheoIdSuat = new Map(trangSuot.map((m) => [m.muc.id, m]));
+  const trangSuat = members
+    .filter((m) => m.vai_tro === 'xuat_dinh' && m.gioi_tinh === 'Nam'
+      && (m.doi === 1 || m.id_bo || m.id_me) && mucTheoIdSuat.has(m.id))
+    .sort((a, b) => {
+      const doi = (a.doi > 0 ? a.doi : 999) - (b.doi > 0 ? b.doi : 999);
+      if (doi) return doi;
+      const phai = rankPhaiSuat(a) - rankPhaiSuat(b);
+      if (phai) return phai;
+      const ca = chuoiToTien(a); const cb = chuoiToTien(b);
+      for (let i = 0; i < Math.max(ca.length, cb.length); i += 1) {
+        if (ca[i] === undefined) return -1;
+        if (cb[i] === undefined) return 1;
+        if (ca[i] !== cb[i]) return ca[i] - cb[i];
+      }
+      return 0;
+    })
+    .map((m) => mucTheoIdSuat.get(m.id)!);
+
   // Dâu và rể: dâu là vo_dau có chồng trong phả; rể ghi ở thong_tin_chong của con gái.
   const dauReKemNguoi: { cap: CapDauRe; nguoi: Member }[] = [];
   for (const m of members) {
@@ -396,7 +439,7 @@ export function dungDuLieuSo(allMembers: Member[]): DuLieuSo {
   ];
 
   return {
-    sach, tk, nhom, tongMuc, trangSuot, dauRe, hoSo, phuLuc, soDoPhai,
+    sach, tk, nhom, tongMuc, trangSuot, trangSuat, dauRe, hoSo, phuLuc, soDoPhai,
     tenDauHo: sach.cacDoi.find((d) => d.doi === 1)?.muc[0]?.hoTen ?? 'NGÀI ĐẦU HỌ',
     soNguoiDoi14: members.filter((m) => m.doi >= 1 && m.doi <= 4).length,
     thongKe,

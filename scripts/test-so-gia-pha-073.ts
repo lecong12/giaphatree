@@ -170,5 +170,18 @@ check('in: trang đúng A4, dòng không bị cắt qua trang',
   cssSo.includes('.sgp-trang { width: 210mm; max-width: 210mm; overflow: visible; padding-bottom: 64px; }')
   && cssSo.includes('.sgp-thu-muc-dong, .sgp-con-dong, .sgp-ho-so dl div { break-inside: avoid; }'));
 
+
+// 12. Suất Phục lục Phụ ý như video family-app: chỉ nam huyết thống,
+// con gái/vợ/con rể không có trang riêng; bìa + suất + bìa sau.
+check('suất chỉ nam huyết thống', dl.trangSuat.map((m) => m.muc.id).join(',') === 'goc,con,phu,chau');
+check('tổng trang kể bìa = suất + 2', dl.trangSuat.length + 2 === 6);
+check('tsx sổ có bìa Linh An + điều khiển tìm/số trang/Chỉnh sửa',
+  tsxSo.includes('Thôn Linh An, xã Nam Cửa Việt - Quảng Trị')
+  && tsxSo.includes('Tìm người') && tsxSo.includes('Chỉnh sửa')
+  && tsxSo.includes('Vuốt hoặc kéo góc giấy để lật trang')
+  && tsxSo.includes('Chưa có thông tin đời sau.'));
+check('CSS hai trang + mặt sau trắng khi in một mặt',
+  cssSo.includes('.sgp-hai-trang') && cssSo.includes('.sgp-mat-sau-trang'));
+console.log(`Suất sổ: ${dl.trangSuat.length} (mẫu test)`);
 console.log(`\nIn sổ gia phả (theo family-app): ${passed} đạt, ${failed} không đạt.`);
 if (failed > 0) process.exit(1);

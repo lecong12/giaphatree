@@ -800,7 +800,7 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
           </section>
 
           {/* Lệnh 046: kiểu in mới, lựa chọn thêm (module riêng) */}
-          <CacKieuInMoi members={members} settings={settings} scope={scope} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} posterSize={posterSize} />
+          <CacKieuInMoi members={members} settings={settings} scope={scope} calligraphyLeft={calligraphyLeft} calligraphyRight={calligraphyRight} posterSize={posterSize} onOpenMember={onOpenMember} />
         </div>
       </div>
     </div>

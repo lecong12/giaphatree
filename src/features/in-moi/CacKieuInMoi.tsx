@@ -42,11 +42,12 @@ interface Props {
   calligraphyLeft?: string;
   calligraphyRight?: string;
   posterSize?: { wMm: number; hMm: number; id: PosterSizeId };
+  onOpenMember?: (member: Member) => void;
 }
 
 const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1).replace('.', ',')}MB`;
 
-export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, calligraphyRight, posterSize }: Props) {
+export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, calligraphyRight, posterSize, onOpenMember }: Props) {
   const [phaKyOpen, setPhaKyOpen] = useState(false);
   const [cuonOpen, setCuonOpen] = useState(false);
   const [soOpen, setSoOpen] = useState(false);
@@ -121,7 +122,7 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
     <section className="kieu-in-moi">
       {phaKyOpen && <PhaKyBook members={members} tenHo={settings?.ten_ho} onClose={() => setPhaKyOpen(false)} />}
       {cuonOpen && <CuonGiaPha members={members} onClose={() => setCuonOpen(false)} />}
-      {soOpen && <SoGiaPha members={members} onClose={() => setSoOpen(false)} />}
+      {soOpen && <SoGiaPha members={members} onClose={() => setSoOpen(false)} onSuaNguoi={onOpenMember} />}
       <h3 className="font-bold text-stone-800 mb-1 flex items-center gap-2">
         <BookOpen className="w-4 h-4 text-red-800" /> 5. Kiểu in mới (lựa chọn thêm)
       </h3>

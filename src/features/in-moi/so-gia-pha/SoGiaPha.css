@@ -528,3 +528,65 @@
   .sgp-doi-tieu-de, .sgp-phai-tieu-de, .sgp-gia-dinh-tieu-de,
   .sgp-sinh-ha, .sgp-dau-trang { break-after: avoid; }
 }
+
+/* ==== Sổ Phục lục Phụ ý như video family-app (01/01/2027) ====
+   Mở hai trang cạnh nhau (màn >=900px), một trang trên điện thoại;
+   điều khiển Tìm / số trang / Chỉnh sửa như .book-controls family-app. */
+.sgp-xem-so { display: flex; flex-direction: column; align-items: center; }
+.sgp-dieu-khien-so {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 8px; margin-bottom: 14px; max-width: 100%;
+}
+.sgp-tim { position: relative; display: inline-flex; align-items: center; gap: 6px;
+  background: #fff; border: 1px solid #d6d3d1; border-radius: 10px; padding: 0 10px; height: 40px; }
+.sgp-tim input { border: 0; outline: 0; width: 110px; font: inherit; background: transparent; }
+.sgp-ket-qua-tim { position: absolute; top: 44px; left: 0; z-index: 5; display: flex;
+  flex-direction: column; min-width: 220px; background: #fff; border: 1px solid #d6d3d1;
+  border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.18); overflow: hidden; }
+.sgp-ket-qua-tim button { text-align: left; padding: 8px 12px; background: #fff; border: 0;
+  border-bottom: 1px solid #f0ebe2; cursor: pointer; font: inherit; }
+.sgp-ket-qua-tim button:hover { background: #f4ecd8; }
+.sgp-ket-qua-tim small { color: #64748b; }
+.sgp-o-so-trang { display: inline-flex; align-items: center; gap: 6px; }
+.sgp-o-so-trang input { width: 58px; height: 40px; text-align: center; font: inherit;
+  border: 1px solid #d6d3d1; border-radius: 10px; background: #fff; }
+.sgp-dieu-khien-so .sgp-nut { height: 40px; }
+.sgp-mo-sach { position: relative; width: min(450px, 100%); }
+.sgp-mo-sach.sgp-hai-trang { width: min(900px, 100%); }
+.sgp-lat-cap { display: flex; gap: 0; justify-content: center; }
+.sgp-lat-cap .sgp-trang { flex: 1 1 0; min-width: 0; margin-bottom: 0; }
+.sgp-hai-trang .sgp-lat-cap .sgp-trang:first-child {
+  border-radius: 15px 5px 5px 15px;
+  box-shadow: inset -10px 0 20px -10px rgba(0,0,0,.25), inset 0 0 80px rgba(0,0,0,.1);
+}
+.sgp-hai-trang .sgp-lat-cap .sgp-trang:last-child {
+  border-radius: 5px 15px 15px 5px;
+  box-shadow: inset 10px 0 20px -10px rgba(0,0,0,.25), inset 0 0 80px rgba(0,0,0,.1);
+}
+.sgp-goc-giay { position: absolute; bottom: 0; width: 56px; height: 56px; border: 0;
+  background: transparent; cursor: pointer; z-index: 3; }
+.sgp-goc-giay:disabled { cursor: default; }
+.sgp-goc-trai { left: 0; }
+.sgp-goc-phai { right: 0; }
+.sgp-goc-phai:not(:disabled):hover {
+  background: linear-gradient(315deg, rgba(139,69,19,.28) 0 50%, transparent 50%);
+  border-bottom-right-radius: 15px;
+}
+.sgp-goc-trai:not(:disabled):hover {
+  background: linear-gradient(45deg, rgba(139,69,19,.28) 0 50%, transparent 50%);
+  border-bottom-left-radius: 15px;
+}
+.sgp-huong-dan-lat { color: #64748b; font-size: .875rem; margin: 12px 0 0; text-align: center; }
+.sgp-nut-sua { margin-left: 8px; padding: 1px 10px; border-radius: 999px; border: 1px solid #b8862a;
+  background: #fff8e6; color: #7a2230; font-size: 12px; font-weight: 700; cursor: pointer;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif; vertical-align: middle; }
+.sgp-bia-sau { min-height: 650px; }
+.sgp-bia .sgp-bia-dia-danh { font-family: 'Times New Roman', serif; }
+.sgp-bia .sgp-bia-nam { font-family: 'Times New Roman', serif; margin-top: 60px; }
+@media print {
+  .sgp-dieu-khien-so, .sgp-huong-dan-lat, .sgp-goc-giay, .sgp-nut-sua { display: none !important; }
+  .sgp-sach-in { max-width: none; }
+  /* In một mặt: sau mỗi trang suất là một mặt sau trắng thật. */
+  .sgp-mat-sau-trang { background: #fff !important; background-image: none !important;
+    border: 0; box-shadow: none; }
+}
