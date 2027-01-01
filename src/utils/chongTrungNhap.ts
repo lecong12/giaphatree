@@ -46,8 +46,8 @@ const TRUONG_BO_SUNG = [
 ] as const;
 
 const boCoTrangThaiFile = (m: Member): Member => {
-  if (!m.trang_thai_tu_file) return m;
-  const { trang_thai_tu_file: _bo, ...rest } = m;
+  if (!m.trang_thai_tu_file && !m.thu_tu_tu_file) return m;
+  const { trang_thai_tu_file: _bo, thu_tu_tu_file: _bo2, ...rest } = m;
   return rest as Member;
 };
 
@@ -144,6 +144,14 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
         doi = true;
       }
     }
+    // Order ghi rõ trong file là nguồn đúng: nhập Thêm phải cập nhật
+    // thu_tu người trùng (qua So sánh), nếu không order sai sẵn trên
+    // cây không bao giờ sửa được bằng nhập lại. Thứ tự suy từ số dòng
+    // (file mẫu STT, không có cờ) thì không ghi đè.
+    if (them.thu_tu_tu_file && them.thu_tu >= 1 && them.thu_tu !== co.thu_tu) {
+      moi.thu_tu = them.thu_tu;
+      doi = true;
+    }
     // Nối quan hệ còn thiếu (vd con rể chưa nối vợ trên cây).
     if (them.vai_tro === 'con_re' && them.id_chong) {
       const voId = mapId(them.id_chong);
@@ -156,9 +164,16 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
         doi = true;
       }
     } else {
-      if (!co.id_bo && them.id_bo) { moi.id_bo = mapId(them.id_bo); doi = true; }
-      if (!co.id_me && them.id_me) { moi.id_me = mapId(them.id_me); doi = true; }
-      if (!co.id_chong && them.id_chong) { moi.id_chong = mapId(them.id_chong); doi = true; }
+      // Bố/mẹ/chồng trong file đã khớp tên người thân trên cây
+      // (quanHeKhop) nên cập nhật cả khi cây đang ghi sai/thiếu, miễn
+      // mã sau khi map thật sự tồn tại trên cây hoặc trong người mới.
+      const tonTai = (id: string) => Boolean(id) && (existingById.has(id) || keep.has(id));
+      const boMoi = them.id_bo ? mapId(them.id_bo) : '';
+      const meMoi = them.id_me ? mapId(them.id_me) : '';
+      const chongMoi = them.id_chong ? mapId(them.id_chong) : '';
+      if (boMoi && tonTai(boMoi) && boMoi !== co.id_bo) { moi.id_bo = boMoi; doi = true; }
+      if (meMoi && tonTai(meMoi) && meMoi !== co.id_me) { moi.id_me = meMoi; doi = true; }
+      if (chongMoi && tonTai(chongMoi) && chongMoi !== co.id_chong) { moi.id_chong = chongMoi; doi = true; }
     }
     if (doi) updated.push(boCoTrangThaiFile(moi));
   }

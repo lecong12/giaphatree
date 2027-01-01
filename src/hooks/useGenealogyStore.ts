@@ -41,7 +41,6 @@ import {
   canonicalWifeOfNote,
   isStandaloneDaughterInLaw,
   normalizeHoTen,
-  reassignThuTuByAge,
   syncSpouseNoteName,
 } from '../utils/genealogyRules';
 import { motherConfirmRows } from '../utils/motherProposal';
@@ -1533,40 +1532,14 @@ export function useGenealogyStore() {
       // Chèn/dịch thứ tự anh chị em (chốt 13/12/2026): thêm con Thứ N thì
       // anh chị em cũ >= N tự +1 và được ghi kèm (nhật ký thu_tu), sửa
       // thu_tu/chuyển nhà cũng dịch/đóng hở, con dâu chưa rõ chồng xếp
-      // cuối. Thứ tự chèn chủ động thắng sắp theo tuổi.
+      // cuối, chỉ dịch trong cùng mẹ.
       const shifted = applySiblingOrderShift(prevAll, updatedRows);
       const wifeShifted = applyWifeOrderShift(prevAll, shifted.changedRows);
       let nextAll = wifeShifted.members;
       const changedById = new Map(wifeShifted.changedRows.map((m) => [m.id, m]));
 
-      // Chỉ sửa năm sinh (không chèn/đổi thứ tự): giữ công thức cũ sắp
-      // anh chị em theo tuổi, và ghi kèm các hàng bị đổi thu_tu.
-      const ageFathers = new Set<string>();
-      for (const row of updatedRows) {
-        const prev = prevById.get(row.id);
-        if (
-          prev &&
-          prev.nam_sinh !== row.nam_sinh &&
-          prev.thu_tu === row.thu_tu &&
-          prev.id_bo === row.id_bo &&
-          prev.vai_tro === row.vai_tro &&
-          row.id_bo &&
-          !nextAll.some((m) => isStandaloneDaughterInLaw(m) && m.id_bo === row.id_bo)
-        ) {
-          ageFathers.add(row.id_bo);
-        }
-      }
-      if (ageFathers.size > 0) {
-        const ageNext = reassignThuTuByAge(nextAll);
-        nextAll = ageNext.map((m) => {
-          const before = nextAll.find((x) => x.id === m.id);
-          if (before && before.thu_tu !== m.thu_tu && ageFathers.has(m.id_bo)) {
-            changedById.set(m.id, m);
-            return m;
-          }
-          return before ?? m;
-        });
-      }
+      // Sửa năm sinh không tự sắp lại thứ tự: order gốc từng mẹ là
+      // nguồn đúng (chốt 02/01/2027), không ghi đè thu_tu theo tuổi.
 
       // Hàng anh chị em bị dịch: tăng version, khóa theo version đã đọc.
       const rowsToWrite = [...changedById.values()].map((row) =>

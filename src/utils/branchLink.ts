@@ -119,7 +119,7 @@ export function previewBranchLink(
   const newDoi = father.doi + 1;
   const delta = newDoi - head.doi;
   const existingKids = members.filter(
-    (m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && m.id_bo === father.id && !info.branchIds.has(m.id),
+    (m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && m.id_bo === father.id && String(m.id_me || '') === (mother ? mother.id : '') && !info.branchIds.has(m.id),
   );
   const thuTu =
     existingKids.length > 0 ? Math.max(...existingKids.map((k) => k.thu_tu || 0)) + 1 : 1;

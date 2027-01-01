@@ -105,15 +105,15 @@ export const BatchLinkModal: React.FC<Props> = ({
       return;
     }
     setMissingField(null);
-    const existingKids = members.filter((m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && m.id_bo === father.id);
+    const id_me_chon = motherId === 'auto' ? (wives.length === 1 ? wives[0].id : '') : motherId === 'none' ? '' : motherId;
+    const existingKids = members.filter((m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && m.id_bo === father.id && String(m.id_me || '') === id_me_chon);
     let order = existingKids.length > 0 ? Math.max(...existingKids.map((k) => k.thu_tu)) : 0;
     const chosen = members
       .filter((m) => ticked.has(m.id))
       .sort((a, b) => (a.nam_sinh || '9999').localeCompare(b.nam_sinh || '9999') || a.ho_ten.localeCompare(b.ho_ten, 'vi'));
     const rows: Member[] = chosen.map((m) => {
       order += 1;
-      const id_me =
-        motherId === 'auto' ? (wives.length === 1 ? wives[0].id : '') : motherId === 'none' ? '' : motherId;
+      const id_me = id_me_chon;
       return {
         ...m,
         id_bo: father.id,

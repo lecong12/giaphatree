@@ -8,7 +8,7 @@ import { TRANG_THAI_LABELS, XAC_NHAN_LABELS, isCuTo, showsHusbandInfo, showsCont
 import { confirmerLabel, untickNote } from '../../utils/confirmation';
 import { canRemindGio } from '../../utils/gioReminder';
 import { confirmationStatusBadgeClass } from './ConfirmationPage';
-import { chiNam, computeEldestSonIds, getFamilyRelations, getPersonSymbols, titleCaseName } from '../../utils/genealogyRules';
+import { chiNam, computeEldestSonIds, getFamilyRelations, getPersonSymbols, originalOrderComparator, titleCaseName } from '../../utils/genealogyRules';
 import { SymbolBadges } from '../tree/SymbolBadges';
 import { MemberHistorySection } from '../admin/ChangeHistory';
 import type { MemberChangesResult } from '../../hooks/useGenealogyStore';
@@ -205,8 +205,8 @@ export function MemberDetailDrawer({
       : null;
   const husbandChildren = husbandForWife
     ? displayMembers
-        .filter((m) => m.id_bo === husbandForWife.id)
-        .sort((a, b) => (a.thu_tu ?? 999) - (b.thu_tu ?? 999) || a.id.localeCompare(b.id))
+        .filter((m) => m.id_bo === husbandForWife.id && (m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai'))
+        .sort(originalOrderComparator(allMembers))
     : [];
   const handleAssignMother = async (child: Member, motherId: string) => {
     if (!onAssignChildMother || assigningChildId) return;
@@ -764,23 +764,6 @@ export function MemberDetailDrawer({
                 ) : (
                   <p className="mt-1 text-base text-stone-500">Chưa có con nào được gán cho mẹ này.</p>
                 )}
-              </div>
-            )}
-            {family.daughters.length > 0 && member.vai_tro !== 'vo_dau' && (
-              <div className="mt-2">
-                <p className="text-stone-600">Con gái ({family.daughters.length}):</p>
-                <div className={`mt-1 grid gap-1.5 justify-items-start ${family.daughters.length >= 5 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                  {family.daughters.map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      className={`px-2 py-1 rounded-lg border text-base font-semibold cursor-pointer ${roleColors(d.vai_tro).chipClass}`}
-                      onClick={() => onNavigateToMember(d)}
-                    >
-                      {titleCaseName(d.ho_ten)}
-                    </button>
-                  ))}
-                </div>
               </div>
             )}
           </section>

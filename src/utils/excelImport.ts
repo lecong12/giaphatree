@@ -468,11 +468,13 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
     idOf.set(r.stt, id);
   }
 
-  // 6. Thứ tự con: nối tiếp sau con đã có của bố, theo thứ tự dòng.
+  // 6. Thứ tự con: nối tiếp sau con đã có của cùng mẹ (order đánh theo
+  // từng mẹ, không gộp cả bố), theo thứ tự dòng trong file.
   const kidCount = new Map<string, number>();
   for (const m of existing) {
     if ((m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai') && m.id_bo) {
-      kidCount.set(m.id_bo, Math.max(kidCount.get(m.id_bo) ?? 0, m.thu_tu || 0));
+      const k = `${m.id_bo}|${m.id_me || ''}`;
+      kidCount.set(k, Math.max(kidCount.get(k) ?? 0, m.thu_tu || 0));
     }
   }
   const wifeNo = new Map<string, number>();
@@ -492,8 +494,9 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
       thu_tu = (wifeNo.get(id_chong) ?? 0) + 1;
       wifeNo.set(id_chong, thu_tu);
     } else if (id_bo) {
-      thu_tu = (kidCount.get(id_bo) ?? 0) + 1;
-      kidCount.set(id_bo, thu_tu);
+      const k = `${id_bo}|${refId(r.me)}`;
+      thu_tu = (kidCount.get(k) ?? 0) + 1;
+      kidCount.set(k, thu_tu);
     }
     const doi = doiOf.get(r.stt)!;
     let ghi_chu = r.ghi_chu;
@@ -657,7 +660,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   // Trùng thứ tự vợ cùng nhà / con cùng bố; nhiều NGÀI ĐẦU HỌ.
   const seenThu=new Map<string,number>();
   for(const r of parsed){
-    const k=r.vai==='vo_dau'&&r.chong?`vo|${r.chong}|${r.thu}`:r.vai!=='vo_dau'&&r.bo?`con|${r.bo}|${r.thu}`:'';
+    const k=r.vai==='vo_dau'&&r.chong?`vo|${r.chong}|${r.thu}`:r.vai!=='vo_dau'&&r.bo?`con|${r.bo}|${r.me}|${r.thu}`:'';
     if(k&&seenThu.has(k))warnings.push({row:r.row,column:'Thứ tự',message:`Trùng thứ tự với dòng ${seenThu.get(k)} trong cùng nhà, kiểm tra lại.`});
     else if(k)seenThu.set(k,r.row);
   }
@@ -693,7 +696,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   let unlinkedCount=0;
   const added:Member[]=parsed.map(r=>{
     if(r.vai!=='vo_dau'&&r.vai!=='con_re'&&!r.bo&&r.doi>1)unlinkedCount++;
-    return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'||r.vai==='con_re'?map(r.chong):'',thu_tu:r.thu,trang_thai:r.trang_thai,trang_thai_tu_file:r.trang_thai_tu_file,nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:trichAnhTuGhiChu(r.ghi).ghi_chu,image:trichAnhTuGhiChu(r.ghi).image,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
+    return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'||r.vai==='con_re'?map(r.chong):'',thu_tu:r.thu,thu_tu_tu_file:true,trang_thai:r.trang_thai,trang_thai_tu_file:r.trang_thai_tu_file,nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:trichAnhTuGhiChu(r.ghi).ghi_chu,image:trichAnhTuGhiChu(r.ghi).image,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
   });
   const noiRe=tuNoiConReTuGhiChu([...existing,...added]);const addedNoiRe=noiRe.members.slice(existing.length);for(const{husband,wife}of noiRe.linked)if(addedNoiRe.some(m=>m.id===husband.id))warnings.push({row:0,message:`Đã tự nối con rể ${husband.ho_ten} với vợ ${wife.ho_ten} (Đời ${wife.doi}) theo ghi chú.`});
   const loc=locNguoiTrungLap(addedNoiRe,existing);

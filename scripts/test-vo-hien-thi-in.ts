@@ -112,10 +112,10 @@ const wifeOrder = (rows: Member[]) => rows.filter((m) => m.id_chong === 'CHONG')
   check('bản in xếp con đúng thứ tự khi ẩn vợ cả', buildPosterTree(printed).childrenOf.get('BO')?.map((m) => m.id).join(','), 'CON1,CON2,CON3,CON4');
   check('dữ liệu gốc không bị sửa', rows.find((m) => m.id === 'CON1')?.hang_me, undefined);
 }
-// Anh Hán 24/12/2026 siết chặt: gán mẹ dở dang không được làm lôm côm
-// hàng con. Ca nhà ông Ngọ: 11 con, chỉ con Thứ 8 (1970) được gán mẹ
-// vợ hai, 10 người còn lại chưa gán — cả hàng phải theo tuổi, con Thứ 8
-// đứng đúng chỗ giữa Thứ 7 (1966) và Thứ 9 (1974), không nhảy lên đầu.
+// Gán mẹ dở dang không được làm lôm côm hàng con. Ca nhà ông Ngọ:
+// 11 con, chỉ con Thứ 8 được gán mẹ vợ hai, 10 người còn lại chưa
+// gán — cả hàng theo thu_tu giấy gộp, con Thứ 8 đứng đúng chỗ giữa
+// Thứ 7 và Thứ 9, không nhảy lên đầu, không sắp theo tuổi.
 {
   const rows = [
     M('NGO', 'MẪU VĂN NGỌ', 'xuat_dinh', 1, { doi: 5, nam_sinh: '1918' }),
@@ -135,11 +135,12 @@ const wifeOrder = (rows: Member[]) => rows.filter((m) => m.id_chong === 'CHONG')
   ];
   const want = 'N1,N2,N3,N4,N5,N6,N7,N8,N9,N10,N11';
   const tree = membersForTree(rows);
-  check('nhà gán mẹ dở dang xếp theo tuổi (cây)', tree.filter((m) => m.id_bo === 'NGO').sort(siblingComparator(tree)).map((m) => m.id).join(','), want);
-  check('nhà gán mẹ dở dang xếp theo tuổi (in)', buildPosterTree(membersForPrint(rows)).childrenOf.get('NGO')?.map((m) => m.id).join(','), want);
+  check('nhà gán mẹ dở dang xếp theo thu_tu giấy (cây)', tree.filter((m) => m.id_bo === 'NGO').sort(siblingComparator(tree)).map((m) => m.id).join(','), want);
+  check('nhà gán mẹ dở dang xếp theo thu_tu giấy (in)', buildPosterTree(membersForPrint(rows)).childrenOf.get('NGO')?.map((m) => m.id).join(','), want);
 }
-// Ca nhà ông Huệ trên -three: chị Thứ 2 (1988) chưa gán mẹ, thu_tu đang
-// ghi 4 — vẫn đứng đúng tuổi giữa anh 1984 và em 1990/1992.
+// Ca nhà ông Huệ: chị chưa gán mẹ, thu_tu đang ghi 4 — theo order
+// giấy đứng sau các em thu_tu 2/3, không tự sắp theo tuổi; muốn đúng
+// phải sửa thu_tu/nhập lại file nguồn.
 {
   const rows = [
     M('HUE', 'MẪU VĂN HUỆ', 'xuat_dinh', 5, { doi: 5, nam_sinh: '1961' }),
@@ -151,12 +152,12 @@ const wifeOrder = (rows: Member[]) => rows.filter((m) => m.id_chong === 'CHONG')
     M('H4', 'CON 1992', 'xuat_dinh', 3, { doi: 6, id_bo: 'HUE', id_me: 'HUE_V2', nam_sinh: '1992' }),
   ];
   const tree = membersForTree(rows);
-  check('chưa gán mẹ đứng đúng tuổi trong hàng', tree.filter((m) => m.id_bo === 'HUE').sort(siblingComparator(tree)).map((m) => m.id).join(','), 'H1,H2,H3,H4');
-  check('chưa gán mẹ đứng đúng tuổi bản in', buildPosterTree(membersForPrint(rows)).childrenOf.get('HUE')?.map((m) => m.id).join(','), 'H1,H2,H3,H4');
+  check('chưa gán mẹ theo thu_tu giấy trong hàng', tree.filter((m) => m.id_bo === 'HUE').sort(siblingComparator(tree)).map((m) => m.id).join(','), 'H1,H3,H4,H2');
+  check('chưa gán mẹ theo thu_tu giấy bản in', buildPosterTree(membersForPrint(rows)).childrenOf.get('HUE')?.map((m) => m.id).join(','), 'H1,H3,H4,H2');
 }
-// Quy tắc chung mọi nhà: gán đủ mẹ, trong cùng mẹ theo tuổi và nhãn Thứ
-// khớp vị trí. Ca chị Hòa 1988 cùng mẹ vợ hai với em 1990/1992, dữ liệu
-// ghi Thứ 4 — hiển thị phải là Thứ 2, đứng giữa anh 1984 và em 1990.
+// Quy tắc chung mọi nhà: gán đủ mẹ, gom theo mẹ, trong mẹ theo order
+// gốc, nhãn Thứ đánh lại trong từng mẹ. Dữ liệu ghi chị vợ hai Thứ 4
+// (sau em Thứ 2/3) thì hiển thị đúng dãy đã lưu, không tự sắp tuổi.
 {
   const rows = [
     M('BO2', 'MẪU VĂN BỐ', 'xuat_dinh', 5, { doi: 5, nam_sinh: '1961' }),
@@ -169,11 +170,11 @@ const wifeOrder = (rows: Member[]) => rows.filter((m) => m.id_chong === 'CHONG')
   ];
   const tree = membersForTree(rows);
   const kids = tree.filter((m) => m.id_bo === 'BO2').sort(siblingComparator(tree));
-  check('cùng mẹ xếp theo tuổi', kids.map((m) => m.id).join(','), 'C1,C2,C3,C4');
-  check('nhãn Thứ khớp vị trí', kids.map((m) => `${m.id}:${m.thu_tu}`).join(','), 'C1:1,C2:2,C3:3,C4:4');
-  check('bản in nhãn Thứ khớp vị trí', buildPosterTree(membersForPrint(rows)).childrenOf.get('BO2')?.map((m) => `${m.id}:${m.thu_tu}`).join(','), 'C1:1,C2:2,C3:3,C4:4');
+  check('gom mẹ, trong mẹ theo order gốc', kids.map((m) => m.id).join(','), 'C1,C3,C4,C2');
+  check('nhãn Thứ theo từng mẹ', kids.map((m) => `${m.id}:${m.thu_tu}`).join(','), 'C1:1,C3:1,C4:2,C2:3');
+  check('bản in nhãn Thứ theo từng mẹ', buildPosterTree(membersForPrint(rows)).childrenOf.get('BO2')?.map((m) => `${m.id}:${m.thu_tu}`).join(','), 'C1:1,C3:1,C4:2,C2:3');
   check('chuẩn hoá không sửa dữ liệu gốc', rows.find((m) => m.id === 'C2')?.thu_tu, 4);
-  check('normalizeSiblingThuTu đánh lại Thứ', normalizeSiblingThuTu(rows).find((m) => m.id === 'C2')?.thu_tu, 2);
+  check('normalizeSiblingThuTu đánh lại Thứ từng mẹ', normalizeSiblingThuTu(rows).find((m) => m.id === 'C2')?.thu_tu, 3);
 }
 // Nhà đời đầu chỉ 1 người có năm sinh: giữ thứ tự giấy, không đẩy người
 // có năm lên đầu hàng.

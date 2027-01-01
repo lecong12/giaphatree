@@ -244,6 +244,9 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
     for (const c of f.fields.get('CHIL') ?? []) {
       const chil = idOf.get(c.trim());
       if (!chil) continue;
+      // Con có thể xuất hiện ở nhiều FAM (nuôi/con riêng): giữ FAM đầu
+      // tiên, không để FAM sau ghi đè bố/mẹ/order của FAM gốc.
+      if (conThuTu.has(chil)) continue;
       if (husb) boOf.set(chil, husb);
       if (wife) meOf.set(chil, wife);
       const k = `${husb ?? ''}|${wife ?? ''}`;
@@ -349,6 +352,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
       id_me: x.vai_tro === 'vo_dau' || x.vai_tro === 'con_re' || doi <= 1 ? '' : x.id_me,
       id_chong: x.vai_tro === 'vo_dau' || x.vai_tro === 'con_re' ? x.id_chong : '',
       thu_tu: x.thuRaw || (x.vai_tro === 'vo_dau' ? voThuTu.get(x.id) ?? 1 : conThuTu.get(x.id) ?? 1),
+      thu_tu_tu_file: Boolean(x.thuRaw) || voThuTu.has(x.id) || conThuTu.has(x.id),
       trang_thai: dead ? 'da_mat' : 'con_song',
       trang_thai_tu_file: r.fields.has('DEAT'),
       nam_sinh: get(r, '_NAM_SINH') || parseGedDate(get(r, 'BIRT.DATE')),
@@ -400,7 +404,14 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
         doi = true;
       }
     }
-    if (doi) updatedCungMa.push(moi);
+    // Order/quan hệ ghi rõ trong file: nhập Thêm cập nhật qua So sánh,
+    // để nhập lại file nguồn sửa được order sai sẵn trên cây.
+    if (m.thu_tu_tu_file && m.thu_tu >= 1 && m.thu_tu !== co.thu_tu) { moi.thu_tu = m.thu_tu; doi = true; }
+    const tonTai = (id: string) => Boolean(id) && (existingById.has(id) || added.some((x) => x.id === id));
+    if (m.id_bo && tonTai(m.id_bo) && m.id_bo !== co.id_bo) { moi.id_bo = m.id_bo; doi = true; }
+    if (m.id_me && tonTai(m.id_me) && m.id_me !== co.id_me) { moi.id_me = m.id_me; doi = true; }
+    if (m.id_chong && tonTai(m.id_chong) && m.id_chong !== co.id_chong) { moi.id_chong = m.id_chong; doi = true; }
+    if (doi) { const { thu_tu_tu_file: _bo, trang_thai_tu_file: _bo2, ...sach } = moi; updatedCungMa.push(sach as Member); }
   }
   // Mã khác nhưng cùng một người (vd đã nhập bằng Excel trước) cũng bỏ qua.
   const loc = locNguoiTrungLap(nguoiMoi, existing);

@@ -134,6 +134,7 @@ export function parseCSVToMembers(content: string): {
       id_bo: get('id_bo'),
       id_chong: get('id_chong'),
       thu_tu: Math.max(1, parseInt(get('thu_tu') || '1', 10) || 1),
+      thu_tu_tu_file: Boolean(get('thu_tu')),
       trang_thai,
       nam_sinh: get('nam_sinh'),
       ngay_mat: get('ngay_mat'),
@@ -172,7 +173,7 @@ export function parseCSVToMembers(content: string): {
 
 /** Nhập CSV đầy đủ Data/dData (41 cột) + cột phụ app; file Data/dData gốc cũng nhận. */
 function parseFullCsvRows(rows: string[][], header: string[]): ReturnType<typeof parseCSVToMembers> {
-  const idx = new Map(header.map((h, i) => [h, i]));
+  const idx = new Map(header.map((h, i) => [h.trim(), i]));
   const members: Member[] = []; const errors: string[] = []; const seen = new Set<string>();
   for (let line = 1; line < rows.length; line++) {
     const r = rows[line];
@@ -207,6 +208,7 @@ function parseFullCsvRows(rows: string[][], header: string[]): ReturnType<typeof
       id_bo: vai_tro === 'vo_dau' || vai_tro === 'con_re' ? '' : get('fid'),
       id_chong: vai_tro === 'vo_dau' || vai_tro === 'con_re' ? id_chong : '',
       thu_tu: Math.max(1, parseInt(get('order') || '1', 10) || 1),
+      thu_tu_tu_file: Boolean(get('order')),
       trang_thai, trang_thai_tu_file: idx.has('is_live') || idx.has('trang_thai'),
       nam_sinh: get('birth_date'), ngay_mat: get('death_date'), ngay_gio_am,
       thong_tin_chong: get('thong_tin_chong'), nghe_nghiep: get('job'),

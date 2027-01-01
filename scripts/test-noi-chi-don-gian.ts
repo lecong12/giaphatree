@@ -63,10 +63,10 @@ const members = [
   const pv = previewBranchLink(members, 'DAU', 'BO', 'BO_V2');
   ok(pv.ok, 'preview nối được');
   if (pv.ok) {
-    eq([pv.count, pv.oldDoi, pv.newDoi, pv.delta, pv.maxDoiAfter, pv.thuTu], [4, 4, 3, -1, 4, 2], 'số người/đời mới/dịch đời/thứ tự');
+    eq([pv.count, pv.oldDoi, pv.newDoi, pv.delta, pv.maxDoiAfter, pv.thuTu], [4, 4, 3, -1, 4, 1], 'số người/đời mới/dịch đời/thứ tự');
     eq(pv.rows.map((r) => r.id).sort(), ['CHAU', 'CHAU_V1', 'DAU', 'DAU_V1'], 'dịch đời thì ghi cả chi');
     const head = pv.rows.find((r) => r.id === 'DAU')!;
-    eq([head.id_bo, head.id_me, head.doi, head.thu_tu], ['BO', 'BO_V2', 3, 2], 'đầu chi gắn bố + mẹ vợ hai');
+    eq([head.id_bo, head.id_me, head.doi, head.thu_tu], ['BO', 'BO_V2', 3, 1], 'đầu chi gắn bố + mẹ vợ hai');
     eq(head.ghi_chu, 'ghi khác', 'bỏ marker Tên bố, giữ ghi chú khác');
     eq(pv.rows.find((r) => r.id === 'CHAU')!.doi, 4, 'con cháu dịch cùng lượng');
     eq(pv.rows.find((r) => r.id === 'DAU_V1')!.doi, 3, 'vợ đầu chi dịch theo chồng');
@@ -89,14 +89,15 @@ const members = [
   ok(pv.ok && pv.delta === 0 && pv.rows.length === 1, 'đúng đời sẵn thì chỉ ghi đầu chi');
 }
 
-// --- Sắp anh chị em (siết chặt 24/12/2026): còn người chưa gán mẹ thì
-// cả hàng theo tuổi; gán đủ mẹ mới gom vợ cả trái, vợ hai phải; dâu cuối ---
+// --- Sắp anh chị em theo order gốc từng mẹ (chốt 02/01/2027): còn
+// người chưa gán mẹ thì dãy giấy gộp theo thu_tu; gán đủ mẹ gom vợ cả
+// trái, vợ hai phải; không sắp theo tuổi; dâu cuối ---
 const family = [
   M('CHA', 'CHA', 'xuat_dinh', { doi: 5 }),
   M('V1', 'VỢ CẢ', 'vo_dau', { doi: 5, id_chong: 'CHA', thu_tu: 1 }),
   M('V2', 'VỢ HAI', 'vo_dau', { doi: 5, id_chong: 'CHA', thu_tu: 2 }),
-  // thu_tu/tuổi cố tình lộn xộn giữa hai mẹ. X1 chưa gán mẹ nên cả hàng
-  // theo tuổi, không gom mẹ dở dang.
+  // thu_tu cố tình lộn xộn giữa hai mẹ, năm sinh ngược order. X1 chưa
+  // gán mẹ nên cả hàng theo thu_tu giấy, không gom mẹ dở dang, không tuổi.
   M('A2', 'CON VỢ CẢ 2', 'xuat_dinh', { doi: 6, id_bo: 'CHA', id_me: 'V1', thu_tu: 4, nam_sinh: '1970' }),
   M('B1', 'CON VỢ HAI 1', 'xuat_dinh', { doi: 6, id_bo: 'CHA', id_me: 'V2', thu_tu: 1, nam_sinh: '1950' }),
   M('A1', 'CON VỢ CẢ 1', 'con_gai', { doi: 6, id_bo: 'CHA', id_me: 'V1', thu_tu: 3, nam_sinh: '1965' }),
@@ -109,13 +110,13 @@ const family = [
     .filter((m) => m.id_bo === 'CHA')
     .sort(siblingComparator(family) as never)
     .map((m) => m.id);
-  eq(kids, ['X1', 'B1', 'B2', 'A1', 'A2', 'DAU_LE'], 'còn người chưa gán mẹ: cả hàng theo tuổi lớn->bé, dâu cuối');
+  eq(kids, ['B1', 'X1', 'B2', 'A1', 'A2', 'DAU_LE'], 'còn người chưa gán mẹ: cả hàng theo thu_tu giấy, dâu cuối');
   // Bản in dùng cùng thứ tự.
   const poster = buildPosterTree(family);
   eq(poster.childrenOf.get('CHA')!.map((m) => m.id), kids, 'bản in cùng thứ tự anh chị em');
-  // Con trưởng khi chưa gán đủ mẹ = con trai lớn tuổi nhất.
+  // Con trưởng khi chưa gán đủ mẹ = con trai đầu dãy thu_tu giấy.
   const { eldestSonIds } = computeEldestSonIds(family);
-  ok(eldestSonIds.has('X1') && !eldestSonIds.has('A2'), 'chưa gán đủ mẹ: trưởng theo tuổi');
+  ok(eldestSonIds.has('B1') && !eldestSonIds.has('A2'), 'chưa gán đủ mẹ: trưởng theo thu_tu giấy');
   // Gán đủ mẹ (bỏ X1): trở lại gom vợ cả trái, vợ hai phải, trưởng là
   // con trai đầu nhóm vợ cả dù con vợ hai lớn tuổi hơn.
   const full = (family as { id: string }[]).filter((m) => m.id !== 'X1') as never[];
@@ -127,7 +128,7 @@ const family = [
   const fullEldest = computeEldestSonIds(full).eldestSonIds;
   ok(fullEldest.has('A2') && !fullEldest.has('B1'), 'gán đủ mẹ: trưởng theo nhóm vợ cả');
 }
-// Trong cùng mẹ, thu_tu bằng nhau thì tuổi lớn đứng trước.
+// Trong cùng mẹ, thu_tu bằng nhau thì giữ ổn định theo mã, không theo tuổi.
 {
   const tie = [
     M('CHA', 'CHA', 'xuat_dinh', { doi: 5 }),
@@ -140,21 +141,19 @@ const family = [
     .filter((m) => m.id_bo === 'CHA')
     .sort(siblingComparator(tie) as never)
     .map((m) => m.id);
-  eq(kids, ['GIA', 'TRE', 'KHONG_NAM'], 'cùng mẹ cùng thu_tu: tuổi trước, chưa rõ năm sau');
+  eq(kids, ['GIA', 'KHONG_NAM', 'TRE'], 'cùng mẹ cùng thu_tu: ổn định theo mã, không theo tuổi');
 }
-// Sắp lại thu_tu theo tuổi: nhà còn người chưa gán mẹ đánh số theo tuổi
-// cả hàng; gán đủ mẹ đánh số theo nhóm mẹ.
+// Sửa năm sinh không ghi đè order gốc: reassignThuTuByAge là no-op.
 {
   const next = reassignThuTuByAge(family) as { id: string; thu_tu: number }[];
   const thuTu = Object.fromEntries(next.map((m) => [m.id, m.thu_tu]));
-  eq([thuTu.X1, thuTu.B1, thuTu.B2, thuTu.A1, thuTu.A2], [1, 2, 3, 4, 5], 'chưa gán đủ mẹ: thu_tu theo tuổi cả hàng');
+  eq([thuTu.X1, thuTu.B1, thuTu.B2, thuTu.A1, thuTu.A2], [1, 1, 2, 3, 4], 'không sắp tuổi: thu_tu giữ nguyên');
   const full = (family as { id: string }[]).filter((m) => m.id !== 'X1' && m.id !== 'DAU_LE') as never[];
   const fullNext = reassignThuTuByAge(full) as { id: string; thu_tu: number }[];
   const fullThuTu = Object.fromEntries(fullNext.map((m) => [m.id, m.thu_tu]));
-  eq([fullThuTu.A1, fullThuTu.A2, fullThuTu.B1, fullThuTu.B2], [1, 2, 1, 2], 'gán đủ mẹ: order theo từng mẹ');
+  eq([fullThuTu.A1, fullThuTu.A2, fullThuTu.B1, fullThuTu.B2], [3, 4, 1, 2], 'không sắp tuổi: order gốc giữ nguyên');
 }
-// Đổi mẹ (id_me) qua đường dịch thứ tự: nhà còn X1 chưa gán mẹ nên số
-// đánh lại theo tuổi cả hàng, khớp hiển thị; gán đủ mẹ mới gom nhóm mẹ.
+// Đổi mẹ (id_me) qua đường dịch thứ tự: dịch chỉ trong từng nhóm mẹ.
 {
   const prev = (family as { id: string }[]).filter((m) => m.id !== 'DAU_LE') as never[];
   const moved = { ...(prev as { id: string }[]).find((m) => m.id === 'B1')!, id_me: 'V1' } as never;

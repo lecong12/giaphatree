@@ -146,13 +146,14 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
     childRole?: Member['vai_tro'] | null
   ): Record<string, string | number> => {
     if (forMode === 'add_child') {
+      const newDoi = member.doi + 1;
+      const vaiTro = childRole ?? 'xuat_dinh';
+      const meMacDinh = defaultMotherForNewChild(allMembers, member, vaiTro);
       const existingKids = allMembers.filter(
-        (m) => m.id_bo === member.id && (m.vai_tro !== 'vo_dau' || !m.id_chong)
+        (m) => m.id_bo === member.id && (m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai') && String(m.id_me || '') === meMacDinh
       );
       const nextOrder =
         existingKids.length > 0 ? Math.max(...existingKids.map((k) => k.thu_tu)) + 1 : 1;
-      const newDoi = member.doi + 1;
-      const vaiTro = childRole ?? 'xuat_dinh';
       return {
         id: generateNextMemberId(newDoi, 'xuat_dinh'),
         ho_ten: '',
@@ -177,7 +178,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
         ghi_chu: '',
         // 24/12/2026: thêm con cho bố phải chọn mẹ — bố 1 vợ tự chọn sẵn,
         // nhiều vợ/chưa có vợ để trống bắt chọn (kể cả chọn rõ Chưa rõ mẹ).
-        id_me: defaultMotherForNewChild(allMembers, member, vaiTro),
+        id_me: meMacDinh,
         biet_danh: '',
         noi_an_tang: '',
         link_ban_do: '',
@@ -955,9 +956,18 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                         <>
                           <select
                             value={String(draft.id_me ?? '')}
-                            onChange={(e) =>
-                              setDraft((prev) => ({ ...prev, id_me: e.target.value }))
-                            }
+                            onChange={(e) => {
+                              const meId = e.target.value;
+                              const meLuu = motherIdToSave(meId);
+                              const anhEmCungMe = allMembers.filter(
+                                (m) => m.id_bo === activeMember.id && (m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai') && String(m.id_me || '') === meLuu,
+                              );
+                              setDraft((prev) => ({
+                                ...prev,
+                                id_me: meId,
+                                thu_tu: anhEmCungMe.length > 0 ? Math.max(...anhEmCungMe.map((k) => k.thu_tu)) + 1 : 1,
+                              }));
+                            }}
                             className="w-full min-h-[44px] px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white font-semibold"
                           >
                             <option value="">-- Chọn mẹ (vợ của bố) --</option>

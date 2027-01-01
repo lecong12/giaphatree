@@ -12,12 +12,12 @@
 - **Menu trượt gọn (v1.6.2)** trong nút **☰ Menu** trên đầu trang (luôn hiện cả chữ; không nút Menu nổi góc dưới trái vì che nội dung), nút **X tròn to (48px)** ở góc trên phải mọi màn; đầu trang nền đỏ trên điện thoại thu gọn thành thanh mỏng, chú thích màu thẻ ẩn mặc định; chống hiện họ "Mẫu" khi đã nối Supabase và có màn chờ khi mất mạng (**v1.6.1**).
 - Tra xưng hô, lịch giỗ âm lịch, nhắc ngày giỗ (email tùy chọn), ảnh đại diện/ảnh mộ, biệt danh, nơi an táng, link bản đồ.
 - **Ảnh đồng thời Cloudinary + up trực tiếp**: link ảnh Cloudinary trong cột `image` (CSV/Data/dData) hiện ngay trên cây, chi tiết và bản in (hai app family-app/giaphatree dùng chung một link khi thông tin người giống nhau); up ảnh mới từ thiết bị được đẩy lên Cloudinary (thư mục `family-app/members`), link trả về lưu vào Supabase `members.image` — không tốn dung lượng Supabase. Chưa cấu hình Cloudinary thì tự lưu Supabase Storage như cũ; có cả hai thì ảnh up trực tiếp ưu tiên.
-- **Chi tiết người**: các con và anh chị em hiện **"1. Tên, 2. Tên…"** căn cứ **order gốc** (cột `order` Data/dData lưu vào `thu_tu`, đánh theo từng mẹ: con vợ cả 1..N, con vợ hai 1..M riêng), không đánh số lại gộp cả bố/theo tuổi; họ tên chỉ **viết hoa ký tự đầu mỗi từ** (vd "1. Lê Thị Thiểu"), không viết hoa toàn bộ. Nhập file giữ nguyên order gốc; dữ liệu cũ đã bị đánh số gộp thì nhập lại file nguồn để khôi phục order.
+- **Chi tiết người**: các con và anh chị em hiện **"1. Tên, 2. Tên…"** căn cứ **order gốc** (cột `order` Data/dData lưu vào `thu_tu`, đánh theo từng mẹ: con vợ cả 1..N, con vợ hai 1..M riêng), không đánh số lại gộp cả bố/theo tuổi; họ tên chỉ **viết hoa ký tự đầu mỗi từ** (vd "1. Lê Thị Thiểu"), không viết hoa toàn bộ. Áp dụng toàn diện mọi nhà/mọi đường: chi tiết, cây, bản in, form thêm/nối con (thứ tự con mới tính theo mẹ đã chọn) và nhập CSV/Excel/GEDCOM đều giữ order từng mẹ, sửa năm sinh không tự sắp lại theo tuổi. Nhập **Thêm** cập nhật cả `thu_tu`/bố/mẹ/chồng cho người trùng qua màn So sánh, nên dữ liệu cũ đã sai order chỉ cần nhập lại file nguồn (chọn Thêm, giữ các ô Thứ tự ở So sánh) là khôi phục, không cần thay toàn bộ.
 
 ### Xác nhận, nhập liệu & an toàn dữ liệu
 - **Tiến độ xác nhận** theo chi (Tất cả / Đã / Chưa, nút **XÁC NHẬN** một chạm).
 - Đề xuất sửa thông tin và đề xuất xóa ảnh có phê duyệt của Admin; **nhật ký sửa kể cả Admin** và kiểm tra dữ liệu tự động.
-- **Sắp xếp thứ tự vợ** lên/xuống (tự đánh số lại); thứ tự anh chị em trong chi tiết theo **order gốc từng mẹ** (cây/in vẫn gom theo mẹ); form **Thêm con** chọn mẹ.
+- **Sắp xếp thứ tự vợ** lên/xuống (tự đánh số lại); thứ tự anh chị em ở chi tiết, cây và bản in theo **order gốc từng mẹ**; form **Thêm con** chọn mẹ.
 - Tích **"Hiển thị trên phả đồ và file in"** cho từng người; xem **Danh sách ẩn** trong mục In ấn.
 - Nhập/xuất **CSV đầy đủ 41 cột Data/dData** (kèm pid/nguồn sheet + cột riêng app, tổng 57 cột; file CSV cũ 22–27 cột vẫn nhập được). Nút **"Xuất CSV một file duy nhất (gộp Data + dData)"** tải thẳng một file `.csv` gộp cả hai sheet (không zip, không tách hai file; CSV trong gói sao lưu zip cũng là một file gộp này), **Excel** (mẫu khóa ô theo vai trò) và **GEDCOM (.ged)**; hộp Xuất nhập xếp theo bước **1 Sao lưu → 2 Chọn cách nhập (Thêm người mới, bỏ qua trùng / Thay thế toàn bộ dữ liệu cũ) → 3 Chọn file**, chống nhập trùng, tải dữ liệu theo trang nên họ đông người (khoảng 1.000 người) không bị cắt ở 1.000 dòng.
 - **Nối con rể với vợ** (vai trò `con_re`): con rể hiện trong ô của vợ là con gái trong họ, hết hàng "Chưa nối"; sửa thông tin có ô chọn Vợ và gợi ý nối một chạm. Vợ thuộc họ khác nên không cần nối bố mẹ.
@@ -250,7 +250,7 @@ Chi tiết lịch sử từng phiên bản xem tại [CHANGELOG.md](CHANGELOG.md
 ## Hướng dẫn nhanh các tính năng
 
 - **Tiến độ xác nhận:** chọn Tất cả/Đã/Chưa rồi bấm *Hiển thị danh sách* của từng chi; điền tên người xác nhận ở đầu bảng rồi bấm **XÁC NHẬN** màu cam một chạm. (Nút copy link nằm trong hồ sơ từng người.)
-- **Thứ tự vợ & anh chị em:** nhà nhiều vợ mở hồ sơ chồng, chọn vợ rồi bấm lên/xuống (Admin áp dụng ngay, Thành viên gửi đề xuất). Nhà đã gán mẹ cho mọi người con thì con gom theo mẹ (con vợ cả bên trái), trong cùng mẹ xếp từ lớn đến bé; còn người chưa gán mẹ thì xếp theo tuổi. Bảng **Kiểm tra gia phả** liệt kê người chưa gán đủ bố mẹ.
+- **Thứ tự vợ & anh chị em:** nhà nhiều vợ mở hồ sơ chồng, chọn vợ rồi bấm lên/xuống (Admin áp dụng ngay, Thành viên gửi đề xuất). Con gom theo mẹ theo thứ tự vợ (con vợ cả bên trái, con vợ hai tiếp theo), trong cùng mẹ theo order gốc tăng dần; chưa gán mẹ xếp sau các nhóm mẹ đã rõ. Không tự sắp lại theo tuổi/năm sinh. Bảng **Kiểm tra gia phả** liệt kê người chưa gán đủ bố mẹ.
 - **Màu chữ theo vai trò:** suất đinh/NGÀI ĐẦU HỌ màu đỏ, vợ/con dâu màu đen, con gái màu xanh.
 - **Ẩn khỏi phả đồ & bản in:** bỏ tích *"Hiển thị trên phả đồ và file in"* trong hồ sơ; người đó chỉ còn trong chi tiết mối quan hệ và liệt kê trong *Danh sách ẩn* (mục In ấn).
 - **Xem theo nhánh & Tôi là ai:** bấm một người → *Xem theo nhánh* (chọn hiện 2/3/4 đời, mặc định 4; bấm `^`, lăn chuột lên hoặc vuốt xuống để lên bố; *Sao chép link* gửi link trực tiếp). Chọn *Đây là tôi* (chỉ lưu trên máy) để xem xưng hô trực tiếp và **Xem đường nối với tôi**.
@@ -343,4 +343,4 @@ Phần mềm miễn phí, cài trên tài khoản của chính dòng họ bạn.
 
 Nếu thấy hữu ích, hãy bấm Star cho repo.
 
-- Chi tiết người trên điện thoại: ô tìm kiếm chữ 16px tránh iOS tự phóng to làm modal lệch trái/mất ảnh; modal rộng tối đa 100dvw. Danh sách con cái/anh chị em/con gái dưới 5 người xếp 1 cột, từ 5 người xếp 2 cột.
+- Chi tiết người trên điện thoại: ô tìm kiếm chữ 16px tránh iOS tự phóng to làm modal lệch trái/mất ảnh; modal rộng tối đa 100dvw. Danh sách con cái/anh chị em dưới 5 người xếp 1 cột, từ 5 người xếp 2 cột. Con gái không sắp riêng: con trai con gái gộp chung trong con cái/anh chị em, xếp chung theo order gốc từng mẹ, không có mục Con gái riêng.

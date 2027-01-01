@@ -111,6 +111,8 @@ export interface Member {
   hang_me?: number;
   /** Chỉ khi nhập file: trạng thái ghi rõ trong file (is_live/Trạng thái/DEAT), để chế độ Thêm cập nhật người trùng; không lưu DB. */
   trang_thai_tu_file?: boolean;
+  /** Chỉ khi nhập file: thu_tu ghi rõ trong file (cột order/Thứ tự/_THU_TU hoặc dãy CHIL), để chế độ Thêm cập nhật order người trùng; không lưu DB. */
+  thu_tu_tu_file?: boolean;
   branch?: string; image?: string; biography?: string; user?: string; timestamp?: string; check_pid?: string;
   birth_calendar?: string; birth_lunar_year?: string; birth_lunar_month?: string; birth_lunar_day?: string; birth_lunar_is_leap?: string;
   death_calendar?: string; death_lunar_year?: string; death_lunar_month?: string; death_lunar_day?: string; death_lunar_is_leap?: string;
