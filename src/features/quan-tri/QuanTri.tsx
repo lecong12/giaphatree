@@ -208,7 +208,7 @@ export function QuanTri(p: Props) {
                   <button type="button" className="font-bold text-red-900 underline cursor-pointer"
                     onClick={() => { p.onClose(); p.onXemNguoi(m); }}>{m.ho_ten}</button>
                   <span className="text-stone-600">Đời {m.doi}</span>
-                  <span className="text-stone-600">{m.vai_tro === 'vo_dau' ? 'Vợ/con dâu' : m.vai_tro === 'con_gai' ? 'Con gái' : 'Suất đinh'}</span>
+                  <span className="text-stone-600">{m.vai_tro === 'vo_dau' ? 'Vợ/con dâu' : m.vai_tro === 'con_gai' ? 'Con gái' : m.vai_tro === 'con_re' ? 'Con rể' : 'Suất đinh'}</span>
                   <span className={m.trang_thai === 'con_song' ? 'text-emerald-700' : 'text-stone-500'}>
                     {m.trang_thai === 'con_song' ? 'Còn sống' : 'Đã mất'}
                   </span>

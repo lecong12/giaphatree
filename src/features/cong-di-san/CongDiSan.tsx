@@ -183,8 +183,8 @@ export function CongDiSan({ open, mucMo, onClose, members, tenHo, cauDoiTrai, ca
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-stone-800">
                   Họ {tenHoDep} hiện ghi trong gia phả {tk.tong} người qua {tk.soDoi} đời
-                  (đời {tk.doiDau} đến đời {tk.doiCuoi}), gồm {tk.xuatDinh} suất đinh, {tk.conDau} vợ/con dâu
-                  và {tk.conGai} con gái. Từ đời 5, họ chia thành bốn phái:
+                  (đời {tk.doiDau} đến đời {tk.doiCuoi}), gồm {tk.xuatDinh} suất đinh, {tk.conDau} vợ/con dâu,
+                  {tk.conGai} con gái và {tk.conRe} con rể. Từ đời 5, họ chia thành bốn phái:
                   Phái Nhất, Phái Nhì, Phái Ba và Phái Bốn. Trang này là cổng chung của họ:
                   xem cây gia phả, thống kê dòng tộc, lịch giỗ và các tiện ích cúng lễ.
                 </p>
@@ -253,6 +253,7 @@ export function CongDiSan({ open, mucMo, onClose, members, tenHo, cauDoiTrai, ca
               <TheSo so={tk.nu} nhan="Nữ" mau="border-pink-200 bg-pink-50 text-pink-900" />
               <TheSo so={tk.conDau} nhan="Vợ / con dâu" mau="border-violet-200 bg-violet-50 text-violet-900" />
               <TheSo so={tk.conGai} nhan="Con gái" mau="border-teal-200 bg-teal-50 text-teal-900" />
+              <TheSo so={tk.conRe} nhan="Con rể" mau="border-emerald-200 bg-emerald-50 text-emerald-900" />
             </div>
 
             <section className="mt-5 rounded-2xl border border-amber-200 bg-white p-4">

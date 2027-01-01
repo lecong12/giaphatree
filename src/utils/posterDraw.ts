@@ -5,7 +5,7 @@ import type { Member } from '../types/genealogy';
 import { posterGeom, posterSizeLabel, GEN_LABEL, HE_SO_CAO_DONG, type PosterGeom, type PosterLabel, type PosterLayout } from './posterLayout';
 import { POSTER_FONTS } from './posterFonts';
 import { laDaMat, NEN_O_DA_MAT } from './trangThaiHienThi';
-import { MAU_VO_DAU } from './roleColors';
+import { MAU_CON_RE, MAU_VO_DAU } from './roleColors';
 
 /** Nhãn đời ô ngang "ĐỜI N" một dòng, chữ trắng căn giữa nền đỏ (lệnh 023). */
 export function drawGenLabel(ctx: CanvasRenderingContext2D, label: PosterLabel) {
@@ -34,7 +34,7 @@ type Ctx = any;
 
 /** Màu chữ tên theo vai trò; viền ô tô đúng màu này (yêu cầu 28/12/2026). */
 export function mauChuTheoVaiTro(vaiTro: Member['vai_tro'] | undefined): string {
-  return vaiTro === 'con_gai' ? '#0000cc' : vaiTro === 'vo_dau' ? MAU_VO_DAU : '#e60000';
+  return vaiTro === 'con_gai' ? '#0000cc' : vaiTro === 'vo_dau' ? MAU_VO_DAU : vaiTro === 'con_re' ? MAU_CON_RE : '#e60000';
 }
 
 /** Nền ô phả đồ trực quan: màu nhạt theo vai trò (khác bản in gia phả
@@ -43,7 +43,8 @@ export function mauChuTheoVaiTro(vaiTro: Member['vai_tro'] | undefined): string 
 export function nenOTrucQuan(member: Member): string {
   if (laDaMat(member)) return NEN_O_DA_MAT;
   return member.vai_tro === 'con_gai' ? '#e3ebff'
-    : member.vai_tro === 'vo_dau' ? '#f1e4fd' : '#fde8e8';
+    : member.vai_tro === 'vo_dau' ? '#f1e4fd'
+    : member.vai_tro === 'con_re' ? '#e2f2ea' : '#fde8e8';
 }
 
 
@@ -776,6 +777,7 @@ export function drawPoster(
         const person = byId.get(line.memberId);
         const color =
           line.kind === 'placeholder' || line.kind === 'martyr' ? '#e60000'
+          : person?.vai_tro === 'con_re' ? MAU_CON_RE
           : line.kind === 'wife' || line.kind === 'note' ? MAU_VO_DAU
           : person?.vai_tro === 'con_gai' ? '#0000cc'
           : line.kind === 'life' && person?.vai_tro === 'vo_dau' ? MAU_VO_DAU
@@ -795,7 +797,7 @@ export function drawPoster(
   // Chú thích màu riêng của phả đồ trực quan, góc trái dưới vùng cây.
   {
     const muc: [string, string][] = [
-      ['#e60000', 'Nam'], ['#0000cc', 'Con gái'], [MAU_VO_DAU, 'Vợ/dâu'], [NEN_O_DA_MAT, 'Đã mất (nền xám)'],
+      ['#e60000', 'Nam'], ['#0000cc', 'Con gái'], [MAU_VO_DAU, 'Vợ/dâu'], [MAU_CON_RE, 'Con rể'], [NEN_O_DA_MAT, 'Đã mất (nền xám)'],
     ];
     mmFont(600, 5, 'Be Vietnam Pro');
     ctx.textAlign = 'left';

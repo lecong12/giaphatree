@@ -35,7 +35,8 @@ export const OPTIONAL_CSV_COLUMNS = ['id_me', 'biet_danh', 'noi_an_tang', 'link_
 
 export type CsvColumnKey = (typeof CSV_COLUMNS)[number];
 
-export type VaiTro = 'xuat_dinh' | 'vo_dau' | 'con_gai';
+/** con_re: chồng của con_gai trong họ; id_chong lưu mã VỢ (con_gai), doi = đời vợ, không cần id_bo. */
+export type VaiTro = 'xuat_dinh' | 'vo_dau' | 'con_gai' | 'con_re';
 
 /** Mục 4 (12/12/2026): trạng thái xác nhận cả họ của một người. */
 export type XacNhanStatus = 'chua' | 'cho_duyet' | 'da_xac_nhan' | 'tranh_chap';
@@ -246,7 +247,7 @@ export const FIELD_LABELS: Record<CsvColumnKey, string> = {
   gioi_tinh: 'Giới tính',
   doi: 'Đời thứ',
   id_bo: 'Bố',
-  id_chong: 'Chồng',
+  id_chong: 'Chồng / Vợ (con rể)',
   thu_tu: 'Thứ tự',
   trang_thai: 'Trạng thái',
   // Lệnh 028: gia phả chỉ cần năm sinh, năm mất (ngày giỗ ở ô riêng).
@@ -274,6 +275,7 @@ export const VAI_TRO_LABELS: Record<VaiTro, string> = {
   xuat_dinh: 'Suất đinh',
   vo_dau: 'Vợ / Con dâu',
   con_gai: 'Con gái',
+  con_re: 'Con rể',
 };
 
 /** NGÀI ĐẦU HỌ: người suất đinh đời 1 (gốc dòng tộc, không phải "con thứ" của ai). */
@@ -303,6 +305,7 @@ export function thuTuHienThi(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong' | 't
   if (isVoCuTo(m)) return m.thu_tu > 1 ? `Vợ thứ ${m.thu_tu} của NGÀI ĐẦU HỌ` : 'Vợ NGÀI ĐẦU HỌ';
   if (m.vai_tro === 'vo_dau' && m.id_chong) return `Vợ thứ ${m.thu_tu}`;
   if (m.vai_tro === 'vo_dau') return 'Con dâu chưa rõ chồng';
+  if (m.vai_tro === 'con_re') return 'Con rể';
   return `Con thứ ${m.thu_tu}`;
 }
 

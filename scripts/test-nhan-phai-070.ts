@@ -38,7 +38,7 @@ check('Chưa nối phái -> không hiện', tenPhaiCua(members[9], byId) === nul
 const canvas = readFileSync('src/components/tree/OrgChartCanvas.tsx', 'utf8');
 check('Đầu ô không còn nhãn Thứ', !canvas.includes('`Thứ ${member.thu_tu}`'));
 check('Đầu ô hiện tên phái', canvas.includes('` • ${tenPhai}`'));
-check('Đầu ô bỏ nhãn Vợ/Dâu (màu đã phân biệt)', !canvas.includes("'/Dâu'") && canvas.includes("member.vai_tro === 'vo_dau' && roleTheme.roleTag"));
+check('Đầu ô bỏ nhãn Vợ/Dâu (màu đã phân biệt)', !canvas.includes("'/Dâu'") && canvas.includes("(member.vai_tro === 'vo_dau' || member.vai_tro === 'con_re') && roleTheme.roleTag"));
 check('Vợ đời 5 hiện phái theo chồng khi không nhãn vai trò', canvas.includes('` • ${tenPhai}`'));
 
 console.log(`test-nhan-phai-070: ${passed} đạt, ${failed} không đạt`);

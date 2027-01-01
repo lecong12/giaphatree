@@ -59,6 +59,12 @@ export function lineageText(m: Member, byId: Map<string, Member>): string {
     const hf = h.id_bo ? byId.get(h.id_bo) : undefined;
     return `vợ ông ${tenDep(h)}${hf ? `, dâu ${goi(hf)} ${tenDep(hf)}` : ''}`;
   }
+  if (m.vai_tro === 'con_re') {
+    const w = m.id_chong ? byId.get(m.id_chong) : undefined;
+    if (!w) return 'Con rể — chưa nối vợ';
+    const wf = w.id_bo ? byId.get(w.id_bo) : undefined;
+    return `con rể, chồng bà ${tenDep(w)}${wf ? `, rể ${goi(wf)} ${tenDep(wf)}` : ''}`;
+  }
   const f = m.id_bo ? byId.get(m.id_bo) : undefined;
   if (!f) return m.doi <= 1 ? 'Thủy tổ' : 'Chưa nối bố';
   const gf = f.id_bo ? byId.get(f.id_bo) : undefined;
@@ -159,6 +165,10 @@ export function isUnlinked(m: Member, byId: Map<string, Member>): boolean {
   if (m.vai_tro === 'vo_dau') {
     const h = m.id_chong ? byId.get(m.id_chong) : undefined;
     return !h || h.vai_tro !== 'xuat_dinh';
+  }
+  if (m.vai_tro === 'con_re') {
+    const w = m.id_chong ? byId.get(m.id_chong) : undefined;
+    return !w || w.vai_tro !== 'con_gai';
   }
   if (m.doi > 1) {
     const f = m.id_bo ? byId.get(m.id_bo) : undefined;

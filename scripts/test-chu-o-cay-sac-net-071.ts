@@ -13,7 +13,7 @@ const role = readFileSync('src/utils/roleColors.ts', 'utf8');
 
 check('Tên chính cỡ nền 13px', canvas.includes('fitNameFontSize(member.ho_ten, nameAvailPx, 13)'));
 check('Tên vợ/con gái cỡ nền 12.5px', (canvas.match(/12\.5/g) ?? []).length >= 2);
-check('Chữ vợ tím đậm purple-800', canvas.includes('text-purple-800 flex-1'));
+check('Chữ vợ tím đậm purple-800 (qua roleColors, con rể xanh riêng)', canvas.includes('roleColors(wife.vai_tro).nameTextClass') && role.includes("nameTextClass: 'text-purple-800'"));
 check('Không còn chữ vợ tím nhạt purple-600', !canvas.includes('text-purple-600'));
 check('roleColors tên vợ/dâu tím đậm', role.includes("nameTextClass: 'text-purple-800'"));
 check('Màu in vợ/dâu giữ nguyên', role.includes("MAU_VO_DAU = '#9333ea'"));

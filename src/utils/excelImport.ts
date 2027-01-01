@@ -311,13 +311,15 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
     refErr(r, 'Chồng', r.chong);
     refErr(r, 'Mẹ', r.me);
     if (r.chong.kind !== 'none' && r.bo.kind !== 'none') {
-      errors.push({ row: r.excelRow, column: 'Chồng', message: 'Một dòng không ghi cả Bố và Chồng. Vợ/dâu chỉ ghi Chồng; con ghi Bố.' });
+      errors.push({ row: r.excelRow, column: 'Chồng', message: 'Một dòng không ghi cả Bố và Chồng. Vợ/dâu/con rể chỉ ghi cột Chồng (con rể ghi mã vợ); con ghi Bố.' });
     }
-    if (r.chong.kind !== 'none' && r.gioi_tinh !== 'Nu') {
-      errors.push({ row: r.excelRow, column: 'Chồng', message: 'Chỉ điền cột Chồng cho vợ/dâu (giới tính Nữ).' });
-    }
-    if ((r.chong.kind === 'stt' || r.chong.kind === 'id') && isMale(r.chong) === false) {
+    // Nữ + cột Chồng = vợ/dâu (chồng phải Nam); Nam + cột Chồng = con rể
+    // (cột ghi mã vợ con gái trong họ, vợ phải Nữ).
+    if ((r.chong.kind === 'stt' || r.chong.kind === 'id') && r.gioi_tinh === 'Nu' && isMale(r.chong) === false) {
       errors.push({ row: r.excelRow, column: 'Chồng', message: 'Người ghi ở cột Chồng là Nữ. Kiểm lại STT.' });
+    }
+    if ((r.chong.kind === 'stt' || r.chong.kind === 'id') && r.gioi_tinh === 'Nam' && isMale(r.chong) === true) {
+      errors.push({ row: r.excelRow, column: 'Chồng', message: 'Con rể ghi mã vợ (con gái trong họ, giới tính Nữ) ở cột Chồng. Kiểm lại STT.' });
     }
     if (!bErr && (r.bo.kind === 'stt' || r.bo.kind === 'id') && isMale(r.bo) === false) {
       errors.push({ row: r.excelRow, column: 'Bố', message: 'Người ghi ở cột Bố là Nữ. Kiểm lại STT.' });
@@ -398,7 +400,9 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
     }
   }
   const idOf = new Map<number, string>();
-  const nonWives = parsed.filter((r) => r.chong.kind === 'none').sort((a, b) => doiOf.get(a.stt)! - doiOf.get(b.stt)! || a.excelRow - b.excelRow);
+  const isWifeRow = (r: Row) => r.chong.kind !== 'none' && r.gioi_tinh === 'Nu';
+  const isConReRow = (r: Row) => r.chong.kind !== 'none' && r.gioi_tinh === 'Nam';
+  const nonWives = parsed.filter((r) => !isWifeRow(r)).sort((a, b) => doiOf.get(a.stt)! - doiOf.get(b.stt)! || a.excelRow - b.excelRow);
   for (const r of nonWives) {
     const d = doiOf.get(r.stt)!;
     let n = (maxByDoi.get(d) ?? 0) + 1;
@@ -409,7 +413,7 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
     idOf.set(r.stt, id);
   }
   const refId = (ref: Ref): string => (ref.kind === 'stt' ? idOf.get(ref.stt) ?? '' : ref.kind === 'id' ? ref.id : '');
-  const wives = parsed.filter((r) => r.chong.kind !== 'none').sort((a, b) => a.excelRow - b.excelRow);
+  const wives = parsed.filter(isWifeRow).sort((a, b) => a.excelRow - b.excelRow);
   for (const r of wives) {
     const husband = refId(r.chong);
     let n = 1;
@@ -433,10 +437,11 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
   const added: Member[] = [];
   for (const r of [...parsed].sort((a, b) => a.excelRow - b.excelRow)) {
     const id = idOf.get(r.stt)!;
-    const isWife = r.chong.kind !== 'none';
-    const vai_tro: Member['vai_tro'] = isWife ? 'vo_dau' : r.gioi_tinh === 'Nam' ? 'xuat_dinh' : 'con_gai';
-    const id_bo = isWife ? '' : refId(r.bo);
-    const id_chong = isWife ? refId(r.chong) : '';
+    const isWife = isWifeRow(r);
+    const isConRe = isConReRow(r);
+    const vai_tro: Member['vai_tro'] = isWife ? 'vo_dau' : isConRe ? 'con_re' : r.gioi_tinh === 'Nam' ? 'xuat_dinh' : 'con_gai';
+    const id_bo = isWife || isConRe ? '' : refId(r.bo);
+    const id_chong = isWife || isConRe ? refId(r.chong) : '';
     let thu_tu = 1;
     if (isWife) {
       thu_tu = (wifeNo.get(id_chong) ?? 0) + 1;
@@ -447,7 +452,7 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
     }
     const doi = doiOf.get(r.stt)!;
     let ghi_chu = r.ghi_chu;
-    if (!isWife && !id_bo && doi > 1) {
+    if (!isWife && !isConRe && !id_bo && doi > 1) {
       unlinkedCount++;
       if (r.ten_bo) ghi_chu = writeTenBoMarker(ghi_chu, r.ten_bo);
     }
@@ -475,7 +480,7 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
       ghi_chu,
       chua_xac_minh: false,
       hien_thi_in: true,
-      id_me: isWife ? '' : refId(r.me),
+      id_me: isWife || isConRe ? '' : refId(r.me),
       biet_danh: r.biet_danh,
       noi_an_tang: r.noi_an_tang,
       link_ban_do: '',
@@ -501,7 +506,7 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
   }
   const loc = locNguoiTrungLap(added, existing);
   if (loc.skippedCount) warnings.push({ row: 0, message: `${loc.skippedCount} người đã có trên cây — bỏ qua, không cấp mã mới, chỉ thêm người mới.` });
-  const conChuaNoi = loc.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).length;
+  const conChuaNoi = loc.added.filter((m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && !m.id_bo && m.doi > 1).length;
   if (conChuaNoi > 0) {
     warnings.push({ row: 0, message: `${conChuaNoi} người chưa có Bố. Lưu xong, họ nằm ở hàng "Chưa nối" để nối sau.` });
   }
@@ -534,21 +539,21 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   rows.slice(headerIdx+1).forEach((cellsRaw,i)=>{
     const cells=cellsRaw??[]; const row=headerIdx+2+i; const ho=get(cells,['ho ten']);
     if(!ho) return;
-    const vaiRaw=boDau(get(cells,['vai tro'])); const vai=(vaiRaw.includes('vo')||vaiRaw.includes('con dau'))?'vo_dau':vaiRaw.includes('con gai')?'con_gai':'xuat_dinh';
+    const vaiRaw=boDau(get(cells,['vai tro'])); const vai=vaiRaw.includes('con re')?'con_re':(vaiRaw.includes('vo')||vaiRaw.includes('con dau'))?'vo_dau':vaiRaw.includes('con gai')?'con_gai':'xuat_dinh';
     const thu=parseInt(get(cells,['thu tu']),10);
     const chong=get(cells,['ma chong','id chong']).toUpperCase();
     const boCode=get(cells,['ma bo','id bo']).toUpperCase(); const meCode=get(cells,['ma me','id me']).toUpperCase();
     let doi=parseInt(get(cells,['doi']),10);
     if(!doi||doi<1){
-      if(vai==='vo_dau'&&chong)doi=doiOfCode(chong);
+      if((vai==='vo_dau'||vai==='con_re')&&chong)doi=doiOfCode(chong);
       else if(boCode)doi=doiOfCode(boCode)+1;
       else if(meCode)doi=doiOfCode(meCode)+1;
       else doi=startDoi;
     }
     const id=get(cells,['ma nguoi','id tu sinh']).toUpperCase();
-    const gtFile=gioiTinhOf(get(cells,['gioi tinh'])); const gtRole:'Nam'|'Nu'=(vaiRaw.includes('cu to')||vaiRaw.includes('con trai')||vai==='xuat_dinh')?'Nam':'Nu';
+    const gtFile=gioiTinhOf(get(cells,['gioi tinh'])); const gtRole:'Nam'|'Nu'=(vaiRaw.includes('cu to')||vaiRaw.includes('con trai')||vai==='xuat_dinh'||vai==='con_re')?'Nam':'Nu';
     const r:R={row,id,ho_ten:ho.replace(/\s+/g,' '),vai,gt:gtRole,doi,thu,bo:boCode,me:meCode,chong,nam_sinh:get(cells,['nam sinh']),nam_mat:get(cells,['nam mat']),gio:get(cells,['ngay gio']),ghi:get(cells,['ghi chu'])};
-    if(gtFile&&gtFile!==gtRole)warnings.push({row,column:'Giới tính',message:'Giới tính lệch Vai trò, app tự sửa: NGÀI ĐẦU HỌ/Con trai = Nam, Con gái/Vợ/Con dâu = Nữ.'});
+    if(gtFile&&gtFile!==gtRole)warnings.push({row,column:'Giới tính',message:'Giới tính lệch Vai trò, app tự sửa: NGÀI ĐẦU HỌ/Con trai/Con rể = Nam, Con gái/Vợ/Con dâu = Nữ.'});
     parsed.push(r);
     if(!thu||thu<1)errors.push({row,column:'Thứ tự',message:'Thiếu thứ tự con/vợ.'});
     const yearOf=(v:string)=>{const m=/(\d{4})\s*$/.exec(v.trim());return m?parseInt(m[1],10):0;};
@@ -558,11 +563,12 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     if(ySinh&&yMat&&yMat<ySinh)errors.push({row,column:'Năm mất',message:'Năm mất trước năm sinh.'});
     if(r.gio&&!/^(?:0?[1-9]|[12]\d|30)\/(?:0?[1-9]|1[0-2])$/.test(r.gio.trim()))errors.push({row,column:'Ngày giỗ âm',message:'Ngày giỗ âm ghi ngày/tháng, ngày 1-30, tháng 1-12.'});
     if(vai==='vo_dau'&&!chong)warnings.push({row,column:'Mã chồng',message:'Chưa rõ chồng, app ghi con dâu chưa rõ chồng.'});
+    if(vai==='con_re'&&!chong)warnings.push({row,column:'Mã chồng',message:'Con rể chưa ghi mã vợ ở cột Mã chồng, người này sẽ ở hàng Chưa nối.'});
     // Chống nhầm: quan hệ không áp dụng phải để trống.
-    if(vai==='vo_dau'&&(r.bo||r.me))warnings.push({row,column:'Mã bố',message:'Vợ/con dâu để trống Mã bố và Mã mẹ, app bỏ qua hai ô này.'});
-    if(vai!=='vo_dau'&&chong)warnings.push({row,column:'Mã chồng',message:'Con trai/con gái/NGÀI ĐẦU HỌ để trống Mã chồng, app bỏ qua ô này.'});
+    if((vai==='vo_dau'||vai==='con_re')&&(r.bo||r.me))warnings.push({row,column:'Mã bố',message:'Vợ/con dâu/con rể để trống Mã bố và Mã mẹ, app bỏ qua hai ô này.'});
+    if(vai!=='vo_dau'&&vai!=='con_re'&&chong)warnings.push({row,column:'Mã chồng',message:'Con trai/con gái/NGÀI ĐẦU HỌ để trống Mã chồng, app bỏ qua ô này.'});
     if(doi<=1&&(r.bo||r.me))warnings.push({row,column:'Mã bố',message:'NGÀI ĐẦU HỌ để trống Mã bố và Mã mẹ, app bỏ qua hai ô này.'});
-    if(vai!=='vo_dau'&&doi>1&&!r.bo)warnings.push({row,column:'Mã bố',message:'Chưa chọn Mã bố, người này sẽ ở hàng Chưa nối.'});
+    if(vai!=='vo_dau'&&vai!=='con_re'&&doi>1&&!r.bo)warnings.push({row,column:'Mã bố',message:'Chưa chọn Mã bố, người này sẽ ở hàng Chưa nối.'});
   });
   { const counts=new Map<number,number>();
     for(const r of parsed){
@@ -583,16 +589,18 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   const refOk=(r:R,colName:string,ref:string)=>{ if(ref&&!byId.has(ref)&&!existingById.has(ref))errors.push({row:r.row,column:colName,message:`Không thấy mã ${ref} trong file.`}); };
   for(const r of parsed){
     refOk(r,'Mã bố',r.bo); refOk(r,'Mã mẹ',r.me); refOk(r,'Mã chồng',r.chong);
-    const bo=byId.get(r.bo), me=byId.get(r.me), chong=byId.get(r.chong);
+    const bo=r.vai==='con_re'?undefined:byId.get(r.bo), me=r.vai==='con_re'?undefined:byId.get(r.me), chong=byId.get(r.chong);
     if(bo&&bo.gt!=='Nam'&&r.me!==r.bo)errors.push({row:r.row,column:'Mã bố',message:'Mã bố không phải Nam.'});
-    if(chong&&chong.gt!=='Nam')errors.push({row:r.row,column:'Mã chồng',message:'Mã chồng không phải Nam.'});
+    if(chong&&r.vai==='con_re'&&chong.gt!=='Nu')errors.push({row:r.row,column:'Mã chồng',message:'Con rể ghi mã vợ (con gái trong họ, Nữ) ở cột Mã chồng.'});
+    if(chong&&r.vai!=='con_re'&&chong.gt!=='Nam')errors.push({row:r.row,column:'Mã chồng',message:'Mã chồng không phải Nam.'});
     if(me&&r.bo&&me.chong!==r.bo&&r.me!==r.bo)errors.push({row:r.row,column:'Mã mẹ',message:'Mẹ không phải vợ của bố đã chọn.'});
     if(bo&&(bo.vai==='vo_dau'))errors.push({row:r.row,column:'Mã bố',message:'Mã bố không được là Vợ/con dâu.'});
     if(me&&!(r.me===r.bo&&me.vai==='con_gai')&&(me.gt!=='Nu'||me.vai!=='vo_dau'))errors.push({row:r.row,column:'Mã mẹ',message:'Mã mẹ phải là Vợ (Nữ) của bố.'});
     if(me&&r.doi!==me.doi+1)errors.push({row:r.row,column:'Đời',message:`Đời phải bằng đời mẹ + 1 (${me.doi+1}).`});
-    if(chong&&chong.vai==='vo_dau')errors.push({row:r.row,column:'Mã chồng',message:'Mã chồng không được là Vợ/con dâu.'});
+    if(chong&&r.vai==='con_re'&&chong.vai!=='con_gai'&&byId.has(r.chong))errors.push({row:r.row,column:'Mã chồng',message:'Vợ của con rể phải là Con gái trong họ.'});
+    if(chong&&r.vai!=='con_re'&&(chong.vai==='vo_dau'||chong.vai==='con_re'))errors.push({row:r.row,column:'Mã chồng',message:'Mã chồng không được là Vợ/con dâu/con rể.'});
     if(bo&&r.doi!==bo.doi+1)errors.push({row:r.row,column:'Đời',message:`Đời phải bằng đời bố + 1 (${bo.doi+1}).`});
-    if(chong&&r.doi!==chong.doi)errors.push({row:r.row,column:'Đời',message:`Vợ phải cùng đời chồng (${chong.doi}).`});
+    if(chong&&r.doi!==chong.doi)errors.push({row:r.row,column:'Đời',message:r.vai==='con_re'?`Con rể phải cùng đời vợ (${chong.doi}).`:`Vợ phải cùng đời chồng (${chong.doi}).`});
   }
 
   // Trùng thứ tự vợ cùng nhà / con cùng bố; nhiều NGÀI ĐẦU HỌ.
@@ -633,14 +641,14 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   const map=(id:string)=>remap.get(id)??id;
   let unlinkedCount=0;
   const added:Member[]=parsed.map(r=>{
-    if(r.vai!=='vo_dau'&&!r.bo&&r.doi>1)unlinkedCount++;
+    if(r.vai!=='vo_dau'&&r.vai!=='con_re'&&!r.bo&&r.doi>1)unlinkedCount++;
     const dead=Boolean(r.nam_mat||r.gio);
-    return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'?map(r.chong):'',thu_tu:r.thu,trang_thai:dead?'da_mat':'con_song',nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:r.ghi,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
+    return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'||r.vai==='con_re'?map(r.chong):'',thu_tu:r.thu,trang_thai:dead?'da_mat':'con_song',nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:r.ghi,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
   });
   const loc=locNguoiTrungLap(added,existing);
   if(loc.skippedCount)warnings.push({row:0,message:`${loc.skippedCount} người đã có trên cây — bỏ qua, không cấp mã mới, chỉ thêm người mới.`});
   if(collide&&loc.added.some(m=>remap.has([...remap.entries()].find(([,v])=>v===m.id)?.[0]??'')))warnings.push({row:0,message:'một số mã người trong file trùng mã người khác trên cây, app đã cấp mã mới cho riêng những người đó và giữ nguyên quan hệ.'});
-  const conChuaNoi=loc.added.filter(m=>m.vai_tro!=='vo_dau'&&!m.id_bo&&m.doi>1).length;
+  const conChuaNoi=loc.added.filter(m=>m.vai_tro!=='vo_dau'&&m.vai_tro!=='con_re'&&!m.id_bo&&m.doi>1).length;
   return{added:loc.added,errors,warnings,unlinkedCount:conChuaNoi,skippedCount:loc.skippedCount};
 }
 

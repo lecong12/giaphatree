@@ -961,7 +961,11 @@ export function useGenealogyStore() {
             for (const m of allKnown.values()) {
               if (m.vai_tro === 'vo_dau' && m.id_chong === version.id) spouseIds.add(m.id);
             }
-          } else if (version.vai_tro === 'vo_dau' && version.id_chong) {
+          } else if (version.vai_tro === 'con_gai') {
+            for (const m of allKnown.values()) {
+              if (m.vai_tro === 'con_re' && m.id_chong === version.id) spouseIds.add(m.id);
+            }
+          } else if ((version.vai_tro === 'vo_dau' || version.vai_tro === 'con_re') && version.id_chong) {
             spouseIds.add(version.id_chong);
           }
         }
@@ -977,6 +981,10 @@ export function useGenealogyStore() {
               selfNote = canonicalSpouseLabelNote(
                 canonicalWifeOfNote(selfNote, husband.ho_ten), 'Chồng', husband.ho_ten);
             }
+          }
+          if (updated.vai_tro === 'con_re' && updated.id_chong) {
+            const wife = allKnown.get(updated.id_chong);
+            if (wife) selfNote = canonicalSpouseLabelNote(selfNote, 'Vợ', wife.ho_ten);
           }
           if (selfNote !== selfBase.ghi_chu) {
             result.set(updated.id, { ...selfBase, ghi_chu: selfNote });
@@ -995,6 +1003,10 @@ export function useGenealogyStore() {
               canonicalWifeOfNote(syncedNote, updated.ho_ten), 'Chồng', updated.ho_ten);
           } else if (updated.vai_tro === 'vo_dau' && updated.id_chong === base.id) {
             syncedNote = canonicalSpouseLabelNote(syncedNote, 'Vợ', updated.ho_ten);
+          } else if (base.vai_tro === 'con_re' && base.id_chong === updated.id) {
+            syncedNote = canonicalSpouseLabelNote(syncedNote, 'Vợ', updated.ho_ten);
+          } else if (updated.vai_tro === 'con_re' && updated.id_chong === base.id) {
+            syncedNote = canonicalSpouseLabelNote(syncedNote, 'Chồng', updated.ho_ten);
           }
           if (syncedNote === base.ghi_chu) continue;
           result.set(spouseId, {

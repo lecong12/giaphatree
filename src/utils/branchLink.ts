@@ -20,7 +20,7 @@ export interface BranchHeadInfo {
 /** Bố/mẹ nối hợp lệ: suất đinh hoặc con gái (nối theo mẹ). */
 function hasValidParent(m: Member, byId: Map<string, Member>): boolean {
   const parent = m.id_bo ? byId.get(m.id_bo) : undefined;
-  return !!parent && parent.id !== m.id && parent.vai_tro !== 'vo_dau';
+  return !!parent && parent.id !== m.id && parent.vai_tro !== 'vo_dau' && parent.vai_tro !== 'con_re';
 }
 
 /**
@@ -31,7 +31,7 @@ function hasValidParent(m: Member, byId: Map<string, Member>): boolean {
  */
 export function branchHeads(members: Member[]): BranchHeadInfo[] {
   const byId = new Map(members.map((m) => [m.id, m]));
-  const roots = members.filter((m) => m.vai_tro !== 'vo_dau' && !hasValidParent(m, byId));
+  const roots = members.filter((m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && !hasValidParent(m, byId));
   const infos = roots.map((head) => {
     const branchIds = descendantIds(members, head.id, true);
     let maxDoi = head.doi;
@@ -119,7 +119,7 @@ export function previewBranchLink(
   const newDoi = father.doi + 1;
   const delta = newDoi - head.doi;
   const existingKids = members.filter(
-    (m) => m.vai_tro !== 'vo_dau' && m.id_bo === father.id && !info.branchIds.has(m.id),
+    (m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && m.id_bo === father.id && !info.branchIds.has(m.id),
   );
   const thuTu =
     existingKids.length > 0 ? Math.max(...existingKids.map((k) => k.thu_tu || 0)) + 1 : 1;

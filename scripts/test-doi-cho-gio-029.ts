@@ -19,7 +19,7 @@ check('Ngày giỗ cột trái', f.includes("col === 'ngay_gio_am' ? 'sm:col-sta
 // Nút "Thêm vợ / con dâu" đổi thành "Thêm vợ" (anh 15/12); giữ dòng phụ và nút con dâu chưa rõ chồng.
 check('nút Thêm vợ, không còn "Thêm vợ / con dâu"', f.includes('Thêm vợ\n') && !f.includes('Thêm vợ / con dâu'));
 // Lệnh 030: rà không phân biệt hoa thường, mọi nút/tab "Thêm vợ / con dâu" (cả tab "💍 Thêm Vợ / Con dâu").
-check('tab hồ sơ ghi "💍 Thêm vợ"', f.includes('💍 Thêm vợ\n'));
+check('tab hồ sơ ghi "💍 Thêm vợ" / con gái thì "Thêm chồng (con rể)"', f.includes("💍 {activeMember.vai_tro === 'con_gai' ? 'Thêm chồng (con rể)' : 'Thêm vợ'}"));
 {
   const { readdirSync, statSync } = await import('node:fs');
   const walk = (d: string): string[] => readdirSync(d).flatMap((n) => {

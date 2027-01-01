@@ -336,6 +336,9 @@ export function buildOrgTreeLayout(
 
   const byId = new Map<string, Member>(members.map((m) => [m.id, m]));
   const wivesByHusband = new Map<string, Member[]>();
+  // Con rể: id_chong = mã vợ (con_gai); hiện trong ô của vợ như dòng vợ
+  // trong ô chồng, không thành ô chính / hàng Chưa nối.
+  const husbandsByWife = new Map<string, Member[]>();
   const childrenByFather = new Map<string, Member[]>();
 
   // Ký hiệu gia phả: tập ID con trưởng + đích tôn (tính 1 lần cho cả cây).
@@ -358,15 +361,29 @@ export function buildOrgTreeLayout(
       } else if (!onlyDoi || m.doi === onlyDoi) {
         unlinkedMembers.push(m);
       }
+    } else if (m.vai_tro === 'con_re') {
+      const wife = m.id_chong ? byId.get(m.id_chong) : undefined;
+      if (wife && wife.vai_tro === 'con_gai') {
+        const list = husbandsByWife.get(wife.id) ?? [];
+        list.push(m);
+        husbandsByWife.set(wife.id, list);
+      } else if (!onlyDoi || m.doi === onlyDoi) {
+        unlinkedMembers.push(m);
+      }
     } else {
       primaryCandidates.push(m);
     }
   }
 
   // Sort wives by thu_tu ascending (1, 2, 3...)
-  for (const list of wivesByHusband.values()) {
+  for (const list of [...wivesByHusband.values(), ...husbandsByWife.values()]) {
     list.sort((a, b) => a.thu_tu - b.thu_tu || a.id.localeCompare(b.id));
   }
+  // Phối ngẫu hiện trong ô người chính: vợ của suất đinh / chồng (con rể) của con gái.
+  const spousesOf = (id: string): Member[] => [
+    ...(wivesByHusband.get(id) ?? []),
+    ...(husbandsByWife.get(id) ?? []),
+  ];
 
   const roots: Member[] = [];
 
@@ -374,7 +391,7 @@ export function buildOrgTreeLayout(
     const father = m.id_bo ? byId.get(m.id_bo) : undefined;
     // Parent is usually an xuat_dinh father; a con_gai mother is also allowed
     // (documented exception: con nối theo mẹ).
-    if (father && father.vai_tro !== 'vo_dau' && father.id !== m.id) {
+    if (father && father.vai_tro !== 'vo_dau' && father.vai_tro !== 'con_re' && father.id !== m.id) {
       const list = childrenByFather.get(father.id) ?? [];
       list.push(m);
       childrenByFather.set(father.id, list);
@@ -425,7 +442,7 @@ export function buildOrgTreeLayout(
   if (focusedRootId) {
     const target = byId.get(focusedRootId);
     if (target) {
-      if (target.vai_tro === 'vo_dau' && target.id_chong && byId.get(target.id_chong)) {
+      if ((target.vai_tro === 'vo_dau' || target.vai_tro === 'con_re') && target.id_chong && byId.get(target.id_chong)) {
         activeRoots = [byId.get(target.id_chong)!];
       } else {
         activeRoots = [target];
@@ -450,8 +467,7 @@ export function buildOrgTreeLayout(
     const kids = childrenByFather.get(memberId) ?? [];
     let total = 0;
     for (const k of kids) {
-      const kWives = wivesByHusband.get(k.id) ?? [];
-      total += 1 + kWives.length + countDescendants(k.id, stack);
+      total += 1 + spousesOf(k.id).length + countDescendants(k.id, stack);
     }
     memoDescendantCount.set(memberId, total);
     return total;
@@ -461,7 +477,7 @@ export function buildOrgTreeLayout(
   const buildSubtree = (primary: Member, depth: number, mergedDaughters?: Member[]): InternalTreeNode => {
     visited.add(primary.id);
     for (const d of mergedDaughters ?? []) visited.add(d.id);
-    const wives = wivesByHusband.get(primary.id) ?? [];
+    const wives = spousesOf(primary.id);
     for (const w of wives) visited.add(w.id);
 
     const rawKids = childrenByFather.get(primary.id) ?? [];
@@ -470,7 +486,7 @@ export function buildOrgTreeLayout(
 
     const visibleChildNodes: InternalTreeNode[] = [];
     if (!onlyDoi && !isCollapsed) {
-      for (const group of groupChildrenForMerge(rawKids, (id) => (childrenByFather.get(id) ?? []).length > 0, toiDaConGaiMotO)) {
+      for (const group of groupChildrenForMerge(rawKids, (id) => (childrenByFather.get(id) ?? []).length > 0 || (husbandsByWife.get(id) ?? []).length > 0, toiDaConGaiMotO)) {
         if (!visited.has(group[0].id)) {
           visibleChildNodes.push(buildSubtree(group[0], depth + 1, group.slice(1)));
         }
@@ -612,7 +628,7 @@ export function buildOrgTreeLayout(
             family.push(activeRoots[i]);
             i++;
           }
-          for (const group of groupChildrenForMerge(family, () => false, toiDaConGaiMotO)) {
+          for (const group of groupChildrenForMerge(family, (id) => (husbandsByWife.get(id) ?? []).length > 0, toiDaConGaiMotO)) {
             trees.push(buildSubtree(group[0], 0, group.slice(1)));
           }
         }
@@ -933,8 +949,8 @@ export function expandAncestorsOf(
   let curr = byId.get(targetId);
   if (!curr) return next;
 
-  // If target is a wife, start from her husband
-  if (curr.vai_tro === 'vo_dau' && curr.id_chong) {
+  // If target is a wife / son-in-law, start from the spouse in the tree
+  if ((curr.vai_tro === 'vo_dau' || curr.vai_tro === 'con_re') && curr.id_chong) {
     const h = byId.get(curr.id_chong);
     if (h) curr = h;
   }

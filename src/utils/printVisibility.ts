@@ -49,6 +49,14 @@ export function membersForDisplay(input: Member[]): Member[] {
         ? { ...next, id_chong: '', id_bo: anchor }
         : { ...next, vai_tro: 'con_gai', id_chong: '', id_bo: '' };
     }
+    if (m.vai_tro === 'con_re' && m.id_chong && !visible.has(m.id_chong)) {
+      // Vợ bị ẩn: neo con rể vào bố vợ gần nhất còn hiện để không mất người.
+      const wife = byId.get(m.id_chong);
+      const anchor = wife?.id_bo ? nearestVisibleAncestor(wife.id_bo) : '';
+      next = anchor
+        ? { ...next, vai_tro: 'xuat_dinh', id_chong: '', id_bo: anchor }
+        : { ...next, id_chong: '' };
+    }
     return next;
   });
 }
@@ -76,8 +84,10 @@ export function hiddenPrintRows(members: Member[]): HiddenPrintRow[] {
       const mother = member.id_me ? byId.get(member.id_me) : undefined;
       const relation = member.vai_tro === 'vo_dau'
         ? husband ? `Vợ của ${husband.ho_ten}` : 'Con dâu chưa rõ chồng'
-        : member.vai_tro === 'con_gai'
-          ? father ? `Con gái của ${father.ho_ten}` : mother ? `Con gái của ${mother.ho_ten}` : 'Con gái'
+        : member.vai_tro === 'con_re'
+          ? husband ? `Con rể, chồng của ${husband.ho_ten}` : 'Con rể chưa nối vợ'
+          : member.vai_tro === 'con_gai'
+            ? father ? `Con gái của ${father.ho_ten}` : mother ? `Con gái của ${mother.ho_ten}` : 'Con gái'
           : father ? `Con của ${father.ho_ten}` : mother ? `Con của ${mother.ho_ten}` : '';
       return {
         member,

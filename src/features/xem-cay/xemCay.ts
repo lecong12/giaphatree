@@ -55,7 +55,7 @@ export function nguoiDungO(members: Member[], memberId: string | null | undefine
   const byId = new Map(members.map((m) => [m.id, m]));
   const m = byId.get(memberId);
   if (!m) return null;
-  if (m.vai_tro === 'vo_dau' && m.id_chong && byId.has(m.id_chong)) return byId.get(m.id_chong)!;
+  if ((m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re') && m.id_chong && byId.has(m.id_chong)) return byId.get(m.id_chong)!;
   return m;
 }
 
@@ -85,14 +85,14 @@ export function dongTrucHe(members: Member[], memberId: string): Member[] {
 export function conCua(members: Member[], memberId: string): Member[] {
   const display = normalizeSiblingThuTu(members);
   return display
-    .filter((m) => m.id_bo === memberId && m.vai_tro !== 'vo_dau')
+    .filter((m) => m.id_bo === memberId && m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re')
     .sort(siblingComparator(display));
 }
 
 /** Vợ của một người, theo thứ tự. */
 export function voCua(members: Member[], memberId: string): Member[] {
   return members
-    .filter((m) => m.vai_tro === 'vo_dau' && m.id_chong === memberId)
+    .filter((m) => (m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re') && m.id_chong === memberId)
     .sort((a, b) => (a.thu_tu || 0) - (b.thu_tu || 0));
 }
 

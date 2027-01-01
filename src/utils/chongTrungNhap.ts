@@ -17,9 +17,9 @@ export function chuKyNguoi(m: Member, byId: Map<string, Member>, cache = new Map
     const p = id ? byId.get(id) : undefined;
     return p ? chuKyNguoi(p, byId, cache, dangXet) : '';
   };
-  const bo = m.vai_tro === 'vo_dau' ? '' : sigOf(m.id_bo);
-  const me = m.vai_tro === 'vo_dau' ? '' : sigOf(m.id_me);
-  const chong = m.vai_tro === 'vo_dau' ? sigOf(m.id_chong) : '';
+  const bo = m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? '' : sigOf(m.id_bo);
+  const me = m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? '' : sigOf(m.id_me);
+  const chong = m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? sigOf(m.id_chong) : '';
   // Người chưa nối (không bố/mẹ/chồng, đời > 1): thêm năm sinh/mất + ghi chú
   // để tránh gộp nhầm hai người trùng tên chưa nối khác nhau.
   const chuaNoi = !bo && !me && !chong && m.doi > 1;
@@ -62,7 +62,7 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
     return tenChuan(them.ho_ten) === tenChuan(co.ho_ten) && them.doi === co.doi;
   };
   const khop = (them: Member, co: Member): boolean => {
-    if (them.vai_tro === 'vo_dau') {
+    if (them.vai_tro === 'vo_dau' || them.vai_tro === 'con_re') {
       if (!quanHeKhop(them.id_chong, co.id_chong)) return false;
     } else {
       if (!quanHeKhop(them.id_bo, co.id_bo)) return false;
@@ -81,7 +81,7 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
   };
   const remap = new Map<string, string>();
   const skippedIds: string[] = [];
-  const sorted = [...added].sort((a, b) => a.doi - b.doi || (a.vai_tro === 'vo_dau' ? 1 : 0) - (b.vai_tro === 'vo_dau' ? 1 : 0));
+  const sorted = [...added].sort((a, b) => a.doi - b.doi || (a.vai_tro === 'vo_dau' || a.vai_tro === 'con_re' ? 1 : 0) - (b.vai_tro === 'vo_dau' || b.vai_tro === 'con_re' ? 1 : 0));
   const keep = new Set<string>();
   for (const m of sorted) {
     const q = ungVien.get(khoa(m)) ?? [];

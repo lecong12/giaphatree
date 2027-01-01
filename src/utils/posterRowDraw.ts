@@ -105,6 +105,7 @@ export function drawRowPoster(
         const person = byId.get(line.memberId);
         const color =
           line.kind === 'placeholder' || line.kind === 'martyr' ? '#e60000'
+          : person?.vai_tro === 'con_re' ? mauChuTheoVaiTro('con_re')
           : line.kind === 'wife' || line.kind === 'note' ? mauChuTheoVaiTro('vo_dau')
           : person?.vai_tro === 'con_gai' ? '#0000cc'
           : line.kind === 'life' && person?.vai_tro === 'vo_dau' ? mauChuTheoVaiTro('vo_dau')

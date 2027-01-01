@@ -108,7 +108,7 @@ export function xepMotTo(members: Member[], kho: KhoMotTo = KHO_MOT_TO_MAC_DINH)
   const voCua = new Map<string, Member[]>();
   const le: Member[] = [];
   for (const m of members) {
-    if (m.vai_tro === 'vo_dau' && m.id_chong && byId.has(m.id_chong) && m.id_chong !== m.id) {
+    if ((m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re') && m.id_chong && byId.has(m.id_chong) && m.id_chong !== m.id) {
       const a = voCua.get(m.id_chong) ?? [];
       a.push(m);
       voCua.set(m.id_chong, a);

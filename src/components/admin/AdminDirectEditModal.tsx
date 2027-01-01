@@ -3,7 +3,7 @@ import { TRO_GIUP_THEO_O } from '../../content/huongDan';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Save, Trash2 } from 'lucide-react';
 import { CSV_COLUMNS, CsvColumnKey, FIELD_LABELS, Member, vaiTroHienThi, isHiddenProfileField, isContactField, showsContactInfo, showsHusbandInfo } from '../../types/genealogy';
-import { applyHoTenUpper, identityChangeWarnings, isRootRoleGenderChange, kiemNam } from '../../utils/genealogyRules';
+import { applyHoTenUpper, goiYVoConRe, identityChangeWarnings, isRootRoleGenderChange, kiemNam } from '../../utils/genealogyRules';
 import { OrderNumberInput } from '../common/OrderNumberInput';
 import { PersonPicker } from '../common/PersonPicker';
 import { buildPersonIndex, readTenBoMarker, removeTenBoMarker, safeMapLink, sameNameInDoi } from '../../utils/lineage';
@@ -165,10 +165,19 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                             ? {
                                 ...prev,
                                 vai_tro: vt,
-                                gioi_tinh: vt === 'xuat_dinh' ? 'Nam' : 'Nu',
-                                id_bo: vt === 'vo_dau' ? '' : prev.id_bo,
-                                id_chong: vt === 'vo_dau' ? prev.id_chong : '',
-                                id_me: vt === 'vo_dau' ? '' : prev.id_me,
+                                gioi_tinh: vt === 'xuat_dinh' || vt === 'con_re' ? 'Nam' : 'Nu',
+                                id_bo: vt === 'vo_dau' || vt === 'con_re' ? '' : prev.id_bo,
+                                id_chong:
+                                  vt === 'vo_dau' || vt === 'con_re'
+                                    ? prev.vai_tro === vt
+                                      ? prev.id_chong
+                                      : (goiYVoConRe(allMembers, prev)?.id ?? '')
+                                    : '',
+                                id_me: vt === 'vo_dau' || vt === 'con_re' ? '' : prev.id_me,
+                                doi:
+                                  vt === 'con_re'
+                                    ? (allMembers.find((m) => m.id === (prev.vai_tro === vt ? prev.id_chong : goiYVoConRe(allMembers, prev)?.id))?.doi ?? prev.doi)
+                                    : prev.doi,
                               }
                             : prev
                         );
@@ -178,6 +187,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       <option value="xuat_dinh">{draft.doi === 1 ? 'NGÀI ĐẦU HỌ (Đỏ)' : 'Con trai / Suất đinh (Đỏ)'}</option>
                       <option value="vo_dau">{draft.doi === 1 ? 'Vợ NGÀI ĐẦU HỌ (Đen)' : 'Vợ / Con dâu (Đen)'}</option>
                       <option value="con_gai">Con gái (Xanh)</option>
+                      <option value="con_re">Con rể (Xanh ngọc) — chồng của con gái trong họ</option>
                     </select>
                   </div>
                 );
@@ -239,7 +249,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                     <label className="block font-bold text-stone-700 mb-1">{label}{fieldHelp(col)}</label>
                     <select
                       value={draft.id_me}
-                      disabled={draft.vai_tro === 'vo_dau'}
+                      disabled={draft.vai_tro === 'vo_dau' || draft.vai_tro === 'con_re'}
                       onChange={(e) =>
                         setDraft((prev) => (prev ? { ...prev, id_me: e.target.value } : prev))
                       }
@@ -258,8 +268,8 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       ))}
                     </select>
                     <p className="mt-1 text-stone-500">
-                      {draft.vai_tro === 'vo_dau'
-                        ? 'Vợ/con dâu không ghi mẹ (để trống).'
+                      {draft.vai_tro === 'vo_dau' || draft.vai_tro === 'con_re'
+                        ? 'Vợ/con dâu/con rể không ghi mẹ (để trống).'
                         : motherCandidates.length === 0
                           ? 'Bố chưa có vợ trong dữ liệu nên chưa chọn được mẹ.'
                           : 'Chọn trong các vợ của bố; bố nhiều vợ cần chọn đúng mẹ.'}
@@ -302,19 +312,38 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                     return next;
                   });
                 };
-                const disabledPick = col === 'id_bo' ? draft.vai_tro === 'vo_dau' : draft.vai_tro !== 'vo_dau';
+                const disabledPick =
+                  col === 'id_bo'
+                    ? draft.vai_tro === 'vo_dau' || draft.vai_tro === 'con_re'
+                    : draft.vai_tro !== 'vo_dau' && draft.vai_tro !== 'con_re';
                 return (
                   <div key={col} className="sm:col-span-3">
                     <label className="block font-bold text-stone-700 mb-1">
-                      {col === 'id_bo' ? 'Bố (con ông nào?)' : 'Chồng (vợ của ông nào?)'}
+                      {col === 'id_bo'
+                        ? 'Bố (con ông nào?)'
+                        : draft.vai_tro === 'con_re'
+                          ? 'Vợ (con gái trong họ nào?)'
+                          : 'Chồng (vợ của ông nào?)'}
                     </label>
                     <PersonPicker
                       index={personIndex}
                       value={draft[col]}
                       onChange={onPick}
-                      title={col === 'id_bo' ? `Chọn bố cho ${draft.ho_ten || 'người này'}` : `Chọn chồng cho ${draft.ho_ten || 'người này'}`}
+                      title={
+                        col === 'id_bo'
+                          ? `Chọn bố cho ${draft.ho_ten || 'người này'}`
+                          : draft.vai_tro === 'con_re'
+                            ? `Chọn vợ (con gái trong họ) cho con rể ${draft.ho_ten || 'này'}`
+                            : `Chọn chồng cho ${draft.ho_ten || 'người này'}`
+                      }
                       placeholder={disabledPick ? 'Không dùng cho vai trò này' : '-- Chưa nối / Trống --'}
-                      vaiTro={col === 'id_bo' ? ['xuat_dinh', 'con_gai'] : ['xuat_dinh']}
+                      vaiTro={
+                        col === 'id_bo'
+                          ? ['xuat_dinh', 'con_gai']
+                          : draft.vai_tro === 'con_re'
+                            ? ['con_gai']
+                            : ['xuat_dinh']
+                      }
                       defaultDoi={col === 'id_bo' ? (draft.doi > 1 ? draft.doi - 1 : null) : draft.doi || null}
                       excludeIds={new Set([draft.id])}
                       disabled={disabledPick && !draft[col]}
@@ -443,6 +472,29 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                   ? ' NGÀI ĐẦU HỌ đời 1: vai trò và giới tính bị khóa, không đổi được qua form này.'
                   : ''}
               </div>
+            </div>
+          )}
+          {draft.vai_tro !== 'con_re' && goiYVoConRe(allMembers, draft) && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border-2 border-emerald-600 text-emerald-950 space-y-2">
+              <p className="font-bold text-sm">
+                Ghi chú cho thấy {draft.ho_ten} là con rể, chồng của{' '}
+                {goiYVoConRe(allMembers, draft)!.ho_ten} (Đời {goiYVoConRe(allMembers, draft)!.doi}).
+              </p>
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold cursor-pointer"
+                onClick={() => {
+                  const wife = goiYVoConRe(allMembers, draft)!;
+                  setDraft((prev) =>
+                    prev
+                      ? { ...prev, vai_tro: 'con_re', gioi_tinh: 'Nam', id_bo: '', id_me: '', id_chong: wife.id, doi: wife.doi }
+                      : prev,
+                  );
+                }}
+              >
+                Đổi thành Con rể, nối vợ {goiYVoConRe(allMembers, draft)!.ho_ten}
+              </button>
+              <p className="text-xs">Bấm xong kiểm tra lại rồi Lưu thay đổi (tick xác nhận đổi danh tính ở cuối form).</p>
             </div>
           )}
           <ChangeContextFields

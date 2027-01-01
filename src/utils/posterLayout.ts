@@ -509,12 +509,17 @@ export function personTextLines(m: Member, wives: Member[], innerW: number, o?: 
 }
 
 export function buildPosterTree(members: Member[]) {
-  const main = members.filter(isMain);
+  const allIds = new Set(members.map((m) => m.id));
+  // Con rể có vợ trong phạm vi in: hiện trong ô vợ, không thành ô gốc riêng
+  // (tránh nhân đôi). Vợ ngoài phạm vi thì giữ ô riêng để không mất người.
+  const main = members.filter(
+    (m) => isMain(m) && !(m.vai_tro === 'con_re' && m.id_chong && allIds.has(m.id_chong)),
+  );
   const ids = new Set(main.map((m) => m.id));
   const byId = new Map(members.map((m) => [m.id, m]));
   const wivesOf = new Map<string, Member[]>();
   for (const m of members) {
-    if (m.vai_tro === 'vo_dau' && m.id_chong && ids.has(m.id_chong)) {
+    if ((m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re') && m.id_chong && ids.has(m.id_chong)) {
       const a = wivesOf.get(m.id_chong) ?? []; a.push(m); wivesOf.set(m.id_chong, a);
     }
   }
@@ -617,7 +622,7 @@ export function boxHeightMm(m: Member, wives: Member[], w: number, o?: PosterLay
 
 /** Số cột lá: trước gom và sau gom anh em liền nhau không con thành khối dọc. */
 export function leafColumns(members: Member[], group: boolean): number {
-  const { childrenOf, roots } = buildPosterTree(members);
+  const { childrenOf, roots, wivesOf } = buildPosterTree(members);
   const width = (m: Member): number => {
     const ch = childrenOf.get(m.id) ?? [];
     if (!ch.length) return 1;
@@ -627,9 +632,9 @@ export function leafColumns(members: Member[], group: boolean): number {
       // như chuẩn cũ để vừa khổ (tách hết suất đinh: needW 291,7cm > 216cm).
       // (vd hai suất đinh đời 4 không gộp chung khung);
       // con dâu chưa rõ chồng cũng ô riêng cuối (chuẩn 13/12).
-      if (group && (ch[i].vai_tro === 'con_gai' || (ch[i].doi >= 5 && !isStandaloneDau(ch[i]))) && !(childrenOf.get(ch[i].id)?.length)) {
+      if (group && (ch[i].vai_tro === 'con_gai' || (ch[i].doi >= 5 && !isStandaloneDau(ch[i]))) && !(childrenOf.get(ch[i].id)?.length) && !(wivesOf.get(ch[i].id)?.length)) {
         let j = i;
-        while (j < ch.length && (ch[j].vai_tro === 'con_gai' || (ch[j].doi >= 5 && !isStandaloneDau(ch[j]))) && !(childrenOf.get(ch[j].id)?.length)) j++;
+        while (j < ch.length && (ch[j].vai_tro === 'con_gai' || (ch[j].doi >= 5 && !isStandaloneDau(ch[j]))) && !(childrenOf.get(ch[j].id)?.length) && !(wivesOf.get(ch[j].id)?.length)) j++;
         total += 1; i = j;
       } else { total += width(ch[i]); i++; }
     }
@@ -837,9 +842,9 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     let i = 0;
     while (i < kids.length) {
       // Suất đinh đời 1–4 ô riêng; đời 5+ gom như cũ.
-      if (!motO && (kids[i].vai_tro === 'con_gai' || (kids[i].doi >= 5 && !isStandaloneDau(kids[i]))) && !hasKids(kids[i])) {
+      if (!motO && (kids[i].vai_tro === 'con_gai' || (kids[i].doi >= 5 && !isStandaloneDau(kids[i]))) && !hasKids(kids[i]) && !(wivesOf.get(kids[i].id)?.length)) {
         let j = i;
-        while (j < kids.length && (kids[j].vai_tro === 'con_gai' || (kids[j].doi >= 5 && !isStandaloneDau(kids[j]))) && !hasKids(kids[j])) j++;
+        while (j < kids.length && (kids[j].vai_tro === 'con_gai' || (kids[j].doi >= 5 && !isStandaloneDau(kids[j]))) && !hasKids(kids[j]) && !(wivesOf.get(kids[j].id)?.length)) j++;
         groups.push(kids.slice(i, j));
         i = j;
       } else { groups.push([kids[i]]); i++; }

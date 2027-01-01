@@ -72,7 +72,7 @@ for (const m of members) {
   else byId.set(m.id, m);
 
   if (!m.ho_ten) errors.push(`Dòng ${m._line} (${m.id}): Thiếu ho_ten.`);
-  if (!['xuat_dinh', 'vo_dau', 'con_gai'].includes(m.vai_tro)) {
+  if (!['xuat_dinh', 'vo_dau', 'con_gai', 'con_re'].includes(m.vai_tro)) {
     errors.push(`Dòng ${m._line} (${m.id}): vai_tro không hợp lệ "${m.vai_tro}".`);
   }
   if (!['Nam', 'Nu'].includes(m.gioi_tinh)) {
@@ -108,6 +108,16 @@ for (const m of members) {
         warnings.push(`Chênh tuổi vợ-chồng > 35: ${h.ho_ten} (${yH}) & ${m.ho_ten} (${yW}).`);
       }
     }
+  } else if (m.vai_tro === 'con_re') {
+    // Con rể: id_chong = mã vợ (con_gai cùng đời), không cần id_bo.
+    if (!m.id_chong || !byId.has(m.id_chong)) {
+      errors.push(`Dòng ${m._line} (${m.id}): con_re thiếu hoặc sai mã vợ id_chong "${m.id_chong}".`);
+    } else {
+      const w = byId.get(m.id_chong);
+      if (w.vai_tro !== 'con_gai') errors.push(`Dòng ${m._line} (${m.id}): vợ id_chong "${m.id_chong}" không phải con_gai.`);
+      if (Number(w.doi) !== doi) errors.push(`Dòng ${m._line} (${m.id}): Lệch đời con rể (${doi}) - vợ (${w.doi}).`);
+    }
+    if (m.gioi_tinh !== 'Nam') errors.push(`Dòng ${m._line} (${m.id}): con_re phải là Nam.`);
   } else if (doi > 1) {
     if (!m.id_bo || !byId.has(m.id_bo)) {
       errors.push(`Dòng ${m._line} (${m.id}): Đời ${doi} thiếu hoặc sai id_bo "${m.id_bo}".`);
@@ -151,8 +161,8 @@ for (const m of members) {
     } else {
       errors.push(`Dòng ${m._line} (${m.id}): id_me "${m.id_me}" (${mother.ho_ten}) phải là vo_dau hoặc mẹ con_gai nối theo mẹ (id_bo trỏ về mẹ).`);
     }
-    if (m.vai_tro === 'vo_dau') {
-      warnings.push(`Vợ/con dâu có id_me (thường để trống): ${m.ho_ten} (${m.id}) -> ${m.id_me}.`);
+    if (m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re') {
+      warnings.push(`Vợ/con dâu/con rể có id_me (thường để trống): ${m.ho_ten} (${m.id}) -> ${m.id_me}.`);
     }
   }
 

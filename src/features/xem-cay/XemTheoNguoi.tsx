@@ -47,7 +47,7 @@ function Anh({ m, url, to }: { m: Member; url?: string; to: boolean }) {
   const cls = to ? 'w-20 h-20 text-2xl' : 'w-14 h-14 text-lg';
   if (url) return <img src={url} alt="" className={`${cls} rounded-full object-cover border-2 border-white shadow`} />;
   const chu = (m.ho_ten || '?').trim().split(/\s+/).pop()?.[0] ?? '?';
-  const mau = m.vai_tro === 'con_gai' ? 'bg-sky-200 text-sky-900' : m.vai_tro === 'vo_dau' ? 'bg-purple-100 text-purple-600' : 'bg-amber-200 text-red-900';
+  const mau = m.vai_tro === 'con_gai' ? 'bg-sky-200 text-sky-900' : m.vai_tro === 'vo_dau' ? 'bg-purple-100 text-purple-600' : m.vai_tro === 'con_re' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-200 text-red-900';
   return <div className={`${cls} ${mau} rounded-full flex items-center justify-center font-bold border-2 border-white shadow`}>{chu}</div>;
 }
 
@@ -75,7 +75,7 @@ export function XemTheoNguoi({
   const dong = useMemo(() => (top ? dongTrucHe(members, top.id) : []), [members, top]);
   const bo = dong.length > 1 ? dong[dong.length - 2] : null;
   const con = useMemo(() => (top ? conCua(members, top.id) : []), [members, top]);
-  const vo = useMemo(() => (top && top.gioi_tinh !== 'Nu' ? voCua(members, top.id) : []), [members, top]);
+  const vo = useMemo(() => (top ? voCua(members, top.id) : []), [members, top]);
   const coCon = (id: string) => conCua(members, id).length > 0;
   const nhomCon = useMemo(() => groupChildrenForMerge(con, coCon, CON_GAI_MOT_O_ONLINE), [con, members]); // eslint-disable-line react-hooks/exhaustive-deps
   const nhomHien = hienHet ? nhomCon : nhomCon.slice(0, SO_CON_HIEN);
@@ -248,7 +248,7 @@ export function XemTheoNguoi({
                 <div className="mt-2 w-full border-t border-stone-100 pt-2 text-sm text-stone-700">
                   {vo.map((w) => (
                     <div key={w.id}>
-                      {vo.length > 1 ? `Vợ ${w.thu_tu || ''}` : 'Vợ'}: <b className={roleColors(w.vai_tro).linkTextClass}>{w.ho_ten}</b>
+                      {w.vai_tro === 'con_re' ? 'Chồng (con rể)' : vo.length > 1 ? `Vợ ${w.thu_tu || ''}` : 'Vợ'}: <b className={roleColors(w.vai_tro).linkTextClass}>{w.ho_ten}</b>
                       {namSinhMat(w) && <span className="text-stone-500"> · {namSinhMat(w)}</span>}
                     </div>
                   ))}
@@ -318,7 +318,7 @@ export function XemTheoNguoi({
                     }
                     const c = nhom[0];
                     const n = soConChau(members, c.id);
-                    const voC = c.gioi_tinh !== 'Nu' ? voCua(members, c.id) : [];
+                    const voC = voCua(members, c.id);
                     const chau = doSau >= 3 ? conCua(members, c.id) : [];
                     return (
                       <div key={c.id} className={`bg-white rounded-xl shadow-sm border-t-4 ${roleColors(c.vai_tro).borderClass} hover:shadow-md px-2 pt-3 pb-2 flex flex-col items-center text-center`}>
@@ -337,7 +337,7 @@ export function XemTheoNguoi({
                             {namSinhMat(c) && ` · ${namSinhMat(c)}`}
                           </span>
                           {voC.length > 0 && (
-                            <span className="text-[11px] text-stone-600 mt-0.5 leading-tight">Vợ: <b className="text-purple-600">{voC.map((w) => w.ho_ten).join(', ')}</b></span>
+                            <span className="text-[11px] text-stone-600 mt-0.5 leading-tight">{voC[0].vai_tro === 'con_re' ? 'Chồng (con rể)' : 'Vợ'}: <b className={roleColors(voC[0].vai_tro).linkTextClass}>{voC.map((w) => w.ho_ten).join(', ')}</b></span>
                           )}
                         </button>
                         {chau.length > 0 && (

@@ -86,6 +86,7 @@ export interface ThongKeDongToc {
   nu: number;
   conDau: number;
   conGai: number;
+  conRe: number;
   xuatDinh: number;
   soDoi: number;
   doiDau: number;
@@ -116,7 +117,7 @@ export function thongKeDongToc(members: Member[]): ThongKeDongToc {
 
   const tk: ThongKeDongToc = {
     tong: visible.length, conSong: 0, daMat: 0, nam: 0, nu: 0,
-    conDau: 0, conGai: 0, xuatDinh: 0, soDoi: 0, doiDau: 0, doiCuoi: 0,
+    conDau: 0, conGai: 0, conRe: 0, xuatDinh: 0, soDoi: 0, doiDau: 0, doiCuoi: 0,
     daXacNhan: 0, theoPhai: [], hocVanToanHo: hocVanTrong(),
   };
   const dois = new Set<number>();
@@ -127,6 +128,7 @@ export function thongKeDongToc(members: Member[]): ThongKeDongToc {
     if (m.gioi_tinh === 'Nam') tk.nam++; else tk.nu++;
     if (m.vai_tro === 'vo_dau') tk.conDau++;
     else if (m.vai_tro === 'con_gai') tk.conGai++;
+    else if (m.vai_tro === 'con_re') tk.conRe++;
     else tk.xuatDinh++;
     if (m.xac_nhan === 'da_xac_nhan') tk.daXacNhan++;
     const hv = mucHocVan(m);

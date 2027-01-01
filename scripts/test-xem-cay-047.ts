@@ -172,7 +172,7 @@ const xem = docF('src/features/xem-cay/XemTheoNguoi.tsx');
 check('Xem theo nhánh: có độ sâu 2/3/4 đời, mặc định 4', xem.includes('([2, 3, 4] as const)') && xem.includes('DO_SAU_TOI_DA = 4') && xem.includes('useState<2 | 3 | 4>(DO_SAU_TOI_DA)'));
 check('Xem theo nhánh: bấm ai người đó lên trên cùng, có quay lại, về cây đầy đủ', ['onClick={() => chon(c.id)}', 'onClick={() => chon(g.id)}', 'onClick={() => chon(t.id)}', 'Quay lại người vừa xem', 'Về cây đầy đủ'].every((x) => xem.includes(x)));
 check('Xem theo nhánh: lăn lên / vuốt / phím lên thì đẩy bố lên', xem.includes('onWheel={onWheel}') && xem.includes('onTouchEnd={onTouchEnd}') && xem.includes("e.key === 'ArrowUp'"));
-check('Xem theo nhánh: nam có vợ cùng ô', xem.includes("top.gioi_tinh !== 'Nu' ? voCua(members, top.id)"));
+check('Xem theo nhánh: vợ/con rể cùng ô người phối ngẫu', xem.includes('voCua(members, top.id)') && docF('src/features/xem-cay/xemCay.ts').includes("(m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re') && m.id_chong === memberId"));
 const hook = docF('src/features/xem-cay/useXemCay.tsx');
 check('Link mở thẳng Xem theo nhánh', hook.includes('docNguoiTuHash(window.location.hash)') && hook.includes("addEventListener('hashchange'") && hook.includes('moTheoNhanh(id)'));
 check('Tôi là ai chỉ lưu trên máy (không gọi máy chủ)', !/supabase/i.test(hook) && !/supabase/i.test(docF('src/features/xem-cay/PhanThemXemCay.tsx')));

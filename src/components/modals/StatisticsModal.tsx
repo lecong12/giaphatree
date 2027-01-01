@@ -87,6 +87,7 @@ export function StatisticsModal({ open, onClose, members }: Props) {
                 <th className="px-2 py-2 text-right font-semibold">NGÀI ĐẦU HỌ / Suất đinh (Đỏ)</th>
                 <th className="px-2 py-2 text-right font-semibold">Vợ / Con dâu (Đen)</th>
                 <th className="px-2 py-2 text-right font-semibold">Con gái (Xanh)</th>
+                <th className="px-2 py-2 text-right font-semibold">Con rể (Xanh ngọc)</th>
               </tr>
             </thead>
             <tbody>
@@ -105,6 +106,10 @@ export function StatisticsModal({ open, onClose, members }: Props) {
                   <span className="inline-block w-2.5 h-2.5 rounded-sm bg-sky-700 mr-1.5 align-middle" />
                   {stats.totals.con_gai}
                 </td>
+                <td className="px-2 py-1.5 text-right">
+                  <span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-700 mr-1.5 align-middle" />
+                  {stats.totals.con_re}
+                </td>
               </tr>
               <tr className="border-t border-stone-200 bg-stone-100 text-stone-700">
                 <td className="px-2 py-1.5 pl-4">Đã mất</td>
@@ -120,6 +125,10 @@ export function StatisticsModal({ open, onClose, members }: Props) {
                 <td className="px-2 py-1.5 text-right">
                   <span className="inline-block w-2.5 h-2.5 rounded-sm bg-sky-700 mr-1.5 align-middle" />
                   {stats.deceasedTotals.con_gai}
+                </td>
+                <td className="px-2 py-1.5 text-right">
+                  <span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-700 mr-1.5 align-middle" />
+                  {stats.deceasedTotals.con_re}
                 </td>
               </tr>
               <tr className="border-t border-stone-200 bg-emerald-50 text-emerald-900">
@@ -137,13 +146,17 @@ export function StatisticsModal({ open, onClose, members }: Props) {
                   <span className="inline-block w-2.5 h-2.5 rounded-sm bg-sky-700 mr-1.5 align-middle" />
                   {stats.aliveTotals.con_gai}
                 </td>
+                <td className="px-2 py-1.5 text-right">
+                  <span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-700 mr-1.5 align-middle" />
+                  {stats.aliveTotals.con_re}
+                </td>
               </tr>
               {stats.byGeneration.map(([doi, g]) => (
                 <tr key={doi} className="border-t border-stone-200 odd:bg-white even:bg-stone-50">
                   <td className="px-2 py-1.5">
                     <strong>Đời {doi}</strong>
                   </td>
-                  <td className="px-2 py-1.5 text-right">{g.xuat_dinh + g.vo_dau + g.con_gai}</td>
+                  <td className="px-2 py-1.5 text-right">{g.xuat_dinh + g.vo_dau + g.con_gai + g.con_re}</td>
                   <td className="px-2 py-1.5 text-right">
                     <span className="inline-block w-2.5 h-2.5 rounded-sm bg-red-700 mr-1.5 align-middle" />
                     {g.xuat_dinh}
@@ -155,6 +168,10 @@ export function StatisticsModal({ open, onClose, members }: Props) {
                   <td className="px-2 py-1.5 text-right">
                     <span className="inline-block w-2.5 h-2.5 rounded-sm bg-sky-700 mr-1.5 align-middle" />
                     {g.con_gai}
+                  </td>
+                  <td className="px-2 py-1.5 text-right">
+                    <span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-700 mr-1.5 align-middle" />
+                    {g.con_re}
                   </td>
                 </tr>
               ))}

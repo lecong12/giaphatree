@@ -5,6 +5,7 @@ import type { Member } from '../types/genealogy';
  * - Suất đinh / NGÀI ĐẦU HỌ: đỏ
  * - Vợ / Con dâu: tím nhạt
  * - Con gái: xanh
+ * - Con rể: xanh ngọc (emerald)
  * Dùng chung cho thẻ phả đồ và khung chi tiết người (đầu khung, tên bố/mẹ/
  * vợ/chồng, ô con và anh chị em) để hai chỗ không bao giờ lệch màu nhau.
  */
@@ -56,7 +57,19 @@ const ROLE_COLORS: Record<Member['vai_tro'], RoleColors> = {
     linkTextClass: 'text-sky-800',
     chipClass: 'border-sky-700 bg-sky-50 hover:bg-sky-100 text-sky-950',
   },
+  con_re: {
+    headerHex: '#047857', // emerald-700
+    topBarClass: 'bg-emerald-700 text-emerald-50',
+    borderClass: 'border-emerald-900',
+    bgClass: 'bg-gradient-to-b from-emerald-50 to-white',
+    nameTextClass: 'text-emerald-900',
+    linkTextClass: 'text-emerald-700',
+    chipClass: 'border-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-emerald-900',
+  },
 };
+
+/** Màu chữ con rể trên bản in (khớp emerald-700). */
+export const MAU_CON_RE = '#047857';
 
 export function roleColors(vaiTro: Member['vai_tro']): RoleColors {
   return ROLE_COLORS[vaiTro];

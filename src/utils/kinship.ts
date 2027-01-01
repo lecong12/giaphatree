@@ -67,9 +67,9 @@ function bloodChain(m: Member, ctx: Ctx): { chain: Member[]; brokenAt: Member | 
 
 /** Người đứng trong đường máu thay cho m: vợ thì là chồng, còn lại là chính m. */
 function anchorOf(m: Member, ctx: Ctx): Member | null {
-  if (m.vai_tro !== 'vo_dau') return m;
+  if (m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re') return m;
   const h = m.id_chong ? ctx.byId.get(m.id_chong) : undefined;
-  return h && h.vai_tro !== 'vo_dau' ? h : null;
+  return h && h.vai_tro !== 'vo_dau' && h.vai_tro !== 'con_re' ? h : null;
 }
 
 const pickByGender = (g: Gender, male: string, female: string, unknown: string) =>
@@ -240,11 +240,13 @@ function forSelfWife(t: Term, a: Member, pa: Member, b: Member, pb: Member, bIsW
 }
 
 function callTerm(a: Member, b: Member, ctx: Ctx): Term {
+  if (a.vai_tro === 'con_re' && a.id_chong === b.id) return { name: N.wife, why: `${b.ho_ten} là vợ của con rể ${a.ho_ten}.` };
+  if (b.vai_tro === 'con_re' && b.id_chong === a.id) return { name: N.husband, why: `${b.ho_ten} là chồng (con rể) của ${a.ho_ten}.` };
   const pa = anchorOf(a, ctx);
   const pb = anchorOf(b, ctx);
   if (!pa || !pb) {
     const w = !pa ? a : b;
-    return { name: N.notConnected, why: `${w.ho_ten} là con dâu nhưng chưa nối chồng.` };
+    return { name: N.notConnected, why: w.vai_tro === 'con_re' ? `${w.ho_ten} là con rể nhưng chưa nối vợ.` : `${w.ho_ten} là con dâu nhưng chưa nối chồng.` };
   }
   const aWife = a.vai_tro === 'vo_dau';
   const bWife = b.vai_tro === 'vo_dau';

@@ -843,7 +843,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                     <div className="font-bold text-stone-900">{u.ho_ten}</div>
                     <div className="text-[10px] text-stone-500">
                       Đời {u.doi} •{' '}
-                      {u.vai_tro === 'vo_dau' ? 'Vợ/Dâu chưa rõ chồng' : 'Chưa nối bố/mẹ'}
+                      {u.vai_tro === 'vo_dau' ? 'Vợ/Dâu chưa rõ chồng' : u.vai_tro === 'con_re' ? 'Con rể chưa nối vợ' : 'Chưa nối bố/mẹ'}
                     </div>
                   </div>
                   {editableMode && onStartConnect && (
@@ -1209,7 +1209,9 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 : member.thu_tu > 1
                   ? `Vợ${member.thu_tu}`
                   : ''
-            : 'Con gái',
+            : member.vai_tro === 'con_re'
+              ? 'Con rể'
+              : 'Con gái',
     };
 
     const canReceiveConnection =
@@ -1316,7 +1318,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
               ? ' • NGÀI ĐẦU HỌ'
               : standaloneDaughterInLaw
                 ? ' • Con dâu'
-                : member.vai_tro === 'vo_dau' && roleTheme.roleTag
+                : (member.vai_tro === 'vo_dau' || member.vai_tro === 'con_re') && roleTheme.roleTag
                   ? ` • ${roleTheme.roleTag}`
                   : tenPhai
                     ? ` • ${tenPhai}`
@@ -1518,7 +1520,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                 <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1">
                   <div
-                    className="ten-vn text-center font-ho-ten font-semibold leading-[1.45] pt-px text-purple-800 flex-1"
+                    className={`ten-vn text-center font-ho-ten font-semibold leading-[1.45] pt-px flex-1 ${roleColors(wife.vai_tro).nameTextClass}`}
                     style={{
                       fontSize: fitNameFontSize(
                         wife.ho_ten,
@@ -1532,7 +1534,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                     }}
                     title={wife.ho_ten}
                   >
-                    {wife.ho_ten}
+                    {wife.vai_tro === 'con_re' ? `Con rể: ${wife.ho_ten}` : wife.ho_ten}
                   </div>
                   {/* Tên vợ được ưu tiên hiện đủ: không còn nhãn "Vợ N" (anh dặn
                       11/12 13:45: bỏ Vợ 1/2/3). Badge giỗ vẫn ở dòng tên khi có

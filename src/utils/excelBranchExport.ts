@@ -74,6 +74,7 @@ const byThuTu = (a: Member, b: Member) => (a.thu_tu || 0) - (b.thu_tu || 0) || a
 export function collectBranch(members: Member[], roots: Member[]): BranchSelection {
   const childrenOf = new Map<string, Member[]>();
   const wivesOf = new Map<string, Member[]>();
+  const husbandsOf = new Map<string, Member[]>(); // con rể theo mã vợ con gái
   const anchoredDaughtersInLaw = new Map<string, Member[]>();
   for (const m of members) {
     if (m.vai_tro === 'vo_dau') {
@@ -86,13 +87,19 @@ export function collectBranch(members: Member[], roots: Member[]): BranchSelecti
         list.push(m);
         anchoredDaughtersInLaw.set(m.id_bo, list);
       }
+    } else if (m.vai_tro === 'con_re') {
+      if (m.id_chong) {
+        const list = husbandsOf.get(m.id_chong) ?? [];
+        list.push(m);
+        husbandsOf.set(m.id_chong, list);
+      }
     } else if (m.id_bo) {
       const list = childrenOf.get(m.id_bo) ?? [];
       list.push(m);
       childrenOf.set(m.id_bo, list);
     }
   }
-  for (const list of [...childrenOf.values(), ...wivesOf.values(), ...anchoredDaughtersInLaw.values()]) {
+  for (const list of [...childrenOf.values(), ...wivesOf.values(), ...husbandsOf.values(), ...anchoredDaughtersInLaw.values()]) {
     list.sort(byThuTu);
   }
 
@@ -110,6 +117,13 @@ export function collectBranch(members: Member[], roots: Member[]): BranchSelecti
         out.push(w);
       }
     }
+    // Chồng (con rể) ngay sau vợ con gái.
+    for (const h of husbandsOf.get(m.id) ?? []) {
+      if (!seen.has(h.id)) {
+        seen.add(h.id);
+        out.push(h);
+      }
+    }
     for (const d of anchoredDaughtersInLaw.get(m.id) ?? []) {
       if (!seen.has(d.id)) {
         seen.add(d.id);
@@ -118,7 +132,7 @@ export function collectBranch(members: Member[], roots: Member[]): BranchSelecti
     }
     for (const c of childrenOf.get(m.id) ?? []) visit(c);
   };
-  const realRoots = roots.filter((r) => r.vai_tro !== 'vo_dau');
+  const realRoots = roots.filter((r) => r.vai_tro !== 'vo_dau' && r.vai_tro !== 'con_re');
   for (const r of realRoots) visit(r);
   // Con dâu chưa rõ chồng được chọn làm gốc riêng (xuất tổng) vẫn phải vào file.
   for (const r of roots.filter((x) => x.vai_tro === 'vo_dau')) {
@@ -133,8 +147,9 @@ export function collectBranch(members: Member[], roots: Member[]): BranchSelecti
 
 /** Nhánh theo 1 người đầu nhánh. */
 export function collectBranchFromPerson(members: Member[], rootId: string): BranchSelection {
-  const root = members.find((m) => m.id === rootId);
-  if (!root || root.vai_tro === 'vo_dau') return { members: [], roots: [], startDoi: 0 };
+  let root = members.find((m) => m.id === rootId);
+  if (root?.vai_tro === 'con_re' && root.id_chong) root = members.find((m) => m.id === root!.id_chong) ?? root;
+  if (!root || root.vai_tro === 'vo_dau' || root.vai_tro === 'con_re') return { members: [], roots: [], startDoi: 0 };
   return collectBranch(members, [root]);
 }
 
@@ -144,7 +159,7 @@ export function collectBranchFromPerson(members: Member[], rootId: string): Bran
  */
 export function collectBranchFromGeneration(members: Member[], doi: number): BranchSelection {
   const roots = members
-    .filter((m) => m.doi === doi && m.vai_tro !== 'vo_dau')
+    .filter((m) => m.doi === doi && m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re')
     .sort((a, b) => (a.id_bo || '').localeCompare(b.id_bo || '') || byThuTu(a, b));
   return collectBranch(members, roots);
 }
@@ -156,7 +171,7 @@ export function collectAllMembers(members: Member[]): BranchSelection {
   const roots = members.filter(
     (m) =>
       m.doi === minDoi ||
-      (m.vai_tro !== 'vo_dau' && (!m.id_bo || !ids.has(m.id_bo))) ||
+      (m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && (!m.id_bo || !ids.has(m.id_bo))) ||
       (m.vai_tro === 'vo_dau' && !m.id_chong && (!m.id_bo || !ids.has(m.id_bo))),
   );
   const sel = collectBranch(members, roots);
@@ -170,6 +185,7 @@ export function collectAllMembers(members: Member[]): BranchSelection {
 function vaiTroLabel(m: Member): string {
   if (m.vai_tro === 'vo_dau') return m.id_chong ? 'Vợ' : 'Con dâu chưa rõ chồng';
   if (m.vai_tro === 'con_gai') return 'Con gái';
+  if (m.vai_tro === 'con_re') return 'Con rể';
   return m.doi === 1 ? 'NGÀI ĐẦU HỌ' : 'Con trai';
 }
 
@@ -180,14 +196,15 @@ export function branchRowValues(m: Member, inBranch: Map<string, Member>): (stri
   // Vợ/con dâu: mẹ đẻ ở ngoại, không nối Bố/Mẹ — cột Mã bố và Mã mẹ
   // luôn để trống, không ghi chữ chưa gán. Con dâu chưa rõ chồng cũng
   // để trống cả Bố/Mẹ/Chồng (đời giữ ở cột Đời, xem buildBranchWorkbook).
-  const idBo = m.vai_tro === 'vo_dau' ? '' : ref(m.id_bo);
-  const idMe = m.vai_tro === 'vo_dau' ? '' : ref(m.id_me);
-  const idChong = m.vai_tro === 'vo_dau' ? ref(m.id_chong) : '';
+  const idBo = m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? '' : ref(m.id_bo);
+  const idMe = m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? '' : ref(m.id_me);
+  // Con rể: cột Mã chồng ghi mã VỢ (con gái trong họ).
+  const idChong = m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? ref(m.id_chong) : '';
   return [
     m.id,
     m.ho_ten,
     vaiTroLabel(m),
-    m.vai_tro === 'xuat_dinh' ? 'Nam' : 'Nữ',
+    m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_re' ? 'Nam' : 'Nữ',
     m.doi,
     m.thu_tu || 1,
     idBo,
@@ -253,8 +270,8 @@ export function branchGuideLines(members: Member[], sel: BranchSelection, meta: 
     ...rootLines,
     '',
     '🟨 VÀNG: điền tay / bấm chọn.  🟩 XANH: công thức tự nhảy — không gõ, không sửa (mã người, Tên bố, Tên mẹ, Tên chồng, Kiểm tra).  🟥 ĐỎ: ô đã khóa, không điền, không bấm chọn.',
-    'Chọn Vai trò trước: ô Mã bố/mẹ/chồng không thuộc vai trò đó tự đỏ và khóa; ô thuộc vai trò mở vàng để bấm chọn. NGÀI ĐẦU HỌ đỏ cả Mã bố/mẹ/chồng; Vợ/con dâu đỏ Mã bố/mẹ; Con trai/con gái đỏ Mã chồng.',
-    'Giới tính tự nhảy theo Vai trò và đã khóa xanh: NGÀI ĐẦU HỌ/Con trai = Nam; Con gái/Vợ/Con dâu = Nữ. Không gõ cột Giới tính.',
+    'Chọn Vai trò trước: ô Mã bố/mẹ/chồng không thuộc vai trò đó tự đỏ và khóa; ô thuộc vai trò mở vàng để bấm chọn. NGÀI ĐẦU HỌ đỏ cả Mã bố/mẹ/chồng; Vợ/con dâu/con rể đỏ Mã bố/mẹ; Con trai/con gái đỏ Mã chồng. Con rể ghi mã vợ (con gái trong họ) ở cột Mã chồng.',
+    'Giới tính tự nhảy theo Vai trò và đã khóa xanh: NGÀI ĐẦU HỌ/Con trai/Con rể = Nam; Con gái/Vợ/Con dâu = Nữ. Không gõ cột Giới tính.',
     'Khai theo từng nhà: chồng → vợ → các con; đời sau con trai lại khai vợ → các con của nhà đó. Luôn khai bố/chồng ở dòng trên trước con/vợ. Excel có lộn xộn, lên app vẫn tự sắp con mẹ cả bên trái, mẹ thứ bên phải, trong cùng mẹ theo tuổi khi đủ năm sinh.',
     'Cột Kiểm tra tự báo: giới tính lệch vai trò, trùng ID/tên+năm, trùng thứ tự vợ trong cùng nhà/trùng thứ tự con cùng bố, Mã bố/mẹ/chồng sai giới tính/vai trò/đời hoặc tự trỏ chính mình, mẹ không phải vợ của bố, năm mất trước năm sinh, năm ở tương lai, ngày giỗ âm sai ngày/tháng.',
     `1) Ô B1 sheet Dien_gia_pha là Đời bắt đầu nhánh (${sel.startDoi}). Trưởng họ điền 1; trưởng chi điền đời đầu chi và Mã bố/mẹ ở cây tổng đời trước vào dòng đầu chi để nối nhánh.`,
@@ -271,6 +288,7 @@ export function branchGuideLines(members: Member[], sel: BranchSelection, meta: 
     '• Thêm người mới ở dòng trống cuối: điền cột vàng, mã người + Đời tự sinh; vợ tự sinh {Mã chồng}_V{thứ}. Không sắp xếp lại dòng, không xóa dòng ở giữa.',
     '• Vợ: Vai trò = Vợ, Thứ tự = vợ thứ mấy, bấm chọn Mã chồng; Mã bố và Mã mẹ để trống (mẹ đẻ ở ngoại, không cần nối mẹ). Con trai/con gái: Thứ tự = con thứ mấy, bấm chọn Mã bố và Mã mẹ (nhà nhiều vợ chọn đúng mẹ), Mã chồng để trống; Đời tự nhảy. NGÀI ĐẦU HỌ: Mã bố, Mã mẹ và Mã chồng đều để trống.',
     '• Con dâu chưa rõ chồng: Vai trò = Con dâu chưa rõ chồng, để trống cả Mã bố, Mã mẹ và Mã chồng; gõ số Đời của bà vào cột Đời.',
+    '• Con rể (chồng của con gái trong họ): Vai trò = Con rể, Thứ tự = 1, bấm chọn mã vợ ở cột Mã chồng; Mã bố và Mã mẹ để trống; Đời tự nhảy theo đời vợ.',
     '• Thiếu thông tin nào để trống ô đó. Ngày giỗ ghi âm lịch dạng ngày/tháng, ví dụ 15/8. Điền ngày giỗ thì app tự hiểu người đã mất.',
     '• Không đổi tên cột, không xoá dòng tiêu đề. Lưu dạng .xlsx rồi tải lên app.',
     '',
@@ -319,13 +337,13 @@ function formulaCell(formula: string, col: number, backgroundColor = CELL_GREEN)
 
 const FIRST = BRANCH_FIRST_DATA_ROW;
 export function genderFormula(row: number): string {
-  return `=IF(C${row}="","",IF(OR(C${row}="NGÀI ĐẦU HỌ",C${row}="Con trai"),"Nam","Nữ"))`;
+  return `=IF(C${row}="","",IF(OR(C${row}="NGÀI ĐẦU HỌ",C${row}="Con trai",C${row}="Con rể"),"Nam","Nữ"))`;
 }
 function doiFormula(row: number): string {
   // Vợ theo đời chồng; con dâu chưa rõ chồng không có Bố/Chồng để suy đời
   // nên để trống cho người điền gõ số Đời (người đã có trong file xuất giữ
   // số đời ghi sẵn, xem buildBranchWorkbook).
-  return `=IF(B${row}="","",IF($B$1="","",IF(OR(C${row}="Vợ",C${row}="Con dâu chưa rõ chồng"),IF(K${row}="","",IFERROR(VLOOKUP(K${row},$A$${FIRST}:$E$9999,5,FALSE),IFERROR(VALUE(MID(K${row},2,FIND("_",K${row})-2)),""))),IF(G${row}="",$B$1,IFERROR(VLOOKUP(G${row},$A$${FIRST}:$E$9999,5,FALSE)+1,IFERROR(VALUE(MID(G${row},2,FIND("_",G${row})-2))+1,$B$1))))))`;
+  return `=IF(B${row}="","",IF($B$1="","",IF(OR(C${row}="Vợ",C${row}="Con dâu chưa rõ chồng",C${row}="Con rể"),IF(K${row}="","",IFERROR(VLOOKUP(K${row},$A$${FIRST}:$E$9999,5,FALSE),IFERROR(VALUE(MID(K${row},2,FIND("_",K${row})-2)),""))),IF(G${row}="",$B$1,IFERROR(VLOOKUP(G${row},$A$${FIRST}:$E$9999,5,FALSE)+1,IFERROR(VALUE(MID(G${row},2,FIND("_",G${row})-2))+1,$B$1))))))`;
 }
 function nameFormula(row: number, refCol: 'G' | 'I' | 'K'): string {
   return `=IF(${refCol}${row}="","",IFERROR(VLOOKUP(${refCol}${row},$A$${FIRST}:$B$9999,2,FALSE),"Không thấy mã"))`;
@@ -347,7 +365,7 @@ function checkFormula(row: number, end: number): string {
     `IF(AND(ROW()=${FIRST},$B$1>1,G${r}="",I${r}=""),"Đầu chi thiếu Mã bố/mẹ ở cây tổng. ","")&` +
     `IF(AND(A${r}<>"",COUNTIF(${A},A${r})>1),"Trùng mã người. ","")&` +
     `IF(C${r}="","Thiếu vai trò. ","")&` +
-    `IF(AND(C${r}<>"",D${r}<>IF(OR(C${r}="NGÀI ĐẦU HỌ",C${r}="Con trai"),"Nam","Nữ")),"Giới tính lệch Vai trò: NGÀI ĐẦU HỌ/Con trai phải Nam, Con gái/Vợ/Con dâu phải Nữ. ","")&` +
+    `IF(AND(C${r}<>"",D${r}<>IF(OR(C${r}="NGÀI ĐẦU HỌ",C${r}="Con trai",C${r}="Con rể"),"Nam","Nữ")),"Giới tính lệch Vai trò: NGÀI ĐẦU HỌ/Con trai/Con rể phải Nam, Con gái/Vợ/Con dâu phải Nữ. ","")&` +
     `IF(AND(C${r}="NGÀI ĐẦU HỌ",$B$1<>1),"NGÀI ĐẦU HỌ chỉ ở Đời bắt đầu nhánh 1. ","")&` +
     `IF(AND(C${r}="NGÀI ĐẦU HỌ",COUNTIF(${C},"NGÀI ĐẦU HỌ")>1),"Trùng NGÀI ĐẦU HỌ, chỉ có một NGÀI ĐẦU HỌ. ","")&` +
     `IF(E${r}="","Thiếu đời. ","")&` +
@@ -356,11 +374,12 @@ function checkFormula(row: number, end: number): string {
     `IF(AND(C${r}="Vợ",K${r}<>"",COUNTIFS(${K},K${r},${F},F${r},${C},"Vợ")>1),"Trùng thứ tự vợ trong cùng nhà. ","")&` +
     `IF(AND(G${r}<>"",COUNTIFS(${G},G${r},${F},F${r})>1),"Trùng thứ tự con cùng bố. ","")&` +
     `IF(AND(C${r}="Vợ",K${r}=""),"Thiếu Mã chồng. ","")&` +
+    `IF(AND(C${r}="Con rể",K${r}=""),"Con rể thiếu mã vợ ở cột Mã chồng. ","")&` +
     `IF(AND(C${r}="Vợ",K${r}<>"",F${r}<>"",A${r}<>K${r}&"_V"&F${r}),"Mã vợ phải là Mã chồng_V thứ tự. ","")&` +
-    `IF(AND(OR(C${r}="Vợ",C${r}="Con dâu chưa rõ chồng"),OR(G${r}<>"",I${r}<>"")),"Vợ/con dâu để trống Mã bố và Mã mẹ. ","")&` +
-    `IF(AND(C${r}<>"Vợ",C${r}<>"Con dâu chưa rõ chồng",C${r}<>"",K${r}<>""),"Con trai/con gái/NGÀI ĐẦU HỌ để trống Mã chồng. ","")&` +
+    `IF(AND(OR(C${r}="Vợ",C${r}="Con dâu chưa rõ chồng",C${r}="Con rể"),OR(G${r}<>"",I${r}<>"")),"Vợ/con dâu/con rể để trống Mã bố và Mã mẹ. ","")&` +
+    `IF(AND(C${r}<>"Vợ",C${r}<>"Con dâu chưa rõ chồng",C${r}<>"Con rể",C${r}<>"",K${r}<>""),"Con trai/con gái/NGÀI ĐẦU HỌ để trống Mã chồng. ","")&` +
     `IF(AND(C${r}="NGÀI ĐẦU HỌ",OR(G${r}<>"",I${r}<>"")),"NGÀI ĐẦU HỌ để trống Mã bố và Mã mẹ. ","")&` +
-    `IF(AND(C${r}<>"Vợ",C${r}<>"Con dâu chưa rõ chồng",C${r}<>"NGÀI ĐẦU HỌ",C${r}<>"",ROW()>${FIRST},G${r}=""),"Thiếu Mã bố. ","")&` +
+    `IF(AND(C${r}<>"Vợ",C${r}<>"Con dâu chưa rõ chồng",C${r}<>"Con rể",C${r}<>"NGÀI ĐẦU HỌ",C${r}<>"",ROW()>${FIRST},G${r}=""),"Thiếu Mã bố. ","")&` +
     `IF(OR(AND(G${r}<>"",G${r}=A${r}),AND(I${r}<>"",I${r}=A${r}),AND(K${r}<>"",K${r}=A${r})),"Mã bố/mẹ/chồng không được trỏ chính mình. ","")&` +
     `IF(AND(G${r}<>"",G${r}=I${r},${look('G', 4)}="Nam"),"Trùng Mã bố/mẹ. ","")&` +
     `IF(AND(G${r}<>"",${look('G', 2)}<>"",${look('G', 4)}<>"Nam",NOT(AND(${look('G', 3)}="Con gái",G${r}=I${r}))),"Mã bố phải là Nam. ","")&` +
@@ -369,8 +388,9 @@ function checkFormula(row: number, end: number): string {
     `IF(AND(I${r}<>"",${look('I', 2)}<>"",NOT(AND(I${r}=G${r},${look('I', 3)}="Con gái")),OR(${look('I', 4)}<>"Nữ",${look('I', 3)}<>"Vợ")),"Mã mẹ phải là Vợ (Nữ) của bố. ","")&` +
     `IF(AND(I${r}<>"",G${r}<>"",I${r}<>G${r},${look('I', 2)}<>"",${look('I', 11)}<>G${r}),"Mẹ không phải vợ của bố đã chọn. ","")&` +
     `IF(AND(I${r}<>"",${look('I', 5)}<>"",E${r}<>${look('I', 5)}+1),"Đời phải bằng đời mẹ + 1. ","")&` +
-    `IF(AND(K${r}<>"",${look('K', 2)}<>"",OR(${look('K', 4)}<>"Nam",${look('K', 3)}="Vợ",${look('K', 3)}="Con dâu chưa rõ chồng")),"Mã chồng phải là Nam, không phải Vợ/con dâu. ","")&` +
-    `IF(AND(K${r}<>"",${look('K', 5)}<>"",E${r}<>${look('K', 5)}),"Vợ phải cùng đời chồng. ","")&` +
+    `IF(AND(K${r}<>"",C${r}<>"Con rể",${look('K', 2)}<>"",OR(${look('K', 4)}<>"Nam",${look('K', 3)}="Vợ",${look('K', 3)}="Con dâu chưa rõ chồng",${look('K', 3)}="Con rể")),"Mã chồng phải là Nam, không phải Vợ/con dâu/con rể. ","")&` +
+    `IF(AND(K${r}<>"",C${r}="Con rể",${look('K', 2)}<>"",${look('K', 3)}<>"Con gái"),"Vợ của con rể phải là Con gái trong họ (ghi mã vợ ở cột Mã chồng). ","")&` +
+    `IF(AND(K${r}<>"",${look('K', 5)}<>"",E${r}<>${look('K', 5)}),IF(C${r}="Con rể","Con rể phải cùng đời vợ. ","Vợ phải cùng đời chồng. "),"")&` +
     `IF(AND(B${r}<>"",OR(M${r}<>"",N${r}<>""),COUNTIFS(${B},B${r},${M},M${r},${N},N${r})>1),"Trùng tên+năm sinh+năm mất. ","")&` +
     `IF(AND(M${r}<>"",OR(${year('M')}<1000,${year('M')}>YEAR(TODAY()))),"Năm sinh sai hoặc ở tương lai. ","")&` +
     `IF(AND(N${r}<>"",OR(${year('N')}<1000,${year('N')}>YEAR(TODAY()))),"Năm mất sai hoặc ở tương lai. ","")&` +
@@ -394,7 +414,7 @@ export function buildBranchWorkbook(members: Member[], sel: BranchSelection, met
     const values = branchRowValues(m, inBranch);
     const role = vaiTroLabel(m);
     const boMeMo = role === 'Con trai' || role === 'Con gái';
-    const chongMo = role === 'Vợ';
+    const chongMo = role === 'Vợ' || role === 'Con rể';
     const redCols = new Set<number>([...(boMeMo ? [] : [6, 7, 8, 9]), ...(chongMo ? [] : [10, 11])]);
     return values.map((v, c) => {
       const bg = redCols.has(c) ? CELL_RED_LOCKED : undefined;
@@ -402,7 +422,7 @@ export function buildBranchWorkbook(members: Member[], sel: BranchSelection, met
       // ngoài nhánh): Bố/Mẹ/Chồng để trống nên công thức không suy được
       // đời — ghi sẵn số đời thật, Excel tính lại không làm mất đời.
       if (c === 3) return formulaCell(genderFormula(row), c);
-      if (c === 4 && m.vai_tro === 'vo_dau' && !(m.id_chong && inBranch.has(m.id_chong))) {
+      if (c === 4 && (m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re') && !(m.id_chong && inBranch.has(m.id_chong))) {
         return dataCell(m.doi, c, bg);
       }
       if (c === 4) return formulaCell(doiFormula(row), c);
@@ -458,7 +478,7 @@ export function buildBranchWorkbook(members: Member[], sel: BranchSelection, met
     } satisfies Cell,
   ]);
   const pickRows: Cell[][] = [
-    ['Mã bố (tự cập nhật)', 'Mã mẹ (tự cập nhật)', 'Mã chồng (tự cập nhật)', ''].map((t) => ({
+    ['Mã bố (tự cập nhật)', 'Mã mẹ (tự cập nhật)', 'Mã chồng (tự cập nhật)', '', 'Mã vợ con gái (tự cập nhật)'].map((t) => ({
       value: t,
       type: String,
       fontWeight: 'bold' as const,
@@ -469,10 +489,11 @@ export function buildBranchWorkbook(members: Member[], sel: BranchSelection, met
   for (let i = 0; i < capacity; i++) {
     const row = FIRST + i;
     pickRows.push([
-      formulaCell(`=IF(AND(Dien_gia_pha!A${row}<>"",Dien_gia_pha!D${row}="Nam",Dien_gia_pha!C${row}<>"Vợ"),Dien_gia_pha!A${row},"")`, 0),
+      formulaCell(`=IF(AND(Dien_gia_pha!A${row}<>"",Dien_gia_pha!D${row}="Nam",Dien_gia_pha!C${row}<>"Vợ",Dien_gia_pha!C${row}<>"Con rể"),Dien_gia_pha!A${row},"")`, 0),
       formulaCell(`=IF(AND(Dien_gia_pha!A${row}<>"",Dien_gia_pha!D${row}="Nữ"),Dien_gia_pha!A${row},"")`, 1),
-      formulaCell(`=IF(AND(Dien_gia_pha!A${row}<>"",Dien_gia_pha!D${row}="Nam",Dien_gia_pha!C${row}<>"Vợ"),Dien_gia_pha!A${row},"")`, 2),
+      formulaCell(`=IF(AND(Dien_gia_pha!A${row}<>"",Dien_gia_pha!D${row}="Nam",Dien_gia_pha!C${row}<>"Vợ",Dien_gia_pha!C${row}<>"Con rể"),Dien_gia_pha!A${row},"")`, 2),
       dataCell('', 3),
+      formulaCell(`=IF(AND(Dien_gia_pha!A${row}<>"",Dien_gia_pha!C${row}="Con gái"),Dien_gia_pha!A${row},"")`, 4),
     ]);
   }
   return [
@@ -488,7 +509,7 @@ export function buildBranchWorkbook(members: Member[], sel: BranchSelection, met
       columns: BRANCH_COLUMN_WIDTHS.map((width) => ({ width })),
       stickyRowsCount: 3,
     },
-    { sheet: PICK_SHEET, data: pickRows, columns: [{ width: 18 }, { width: 18 }, { width: 18 }, { width: 2 }] },
+    { sheet: PICK_SHEET, data: pickRows, columns: [{ width: 18 }, { width: 18 }, { width: 18 }, { width: 2 }, { width: 18 }] },
   ];
 }
 
@@ -573,7 +594,7 @@ function lockRelationCells(
     if (i < 0 || i >= sel.members.length) return false;
     const role = roleOf(i);
     const boMeMo = role === 'Con trai' || role === 'Con gái';
-    const chongMo = role === 'Vợ';
+    const chongMo = role === 'Vợ' || role === 'Con rể';
     if (['G', 'H', 'I', 'J'].includes(col)) return !boMeMo;
     if (['K', 'L'].includes(col)) return !chongMo;
     return false;
@@ -607,7 +628,7 @@ function lockRelationCells(
 
   // --- conditional formatting: đổi Vai trò là ô quan hệ tự đỏ ---
   const boMeFormula = `NOT(OR($C${FIRST}="Con trai",$C${FIRST}="Con gái"))`;
-  const chongFormula = `$C${FIRST}<>"Vợ"`;
+  const chongFormula = `NOT(OR($C${FIRST}="Vợ",$C${FIRST}="Con rể"))`;
   const cf =
     `<conditionalFormatting sqref="G${FIRST}:H${end}"><cfRule type="expression" priority="1" dxfId="0"><formula>${xmlEscape(boMeFormula)}</formula></cfRule></conditionalFormatting>` +
     `<conditionalFormatting sqref="I${FIRST}:J${end}"><cfRule type="expression" priority="2" dxfId="0"><formula>${xmlEscape(boMeFormula)}</formula></cfRule></conditionalFormatting>` +
@@ -703,7 +724,7 @@ export function finalizeBranchWorkbook(bytes: Uint8Array, sel: BranchSelection):
   sel.members.forEach((m, i) => {
     const row = FIRST + i;
     const values = branchRowValues(m, inBranch);
-    cached.set(`D${row}`, m.vai_tro === 'xuat_dinh' ? 'Nam' : 'Nữ');
+    cached.set(`D${row}`, m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_re' ? 'Nam' : 'Nữ');
     cached.set(`E${row}`, m.doi);
     cached.set(`H${row}`, values[7]);
     cached.set(`J${row}`, values[9]);
@@ -729,13 +750,13 @@ export function finalizeBranchWorkbook(bytes: Uint8Array, sel: BranchSelection):
   // Dropdown phụ thuộc Vai trò: ô không thuộc vai trò nhận danh sách rỗng
   // (DS_Rong) + lỗi Stop nên không chọn/gán được; ô thuộc vai trò mở vàng.
   const dvParts: string[] = [
-    `<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorStyle="stop" errorTitle="Chọn Vai trò" sqref="C${FIRST}:C${end}"><formula1>"NGÀI ĐẦU HỌ,Con trai,Con gái,Vợ,Con dâu chưa rõ chồng"</formula1></dataValidation>`,
+    `<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorStyle="stop" errorTitle="Chọn Vai trò" sqref="C${FIRST}:C${end}"><formula1>"NGÀI ĐẦU HỌ,Con trai,Con gái,Vợ,Con dâu chưa rõ chồng,Con rể"</formula1></dataValidation>`,
   ];
   for (let row = FIRST; row <= end; row++) {
     const i = row - FIRST;
     const role = i < sel.members.length ? vaiTroLabel(sel.members[i]) : '';
     const boMeMo = role === 'Con trai' || role === 'Con gái';
-    const chongMo = role === 'Vợ';
+    const chongMo = role === 'Vợ' || role === 'Con rể';
     const known = i < sel.members.length;
     const err = 'errorTitle="Ô đỏ đã khóa" error="Ô này không thuộc Vai trò đã chọn nên đã khóa đỏ. Chỉ điền ô vàng còn mở."';
     if (!known || boMeMo) {
@@ -746,7 +767,7 @@ export function finalizeBranchWorkbook(bytes: Uint8Array, sel: BranchSelection):
     }
     if (!known || chongMo) {
       dvParts.push(
-        `<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorStyle="stop" ${err} sqref="K${row}"><formula1>INDIRECT(IF($C${row}="Vợ","DS_Chong","DS_Rong"))</formula1></dataValidation>`,
+        `<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorStyle="stop" ${err} sqref="K${row}"><formula1>INDIRECT(IF($C${row}="Vợ","DS_Chong",IF($C${row}="Con rể","DS_Vo","DS_Rong")))</formula1></dataValidation>`,
       );
     }
   }
@@ -760,9 +781,10 @@ export function finalizeBranchWorkbook(bytes: Uint8Array, sel: BranchSelection):
   for (let i = 0; i < capacity; i++) {
     const m = sel.members[i];
     const row = i + 2;
-    pickCached.set(`A${row}`, m && m.gioi_tinh === 'Nam' && m.vai_tro !== 'vo_dau' ? m.id : '');
+    pickCached.set(`A${row}`, m && m.gioi_tinh === 'Nam' && m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' ? m.id : '');
     pickCached.set(`B${row}`, m && m.gioi_tinh === 'Nu' ? m.id : '');
-    pickCached.set(`C${row}`, m && m.gioi_tinh === 'Nam' && m.vai_tro !== 'vo_dau' ? m.id : '');
+    pickCached.set(`C${row}`, m && m.gioi_tinh === 'Nam' && m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' ? m.id : '');
+    pickCached.set(`E${row}`, m && m.vai_tro === 'con_gai' ? m.id : '');
   }
   files['xl/worksheets/sheet3.xml'] = strToU8(patchFormulaCached(strFromU8(files['xl/worksheets/sheet3.xml']), pickCached));
 
@@ -793,6 +815,7 @@ export function finalizeBranchWorkbook(bytes: Uint8Array, sel: BranchSelection):
     `<definedName name="DS_Me">Danh_sach_chon!$B$2:$B$${capacity + 1}</definedName>` +
     `<definedName name="DS_Chong">Danh_sach_chon!$C$2:$C$${capacity + 1}</definedName>` +
     `<definedName name="DS_Rong">Danh_sach_chon!$D$2</definedName>` +
+    `<definedName name="DS_Vo">Danh_sach_chon!$E$2:$E$${capacity + 1}</definedName>` +
     `</definedNames>`;
   workbook = workbook.includes('<definedNames/>')
     ? workbook.replace('<definedNames/>', definedNames)

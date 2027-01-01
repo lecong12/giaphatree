@@ -74,9 +74,11 @@ export function generateGedcom(members: Member[]): string {
   };
   for (const m of uniq) {
     if (m.vai_tro === 'vo_dau' && m.id_chong && byId.has(m.id_chong)) getFam(m.id_chong, m.id);
+    // Con rể là HUSB, vợ con gái trong họ là WIFE.
+    if (m.vai_tro === 'con_re' && m.id_chong && byId.has(m.id_chong)) getFam(m.id, m.id_chong);
   }
   for (const m of uniq) {
-    if (m.vai_tro === 'vo_dau') continue;
+    if (m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re') continue;
     const bo = m.id_bo && byId.has(m.id_bo) ? m.id_bo : '';
     const me = m.id_me && byId.has(m.id_me) ? m.id_me : '';
     if (bo || me) getFam(bo || undefined, me || undefined).chil.push(m.id);
@@ -217,6 +219,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
 
   // Quan hệ từ FAM chuẩn.
   const chongOf = new Map<string, string>();
+  const famPairs: { husb: string; wife: string }[] = [];
   const boOf = new Map<string, string>();
   const meOf = new Map<string, string>();
   const voThuTu = new Map<string, number>();
@@ -226,6 +229,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
     const wife = idOf.get((f.fields.get('WIFE')?.[0] ?? '').trim());
     if (wife && husb) {
       chongOf.set(wife, husb);
+      famPairs.push({ husb, wife });
       voThuTu.set(wife, [...chongOf.values()].filter((h) => h === husb).length);
     }
     for (const c of f.fields.get('CHIL') ?? []) {
@@ -244,27 +248,57 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
     const id = idOf.get(r.xref)!;
     const sex = get(r, 'SEX').toUpperCase();
     const vaiRaw = get(r, '_VAI_TRO');
+    const explicit = vaiRaw === 'vo_dau' || vaiRaw === 'con_gai' || vaiRaw === 'xuat_dinh' || vaiRaw === 'con_re';
     const idChong = get(r, '_ID_CHONG') || chongOf.get(id) || '';
-    const vai_tro: Member['vai_tro'] =
-      vaiRaw === 'vo_dau' || vaiRaw === 'con_gai' || vaiRaw === 'xuat_dinh'
-        ? vaiRaw
-        : idChong
-          ? 'vo_dau'
-          : sex === 'F' && boOf.has(id)
-            ? 'con_gai'
-            : 'xuat_dinh';
+    const vai_tro: Member['vai_tro'] = explicit
+      ? vaiRaw
+      : idChong
+        ? 'vo_dau'
+        : sex === 'F' && boOf.has(id)
+          ? 'con_gai'
+          : 'xuat_dinh';
     return {
       r, id, vai_tro,
       ho_ten: get(r, 'NAME').replace(/\//g, '').replace(/\s+/g, ' ').trim(),
-      gioi_tinh: (sex === 'F' || vai_tro === 'vo_dau' || vai_tro === 'con_gai' ? 'Nu' : 'Nam') as Member['gioi_tinh'],
+      gioi_tinh: (vai_tro === 'con_re' || vai_tro === 'xuat_dinh' ? 'Nam' : sex === 'M' ? 'Nam' : 'Nu') as Member['gioi_tinh'],
       doiRaw: Number(get(r, '_GENERATION') || get(r, '_GEN') || get(r, '_DOI')) || 0,
       thuRaw: Number(get(r, '_THU_TU') || get(r, '_ORDER')) || 0,
       id_bo: get(r, '_ID_BO') || get(r, '_FID') || boOf.get(id) || '',
       id_me: get(r, '_ID_ME') || get(r, '_MID') || meOf.get(id) || '',
       id_chong: idChong,
+      explicit,
     };
   });
   const rawById = new Map(raw.map((x) => [x.id, x]));
+  // Suy con rể từ FAM chuẩn (file app khác, không _VAI_TRO): vợ có bố mẹ
+  // trong file (con gái trong họ) còn chồng không có bố mẹ trong file
+  // (người họ khác) -> chồng là con rể, vợ là con gái. _VAI_TRO tường
+  // minh luôn thắng; một phía tường minh thì phía kia theo.
+  for (const { husb, wife } of famPairs) {
+    const h = rawById.get(husb);
+    const w = rawById.get(wife);
+    if (!h || !w) continue;
+    const laConRe =
+      h.vai_tro === 'con_re' ||
+      w.vai_tro === 'con_gai' ||
+      (!h.explicit && !w.explicit && boOf.has(wife) && !boOf.has(husb));
+    if (laConRe) {
+      if (!h.explicit) h.vai_tro = 'con_re';
+      if (!w.explicit) w.vai_tro = 'con_gai';
+      if (h.vai_tro === 'con_re') {
+        h.id_chong = wife;
+        h.gioi_tinh = 'Nam';
+        if (w.vai_tro === 'con_gai') w.id_chong = '';
+        // Con của cặp này nối theo mẹ con gái (id_bo = id_me = mẹ).
+        for (const x of raw) {
+          if (x.id_bo === husb && x.id_me === wife) {
+            x.id_bo = wife;
+            x.id_me = wife;
+          }
+        }
+      }
+    }
+  }
 
   // Đời: thẻ riêng nếu có; không thì suy: vợ = đời chồng, con = đời bố + 1, gốc = 1.
   const doiOf = new Map<string, number>();
@@ -273,7 +307,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
     const x = rawById.get(id);
     if (!x || depth > 60) return 1;
     let d = x.doiRaw;
-    if (!d && x.vai_tro === 'vo_dau' && x.id_chong && rawById.has(x.id_chong)) d = tinhDoi(x.id_chong, depth + 1);
+    if (!d && (x.vai_tro === 'vo_dau' || x.vai_tro === 'con_re') && x.id_chong && rawById.has(x.id_chong)) d = tinhDoi(x.id_chong, depth + 1);
     if (!d && x.id_bo && rawById.has(x.id_bo)) d = tinhDoi(x.id_bo, depth + 1) + 1;
     if (!d) d = 1;
     doiOf.set(id, d);
@@ -295,9 +329,9 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
       vai_tro: x.vai_tro,
       gioi_tinh: x.gioi_tinh,
       doi,
-      id_bo: x.vai_tro === 'vo_dau' || doi <= 1 ? '' : x.id_bo,
-      id_me: x.vai_tro === 'vo_dau' || doi <= 1 ? '' : x.id_me,
-      id_chong: x.vai_tro === 'vo_dau' ? x.id_chong : '',
+      id_bo: x.vai_tro === 'vo_dau' || x.vai_tro === 'con_re' || doi <= 1 ? '' : x.id_bo,
+      id_me: x.vai_tro === 'vo_dau' || x.vai_tro === 'con_re' || doi <= 1 ? '' : x.id_me,
+      id_chong: x.vai_tro === 'vo_dau' || x.vai_tro === 'con_re' ? x.id_chong : '',
       thu_tu: x.thuRaw || (x.vai_tro === 'vo_dau' ? voThuTu.get(x.id) ?? 1 : conThuTu.get(x.id) ?? 1),
       trang_thai: dead ? 'da_mat' : 'con_song',
       nam_sinh: get(r, '_NAM_SINH') || parseGedDate(get(r, 'BIRT.DATE')),
@@ -327,6 +361,6 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
   const loc = locNguoiTrungLap(added, existing);
   const tongBoQua = skipped + loc.skippedCount;
   if (tongBoQua) warnings.push({ row: 0, message: `${tongBoQua} người đã có trên app — bỏ qua, không cấp mã mới, chỉ thêm người mới.` });
-  const unlinkedCount = loc.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).length;
+  const unlinkedCount = loc.added.filter((m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && !m.id_bo && m.doi > 1).length;
   return { added: loc.added, errors, warnings, unlinkedCount, skippedCount: tongBoQua };
 }

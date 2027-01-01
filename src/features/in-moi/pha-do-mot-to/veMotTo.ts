@@ -446,7 +446,7 @@ function veO(ctx: Ctx, b: OMotTo, coDoc: number, k: number) {
     const co = b.chuaNoi ? 4.6 * k : coChuNgangK(b.doi) * k;
     const dong = [
       { ten: tenHienThiIn(b.nguoi.ho_ten, b.doi).toUpperCase(), mau: mauNguoi },
-      ...b.vo.map((v) => ({ ten: tenHienThiIn(v.ho_ten, v.doi).toUpperCase(), mau: '#9333ea' })),
+      ...b.vo.map((v) => ({ ten: tenHienThiIn(v.ho_ten, v.doi).toUpperCase(), mau: v.vai_tro === 'con_re' ? '#047857' : '#9333ea' })),
     ];
     // Tên quá dài không vừa bề ngang ô ở cỡ chung mới co riêng tên đó.
     const coDong = dong.map((d) => {
@@ -467,7 +467,7 @@ function veO(ctx: Ctx, b: OMotTo, coDoc: number, k: number) {
     const dong = [
       ...tachTenDoc(b.nguoi.ho_ten, b.doi).map((t) => ({ t, mau: mauNguoi })),
       ...b.vo.flatMap((v) => tachTenDoc(v.ho_ten, v.doi)
-        .map((t) => ({ t, mau: '#9333ea' }))),
+        .map((t) => ({ t, mau: v.vai_tro === 'con_re' ? '#047857' : '#9333ea' }))),
     ];
     const gian = dong.length <= 5 ? 1.10 : 1.04; // ô dọc ít chữ giãn vừa phải
     // Một cỡ chữ duy nhất cho mọi ô dọc, vợ bằng chồng (anh Lê

@@ -625,7 +625,9 @@ export function MemberDetailDrawer({
             )}
             {member.vai_tro !== 'xuat_dinh' && spouse && (
               <div className="flex items-center gap-2 py-1">
-                <span className="text-stone-500 w-14 shrink-0">Chồng:</span>
+                <span className="text-stone-500 w-14 shrink-0">
+                  {member.vai_tro === 'con_re' ? 'Vợ:' : 'Chồng:'}
+                </span>
                 <button
                   type="button"
                   className={`${roleColors(spouse.vai_tro).linkTextClass} hover:underline font-semibold cursor-pointer text-left`}
@@ -917,7 +919,7 @@ export function MemberDetailDrawer({
             >
               <Pencil className="w-3.5 h-3.5" /> Đề xuất sửa
             </button>
-            {member.vai_tro !== 'vo_dau' && (
+            {(member.vai_tro === 'xuat_dinh' || member.vai_tro === 'con_gai') && (
               <button
                 type="button"
                 className="px-2.5 py-1.5 rounded-xl bg-white border border-stone-300 hover:bg-stone-50 text-sm font-bold flex items-center gap-1 cursor-pointer"
@@ -926,13 +928,13 @@ export function MemberDetailDrawer({
                 <UserPlus className="w-3.5 h-3.5" /> Thêm con
               </button>
             )}
-            {member.vai_tro === 'xuat_dinh' && (
+            {(member.vai_tro === 'xuat_dinh' || member.vai_tro === 'con_gai') && (
               <button
                 type="button"
                 className="px-2.5 py-1.5 rounded-xl bg-white border border-stone-300 hover:bg-stone-50 text-sm font-bold flex items-center gap-1 cursor-pointer"
                 onClick={() => onOpenProposalModal(member, 'add_spouse')}
               >
-                <HeartHandshake className="w-3.5 h-3.5" /> Thêm vợ
+                <HeartHandshake className="w-3.5 h-3.5" /> {member.vai_tro === 'con_gai' ? 'Thêm chồng (con rể)' : 'Thêm vợ'}
               </button>
             )}
             <button

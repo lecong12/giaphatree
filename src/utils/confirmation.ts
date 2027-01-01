@@ -136,7 +136,7 @@ export function descendantIds(
   }
   if (includeWives) {
     for (const m of members) {
-      if (m.vai_tro === 'vo_dau' && m.id_chong && ids.has(m.id_chong)) ids.add(m.id);
+      if ((m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re') && m.id_chong && ids.has(m.id_chong)) ids.add(m.id);
     }
   }
   return ids;
@@ -184,11 +184,11 @@ export function branchProgress(members: Member[]): BranchProgress {
   // qua descendantIds trên toàn bộ dữ liệu rồi lọc người hiển thị.
   const visible = members.filter(isPrintVisible);
   const doi2Heads = visible
-    .filter((m) => m.doi === 2 && m.vai_tro !== 'vo_dau')
+    .filter((m) => m.doi === 2 && m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re')
     .sort((a, b) => a.thu_tu - b.thu_tu);
   const headDoi = doi2Heads.length >= 3 ? 2 : 3;
   const heads = visible
-    .filter((m) => m.doi === headDoi && m.vai_tro !== 'vo_dau')
+    .filter((m) => m.doi === headDoi && m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re')
     .sort((a, b) => a.thu_tu - b.thu_tu || a.ho_ten.localeCompare(b.ho_ten, 'vi'));
   const byId = new Map(members.map((m) => [m.id, m]));
   const branches: BranchHead[] = heads.map((head) => {
