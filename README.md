@@ -1,4 +1,4 @@
-# Gia Phả Dòng Tộc
+# Gia Phả Dòng Tộc LC
 
 Ứng dụng web quản lý, tra cứu và in ấn gia phả dạng cây cho một dòng họ. Bản gốc là bản chia sẻ miễn phí (dữ liệu mẫu họ "Mẫu", 44 người, 9 đời); repo này đã bổ sung thêm các phân hệ mở rộng (Cổng di sản, Tiện ích, Quản trị, Hồ sơ & xác nhận, Việc họ, Quản lý nâng cao), đồng bộ Supabase cho bài viết/sự kiện/quỹ họ, **6 luồng in độc lập** (4 luồng phả đồ khổ lớn, Xuất cuốn gia phả PDF và In sổ gia phả — Phục lục Phụ ý), nối **con rể** với vợ, SQL Supabase chính thức chạy một lần (`supabase/schema-chinh-thuc.sql`) và adapter triển khai trên **Cloudflare Workers** bên cạnh **Vercel**.
 
