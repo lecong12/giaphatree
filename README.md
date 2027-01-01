@@ -8,7 +8,7 @@
 - Xem cây theo đời (không giới hạn số đời trên web), chạm/rê chuột vào ô để hiện đường kim vàng về NGÀI ĐẦU HỌ.
 - **Nhãn ô cây** bỏ chữ "Thứ", hiện nhãn phái (**Phái Nhất / Nhì / Ba / Bốn**) từ đời 5; **thanh tìm kiếm** không dấu hoạt động ở cả chế độ đầy đủ và thu gọn.
 - **Xem theo nhánh** (bảng thông tin → *Xem theo nhánh*), link mở thẳng tới một người (`#nguoi=<mã>`), **Tôi là ai** và **đường nối hai người** lên tổ chung.
-- **Menu trượt gọn (v1.6.2)** trong nút **☰ Menu** (luôn hiện cả chữ, thêm nút **☰ Menu nổi** góc dưới trái mở được cả ở hộp in/trang phụ, ẩn khi in giấy), nút **X tròn to (48px)** ở góc trên phải mọi màn; đầu trang nền đỏ trên điện thoại thu gọn thành thanh mỏng, chú thích màu thẻ ẩn mặc định; chống hiện họ "Mẫu" khi đã nối Supabase và có màn chờ khi mất mạng (**v1.6.1**).
+- **Menu trượt gọn (v1.6.2)** trong nút **☰ Menu** trên đầu trang (luôn hiện cả chữ; không nút Menu nổi góc dưới trái vì che nội dung), nút **X tròn to (48px)** ở góc trên phải mọi màn; đầu trang nền đỏ trên điện thoại thu gọn thành thanh mỏng, chú thích màu thẻ ẩn mặc định; chống hiện họ "Mẫu" khi đã nối Supabase và có màn chờ khi mất mạng (**v1.6.1**).
 - Tra xưng hô, lịch giỗ âm lịch, nhắc ngày giỗ (email tùy chọn), ảnh đại diện/ảnh mộ, biệt danh, nơi an táng, link bản đồ.
 
 ### Xác nhận, nhập liệu & an toàn dữ liệu
@@ -18,18 +18,20 @@
 - Tích **"Hiển thị trên phả đồ và file in"** cho từng người; xem **Danh sách ẩn** trong mục In ấn.
 - Nhập/xuất **CSV (23 cột)**, **Excel** (mẫu khóa ô theo vai trò) và **GEDCOM (.ged)**; hộp Xuất nhập xếp theo bước **1 Sao lưu → 2 Chọn cách nhập (Thêm người mới, bỏ qua trùng / Thay thế toàn bộ dữ liệu cũ) → 3 Chọn file**, chống nhập trùng, tải dữ liệu theo trang nên họ đông người (khoảng 1.000 người) không bị cắt ở 1.000 dòng.
 - **Nối con rể với vợ** (vai trò `con_re`): con rể hiện trong ô của vợ là con gái trong họ, hết hàng "Chưa nối"; sửa thông tin có ô chọn Vợ và gợi ý nối một chạm. Vợ thuộc họ khác nên không cần nối bố mẹ.
+- **Nhập Excel/GEDCOM chế độ Thêm cập nhật người trùng**: người đã có trên cây không bị bỏ qua hẳn mà được cập nhật thông tin bổ sung từ file qua màn So sánh (trạng thái `is_live` 0 = đã mất/1 = còn sống và cột Trạng thái, năm sinh/mất, ngày giỗ, ghi chú... điền chỗ còn trống, nối quan hệ còn thiếu); tự nối con rể theo ghi chú "Con rể, chồng của X (mã vợ)" là quy tắc chung cho mọi trường hợp, không hardcode tên — kể cả người đã có trên cây chưa nối. Chế độ Thay thế toàn bộ xóa sạch dữ liệu cũ rồi nhập đủ file.
 - **Quy tắc soát lỗi R1–R9** khi sửa từng người và phía máy chủ (trùng mã, nối sai người thân, sai đời, chưa đủ bố mẹ, tuổi thọ, nối vòng…); nhập hàng loạt GEDCOM/Excel chỉ chặn lỗi nguy hiểm thật, thiếu thông tin chỉ cảnh báo vàng.
 - **Sao lưu đầy đủ `.zip`** (dữ liệu + ảnh) về máy hoặc lên **Google Drive**, kèm khôi phục kiểm tra toàn vẹn.
 
 ### 6 luồng in ấn độc lập
-1. **Xuất bản in gia phả (hàng ngang kiểu Vr6)**: JPEG nét cao 9600×4800px; bản **PDF vector 120×240** nét ở mọi cỡ.
-2. **Xuất phả đồ trực quan** (theo cành).
-3. **Bộ tranh theo phái** (cho họ đông người): 5 tờ — 1 tờ tổng + mỗi phái một tờ (Phái Nhất–Nhì–Ba–Bốn từ đời 5), PDF vector.
-4. **Phả đồ một tờ** (`src/features/in-moi/pha-do-mot-to/`): một tờ ngang toàn họ, vợ chồng chung ô, đời 1–5 ô ngang, đời 6+ ô dọc tô màu theo 4 phái trong dải dọc riêng của phái, đường nối cha mẹ–con thẳng, mặc định khổ **176×480 cm**.
-5. **Xuất cuốn gia phả PDF**: chọn 1 trong 5 mẫu (Cổ điển trang trọng, Hiện đại tối giản, Tạp chí di sản, Tóm tắt tra cứu nhanh, Ấn phẩm kỷ niệm), tùy chỉnh bìa, bật/tắt chương, xem trước rồi xuất PDF qua hộp in trình duyệt.
-6. **In sổ gia phả — Phục lục Phụ ý**: sổ truyền thống theo family-app, chỉ nam huyết thống làm suất, mỗi suất một trang (với dữ liệu họ Lê Công 999 người hiện tại: **464 suất, 466 trang**), giấy kẻ ngang vàng nhạt, lề đỏ, toàn bộ chữ **font viết tay**, mở hai trang **lật vuốt/kéo góc giấy** (PageFlip), có ô nhập số trang, tìm người, nút Chỉnh sửa; in **một mặt A4**, mặt sau để trắng.
 
-Mỗi luồng là cơ chế riêng, không gộp chung; sửa luồng này không ảnh hưởng luồng khác.
+Trong hộp In ấn gia phả, 6 luồng liền nhau đúng thứ tự 1→6 (kiểu in phụ ở mục "Kiểu in thêm" sau luồng 6). **Mỗi luồng là cơ chế riêng, không gộp chung; sửa luồng này không ảnh hưởng luồng khác.**
+
+1. **Xuất bản in gia phả (hàng ngang kiểu Vr6)**: JPEG nét cao 9600×4800px (máy yếu tự thử khổ nhỏ hơn), JPEG xem trước 4800×2400, bản **PDF vector 120×240** nét ở mọi cỡ mang ra tiệm in; ô ngang suất đinh còn sống đời 5–6, nhãn đời tròn, chú thích ngày in/người lập/số người. Thiết kế khoảng 9 đời.
+2. **Xuất phả đồ trực quan**: phả đồ theo cành/nhánh, xem trực quan rồi xuất; dùng bộ asset khung/cuốn thư/câu đối chung của 3 luồng đầu, đường nối cha mẹ–con ưu tiên thẳng.
+3. **Bộ tranh theo phái** (cho họ đông người): 5 tờ — 1 tờ tổng (đủ mọi người kể cả chưa nối) + mỗi phái một tờ (Phái Nhất–Nhì–Ba–Bốn từ đời 5, đúng thứ tự trái→phải), PDF vector đúng khổ; chọn đời bắt đầu chia chi/phái hoặc Tự động.
+4. **Phả đồ một tờ** (`src/features/in-moi/pha-do-mot-to/`, asset riêng): một tờ ngang toàn họ, vợ chồng chung ô, đời 1–5 ô ngang, đời 6+ ô dọc tô màu theo 4 phái trong dải dọc riêng của phái, đường nối thẳng, cuốn thư "HỌ LÊ CÔNG" cong đều một cung, mặc định khổ **176×480 cm**, PDF vector 1:1 + JPEG.
+5. **Xuất cuốn gia phả PDF**: sách PDF độc lập, chọn 1 trong 5 mẫu (Cổ điển trang trọng, Hiện đại tối giản, Tạp chí di sản, Tóm tắt tra cứu nhanh, Ấn phẩm kỷ niệm), tùy chỉnh bìa (mặc định "GIA PHẢ HỌ LÊ CÔNG / Thôn Linh An, xã Nam Cửa Việt, tỉnh Quảng Trị"), bật/tắt 6 chương, xem trước rồi xuất qua hộp in trình duyệt ("Lưu dưới dạng PDF", bật "Đồ họa nền").
+6. **In sổ gia phả — Phục lục Phụ ý**: sổ truyền thống theo family-app, chỉ nam huyết thống làm suất, mỗi suất một trang, mặt sau trắng (dữ liệu họ Lê Công 999 người: **464 suất, 466 trang**), thứ tự Đời → Phái → chuỗi tổ tiên; bìa nâu sẫm serif trắng, trang trong giấy kẻ ngang lề đỏ, toàn bộ chữ **font viết tay** (họ tên chỉ hoa đầu mỗi từ), PageFlip mở hai trang **lật xuôi/ngược vuốt/kéo góc giấy**, ô nhập số trang, tìm người, nút Chỉnh sửa/In sổ/Đóng tương phản rõ; in **một mặt A4**.
 
 > Bản in khổ 120×240 thiết kế cho khoảng 9 đời; họ nhiều đời hơn app sẽ báo không vừa khổ thay vì in chữ quá nhỏ (khi đó dùng **Bộ tranh theo chi** hoặc **Phả đồ một tờ**).
 

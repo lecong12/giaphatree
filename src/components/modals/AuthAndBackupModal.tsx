@@ -257,6 +257,13 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     }
   };
 
+  // Chế độ Thêm: người trùng được cập nhật thông tin bổ sung (trạng thái...)
+  // thay vào bản trên cây, người mới nối thêm cuối — qua màn So sánh.
+  const apCapNhatNhap = (current: Member[], res: { added: Member[]; updated?: Member[] }): Member[] => {
+    const capNhat = new Map((res.updated ?? []).map((m) => [m.id, m]));
+    return [...current.map((m) => capNhat.get(m.id) ?? m), ...res.added];
+  };
+
   // Nhập gia phả từ file Excel mẫu (cột STT). Chỉ thêm người mới.
   const handleExcelFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -281,18 +288,18 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
         setStatusMsg(`Chưa nhập được: file có ${res.errors.length} lỗi (chữ đỏ bên dưới). Sửa trong Excel rồi tải lại.`);
         return;
       }
-      if (!res.added.length) {
+      if (!res.added.length && !res.updated?.length) {
         setStatusMsg(`File Excel không có người mới nào để thêm${res.skippedCount ? ` — ${res.skippedCount} người đã có trên cây, đã bỏ qua` : ''}.`);
         return;
       }
-      const base = thayThe ? res.added : [...currentMembers, ...res.added];
+      const base = thayThe ? res.added : apCapNhatNhap(currentMembers, res);
       const proposed = prepareProposed ? prepareProposed(base, thayThe) : base;
       setCompareState({
         current: currentMembers,
         proposed,
         label: thayThe
           ? `THAY THẾ TOÀN BỘ bằng Excel "${file.name}" (xóa ${currentMembers.length} người cũ, nhập ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`
-          : `Nhập Excel "${file.name}" (thêm ${res.added.length} người${res.skippedCount ? `, bỏ qua ${res.skippedCount} người đã có` : ''}${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
+          : `Nhập Excel "${file.name}" (thêm ${res.added.length} người${res.updatedCount ? `, cập nhật ${res.updatedCount} người đã có` : ''}${res.skippedCount ? `, ${res.skippedCount} người đã có trên cây` : ''}${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
         fileName: file.name,
         history: [],
         historyAvailable: false,
@@ -337,18 +344,18 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
         setStatusMsg(`Chưa nhập được: file GEDCOM có ${res.errors.length} lỗi (chữ đỏ bên dưới).`);
         return;
       }
-      if (!res.added.length) {
+      if (!res.added.length && !res.updated?.length) {
         setStatusMsg(`File GEDCOM không có người mới nào để thêm${res.skippedCount ? ` — ${res.skippedCount} người đã có trên cây, đã bỏ qua` : ' (đã có đủ trên app)'}.`);
         return;
       }
-      const base = thayThe ? res.added : [...currentMembers, ...res.added];
+      const base = thayThe ? res.added : apCapNhatNhap(currentMembers, res);
       const proposed = prepareProposed ? prepareProposed(base, thayThe) : base;
       setCompareState({
         current: currentMembers,
         proposed,
         label: thayThe
           ? `THAY THẾ TOÀN BỘ bằng GEDCOM "${file.name}" (xóa ${currentMembers.length} người cũ, nhập ${res.added.length} người${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`
-          : `Nhập GEDCOM "${file.name}" (thêm ${res.added.length} người${res.skippedCount ? `, bỏ qua ${res.skippedCount} người đã có` : ''}${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
+          : `Nhập GEDCOM "${file.name}" (thêm ${res.added.length} người${res.updatedCount ? `, cập nhật ${res.updatedCount} người đã có` : ''}${res.skippedCount ? `, ${res.skippedCount} người đã có trên cây` : ''}${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
         fileName: file.name,
         history: [],
         historyAvailable: false,
@@ -445,19 +452,19 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           setStatusMsg(`Chưa nhập được: file có ${res.errors.length} lỗi (chữ đỏ bên dưới). Sửa trong Excel rồi tải lại.`);
           return;
         }
-        if (!res.added.length) {
+        if (!res.added.length && !res.updated?.length) {
           setCompareState(null);
           setStatusMsg(`Đã tải dữ liệu mới nhất: file không còn người mới nào${res.skippedCount ? ` — ${res.skippedCount} người đã có trên cây, đã bỏ qua` : ''}.`);
           return;
         }
-        const base = thayThe ? res.added : [...fresh, ...res.added];
+        const base = thayThe ? res.added : apCapNhatNhap(fresh, res);
         setCompareState({
           ...compareState,
           current: fresh,
           proposed: prepareProposed ? prepareProposed(base, thayThe) : base,
           label: thayThe
             ? `THAY THẾ TOÀN BỘ bằng ${kind === 'excel' ? 'Excel' : 'GEDCOM'} "${file.name}" (xóa ${fresh.length} người cũ, nhập ${res.added.length} người)`
-            : `Nhập ${kind === 'excel' ? 'Excel' : 'GEDCOM'} "${file.name}" (thêm ${res.added.length} người${res.skippedCount ? `, bỏ qua ${res.skippedCount} người đã có` : ''}${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
+            : `Nhập ${kind === 'excel' ? 'Excel' : 'GEDCOM'} "${file.name}" (thêm ${res.added.length} người${res.updatedCount ? `, cập nhật ${res.updatedCount} người đã có` : ''}${res.skippedCount ? `, ${res.skippedCount} người đã có trên cây` : ''}${res.unlinkedCount ? `, ${res.unlinkedCount} chưa nối` : ''})`,
           unlinkedNewIds: res.added.filter((m) => m.vai_tro !== 'vo_dau' && !m.id_bo && m.doi > 1).map((m) => m.id),
           notice: 'Đã tải dữ liệu mới nhất, đọc lại file và cấp lại mã. Soát các thay đổi rồi bấm Lưu, hoặc Hủy.',
           conflictCount: 0,

@@ -98,6 +98,8 @@ export interface Member {
    * dù ô của mẹ không vẽ. Không lưu DB/CSV/Excel.
    */
   hang_me?: number;
+  /** Chỉ khi nhập file: trạng thái ghi rõ trong file (is_live/Trạng thái/DEAT), để chế độ Thêm cập nhật người trùng; không lưu DB. */
+  trang_thai_tu_file?: boolean;
 }
 
 export interface NewMemberInput {

@@ -762,8 +762,7 @@ export function App() {
           </div>
         )}
       </header>
-      {/* Nút Menu nổi: menu trượt bản trước luôn mở được, kể cả khi hộp in/trang phụ che thanh đầu */}
-      <MenuTrangChinh dauVao={dauVaoMenu} onChon={chonMucMenu} noi />
+      {/* Chỉ nút Menu trên đầu trang; không nút Menu nổi góc dưới trái (che nội dung Chưa nối nhánh). */}
 
       {/* Collapsible Filter Bar (for Guest, Member, Admin on Org Chart) */}
       {showFilterBar && activeTab === 'ORG_CHART' && (

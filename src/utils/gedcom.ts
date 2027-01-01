@@ -334,6 +334,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
       id_chong: x.vai_tro === 'vo_dau' || x.vai_tro === 'con_re' ? x.id_chong : '',
       thu_tu: x.thuRaw || (x.vai_tro === 'vo_dau' ? voThuTu.get(x.id) ?? 1 : conThuTu.get(x.id) ?? 1),
       trang_thai: dead ? 'da_mat' : 'con_song',
+      trang_thai_tu_file: r.fields.has('DEAT'),
       nam_sinh: get(r, '_NAM_SINH') || parseGedDate(get(r, 'BIRT.DATE')),
       ngay_mat: get(r, '_NGAY_MAT') || parseGedDate(get(r, 'DEAT.DATE')),
       ngay_gio_am: get(r, '_NGAY_GIO_AM'),
@@ -360,7 +361,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
   // Mã khác nhưng cùng một người (vd đã nhập bằng Excel trước) cũng bỏ qua.
   const loc = locNguoiTrungLap(added, existing);
   const tongBoQua = skipped + loc.skippedCount;
-  if (tongBoQua) warnings.push({ row: 0, message: `${tongBoQua} người đã có trên app — bỏ qua, không cấp mã mới, chỉ thêm người mới.` });
+  if (tongBoQua) warnings.push({ row: 0, message: `${tongBoQua} người đã có trên app — không cấp mã mới${loc.updatedCount ? `, cập nhật thông tin bổ sung cho ${loc.updatedCount} người` : ''}, chỉ thêm người mới.` });
   const unlinkedCount = loc.added.filter((m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && !m.id_bo && m.doi > 1).length;
-  return { added: loc.added, errors, warnings, unlinkedCount, skippedCount: tongBoQua };
+  return { added: loc.added, updated: loc.updated, updatedCount: loc.updatedCount, errors, warnings, unlinkedCount, skippedCount: tongBoQua };
 }

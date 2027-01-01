@@ -39,7 +39,7 @@ check('Vuốt trái đủ xa thì đóng', vuotDeDong(-80, 10) && !vuotDeDong(-3
 
 const app = readFileSync('src/App.tsx', 'utf8');
 const header = app.slice(app.indexOf('<header'), app.indexOf('</header>'));
-check('App nối menu thanh đầu + nút nổi', (app.match(/<MenuTrangChinh /g) ?? []).length === 2 && header.includes('<MenuTrangChinh') && app.includes('chonMucMenu} noi'));
+check('App chỉ nối menu thanh đầu, không nút nổi (anh Lê 01/01/2027)', (app.match(/<MenuTrangChinh /g) ?? []).length === 1 && header.includes('<MenuTrangChinh') && !app.includes('chonMucMenu} noi'));
 check('Thanh đầu không còn nút chức năng cũ', ['setLunarModalOpen(true)', 'setStatsModalOpen(true)', 'setPrintModalOpen(true)', 'setBackupModalOpen(true)', 'setChangeHistoryModalOpen(true)', 'setPwaModalOpen(true)', 'setLoginModalOpen(true)', 'setGuideOpen(true)', "setActiveTab('ADMIN_EDITOR')"].every((x) => !header.includes(x)));
 check('Phần đầu mở rộng chỉ còn chú giải', header.includes('<ChuGiaiDau />') && header.includes('max-h-[32dvh] overflow-y-auto'));
 check('Mobile luôn mở đầu thu gọn thanh mỏng (anh Lê 31/12/2026)', app.includes("window.matchMedia('(max-width: 1023px)').matches) return true"));
@@ -68,7 +68,7 @@ if (failed) process.exit(1);
 
 const menuTsx = readFileSync('src/features/menu-truot/MenuTrangChinh.tsx', 'utf8');
 check('Nút Menu luôn có chữ Menu cả điện thoại', menuTsx.includes('<span>Menu</span>') && !menuTsx.includes('hidden sm:inline'));
-check('Có nút Menu nổi góc dưới trái, ẩn khi in', menuTsx.includes('fixed left-3 bottom-3') && menuTsx.includes('print:hidden'));
+check('Không còn nút Menu nổi góc dưới trái', !menuTsx.includes('fixed left-3 bottom-3'));
 check('Màn khách cũng thấy nút Menu', app.includes('data-nut-menu-khach'));
 check('Menu có Thống kê dòng tộc', tv.includes('thong-ke-dong-toc'));
 console.log(`test-menu-truot-062 bổ sung: ${passed} đạt, ${failed} không đạt`);

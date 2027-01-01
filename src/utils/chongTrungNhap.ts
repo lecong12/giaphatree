@@ -32,15 +32,30 @@ export function chuKyNguoi(m: Member, byId: Map<string, Member>, cache = new Map
 
 export interface LocTrungResult {
   added: Member[];
+  /** Người đã có trên cây được cập nhật thông tin bổ sung từ file (trạng thái, năm sinh/mất, giỗ, ghi chú, nối con rể...). */
+  updated: Member[];
+  updatedCount: number;
   skippedCount: number;
   skippedIds: string[];
 }
+
+const TRUONG_BO_SUNG = [
+  'nam_sinh', 'ngay_mat', 'ngay_gio_am', 'thong_tin_chong', 'nghe_nghiep',
+  'noi_cong_tac', 'hoc_vi', 'hoc_ham', 'giai_thuong', 'so_dien_thoai',
+  'dia_chi', 'ghi_chu', 'biet_danh', 'noi_an_tang', 'link_ban_do',
+] as const;
+
+const boCoTrangThaiFile = (m: Member): Member => {
+  if (!m.trang_thai_tu_file) return m;
+  const { trang_thai_tu_file: _bo, ...rest } = m;
+  return rest as Member;
+};
 
 /** Lọc người sắp nhập đã có trên cây: bỏ qua, quan hệ của người mới còn lại
  *  trỏ sang người đã có tương ứng. Đếm theo hàng đợi từng chữ ký nên hai
  *  người trùng tên thật (cùng chữ ký) vẫn nhập đủ số lượng còn thiếu. */
 export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungResult {
-  if (!added.length || !existing.length) return { added, skippedCount: 0, skippedIds: [] };
+  if (!added.length || !existing.length) return { added: added.map(boCoTrangThaiFile), updated: [], updatedCount: 0, skippedCount: 0, skippedIds: [] };
   const existingById = new Map(existing.map((m) => [m.id, m]));
   const addedById = new Map(added.map((m) => [m.id, m]));
   const combined = new Map([...existingById, ...addedById]);
@@ -62,7 +77,11 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
     return tenChuan(them.ho_ten) === tenChuan(co.ho_ten) && them.doi === co.doi;
   };
   const khop = (them: Member, co: Member): boolean => {
-    if (them.vai_tro === 'vo_dau' || them.vai_tro === 'con_re') {
+    // Con rể trong file (đã tự nối vợ từ ghi chú) trùng với người trên cây
+    // còn ghi tạm Con trai chưa nối: vẫn là một người, cập nhật thành con_re.
+    if (them.vai_tro === 'con_re' && co.vai_tro === 'xuat_dinh') {
+      if (co.id_bo || co.id_me) return false;
+    } else if (them.vai_tro === 'vo_dau' || them.vai_tro === 'con_re') {
       if (!quanHeKhop(them.id_chong, co.id_chong)) return false;
     } else {
       if (!quanHeKhop(them.id_bo, co.id_bo)) return false;
@@ -81,15 +100,24 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
   };
   const remap = new Map<string, string>();
   const skippedIds: string[] = [];
+  const capTrung: { them: Member; co: Member }[] = [];
   const sorted = [...added].sort((a, b) => a.doi - b.doi || (a.vai_tro === 'vo_dau' || a.vai_tro === 'con_re' ? 1 : 0) - (b.vai_tro === 'vo_dau' || b.vai_tro === 'con_re' ? 1 : 0));
   const keep = new Set<string>();
   for (const m of sorted) {
-    const q = ungVien.get(khoa(m)) ?? [];
-    let idx = q.findIndex((co) => co.thu_tu === m.thu_tu && khop(m, co));
-    if (idx < 0) idx = q.findIndex((co) => khop(m, co));
-    if (idx >= 0) {
-      remap.set(m.id, q.splice(idx, 1)[0].id);
+    const khoaAlt = m.vai_tro === 'con_re'
+      ? `${tenChuan(m.ho_ten)}|${m.doi}|xuat_dinh|${m.gioi_tinh}`
+      : null;
+    const queues = [ungVien.get(khoa(m)) ?? [], ...(khoaAlt ? [ungVien.get(khoaAlt) ?? []] : [])];
+    let found: Member | undefined;
+    for (const q of queues) {
+      let idx = q.findIndex((co) => co.thu_tu === m.thu_tu && khop(m, co));
+      if (idx < 0) idx = q.findIndex((co) => khop(m, co));
+      if (idx >= 0) { found = q.splice(idx, 1)[0]; break; }
+    }
+    if (found) {
+      remap.set(m.id, found.id);
       skippedIds.push(m.id);
+      capTrung.push({ them: m, co: found });
     } else {
       keep.add(m.id);
     }
@@ -97,8 +125,44 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
   const mapId = (id: string) => remap.get(id) ?? id;
   const kept = added
     .filter((m) => keep.has(m.id))
-    .map((m) => ({ ...m, id_bo: mapId(m.id_bo), id_me: mapId(m.id_me), id_chong: mapId(m.id_chong) }));
-  return { added: kept, skippedCount: skippedIds.length, skippedIds };
+    .map((m) => boCoTrangThaiFile({ ...m, id_bo: mapId(m.id_bo), id_me: mapId(m.id_me), id_chong: mapId(m.id_chong) }));
+  // Người trùng: cập nhật thông tin bổ sung từ file qua màn So sánh, thay vì
+  // bỏ qua hẳn (trước đây trạng thái đã mất trong file không bao giờ tới cây
+  // cũ ở chế độ Thêm, nên còn sống bị đếm sai hàng trăm người).
+  const updated: Member[] = [];
+  for (const { them, co } of capTrung) {
+    const moi: Member = { ...co };
+    let doi = false;
+    if (them.trang_thai_tu_file && them.trang_thai !== co.trang_thai) {
+      moi.trang_thai = them.trang_thai;
+      doi = true;
+    }
+    for (const truong of TRUONG_BO_SUNG) {
+      const giaTriFile = String(them[truong] ?? '').trim();
+      if (giaTriFile && !String(co[truong] ?? '').trim()) {
+        (moi as unknown as Record<string, string>)[truong] = them[truong];
+        doi = true;
+      }
+    }
+    // Nối quan hệ còn thiếu (vd con rể chưa nối vợ trên cây).
+    if (them.vai_tro === 'con_re' && them.id_chong) {
+      const voId = mapId(them.id_chong);
+      if (co.vai_tro !== 'con_re' || co.id_chong !== voId || co.id_bo || co.id_me) {
+        moi.vai_tro = 'con_re';
+        moi.id_chong = voId;
+        moi.id_bo = '';
+        moi.id_me = '';
+        moi.doi = them.doi;
+        doi = true;
+      }
+    } else {
+      if (!co.id_bo && them.id_bo) { moi.id_bo = mapId(them.id_bo); doi = true; }
+      if (!co.id_me && them.id_me) { moi.id_me = mapId(them.id_me); doi = true; }
+      if (!co.id_chong && them.id_chong) { moi.id_chong = mapId(them.id_chong); doi = true; }
+    }
+    if (doi) updated.push(boCoTrangThaiFile(moi));
+  }
+  return { added: kept, updated, updatedCount: updated.length, skippedCount: skippedIds.length, skippedIds };
 }
 
 export interface BanSaoResult {

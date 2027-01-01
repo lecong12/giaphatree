@@ -88,6 +88,9 @@ export interface ExcelImportResult {
   unlinkedCount: number;
   /** Số người đã có trên cây bị bỏ qua (chống nhập trùng). */
   skippedCount?: number;
+  /** Người đã có trên cây được cập nhật thông tin bổ sung từ file (chế độ Thêm). */
+  updated?: Member[];
+  updatedCount?: number;
 }
 
 export function formatIssue(i: ExcelIssue): string {
@@ -145,6 +148,7 @@ interface Row {
   ten_bo: string;
   nam_sinh: string;
   trang_thai: Member['trang_thai'];
+  trang_thai_tu_file: boolean;
   nam_mat: string;
   ngay_gio: string;
   biet_danh: string;
@@ -291,6 +295,7 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
       ten_bo: get(cells, 'ten_bo', 'text', excelRow),
       nam_sinh: get(cells, 'nam_sinh', 'nam', excelRow),
       trang_thai,
+      trang_thai_tu_file: mapped !== null || colOf.has('trang_thai') || colOf.has('is_live'),
       nam_mat,
       ngay_gio,
       biet_danh: get(cells, 'biet_danh', 'text', excelRow).slice(0, 200),
@@ -486,6 +491,7 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
       id_chong,
       thu_tu,
       trang_thai: r.trang_thai,
+      trang_thai_tu_file: r.trang_thai_tu_file,
       nam_sinh: r.nam_sinh,
       ngay_mat: r.trang_thai === 'da_mat' ? r.nam_mat : '',
       ngay_gio_am: r.ngay_gio,
@@ -528,12 +534,12 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
   const addedNoiRe = noiRe.members.slice(existing.length);
   for (const { husband, wife } of noiRe.linked) if (addedNoiRe.some((m) => m.id === husband.id)) warnings.push({ row: 0, message: `Đã tự nối con rể ${husband.ho_ten} với vợ ${wife.ho_ten} (Đời ${wife.doi}) theo ghi chú.` });
   const loc = locNguoiTrungLap(addedNoiRe, existing);
-  if (loc.skippedCount) warnings.push({ row: 0, message: `${loc.skippedCount} người đã có trên cây — bỏ qua, không cấp mã mới, chỉ thêm người mới.` });
+  if (loc.skippedCount) warnings.push({ row: 0, message: `${loc.skippedCount} người đã có trên cây — không cấp mã mới${loc.updatedCount ? `, cập nhật thông tin bổ sung cho ${loc.updatedCount} người` : ''}, chỉ thêm người mới.` });
   const conChuaNoi = loc.added.filter((m) => m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re' && !m.id_bo && m.doi > 1).length;
   if (conChuaNoi > 0) {
     warnings.push({ row: 0, message: `${conChuaNoi} người chưa có Bố. Lưu xong, họ nằm ở hàng "Chưa nối" để nối sau.` });
   }
-  return { added: loc.added, errors, warnings, unlinkedCount: conChuaNoi, skippedCount: loc.skippedCount };
+  return { added: loc.added, updated: loc.updated, updatedCount: loc.updatedCount, errors, warnings, unlinkedCount: conChuaNoi, skippedCount: loc.skippedCount };
 }
 
 
@@ -550,7 +556,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   if (headerIdx < 0) return null;
   const errors: ExcelIssue[] = []; const warnings: ExcelIssue[] = [];
   const get=(cells:unknown[],names:string[])=>{ for(const n of names){ const i=[...col.entries()].find(([h])=>h.startsWith(n))?.[1]; if(i!==undefined) return cellText(cells[i], n.includes('gio')?'gio':'text').text; } return ''; };
-  type R={row:number,id:string,ho_ten:string,vai:string,gt:'Nam'|'Nu'|null,doi:number,thu:number,bo:string,me:string,chong:string,nam_sinh:string,nam_mat:string,gio:string,ghi:string,trang_thai:Member['trang_thai']};
+  type R={row:number,id:string,ho_ten:string,vai:string,gt:'Nam'|'Nu'|null,doi:number,thu:number,bo:string,me:string,chong:string,nam_sinh:string,nam_mat:string,gio:string,ghi:string,trang_thai:Member['trang_thai'],trang_thai_tu_file:boolean};
   const parsed:R[]=[];
   // Cột Mã người/Giới tính/Đời là công thức. File tạo bằng chương trình
   // (chưa mở Excel tính lại) không có cached value nên đọc ra trống:
@@ -575,7 +581,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     }
     const id=get(cells,['ma nguoi','id tu sinh']).toUpperCase();
     const gtFile=gioiTinhOf(get(cells,['gioi tinh'])); const gtRole:'Nam'|'Nu'=(vaiRaw.includes('cu to')||vaiRaw.includes('con trai')||vai==='xuat_dinh'||vai==='con_re')?'Nam':'Nu';
-    const namMatSimple=get(cells,['nam mat']); const gioSimple=get(cells,['ngay gio']); const ttSimple=get(cells,['trang thai']); const isLiveSimple=get(cells,['is_live','is live']); const mappedSimple=trangThaiTuExcel(ttSimple,isLiveSimple,namMatSimple,gioSimple); if(!mappedSimple&&ttSimple.trim())warnings.push({row,column:'Trạng thái',message:`"${boDau(ttSimple)}" không hiểu, tạm ghi Còn sống.`}); const r:R={row,id,ho_ten:ho.replace(/\s+/g,' '),vai,gt:gtRole,doi,thu,bo:boCode,me:meCode,chong,nam_sinh:get(cells,['nam sinh']),nam_mat:namMatSimple,gio:gioSimple,ghi:get(cells,['ghi chu']),trang_thai:mappedSimple??'con_song'};
+    const namMatSimple=get(cells,['nam mat']); const gioSimple=get(cells,['ngay gio']); const ttSimple=get(cells,['trang thai']); const isLiveSimple=get(cells,['is_live','is live']); const mappedSimple=trangThaiTuExcel(ttSimple,isLiveSimple,namMatSimple,gioSimple); if(!mappedSimple&&ttSimple.trim())warnings.push({row,column:'Trạng thái',message:`"${boDau(ttSimple)}" không hiểu, tạm ghi Còn sống.`}); const r:R={row,id,ho_ten:ho.replace(/\s+/g,' '),vai,gt:gtRole,doi,thu,bo:boCode,me:meCode,chong,nam_sinh:get(cells,['nam sinh']),nam_mat:namMatSimple,gio:gioSimple,ghi:get(cells,['ghi chu']),trang_thai:mappedSimple??'con_song',trang_thai_tu_file:mappedSimple!==null||[...col.keys()].some(h=>h.startsWith('trang thai')||h.startsWith('is_live')||h.startsWith('is live'))};
     if(gtFile&&gtFile!==gtRole)warnings.push({row,column:'Giới tính',message:'Giới tính lệch Vai trò, app tự sửa: NGÀI ĐẦU HỌ/Con trai/Con rể = Nam, Con gái/Vợ/Con dâu = Nữ.'});
     parsed.push(r);
     if(!thu||thu<1)errors.push({row,column:'Thứ tự',message:'Thiếu thứ tự con/vợ.'});
@@ -665,14 +671,14 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   let unlinkedCount=0;
   const added:Member[]=parsed.map(r=>{
     if(r.vai!=='vo_dau'&&r.vai!=='con_re'&&!r.bo&&r.doi>1)unlinkedCount++;
-    return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'||r.vai==='con_re'?map(r.chong):'',thu_tu:r.thu,trang_thai:r.trang_thai,nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:r.ghi,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
+    return{id:map(r.id),ho_ten:r.ho_ten,vai_tro:r.vai as Member['vai_tro'],gioi_tinh:r.gt!,doi:r.doi,id_bo:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.bo),id_chong:r.vai==='vo_dau'||r.vai==='con_re'?map(r.chong):'',thu_tu:r.thu,trang_thai:r.trang_thai,trang_thai_tu_file:r.trang_thai_tu_file,nam_sinh:r.nam_sinh,ngay_mat:r.nam_mat,ngay_gio_am:r.gio,thong_tin_chong:'',nghe_nghiep:'',noi_cong_tac:'',hoc_vi:'',hoc_ham:'',giai_thuong:'',so_dien_thoai:'',dia_chi:'',ghi_chu:r.ghi,chua_xac_minh:false,hien_thi_in:true,id_me:r.vai==='vo_dau'||r.vai==='con_re'||r.doi<=1?'':map(r.me),biet_danh:'',noi_an_tang:'',link_ban_do:'',xac_nhan:'chua',xac_nhan_boi:'',xac_nhan_luc:null,version:1};
   });
   const noiRe=tuNoiConReTuGhiChu([...existing,...added]);const addedNoiRe=noiRe.members.slice(existing.length);for(const{husband,wife}of noiRe.linked)if(addedNoiRe.some(m=>m.id===husband.id))warnings.push({row:0,message:`Đã tự nối con rể ${husband.ho_ten} với vợ ${wife.ho_ten} (Đời ${wife.doi}) theo ghi chú.`});
   const loc=locNguoiTrungLap(addedNoiRe,existing);
-  if(loc.skippedCount)warnings.push({row:0,message:`${loc.skippedCount} người đã có trên cây — bỏ qua, không cấp mã mới, chỉ thêm người mới.`});
+  if(loc.skippedCount)warnings.push({row:0,message:`${loc.skippedCount} người đã có trên cây — không cấp mã mới${loc.updatedCount?`, cập nhật thông tin bổ sung cho ${loc.updatedCount} người`:''}, chỉ thêm người mới.`});
   if(collide&&loc.added.some(m=>remap.has([...remap.entries()].find(([,v])=>v===m.id)?.[0]??'')))warnings.push({row:0,message:'một số mã người trong file trùng mã người khác trên cây, app đã cấp mã mới cho riêng những người đó và giữ nguyên quan hệ.'});
   const conChuaNoi=loc.added.filter(m=>m.vai_tro!=='vo_dau'&&m.vai_tro!=='con_re'&&!m.id_bo&&m.doi>1).length;
-  return{added:loc.added,errors,warnings,unlinkedCount:conChuaNoi,skippedCount:loc.skippedCount};
+  return{added:loc.added,updated:loc.updated,updatedCount:loc.updatedCount,errors,warnings,unlinkedCount:conChuaNoi,skippedCount:loc.skippedCount};
 }
 
 /** Đọc file người dùng chọn (.xlsx hoặc .csv) thành mảng dòng. */
