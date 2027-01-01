@@ -8,6 +8,7 @@ import {
 } from '../../utils/excelBranchExport';
 import { HelpButton } from './Guide';
 import { downloadGedcom, parseGedcom } from '../../utils/gedcom';
+import { serializeFullCsv, triggerFileDownload } from '../../utils/csv';
 import { timBanSaoNhapLap } from '../../utils/chongTrungNhap';
 import React, { useMemo, useRef, useState } from 'react';
 import {
@@ -326,6 +327,15 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     setStatusMsg(`✅ Đã xuất ${branchSel.members.length} người ra ${fileName} (GEDCOM 5.5.1).`);
   };
 
+  // Xuất CSV: MỘT file duy nhất gộp Data + dData (đầy đủ 41 cột Data/dData
+  // + pid/nguon_sheet + cột app), tải thẳng .csv, không zip, không tách hai file.
+  const handleExportCsv = () => {
+    if (!branchSel.members.length || busy) return;
+    const fileName = `gia-pha-Data-dData-${new Date().toISOString().slice(0, 10)}.csv`;
+    triggerFileDownload(serializeFullCsv(branchSel.members), fileName, 'text/csv;charset=utf-8;');
+    setStatusMsg(`✅ Đã xuất ${branchSel.members.length} người ra một file CSV duy nhất ${fileName} (gộp Data + dData).`);
+  };
+
   // Nhập GEDCOM (.ged) từ app gia phả khác / file đã xuất: chỉ thêm người mới,
   // đi qua màn hình So sánh như nhập Excel.
   const handleGedcomFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -641,6 +651,9 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
             </button>
             <button type="button" disabled={busy || branchSel.members.length === 0} onClick={handleExportGedcom} className="w-full min-h-[48px] p-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 cursor-pointer">
               <Download className="w-4 h-4" /> Xuất GEDCOM (.ged){branchSel.members.length ? ` (${branchSel.members.length} người)` : ''}
+            </button>
+            <button type="button" disabled={busy || branchSel.members.length === 0} onClick={handleExportCsv} className="w-full min-h-[48px] p-3 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 cursor-pointer">
+              <Download className="w-4 h-4" /> Xuất CSV một file duy nhất (gộp Data + dData){branchSel.members.length ? ` (${branchSel.members.length} người)` : ''}
             </button>
           </div>
 
