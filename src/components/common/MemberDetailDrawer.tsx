@@ -204,9 +204,9 @@ export function MemberDetailDrawer({
       ? (allMembers.find((m) => m.id === member.id_chong) ?? null)
       : null;
   const husbandChildren = husbandForWife
-    ? allMembers
+    ? displayMembers
         .filter((m) => m.id_bo === husbandForWife.id)
-        .sort((a, b) => (a.thu_tu ?? 999) - (b.thu_tu ?? 999))
+        .sort((a, b) => (a.thu_tu ?? 999) - (b.thu_tu ?? 999) || a.id.localeCompare(b.id))
     : [];
   const handleAssignMother = async (child: Member, motherId: string) => {
     if (!onAssignChildMother || assigningChildId) return;
@@ -651,7 +651,7 @@ export function MemberDetailDrawer({
                       onClick={() => onNavigateToMember(c)}
                     >
                       {c.ho_ten}
-                      {c.thu_tu ? ` (thứ ${c.thu_tu})` : ''}
+                      {c.thu_tu ? ` (${c.thu_tu})` : ''}
                     </button>
                   ))}
                 </div>
@@ -671,7 +671,7 @@ export function MemberDetailDrawer({
                       onClick={() => onNavigateToMember(s)}
                     >
                       {s.ho_ten}
-                      {s.thu_tu ? ` (thứ ${s.thu_tu})` : ''}
+                      {s.thu_tu ? ` (${s.thu_tu})` : ''}
                     </button>
                   ))}
                 </div>
@@ -723,7 +723,7 @@ export function MemberDetailDrawer({
                           <span className="min-w-0">
                             <span className={`font-semibold ${roleColors(child.vai_tro).linkTextClass}`}>
                               {child.ho_ten}
-                              {child.thu_tu ? ` (thứ ${child.thu_tu})` : ''}
+                              {child.thu_tu ? ` (${child.thu_tu})` : ''}
                               {child.nam_sinh ? ` • sinh ${chiNam(child.nam_sinh)}` : ''}
                             </span>
                             <span className="block text-base text-stone-500">
@@ -761,7 +761,7 @@ export function MemberDetailDrawer({
                         onClick={() => onNavigateToMember(c)}
                       >
                         {c.ho_ten}
-                        {c.thu_tu ? ` (thứ ${c.thu_tu})` : ''}
+                        {c.thu_tu ? ` (${c.thu_tu})` : ''}
                       </button>
                     ))}
                   </div>
