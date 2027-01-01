@@ -233,6 +233,9 @@ export function applySelectedDiff(
       (base as unknown as Record<string, unknown>)[field] = (
         next as unknown as Record<string, unknown>
       )[field];
+      // Order tuyệt đối từ file: dịch thứ tự phải giữ nguyên số gốc,
+      // không chèn/dịch như sửa tay Thứ N.
+      if (field === 'thu_tu' && next.thu_tu_tu_file) base.thu_tu_tu_file = true;
       rowsById.set(cell.memberId, base);
     }
   }
@@ -241,7 +244,13 @@ export function applySelectedDiff(
   // tự +1, sửa thu_tu/xoá người cũng dịch/đóng hở — các hàng bị dịch
   // được thêm vào kế hoạch ghi để ghi nhật ký thu_tu như hàng sửa tay.
   const shifted = applySiblingOrderShift(current, [...rowsById.values()], deleteIds);
-  const rowsToWrite = shifted.changedRows;
+  // Cờ nhập file chỉ dùng trong lúc dựng kế hoạch, không để sót trên
+  // hàng sắp ghi/trạng thái local (sửa tay sau này lại thành order file).
+  const rowsToWrite = shifted.changedRows.map((r) => {
+    if (!r.thu_tu_tu_file && r.thu_tu_goc_file === undefined && !r.trang_thai_tu_file) return r;
+    const { thu_tu_tu_file: _a, thu_tu_goc_file: _b, trang_thai_tu_file: _c, ...sach } = r;
+    return sach as Member;
+  });
   const expectedVersions = new Map<string, number | null>();
   for (const row of rowsToWrite) {
     const cur = currentById.get(row.id);

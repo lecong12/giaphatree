@@ -46,8 +46,10 @@ const TRUONG_BO_SUNG = [
 ] as const;
 
 const boCoTrangThaiFile = (m: Member): Member => {
-  if (!m.trang_thai_tu_file && !m.thu_tu_tu_file) return m;
-  const { trang_thai_tu_file: _bo, thu_tu_tu_file: _bo2, ...rest } = m;
+  if (!m.trang_thai_tu_file && m.thu_tu_goc_file === undefined) return m;
+  // Giữ thu_tu_tu_file: màn So sánh/dịch thứ tự cần biết đây là order
+  // tuyệt đối ghi rõ trong file, không phải chèn tay Thứ N.
+  const { trang_thai_tu_file: _bo, thu_tu_goc_file: _bo2, ...rest } = m;
   return rest as Member;
 };
 
@@ -109,7 +111,21 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
       : null;
     const queues = [ungVien.get(khoa(m)) ?? [], ...(khoaAlt ? [ungVien.get(khoaAlt) ?? []] : [])];
     let found: Member | undefined;
-    for (const q of queues) {
+    // Cùng mã người là cùng một người, thắng mọi chữ ký tên/quan hệ:
+    // anh em ruột trùng tên (vd nhiều Lê HVVD cùng bố mẹ) mà thu_tu trên
+    // cây đang sai thì khớp theo thu_tu sẽ gán order của người này cho
+    // người kia, nhập lại file nguồn vẫn không sửa được tận gốc.
+    const cungMaRaw = existingById.get(m.id);
+    const cungMa = cungMaRaw && cungMaRaw.doi === m.doi &&
+      (tenChuan(cungMaRaw.ho_ten) === tenChuan(m.ho_ten) || cungMaRaw.vai_tro === m.vai_tro)
+      ? cungMaRaw : undefined;
+    if (cungMa) {
+      for (const q of ungVien.values()) {
+        const idx = q.findIndex((co) => co.id === cungMa.id);
+        if (idx >= 0) { found = q.splice(idx, 1)[0]; break; }
+      }
+    }
+    for (const q of found ? [] : queues) {
       let idx = q.findIndex((co) => co.thu_tu === m.thu_tu && khop(m, co));
       if (idx < 0) idx = q.findIndex((co) => khop(m, co));
       if (idx >= 0) { found = q.splice(idx, 1)[0]; break; }
@@ -146,10 +162,14 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
     }
     // Order ghi rõ trong file là nguồn đúng: nhập Thêm phải cập nhật
     // thu_tu người trùng (qua So sánh), nếu không order sai sẵn trên
-    // cây không bao giờ sửa được bằng nhập lại. Thứ tự suy từ số dòng
-    // (file mẫu STT, không có cờ) thì không ghi đè.
-    if (them.thu_tu_tu_file && them.thu_tu >= 1 && them.thu_tu !== co.thu_tu) {
-      moi.thu_tu = them.thu_tu;
+    // cây không bao giờ sửa được bằng nhập lại. File mẫu STT không có
+    // cột Thứ tự: hạng gốc trong file theo từng mẹ nằm ở thu_tu_goc_file
+    // (thu_tu của người mới đã cộng nối tiếp sau con có sẵn nên không
+    // dùng để ghi đè người trùng).
+    const orderFile = them.thu_tu_goc_file ?? (them.thu_tu_tu_file ? them.thu_tu : undefined);
+    if (orderFile !== undefined && orderFile >= 1 && orderFile !== co.thu_tu) {
+      moi.thu_tu = orderFile;
+      moi.thu_tu_tu_file = true;
       doi = true;
     }
     // Nối quan hệ còn thiếu (vd con rể chưa nối vợ trên cây).

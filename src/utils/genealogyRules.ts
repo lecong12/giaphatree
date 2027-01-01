@@ -574,6 +574,48 @@ export function applySiblingOrderShift(
           (a.thu_tu || 999) - (b.thu_tu || 999) ||
           (inputIndex.get(a.id) ?? 0) - (inputIndex.get(b.id) ?? 0),
       );
+    const coXoaTrongNhom = [...deleted].some((id) => {
+      const prev = prevById.get(id);
+      return prev && (isNumberedChild(prev) || isStandaloneDaughterInLaw(prev)) && groupKey(prev) === fatherId;
+    });
+    // Người rời nhóm (đổi bố/mẹ/vai trò) cũng là biến động: nhà cũ phải
+    // đóng hở như khi xoá. Nhóm con dâu chưa rõ chồng dịch theo khi dãy
+    // con cùng bố thêm/bớt người.
+    const coRoiNhom = updatedRows.some((row) => {
+      const prev = prevById.get(row.id);
+      return prev && (isNumberedChild(prev) || isStandaloneDaughterInLaw(prev)) &&
+        groupKey(prev) === fatherId && groupKey(row) !== fatherId;
+    });
+    const laNhomDau = fatherId.endsWith('|__dau__');
+    const boCuaNhom = fatherId.slice(0, fatherId.lastIndexOf('|'));
+    const coBienDongCungBo = laNhomDau && (
+      updatedRows.some((row) => {
+        const prev = prevById.get(row.id);
+        return [prev, row].some((m) => m && isNumberedChild(m) && String(m.id_bo).trim() === boCuaNhom) &&
+          (!prev || isExplicit(row));
+      }) ||
+      [...deleted].some((id) => {
+        const prev = prevById.get(id);
+        return prev && isNumberedChild(prev) && String(prev.id_bo).trim() === boCuaNhom;
+      })
+    );
+    const coBienDongNhom = coXoaTrongNhom || coRoiNhom || coBienDongCungBo;
+    // Không ai đổi thứ tự/nhà/vai trò và không xoá ai trong nhóm thì
+    // giữ nguyên thu_tu từng người: sửa năm sinh/ghi chú không được
+    // đánh số lại cả nhà (đóng hở order gốc, đóng dấu dãy đang sai).
+    if (explicit.length === 0 && !coBienDongNhom) continue;
+    // Nhập file: người đã có mang order tuyệt đối ghi rõ trong file
+    // (order/_ORDER/Thứ tự) thì ghi đúng số gốc đó, người còn lại giữ
+    // nguyên số đang đúng — không chèn/dịch như sửa tay Thứ N, không
+    // đóng hở làm mất order nguồn.
+    if (
+      explicit.length > 0 &&
+      !coBienDongNhom &&
+      explicit.every((m) => prevById.has(m.id) && m.thu_tu_tu_file)
+    ) {
+      for (const m of explicit) assignedThuTu.set(m.id, Math.max(1, Math.trunc(m.thu_tu) || 1));
+      continue;
+    }
     // Chèn theo khối cùng Thứ N: nhập hàng loạt có thể có nhiều người
     // cùng thu_tu (vd chưa rõ mẹ, order trùng giữa các mẹ) — chèn từng
     // người một tại cùng vị trí sẽ đảo ngược thứ tự trong file.
@@ -668,6 +710,17 @@ export function applyWifeOrderShift(
     };
     const ordered = prevWives.filter((m) => finalIds.has(m.id) && !isExplicit(nextById.get(m.id)!));
     const explicit = finalWives.filter(isExplicit).sort((a, b) => a.thu_tu - b.thu_tu || a.id.localeCompare(b.id));
+    if (explicit.length === 0) continue;
+    // Cả nhóm vợ mới hoàn toàn (thay toàn bộ/nhập chi mới): giữ nguyên
+    // thứ vợ ghi trong file, kể cả hở số, không đóng hở đánh lại.
+    if (prevWives.length === 0) {
+      for (const m of finalWives) assigned.set(m.id, Math.max(1, Math.trunc(m.thu_tu) || 1));
+      continue;
+    }
+    if (explicit.every((m) => prevById.has(m.id) && m.thu_tu_tu_file)) {
+      for (const m of explicit) assigned.set(m.id, Math.max(1, Math.trunc(m.thu_tu) || 1));
+      continue;
+    }
     for (const wife of explicit) {
       const pos = Math.min(Math.max(Math.trunc(wife.thu_tu) || ordered.length + 1, 1), ordered.length + 1);
       ordered.splice(pos - 1, 0, wife);

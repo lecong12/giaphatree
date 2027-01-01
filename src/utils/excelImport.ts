@@ -447,23 +447,60 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
   const idOf = new Map<number, string>();
   const isWifeRow = (r: Row) => r.chong.kind !== 'none' && r.gioi_tinh === 'Nu';
   const isConReRow = (r: Row) => r.chong.kind !== 'none' && r.gioi_tinh === 'Nam';
+  // Mã ứng viên xác định theo thứ tự dòng/đời như lần nhập đầu: nhập lại
+  // cùng file STT thì ứng viên trùng mã của CHÍNH người đó trên cây
+  // (kể cả anh em trùng tên HVVD) — giữ mã để khớp đúng người và sửa
+  // order. Ứng viên trùng người khác mới cấp mã nối tiếp sau cây.
+  const tenKhoaStt = (s: string) => boDau(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const refTenDoi = (ref: Ref): { ten: string; doi: number } | null => {
+    if (ref.kind === 'stt') { const x = bySTT.get(ref.stt); return x ? { ten: tenKhoaStt(x.ho_ten), doi: doiOf.get(x.stt) ?? 0 } : null; }
+    if (ref.kind === 'id') { const x = existingById.get(ref.id); return x ? { ten: tenKhoaStt(x.ho_ten), doi: x.doi } : null; }
+    return null;
+  };
+  const cungNguoiStt = (r: Row, candidate: string): boolean => {
+    const co = existingById.get(candidate);
+    if (!co || tenKhoaStt(co.ho_ten) !== tenKhoaStt(r.ho_ten) || co.doi !== doiOf.get(r.stt) || co.gioi_tinh !== r.gioi_tinh) return false;
+    const khopQuanHe = (ref: Ref, coId: string) => {
+      const a = refTenDoi(ref);
+      if (!a || !coId) return true;
+      const trenCay = existingById.get(coId);
+      return trenCay ? a.ten === tenKhoaStt(trenCay.ho_ten) && a.doi === trenCay.doi : false;
+    };
+    return khopQuanHe(r.bo, co.id_bo) && khopQuanHe(r.me, co.id_me) && khopQuanHe(r.chong, co.id_chong);
+  };
   const nonWives = parsed.filter((r) => !isWifeRow(r)).sort((a, b) => doiOf.get(a.stt)! - doiOf.get(b.stt)! || a.excelRow - b.excelRow);
+  const seqByDoi = new Map<number, number>();
   for (const r of nonWives) {
     const d = doiOf.get(r.stt)!;
-    let n = (maxByDoi.get(d) ?? 0) + 1;
-    while (usedIds.has(`D${d}_${String(n).padStart(3, '0')}`)) n++;
-    const id = `D${d}_${String(n).padStart(3, '0')}`;
-    maxByDoi.set(d, n);
+    const seq = (seqByDoi.get(d) ?? 0) + 1;
+    seqByDoi.set(d, seq);
+    const candidate = `D${d}_${String(seq).padStart(3, '0')}`;
+    let id = candidate;
+    if (usedIds.has(candidate) && !cungNguoiStt(r, candidate)) {
+      let n = (maxByDoi.get(d) ?? 0) + 1;
+      while (usedIds.has(`D${d}_${String(n).padStart(3, '0')}`)) n++;
+      id = `D${d}_${String(n).padStart(3, '0')}`;
+      maxByDoi.set(d, n);
+    } else {
+      maxByDoi.set(d, Math.max(maxByDoi.get(d) ?? 0, seq));
+    }
     usedIds.add(id);
     idOf.set(r.stt, id);
   }
   const refId = (ref: Ref): string => (ref.kind === 'stt' ? idOf.get(ref.stt) ?? '' : ref.kind === 'id' ? ref.id : '');
   const wives = parsed.filter(isWifeRow).sort((a, b) => a.excelRow - b.excelRow);
+  const wifeSeq = new Map<string, number>();
   for (const r of wives) {
     const husband = refId(r.chong);
-    let n = 1;
-    while (usedIds.has(`${husband}_V${n}`)) n++;
-    const id = `${husband}_V${n}`;
+    const seq = (wifeSeq.get(husband) ?? 0) + 1;
+    wifeSeq.set(husband, seq);
+    const candidate = `${husband}_V${seq}`;
+    let id = candidate;
+    if (usedIds.has(candidate) && !cungNguoiStt(r, candidate)) {
+      let n = 1;
+      while (usedIds.has(`${husband}_V${n}`)) n++;
+      id = `${husband}_V${n}`;
+    }
     usedIds.add(id);
     idOf.set(r.stt, id);
   }
@@ -479,6 +516,11 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
   }
   const wifeNo = new Map<string, number>();
   for (const m of existing) if (m.vai_tro === 'vo_dau' && m.id_chong) wifeNo.set(m.id_chong, Math.max(wifeNo.get(m.id_chong) ?? 0, m.thu_tu || 0));
+  // Hạng order gốc TRONG file theo từng mẹ/chồng (mẫu STT không có cột
+  // Thứ tự, thứ tự dòng là order): nhập Thêm dùng hạng này sửa thu_tu
+  // người trùng, tách khỏi thu_tu nối tiếp cấp cho người mới ở trên.
+  const fileKidCount = new Map<string, number>();
+  const fileWifeNo = new Map<string, number>();
 
   let unlinkedCount = 0;
   const added: Member[] = [];
@@ -490,13 +532,18 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
     const id_bo = isWife || isConRe ? '' : refId(r.bo);
     const id_chong = isWife || isConRe ? refId(r.chong) : '';
     let thu_tu = 1;
+    let thu_tu_goc_file: number | undefined;
     if (isWife) {
       thu_tu = (wifeNo.get(id_chong) ?? 0) + 1;
       wifeNo.set(id_chong, thu_tu);
+      thu_tu_goc_file = (fileWifeNo.get(id_chong) ?? 0) + 1;
+      fileWifeNo.set(id_chong, thu_tu_goc_file);
     } else if (id_bo) {
       const k = `${id_bo}|${refId(r.me)}`;
       thu_tu = (kidCount.get(k) ?? 0) + 1;
       kidCount.set(k, thu_tu);
+      thu_tu_goc_file = (fileKidCount.get(k) ?? 0) + 1;
+      fileKidCount.set(k, thu_tu_goc_file);
     }
     const doi = doiOf.get(r.stt)!;
     let ghi_chu = r.ghi_chu;
@@ -515,6 +562,8 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
       id_bo,
       id_chong,
       thu_tu,
+      thu_tu_tu_file: thu_tu_goc_file !== undefined,
+      thu_tu_goc_file,
       trang_thai: r.trang_thai,
       trang_thai_tu_file: r.trang_thai_tu_file,
       nam_sinh: r.nam_sinh,
@@ -684,13 +733,34 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
     else if(!seenDup.has(k)) seenDup.set(k,`dòng ${r.row} trong file`);
   }
   if(errors.length)return{added:[],errors,warnings,unlinkedCount:0};
-  // mã người trùng cây có sẵn: cấp mã người mới nhất quán cho cả file, giữ quan hệ.
+  // Mã người trùng cây có sẵn: cùng mã + cùng tên/đời/vai trò/giới tính
+  // + quan hệ khớp là CÙNG một người (nhập lại file nguồn) — giữ nguyên
+  // mã để khớp đúng người, nhất là anh em ruột trùng tên HVVD mà order
+  // trên cây đang sai. Chỉ cấp mã mới cho mã trùng của người KHÁC
+  // (file xuất theo chi nhập vào cây chính), giữ quan hệ nhất quán.
   const remap=new Map<string,string>(); const used=new Set(existing.map(m=>m.id)); const max=new Map<number,number>();
   for(const m of existing){const x=/^D(\d+)_(\d+)$/.exec(m.id);if(x)max.set(+x[1],Math.max(max.get(+x[1])??0,+x[2]));}
-  const collide=parsed.some(r=>used.has(r.id));
+  const tenKhoa=(s:string)=>boDau(s).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+  const cungNguoi=(r:R):boolean=>{
+    const co=existingById.get(r.id); if(!co)return false;
+    if(tenKhoa(co.ho_ten)!==tenKhoa(r.ho_ten)||co.doi!==r.doi||co.gioi_tinh!==r.gt)return false;
+    const vaiKhop=co.vai_tro===r.vai||(r.vai==='con_re'&&co.vai_tro==='xuat_dinh');
+    if(!vaiKhop)return false;
+    const tenQuanHe=(ref:string,coId:string):boolean=>{
+      if(!ref||!coId)return true;
+      const trongFile=byId.get(ref); const trenCay=existingById.get(coId);
+      if(!trongFile||!trenCay)return ref===coId;
+      return tenKhoa(trongFile.ho_ten)===tenKhoa(trenCay.ho_ten)&&trongFile.doi===trenCay.doi;
+    };
+    return tenQuanHe(r.bo,co.id_bo)&&tenQuanHe(r.me,co.id_me)&&tenQuanHe(r.chong,co.id_chong);
+  };
+  const canCapMaMoi=(r:R)=>used.has(r.id)&&!cungNguoi(r);
+  const collide=parsed.some(canCapMaMoi);
   if(collide){
-    for(const r of parsed.filter(x=>x.vai!=='vo_dau'||!x.chong)){let n=(max.get(r.doi)??0)+1;while(used.has(`D${r.doi}_${String(n).padStart(3,'0')}`))n++;const id=`D${r.doi}_${String(n).padStart(3,'0')}`;max.set(r.doi,n);used.add(id);remap.set(r.id,id);}
-    for(const r of parsed.filter(x=>x.vai==='vo_dau'&&x.chong)){const h=remap.get(r.chong)??r.chong;let n=r.thu;while(used.has(`${h}_V${n}`))n++;const id=`${h}_V${n}`;used.add(id);remap.set(r.id,id);}
+    // Mã giữ nguyên của người cùng một người không được cấp trùng cho ai khác.
+    for(const r of parsed)if(!canCapMaMoi(r))used.add(r.id);
+    for(const r of parsed.filter(x=>(x.vai!=='vo_dau'||!x.chong)&&canCapMaMoi(x))){let n=(max.get(r.doi)??0)+1;while(used.has(`D${r.doi}_${String(n).padStart(3,'0')}`))n++;const id=`D${r.doi}_${String(n).padStart(3,'0')}`;max.set(r.doi,n);used.add(id);remap.set(r.id,id);}
+    for(const r of parsed.filter(x=>x.vai==='vo_dau'&&x.chong&&canCapMaMoi(x))){const h=remap.get(r.chong)??r.chong;let n=r.thu;while(used.has(`${h}_V${n}`))n++;const id=`${h}_V${n}`;used.add(id);remap.set(r.id,id);}
   }
   const map=(id:string)=>remap.get(id)??id;
   let unlinkedCount=0;

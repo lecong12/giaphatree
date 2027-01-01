@@ -1497,7 +1497,12 @@ export function useGenealogyStore() {
     ): Promise<MemberWriteResult> => {
       // Khóa liên động giỗ → đã mất + tên viết hoa: áp cho mọi đường ghi
       // qua đây (đề xuất được duyệt, Admin sửa, bảng Excel, nhập CSV/JSON).
-      updatedRows = updatedRows.map((m) => applyHoTenUpper(applyGioStatus(m)));
+      // Cờ order từ file chỉ dùng ở đường So sánh nhập file; đường ghi
+      // tay/batch này sửa thu_tu là chèn/dịch như chốt cũ.
+      updatedRows = updatedRows.map((m) => {
+        const { thu_tu_tu_file: _a, thu_tu_goc_file: _b, trang_thai_tu_file: _c, ...sach } = m;
+        return applyHoTenUpper(applyGioStatus(sach as Member));
+      });
       // Ảnh chụp trước khi ghi: ghi lỗi (không phải lệch version) thì trả màn hình về.
       const snapshotBefore = membersRef.current;
       const prevAll = replaceAll ? [] : membersRef.current;

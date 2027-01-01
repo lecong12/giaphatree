@@ -411,7 +411,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
     if (m.id_bo && tonTai(m.id_bo) && m.id_bo !== co.id_bo) { moi.id_bo = m.id_bo; doi = true; }
     if (m.id_me && tonTai(m.id_me) && m.id_me !== co.id_me) { moi.id_me = m.id_me; doi = true; }
     if (m.id_chong && tonTai(m.id_chong) && m.id_chong !== co.id_chong) { moi.id_chong = m.id_chong; doi = true; }
-    if (doi) { const { thu_tu_tu_file: _bo, trang_thai_tu_file: _bo2, ...sach } = moi; updatedCungMa.push(sach as Member); }
+    if (doi) { const { trang_thai_tu_file: _bo2, thu_tu_goc_file: _bo3, ...sach } = moi; updatedCungMa.push({ ...sach, thu_tu_tu_file: m.thu_tu_tu_file } as Member); }
   }
   // Mã khác nhưng cùng một người (vd đã nhập bằng Excel trước) cũng bỏ qua.
   const loc = locNguoiTrungLap(nguoiMoi, existing);
