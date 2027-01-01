@@ -175,6 +175,19 @@ check('in: trang đúng A4, dòng không bị cắt qua trang',
 // con gái/vợ/con rể không có trang riêng; bìa + suất + bìa sau.
 check('suất chỉ nam huyết thống', dl.trangSuat.map((m) => m.muc.id).join(',') === 'goc,con,phu,chau');
 check('tổng trang kể bìa = suất + 2', dl.trangSuat.length + 2 === 6);
+check('toàn bộ chữ trang sổ Dancing Script cả xem trước và in',
+  cssSo.includes(".sgp-trang *:not(.sgp-nut-sua)")
+  && cssSo.includes("font-family: 'Dancing Script', 'Sriracha', 'Segoe Script', cursive !important")
+  && tsxSo.includes('Dancing+Script:wght@400;500;600;700'));
+check('nút điều khiển sổ tương phản đậm rõ cả giao diện tối',
+  cssSo.includes('.sgp-dieu-khien-so { color: #1f2937; }')
+  && cssSo.includes('.sgp-dieu-khien-so .sgp-tim input::placeholder { color: #475569; opacity: 1; }')
+  && cssSo.includes('.sgp-dieu-khien-so .sgp-nut:disabled { color: #475569; opacity: .65; }'));
+check('PageFlip thật kéo góc cong trang có bóng như family-app',
+  tsxSo.includes("import { PageFlip } from 'page-flip'")
+  && tsxSo.includes('drawShadow: true') && tsxSo.includes('showPageCorners: true')
+  && tsxSo.includes('showCover: true') && tsxSo.includes("flipNext('bottom')")
+  && cssSo.includes('.sgp-pageflip .sgp-trang'));
 check('tsx sổ có bìa Linh An + điều khiển tìm/số trang/Chỉnh sửa',
   tsxSo.includes('Thôn Linh An, xã Nam Cửa Việt - Quảng Trị')
   && tsxSo.includes('Tìm người') && tsxSo.includes('Chỉnh sửa')

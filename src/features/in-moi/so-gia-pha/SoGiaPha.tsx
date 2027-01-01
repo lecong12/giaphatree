@@ -5,7 +5,8 @@
 // 999 người), mở hai trang cạnh nhau, vuốt/kéo góc giấy để lật, ô nhập số
 // trang, tìm người, nút Chỉnh sửa bật nút Sửa từng mục, in một mặt A4 mặt
 // sau trắng. Độc lập với 5 luồng còn lại, không đụng đối lưu.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PageFlip } from 'page-flip';
 import { createPortal } from 'react-dom';
 import { BookMarked, ChevronLeft, ChevronRight, Pencil, Printer, Search, X } from 'lucide-react';
 import type { Member } from '../../../types/genealogy';
@@ -13,7 +14,7 @@ import { dungDuLieuSo, type DuLieuSo, type MucSo } from './duLieuSo';
 import './SoGiaPha.css';
 
 const FONT_URL =
-  'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&display=swap';
+  'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;500;600;700&display=swap';
 
 function napFontSo() {
   if (document.querySelector('link[data-font-so-gia-pha]')) return;
@@ -42,26 +43,23 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
   const tongTrang = suat.length + 2; // bìa trước + suất + bìa sau = 466
   // trang: 0 = bìa, 1..N = suất, N+1 = bìa sau. Màn rộng mở hai trang.
   const [trang, setTrang] = useState(0);
-  const [haiTrang, setHaiTrang] = useState(() => window.innerWidth >= 900);
-  const [huongLat, setHuongLat] = useState<'toi' | 'lui'>('toi');
   const [cheDoSua, setCheDoSua] = useState(false);
   const [tim, setTim] = useState('');
   const [hienKetQua, setHienKetQua] = useState(false);
   const [oSoTrang, setOSoTrang] = useState('');
   const [dangIn, setDangIn] = useState(false);
-  const keoRef = useRef<{ x: number; y: number } | null>(null);
+  const sachRef = useRef<PageFlip | null>(null);
+  const trangRef = useRef(0);
+  trangRef.current = trang;
 
   useEffect(() => {
     napFontSo();
     document.body.classList.add('so-gia-pha-mo');
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    const onResize = () => setHaiTrang(window.innerWidth >= 900);
     window.addEventListener('keydown', onKey);
-    window.addEventListener('resize', onResize);
     return () => {
       document.body.classList.remove('so-gia-pha-mo');
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('resize', onResize);
     };
   }, [onClose]);
 
@@ -75,14 +73,23 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
     return () => { window.clearTimeout(hen); window.removeEventListener('afterprint', xong); };
   }, [dangIn]);
 
-  const buoc = haiTrang ? 2 : 1;
-  const latToiTrang = (t: number, huong?: 'toi' | 'lui') => {
+  const capNhatTrang = useCallback((t: number) => {
+    setTrang(t);
+    setOSoTrang(t >= 1 && t <= suat.length ? String(t) : '');
+  }, [suat.length]);
+  const latToiTrang = (t: number) => {
     const dich = Math.min(Math.max(t, 0), tongTrang - 1);
-    setHuongLat(huong ?? (dich >= trang ? 'toi' : 'lui'));
-    setTrang(dich);
-    setOSoTrang(dich >= 1 && dich <= suat.length ? String(dich) : '');
+    if (sachRef.current) {
+      if (dich !== sachRef.current.getCurrentPageIndex()) sachRef.current.flip(dich, 'bottom');
+    } else capNhatTrang(dich);
   };
-  const lat = (delta: number) => latToiTrang(trang + delta * buoc, delta > 0 ? 'toi' : 'lui');
+  const lat = (delta: number) => {
+    if (sachRef.current) {
+      if (delta > 0) sachRef.current.flipNext('bottom');
+      else sachRef.current.flipPrev('bottom');
+    } else latToiTrang(trang + delta);
+  };
+  const nhanSach = useCallback((sach: PageFlip | null) => { sachRef.current = sach; }, []);
 
   const diToiSoTrang = () => {
     const n = parseInt(oSoTrang, 10);
@@ -120,29 +127,6 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
     if (t > 0) latToiTrang(t);
   };
 
-  // Vuốt / kéo góc giấy để lật trang.
-  const batDauKeo = (x: number, y: number) => { keoRef.current = { x, y }; };
-  const ketThucKeo = (x: number, y: number) => {
-    const dau = keoRef.current;
-    keoRef.current = null;
-    if (!dau) return;
-    const dx = x - dau.x;
-    const dy = y - dau.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) lat(dx < 0 ? 1 : -1);
-  };
-
-  const trangHienThi = haiTrang && trang > 0 && trang < tongTrang - 1
-    ? [trang, trang + 1].filter((t) => t < tongTrang)
-    : [trang];
-
-  const veTrang = (t: number) => {
-    if (t === 0) return <BiaSo key="bia" />;
-    if (t === tongTrang - 1) return <section key="bia-sau" className="sgp-trang sgp-bia sgp-bia-sau" aria-label="Bìa sau" />;
-    return (
-      <TrangSuat key={suat[t - 1].muc.id} dl={dl} m={suat[t - 1]} soTrangIn={t}
-        cheDoSua={cheDoSua} onSuaNguoi={onSuaNguoi} />
-    );
-  };
 
   return createPortal(
     <div className="sgp" role="dialog" aria-label="In sổ gia phả — Phục lục Phụ ý">
@@ -211,20 +195,10 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
             </div>
           ) : (
             <>
-              <div
-                className={`sgp-mo-sach${haiTrang && trangHienThi.length > 1 ? ' sgp-hai-trang' : ''}`}
-                onTouchStart={(e) => batDauKeo(e.touches[0].clientX, e.touches[0].clientY)}
-                onTouchEnd={(e) => ketThucKeo(e.changedTouches[0].clientX, e.changedTouches[0].clientY)}
-                onMouseDown={(e) => batDauKeo(e.clientX, e.clientY)}
-                onMouseUp={(e) => ketThucKeo(e.clientX, e.clientY)}
-              >
-                <div key={`${trang}-${huongLat}`} className={`sgp-lat sgp-lat-${huongLat} sgp-lat-cap`}>
-                  {trangHienThi.map(veTrang)}
-                </div>
-                <button type="button" className="sgp-goc-giay sgp-goc-trai" aria-label="Lật trang trước"
-                  disabled={trang <= 0} onClick={() => lat(-1)} />
-                <button type="button" className="sgp-goc-giay sgp-goc-phai" aria-label="Lật trang sau"
-                  disabled={trang >= tongTrang - 1} onClick={() => lat(1)} />
+              <div className={`sgp-mo-sach${cheDoSua ? ' sgp-che-do-sua' : ''}`}>
+                <SachLatTrang key={`${suat.length}-${suat[0]?.muc.id || ''}-${suat[suat.length - 1]?.muc.id || ''}`}
+                  dl={dl} suat={suat} onSuaNguoi={onSuaNguoi}
+                  trangBatDau={trangRef.current} onSanSang={nhanSach} onLatTrang={capNhatTrang} />
               </div>
               <p className="sgp-huong-dan-lat">Vuốt hoặc kéo góc giấy để lật trang</p>
             </>
@@ -235,6 +209,54 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
     document.body,
   );
 }
+
+
+/**
+ * PageFlip thật như family-app (thư viện page-flip, đóng gói cùng app):
+ * kéo góc giấy/vuốt thấy trang cong lật kèm bóng đổ, màn rộng mở hai
+ * trang, điện thoại một trang, bìa cứng hiện riêng. Memo để PageFlip
+ * giữ nguyên DOM trang; bật Chỉnh sửa chỉ đổi class hiện nút Sửa.
+ */
+const SachLatTrang = memo(function SachLatTrang({ dl, suat, onSuaNguoi, trangBatDau, onSanSang, onLatTrang }: {
+  dl: DuLieuSo; suat: MucSo[]; onSuaNguoi?: (member: Member) => void;
+  trangBatDau: number; onSanSang: (sach: PageFlip | null) => void;
+  onLatTrang: (trang: number) => void;
+}) {
+  const sachElRef = useRef<HTMLDivElement | null>(null);
+  const trangBatDauRef = useRef(trangBatDau);
+  const onLatTrangRef = useRef(onLatTrang);
+  onLatTrangRef.current = onLatTrang;
+
+  useEffect(() => {
+    const el = sachElRef.current;
+    if (!el) return;
+    const sach = new PageFlip(el, {
+      width: 450, height: 650, size: 'stretch',
+      minWidth: 280, maxWidth: 450, minHeight: 420, maxHeight: 650,
+      drawShadow: true, flippingTime: 900, usePortrait: true,
+      autoSize: true, maxShadowOpacity: 0.5, showCover: true,
+      mobileScrollSupport: true, swipeDistance: 30,
+      clickEventForward: true, useMouseEvents: true,
+      showPageCorners: true, disableFlipByClick: false,
+      startPage: trangBatDauRef.current,
+    });
+    sach.loadFromHTML(el.querySelectorAll('.sgp-trang'));
+    sach.on('flip', (e) => onLatTrangRef.current(e.data));
+    onSanSang(sach);
+    return () => { onSanSang(null); sach.destroy(); };
+  }, [onSanSang]);
+
+  return (
+    <div ref={sachElRef} className="sgp-pageflip" aria-label="Sổ gia phả lật trang">
+      <BiaSo />
+      {suat.map((m, i) => (
+        <TrangSuat key={m.muc.id} dl={dl} m={m} soTrangIn={i + 1}
+          cheDoSua={false} onSuaNguoi={onSuaNguoi} />
+      ))}
+      <section className="sgp-trang sgp-bia sgp-bia-sau" aria-label="Bìa sau" />
+    </div>
+  );
+}, (cu, moi) => cu.dl === moi.dl && cu.suat === moi.suat);
 
 function BiaSo() {
   return (
@@ -252,7 +274,8 @@ function NutSua({ dl, id, cheDoSua, onSuaNguoi }: {
   dl: DuLieuSo; id: string; cheDoSua: boolean;
   onSuaNguoi?: (member: Member) => void;
 }) {
-  if (!cheDoSua || !onSuaNguoi) return null;
+  if (!onSuaNguoi) return null;
+  void cheDoSua;
   const nguoi = dl.theoId.get(id);
   if (!nguoi) return null;
   return (
