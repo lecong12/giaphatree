@@ -1,6 +1,6 @@
 # Gia Phả Dòng Tộc
 
-Ứng dụng web quản lý, tra cứu và in ấn gia phả dạng cây cho một dòng họ. Bản gốc là bản chia sẻ miễn phí (dữ liệu mẫu họ "Mẫu", 44 người, 9 đời); repo này đã bổ sung thêm các phân hệ mở rộng (Cổng di sản, Tiện ích, Quản trị, Hồ sơ & xác nhận, Việc họ, Quản lý nâng cao), đồng bộ Supabase cho bài viết/sự kiện/quỹ họ, 4 luồng in phả đồ và adapter triển khai trên **Cloudflare Workers** bên cạnh **Vercel**.
+Ứng dụng web quản lý, tra cứu và in ấn gia phả dạng cây cho một dòng họ. Bản gốc là bản chia sẻ miễn phí (dữ liệu mẫu họ "Mẫu", 44 người, 9 đời); repo này đã bổ sung thêm các phân hệ mở rộng (Cổng di sản, Tiện ích, Quản trị, Hồ sơ & xác nhận, Việc họ, Quản lý nâng cao), đồng bộ Supabase cho bài viết/sự kiện/quỹ họ, **6 luồng in độc lập** (4 luồng phả đồ khổ lớn, Xuất cuốn gia phả PDF và In sổ gia phả — Phục lục Phụ ý), nối **con rể** với vợ, SQL Supabase chính thức chạy một lần (`supabase/schema-chinh-thuc.sql`) và adapter triển khai trên **Cloudflare Workers** bên cạnh **Vercel**.
 
 ## Tính năng chính
 
@@ -8,7 +8,7 @@
 - Xem cây theo đời (không giới hạn số đời trên web), chạm/rê chuột vào ô để hiện đường kim vàng về NGÀI ĐẦU HỌ.
 - **Nhãn ô cây** bỏ chữ "Thứ", hiện nhãn phái (**Phái Nhất / Nhì / Ba / Bốn**) từ đời 5; **thanh tìm kiếm** không dấu hoạt động ở cả chế độ đầy đủ và thu gọn.
 - **Xem theo nhánh** (bảng thông tin → *Xem theo nhánh*), link mở thẳng tới một người (`#nguoi=<mã>`), **Tôi là ai** và **đường nối hai người** lên tổ chung.
-- **Menu trượt gọn (v1.6.2)** trong nút **☰**, nút **X tròn to (48px)** ở góc trên phải mọi màn; chống hiện họ "Mẫu" khi đã nối Supabase và có màn chờ khi mất mạng (**v1.6.1**).
+- **Menu trượt gọn (v1.6.2)** trong nút **☰ Menu** (luôn hiện cả chữ, thêm nút **☰ Menu nổi** góc dưới trái mở được cả ở hộp in/trang phụ, ẩn khi in giấy), nút **X tròn to (48px)** ở góc trên phải mọi màn; đầu trang nền đỏ trên điện thoại thu gọn thành thanh mỏng, chú thích màu thẻ ẩn mặc định; chống hiện họ "Mẫu" khi đã nối Supabase và có màn chờ khi mất mạng (**v1.6.1**).
 - Tra xưng hô, lịch giỗ âm lịch, nhắc ngày giỗ (email tùy chọn), ảnh đại diện/ảnh mộ, biệt danh, nơi an táng, link bản đồ.
 
 ### Xác nhận, nhập liệu & an toàn dữ liệu
@@ -16,15 +16,20 @@
 - Đề xuất sửa thông tin và đề xuất xóa ảnh có phê duyệt của Admin; **nhật ký sửa kể cả Admin** và kiểm tra dữ liệu tự động.
 - **Sắp xếp thứ tự vợ** lên/xuống (tự đánh số lại); quy tắc **thứ tự anh chị em theo mẹ rồi theo tuổi**; form **Thêm con** chọn mẹ.
 - Tích **"Hiển thị trên phả đồ và file in"** cho từng người; xem **Danh sách ẩn** trong mục In ấn.
-- Nhập/xuất **CSV (23 cột)** và **Excel** (mẫu khóa ô theo vai trò), nối chi đơn giản.
+- Nhập/xuất **CSV (23 cột)**, **Excel** (mẫu khóa ô theo vai trò) và **GEDCOM (.ged)**; hộp Xuất nhập xếp theo bước **1 Sao lưu → 2 Chọn cách nhập (Thêm người mới, bỏ qua trùng / Thay thế toàn bộ dữ liệu cũ) → 3 Chọn file**, chống nhập trùng, tải dữ liệu theo trang nên họ đông người (khoảng 1.000 người) không bị cắt ở 1.000 dòng.
+- **Nối con rể với vợ** (vai trò `con_re`): con rể hiện trong ô của vợ là con gái trong họ, hết hàng "Chưa nối"; sửa thông tin có ô chọn Vợ và gợi ý nối một chạm. Vợ thuộc họ khác nên không cần nối bố mẹ.
+- **Quy tắc soát lỗi R1–R9** khi sửa từng người và phía máy chủ (trùng mã, nối sai người thân, sai đời, chưa đủ bố mẹ, tuổi thọ, nối vòng…); nhập hàng loạt GEDCOM/Excel chỉ chặn lỗi nguy hiểm thật, thiếu thông tin chỉ cảnh báo vàng.
 - **Sao lưu đầy đủ `.zip`** (dữ liệu + ảnh) về máy hoặc lên **Google Drive**, kèm khôi phục kiểm tra toàn vẹn.
 
-### 4 luồng in ấn & Kiểu in mới
-1. **Xuất bản in gia phả (hàng ngang kiểu Vr6)**: JPEG nét cao 9600×4800px (mục 1); bản **PDF vector 120×240** nét ở mọi cỡ (mục 5).
+### 6 luồng in ấn độc lập
+1. **Xuất bản in gia phả (hàng ngang kiểu Vr6)**: JPEG nét cao 9600×4800px; bản **PDF vector 120×240** nét ở mọi cỡ.
 2. **Xuất phả đồ trực quan** (theo cành).
-3. **Bộ tranh theo chi** (cho họ đông người): chọn đời bắt đầu chia phái (mặc định Tự động hoặc Đời 5 với 4 phái Nhất–Nhì–Ba–Bốn); mỗi phái gọn một tờ PDF vector.
-4. **Phả đồ một tờ** (`src/features/in-moi/pha-do-mot-to/`): một tờ ngang toàn họ, vợ chồng chung ô, đời 1–5 ô ngang, đời 6+ ô dọc tô màu theo 4 phái (mặc định khổ **176×480 cm**, 10 tùy chọn từ 96×180 đến 176×480 cm).
-- **Kiểu in mới (mục 5 hộp In ấn)**: **Phả ký theo đời** (sách A4 có bìa, mục lục, in/lưu PDF) và **PDF in thử A4/A3** (cắt tờ 25%, 50% hoặc 100%, dán chồng 10mm).
+3. **Bộ tranh theo phái** (cho họ đông người): 5 tờ — 1 tờ tổng + mỗi phái một tờ (Phái Nhất–Nhì–Ba–Bốn từ đời 5), PDF vector.
+4. **Phả đồ một tờ** (`src/features/in-moi/pha-do-mot-to/`): một tờ ngang toàn họ, vợ chồng chung ô, đời 1–5 ô ngang, đời 6+ ô dọc tô màu theo 4 phái trong dải dọc riêng của phái, đường nối cha mẹ–con thẳng, mặc định khổ **176×480 cm**.
+5. **Xuất cuốn gia phả PDF**: chọn 1 trong 5 mẫu (Cổ điển trang trọng, Hiện đại tối giản, Tạp chí di sản, Tóm tắt tra cứu nhanh, Ấn phẩm kỷ niệm), tùy chỉnh bìa, bật/tắt chương, xem trước rồi xuất PDF qua hộp in trình duyệt.
+6. **In sổ gia phả — Phục lục Phụ ý**: sổ truyền thống theo family-app, chỉ nam huyết thống làm suất, mỗi suất một trang (với dữ liệu họ Lê Công 999 người hiện tại: **464 suất, 466 trang**), giấy kẻ ngang vàng nhạt, lề đỏ, toàn bộ chữ **font viết tay**, mở hai trang **lật vuốt/kéo góc giấy** (PageFlip), có ô nhập số trang, tìm người, nút Chỉnh sửa; in **một mặt A4**, mặt sau để trắng.
+
+Mỗi luồng là cơ chế riêng, không gộp chung; sửa luồng này không ảnh hưởng luồng khác.
 
 > Bản in khổ 120×240 thiết kế cho khoảng 9 đời; họ nhiều đời hơn app sẽ báo không vừa khổ thay vì in chữ quá nhỏ (khi đó dùng **Bộ tranh theo chi** hoặc **Phả đồ một tờ**).
 
@@ -34,7 +39,7 @@
 - **Hồ sơ & xác nhận** (`src/features/ho-so/`): gom xác nhận cả họ từng người, kho ảnh tư liệu, ký ức lời kể, lịch sử thay đổi, lịch sử ấn bản in.
 - **Việc họ** (`src/features/dot-bon/`): tra xưng hô hai chiều, mộ phần & chỉ đường, **sổ quỹ họ & bảng vàng công đức**, nhắc giỗ email & mừng thọ, thống kê tổng hợp.
 - **Quản lý nâng cao** (`src/features/dot-nam/`): khôi phục từng giá trị trong lịch sử thay đổi (Admin, xác nhận 2 bước, ghi nhật ký), bật/tắt tiện ích, danh mục chi phái, nhập học vấn thủ công.
-- **Đồng bộ Supabase cả họ** (`src/features/dong-bo/`): bài viết, chuyên mục, sự kiện và sổ quỹ họ đồng bộ qua bảng `0006` + RLS `0007`; chưa chạy SQL hoặc mất mạng thì tự lưu tạm trên máy (`localStorage`), không mất dữ liệu.
+- **Đồng bộ Supabase cả họ** (`src/features/dong-bo/`): bài viết, chuyên mục, sự kiện và sổ quỹ họ đồng bộ qua các bảng đã gộp trong `supabase/schema-chinh-thuc.sql`; chưa chạy SQL chính thức hoặc mất mạng thì tự lưu tạm trên máy (`localStorage`), không mất dữ liệu.
 
 Bản gốc kèm dữ liệu giả họ "Mẫu" (`data/gia-pha-mau.csv`, 44 người, 9 đời) có đủ các ca thường gặp: nhiều vợ, con nuôi, con nối theo mẹ, liệt sỹ, chưa rõ còn sống hay đã mất, người ngoài họ lấy vào và nhánh đứt.
 
@@ -94,14 +99,9 @@ Tạo project mới của riêng dòng họ bạn, chọn vùng gần Việt Nam
 
 ### 3. Chạy file SQL
 
-Mở **SQL Editor → New query**, chạy theo đúng thứ tự:
+Mở **SQL Editor → New query**, dán toàn bộ **`supabase/schema-chinh-thuc.sql`** và chạy **một lần duy nhất**. Đây là file SQL chính thức, đã gom `schema.sql` + toàn bộ migration **`0001`–`0010`** theo đúng thứ tự phụ thuộc: tạo đủ **13 bảng**, bucket ảnh `gia-pha-media`, hàm lưu chỉ Admin, bật RLS (chưa đăng nhập `anon` không đọc/ghi được; Thành viên chỉ đọc + gửi đề xuất; chỉ Admin ghi dữ liệu chính), bảng bài viết/chuyên mục/sự kiện/sổ quỹ họ, sao lưu/khôi phục 13 bảng, quy tắc soát lỗi R1–R9 phía máy chủ và vai trò con rể `con_re`.
 
-1. Dán toàn bộ `supabase/schema.sql` và chạy. File này đã gộp đủ **`0001`–`0004`**: tạo bảng chính, bucket ảnh `gia-pha-media`, hàm lưu chỉ Admin và bật RLS (chưa đăng nhập `anon` không đọc/ghi được; Thành viên chỉ đọc + gửi đề xuất; chỉ Admin ghi dữ liệu chính).
-2. Chạy tiếp 4 migration bổ sung chưa gộp trong `schema.sql`:
-   - `supabase/migrations/0005_kiem_quyen_004.sql` (chốt an toàn `set_member_avatar` và kiểm tra quyền hàm)
-   - `supabase/migrations/0006_quan_tri_bai_viet.sql` (bảng bài viết, chuyên mục, sự kiện tin nóng)
-   - `supabase/migrations/0007_dong_bo_quan_tri_quy.sql` (bảng sổ quỹ họ + RLS cho các bảng `0006`/`0007`)
-   - `supabase/migrations/0008_sao_luu_mo_rong.sql` (mở rộng hàm sao lưu/khôi phục sang 13 bảng, tương thích ngược file cũ 9 bảng)
+> **Không chạy lẻ** `supabase/schema.sql` hay từng file `supabase/migrations/0001`–`0010` nữa — các file lẻ chỉ giữ làm lịch sử (xem [supabase/migrations/README.md](supabase/migrations/README.md)). File chính thức **idempotent**: chạy lại an toàn, không xóa dữ liệu, nên bản cũ không chắc đã chạy file nào cũng cứ chạy lại toàn bộ file này. Nếu Supabase hỏi Row Level Security, bấm nút xanh **"Run and enable RLS"**. File này không tạo tài khoản — vẫn phải tạo 2 tài khoản Admin/Thành viên và gán vai trò ở bước 4.
 
 ### 4. Tạo tài khoản đăng nhập
 
@@ -211,22 +211,26 @@ Nếu đăng nhập báo sai mật khẩu dù đã tạo tài khoản, kiểm tr
 
 ## Cập nhật từ bản cũ
 
-Đã cài bản trước thì **không bấm Use this template** và không chạy lại `schema.sql`. Làm theo thứ tự:
+Đã cài bản trước thì **không bấm Use this template**. Làm theo thứ tự:
 
 1. **Sao lưu** dữ liệu hiện tại trước khi cập nhật.
 2. Lấy code mới vào đúng repo hiện có, giữ nguyên dữ liệu/tùy chỉnh riêng.
-3. Trong Supabase **SQL Editor**, chạy các migration còn thiếu theo đúng thứ tự số (mỗi file đều chạy lại nhiều lần không lỗi, không xóa dữ liệu; xem thêm [supabase/migrations/README.md](supabase/migrations/README.md)):
+3. Trong Supabase **SQL Editor → New query**, chạy **một lần** toàn bộ **`supabase/schema-chinh-thuc.sql`** (file chính thức gom `0001`–`0010`, idempotent, chạy lại an toàn, không xóa dữ liệu). **Không chạy lẻ** từng migration nữa; bảng dưới chỉ để tra lịch sử (xem thêm [supabase/migrations/README.md](supabase/migrations/README.md)):
 
-| Thứ tự | File | Nội dung | Đã có trong `schema.sql`? |
+| Thứ tự | File lịch sử | Nội dung | Đã gộp vào `schema-chinh-thuc.sql`? |
 |---|---|---|---|
 | 0001 | `supabase/migrations/0001_nhap_lieu.sql` | Biệt danh, nơi an táng, link bản đồ, ảnh mộ | Có |
 | 0002 | `supabase/migrations/0002_xoa_anh.sql` | Đề xuất xóa ảnh chờ Admin duyệt | Có |
 | 0003 | `supabase/migrations/0003_hien_thi_pha_do_file_in.sql` | Cột hiển thị trên phả đồ và file in | Có |
 | 0004 | `supabase/migrations/0004_sao_luu_khoi_phuc.sql` | Hàm Sao lưu 1 chạm + Khôi phục (v1.3.0) | Có |
-| 0005 | `supabase/migrations/0005_kiem_quyen_004.sql` | Chặn đường dẫn ảnh ngoài `avatars/<mã>/`, kiểm quyền hàm (v1.5.1) | Chưa |
-| 0006 | `supabase/migrations/0006_quan_tri_bai_viet.sql` | Bảng `article_categories`, `articles`, `events` | Chưa |
-| 0007 | `supabase/migrations/0007_dong_bo_quan_tri_quy.sql` | Bảng `fund_entries` + RLS cho bài viết/chuyên mục/sự kiện/sổ quỹ | Chưa |
-| 0008 | `supabase/migrations/0008_sao_luu_mo_rong.sql` | Mở rộng sao lưu/khôi phục sang 13 bảng (thêm 4 bảng `0006`/`0007`), tương thích ngược v1/v2 | Chưa |
+| 0005 | `supabase/migrations/0005_kiem_quyen_004.sql` | Chặn đường dẫn ảnh ngoài `avatars/<mã>/`, kiểm quyền hàm (v1.5.1) | Có |
+| 0006 | `supabase/migrations/0006_quan_tri_bai_viet.sql` | Bảng `article_categories`, `articles`, `events` | Có |
+| 0007 | `supabase/migrations/0007_dong_bo_quan_tri_quy.sql` | Bảng `fund_entries` + RLS cho bài viết/chuyên mục/sự kiện/sổ quỹ | Có |
+| 0008 | `supabase/migrations/0008_sao_luu_mo_rong.sql` | Mở rộng sao lưu/khôi phục sang 13 bảng, tương thích ngược v1/v2 | Có |
+| 0009 | `supabase/migrations/0009_quy_tac_soat_loi.sql` | Quy tắc soát lỗi R1–R9 phía máy chủ | Có |
+| 0010 | `supabase/migrations/0010_con_re.sql` | Vai trò con rể `con_re` nối với vợ | Có |
+
+Migration phát sinh sau này: thêm file số tiếp theo (`0011`…) **và gộp luôn vào `schema-chinh-thuc.sql`**, ghi CHANGELOG, không sửa/đổi tên file cũ.
 
 4. Kiểm tra các biến môi trường ở bước 5 (đặc biệt `VITE_KHUNG_IN_CO_SAN_CHU=1` nếu nâng từ v1.0.0–v1.2.3 và `CRON_SECRET` nếu bật nhắc giỗ email từ v1.2.4).
 5. Deploy lại, sau đó tải lại trang (Ctrl+Shift+R trên máy tính hoặc đóng hẳn app mở lại trên điện thoại) để tránh giữ bản cũ trong Service Worker.
@@ -245,7 +249,9 @@ Chi tiết lịch sử từng phiên bản xem tại [CHANGELOG.md](CHANGELOG.md
   - *Bản in 120×240 (Vr6)*: JPEG 9600×4800px tải ngay trên điện thoại (máy yếu tự hạ khổ) hoặc **PDF vector 120×240** nét ở mọi cỡ (kèm ảnh xem trước 4800×2400 để gửi Zalo).
   - *Bộ tranh theo chi*: hợp cho họ đông người (~trên 400 người hoặc một đời trên 130 người); chọn đời chia phái (ví dụ **Đời 5**), mỗi phái in gọn một tờ PDF đúng khổ.
   - *Phả đồ một tờ*: toàn họ trên một tờ ngang, vợ chồng chung ô, đời 1–5 ô ngang, đời 6+ ô dọc tô màu 4 phái; khổ mặc định **176×480 cm**.
-  - *Phả ký theo đời* (sách A4) & *PDF in thử A4/A3* (ghép tờ soát chữ).
+  - *Xuất cuốn gia phả PDF* (mục 5): 5 mẫu, tùy chỉnh bìa/chương, xem trước rồi xuất PDF.
+  - *In sổ gia phả — Phục lục Phụ ý* (mục 6): mỗi suất nam huyết thống một trang viết tay, lật trang vuốt/kéo góc giấy, in một mặt A4.
+- **Con rể:** mở hồ sơ con rể, chọn vợ là con gái trong họ (hoặc bấm gợi ý nối một chạm) — con rể hiện cạnh vợ trên cây, không còn ở hàng "Chưa nối". Cần đã chạy `supabase/schema-chinh-thuc.sql` trước khi lưu con rể đầu tiên.
 
 ## Vận hành và sao lưu
 
@@ -253,7 +259,7 @@ Chi tiết lịch sử từng phiên bản xem tại [CHANGELOG.md](CHANGELOG.md
 - **Sao lưu trong app (Admin → Xuất nhập file dữ liệu → Sao lưu đầy đủ):**
   - **Sao lưu lên Google Drive** (khi đặt `VITE_GOOGLE_CLIENT_ID`): tự tạo thư mục *"Sao lưu gia phả"*, tải file lên và kiểm mã sha256.
   - **Tải file sao lưu về máy**: luôn có sẵn.
-  - Mỗi bản là 1 file `.zip`: toàn bộ dữ liệu (9 bảng), ảnh, 1 file CSV dễ mở bằng Excel. **Không chứa mật khẩu**, nhưng chứa thông tin liên hệ cả họ — chỉ lưu nơi riêng tư, không giải nén rồi nén lại.
+  - Mỗi bản là 1 file `.zip`: toàn bộ dữ liệu (**13 bảng**), ảnh, 1 file CSV dễ mở bằng Excel. **Không chứa mật khẩu**, nhưng chứa thông tin liên hệ cả họ — chỉ lưu nơi riêng tư, không giải nén rồi nén lại.
   - Nên sao lưu **mỗi tuần 1 lần**, trước mỗi lần cập nhật app và sau đợt nhập liệu lớn; giữ ít nhất 4 bản tuần + 3 bản cuối tháng.
 - **Khôi phục:** chọn nguyên file `.zip`. App kiểm toàn vẹn trước (sai một chữ là từ chối); nếu đang có người thì phải gõ `GHI DE <số người hiện có>` và app tự tải bản hiện tại về máy trước khi thay. Tài khoản đăng nhập không nằm trong file: khôi phục sang project mới cần tạo lại 2 tài khoản ở bước 4.
 
@@ -274,7 +280,7 @@ Chi tiết lịch sử từng phiên bản xem tại [CHANGELOG.md](CHANGELOG.md
 | `src/features/menu-truot/` | Menu trượt gọn và nút đóng tròn `NutDongTron` (v1.6.2) |
 | `src/features/tai-du-lieu/` | Màn chờ và xử lý mất mạng / chưa tải được dữ liệu (v1.6.1) |
 | `src/features/xem-cay/` | Xem theo nhánh, Tôi là ai, đường nối trên cây (v1.5.0) |
-| `src/features/in-moi/` | Bản in Vr6 (`ban-in-vr6/`), Bộ tranh theo chi (`bo-tranh-theo-chi/`), Phả đồ một tờ (`pha-do-mot-to/`), Phả ký & PDF chia tờ |
+| `src/features/in-moi/` | 6 luồng in độc lập: bản in Vr6 (`ban-in-vr6/`), Bộ tranh theo phái, Phả đồ một tờ (`pha-do-mot-to/`), Xuất cuốn gia phả PDF (mục 5), In sổ Phục lục Phụ ý (mục 6) |
 | `src/features/cong-di-san/` | Trang chủ cổng di sản, thống kê mở rộng, tiện ích lịch âm/can chi/văn khấn, thuốc Nam |
 | `src/features/quan-tri/` | Trang quản trị thành viên, bài viết, chuyên mục, sự kiện, album, phân quyền |
 | `src/features/ho-so/` | Hồ sơ & xác nhận, kho ảnh, ký ức, lịch sử thay đổi, lịch sử ấn bản |
@@ -285,7 +291,7 @@ Chi tiết lịch sử từng phiên bản xem tại [CHANGELOG.md](CHANGELOG.md
 | `public/` | Tài nguyên tĩnh & PWA (`manifest.json`, `sw.js`, `fonts/`, `images/`, `mau/mau-nhap-gia-pha.xlsx`, `icon-192.png`, `icon-512.png`) |
 | `worker/index.ts`, `wrangler.jsonc` | Adapter & cấu hình triển khai Cloudflare Workers |
 | `vercel.json` | Cấu hình build, rewrite và cron trên Vercel |
-| `supabase/` | `schema.sql` (gộp `0001`–`0004`) và `migrations/0001`–`0007` |
+| `supabase/` | **`schema-chinh-thuc.sql`** (SQL chính thức chạy một lần, gom `0001`–`0010`); `schema.sql` và `migrations/0001`–`0010` chỉ giữ làm lịch sử |
 | `scripts/` | Kiểm tra CSV, sinh file mẫu Excel và bộ test (`run-tests.mjs`) |
 | `data/` | Dữ liệu giả họ Mẫu (`gia-pha-mau.csv`) |
 | `docs/` | Ảnh minh họa dữ liệu mẫu và mã QR ủng hộ dự án |
