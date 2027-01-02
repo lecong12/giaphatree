@@ -14,6 +14,7 @@ import type { Member } from '../../types/genealogy';
 import { calculateVietnameseKinship, chiNam } from '../../utils/genealogyRules';
 import { groupChildrenForMerge } from '../../utils/treeLayout';
 import { roleColors } from '../../utils/roleColors';
+import { nhanVoHienThi } from '../../utils/wifeOrder';
 import { CON_GAI_MOT_O_ONLINE, conCua, dongTrucHe, nguoiDungO, soConChau, voCua } from './xemCay';
 
 interface Props {
@@ -246,9 +247,9 @@ export function XemTheoNguoi({
               </div>
               {vo.length > 0 && (
                 <div className="mt-2 w-full border-t border-stone-100 pt-2 text-sm text-stone-700">
-                  {vo.map((w) => (
+                  {vo.map((w, i) => (
                     <div key={w.id}>
-                      {w.vai_tro === 'con_re' ? 'Chồng (con rể)' : vo.length > 1 ? `Vợ ${w.thu_tu || ''}` : 'Vợ'}: <b className={roleColors(w.vai_tro).linkTextClass}>{w.ho_ten}</b>
+                      {w.vai_tro === 'con_re' ? 'Chồng (con rể)' : nhanVoHienThi(i, vo.length)}: <b className={roleColors(w.vai_tro).linkTextClass}>{w.ho_ten}</b>
                       {namSinhMat(w) && <span className="text-stone-500"> · {namSinhMat(w)}</span>}
                     </div>
                   ))}

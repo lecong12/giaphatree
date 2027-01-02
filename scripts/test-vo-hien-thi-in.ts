@@ -1,7 +1,7 @@
 // Thứ tự vợ + hiển thị trong file in (anh Hán 16/12/2026).
 import { applyWifeOrderShift, normalizeSiblingThuTu, siblingComparator } from '../src/utils/genealogyRules';
 import { membersForPrint, membersForTree } from '../src/utils/printVisibility';
-import { decodeWifeOrder, encodeWifeOrder, moveWifeInOrder, wifeOrderRows } from '../src/utils/wifeOrder';
+import { decodeWifeOrder, encodeWifeOrder, moveWifeInOrder, nhanVoHienThi, wifeOrderRows } from '../src/utils/wifeOrder';
 import { buildPosterTree } from '../src/utils/posterLayout';
 import { parseCSVToMembers, serializeMembersCsv } from '../src/utils/csv';
 import type { Member } from '../src/types/genealogy';
@@ -29,6 +29,12 @@ const wives = () => [
   M('CON', 'MẪU VĂN CON', 'xuat_dinh', 1, { doi: 6, id_bo: 'CHONG', id_me: 'CHONG_V3' }),
 ];
 const wifeOrder = (rows: Member[]) => rows.filter((m) => m.id_chong === 'CHONG').sort((a, b) => a.thu_tu - b.thu_tu).map((m) => `${m.id}:${m.thu_tu}`).join(' ');
+
+// Nhãn vợ trên cây chính (02/01/2027): một vợ không ghi cả/thứ,
+// đa thê mới Vợ cả/Vợ thứ (3 vợ: Vợ thứ hai, Vợ thứ ba).
+check('một vợ nhãn Vợ', nhanVoHienThi(0, 1), 'Vợ');
+check('hai vợ cả/thứ', `${nhanVoHienThi(0, 2)}|${nhanVoHienThi(1, 2)}`, 'Vợ cả|Vợ thứ');
+check('ba vợ cả/thứ hai/thứ ba', [0, 1, 2].map((i) => nhanVoHienThi(i, 3)).join('|'), 'Vợ cả|Vợ thứ hai|Vợ thứ ba');
 
 // Đưa vợ ba lên thứ 1: hai vợ còn lại dịch xuống, ID/id_me con giữ nguyên.
 {

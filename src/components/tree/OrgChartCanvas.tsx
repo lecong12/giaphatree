@@ -47,6 +47,7 @@ import { duongNoiChoCay } from '../../features/xem-cay/duongNoi';
 import { useMoNhanhChoDuongNoi } from '../../features/xem-cay/useDuongNoiTrenCay';
 import { CON_GAI_MOT_O_ONLINE } from '../../features/xem-cay/xemCay';
 import { tenPhaiCua } from '../../features/cong-di-san/duLieuCong';
+import { nhanVoHienThi } from '../../utils/wifeOrder';
 
 interface OrgChartCanvasProps {
   members: Member[];
@@ -118,6 +119,28 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
   const tenPhaiTheoId = useMemo(() => {
     const byId = new Map(members.map((m) => [m.id, m]));
     return new Map(members.map((m) => [m.id, tenPhaiCua(m, byId)]));
+  }, [members]);
+
+  // Nhãn thứ tự vợ trên ô cây (anh Lê hỏi 02/01/2027): trước đây vợ đầu
+  // thu_tu=1 không có nhãn, đầu ô chỉ còn Đời/Phái nên người đa thê không
+  // thấy chính thất/thứ thất. Nay chồng từ 2 vợ mới ghi Vợ cả/Vợ thứ
+  // (3 vợ trở lên Vợ thứ hai, ba...); một vợ giữ nguyên không ghi.
+  const nhanVoTheoId = useMemo(() => {
+    const theoChong = new Map<string, Member[]>();
+    for (const m of members) {
+      if (m.vai_tro !== 'vo_dau' || !m.id_chong) continue;
+      const ds = theoChong.get(m.id_chong) ?? [];
+      ds.push(m);
+      theoChong.set(m.id_chong, ds);
+    }
+    const nhan = new Map<string, string>();
+    for (const ds of theoChong.values()) {
+      if (ds.length < 2) continue;
+      [...ds]
+        .sort((a, b) => a.thu_tu - b.thu_tu || a.id.localeCompare(b.id))
+        .forEach((vo, i) => nhan.set(vo.id, nhanVoHienThi(i, ds.length)));
+    }
+    return nhan;
   }, [members]);
 
   // Default open Đời 1 -> Đời 4, collapse from Đời 5 downwards
@@ -1046,6 +1069,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
               warningMemberIds={warningMemberIds}
               avatarUrls={avatarUrls}
               tenPhai={tenPhaiTheoId.get(card.member.id) ?? null}
+              nhanVoTheoId={nhanVoTheoId}
               eldestSonIds={eldestSonIds}
               directGrandsonIds={directGrandsonIds}
               selectedMemberId={selectedMemberId}
@@ -1132,6 +1156,8 @@ interface OrgMemberCardProps {
   /** Ký hiệu gia phả: tập ID con trưởng + đích tôn (tính 1 lần ở component cha). */
   /** Tên phái hiện trên đầu ô (null = không hiện: đời 1-4 / chưa nối phái). */
   tenPhai: string | null;
+  /** Nhãn Vợ cả/Vợ thứ khi chồng đa thê (thiếu = một vợ, không ghi). */
+  nhanVoTheoId: Map<string, string>;
   eldestSonIds: Set<string>;
   directGrandsonIds: Set<string>;
   selectedMemberId: string | null;
@@ -1164,6 +1190,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
     warningMemberIds,
     avatarUrls,
     tenPhai,
+    nhanVoTheoId,
     eldestSonIds,
     directGrandsonIds,
     selectedMemberId,
@@ -1210,13 +1237,12 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
             ? 'NGÀI ĐẦU HỌ'
             : 'Suất đinh'
           : member.vai_tro === 'vo_dau'
-            ? member.doi === 1 && member.id_chong
-              ? 'Vợ NGÀI ĐẦU HỌ'
-              : !member.id_chong && member.id_bo
-                ? 'Con dâu'
-                : member.thu_tu > 1
-                  ? `Vợ${member.thu_tu}`
-                  : ''
+            ? nhanVoTheoId.get(member.id) ??
+              (member.doi === 1 && member.id_chong
+                ? 'Vợ NGÀI ĐẦU HỌ'
+                : !member.id_chong && member.id_bo
+                  ? 'Con dâu'
+                  : '')
             : member.vai_tro === 'con_re'
               ? 'Con rể'
               : 'Con gái',
@@ -1326,11 +1352,13 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
               ? ' • NGÀI ĐẦU HỌ'
               : standaloneDaughterInLaw
                 ? ' • Con dâu'
-                : (member.vai_tro === 'vo_dau' || member.vai_tro === 'con_re') && roleTheme.roleTag
-                  ? ` • ${roleTheme.roleTag}`
-                  : tenPhai
-                    ? ` • ${tenPhai}`
-                    : ''}
+                : member.vai_tro === 'vo_dau' && roleTheme.roleTag
+                  ? `${tenPhai ? ` • ${tenPhai}` : ''} • ${roleTheme.roleTag}`
+                  : member.vai_tro === 'con_re' && roleTheme.roleTag
+                    ? ` • ${roleTheme.roleTag}`
+                    : tenPhai
+                      ? ` • ${tenPhai}`
+                      : ''}
           </span>
           <div className="flex items-center gap-1 shrink-0">
             {/* Ngày giỗ KHÔNG hiện trên thanh tiêu đề nữa — chuẩn hóa như dòng vợ
@@ -1542,7 +1570,11 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                     }}
                     title={wife.ho_ten}
                   >
-                    {wife.vai_tro === 'con_re' ? `Con rể: ${wife.ho_ten}` : wife.ho_ten}
+                    {wife.vai_tro === 'con_re'
+                      ? `Con rể: ${wife.ho_ten}`
+                      : nhanVoTheoId.get(wife.id)
+                        ? `${nhanVoTheoId.get(wife.id)}: ${wife.ho_ten}`
+                        : wife.ho_ten}
                   </div>
                   {/* Tên vợ được ưu tiên hiện đủ: không còn nhãn "Vợ N" (anh dặn
                       11/12 13:45: bỏ Vợ 1/2/3). Badge giỗ vẫn ở dòng tên khi có
