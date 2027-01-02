@@ -2205,10 +2205,18 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
         { existingRows: localRows, tombstones: localTombs, localAvatars },
       );
       // Full thành công thay thế mọi sự kiện chờ tạo trước lúc bắt đầu
-      // (gồm hàng full vừa xếp ở trên). Hàng thử lại chuyển avatar còn
-      // chờ được xếp trong lúc push (sau startedAt) nên vẫn còn nguyên.
+      // VÀ chính hàng full vừa xếp ở trên (created_at của nó SAU
+      // startedAt vì startedAt lấy trước khi xếp hàng — chỉ xóa theo
+      // created_at thì hàng full của chính lần này còn nguyên, báo cáo
+      // luôn "còn 1 sự kiện chờ" dù đã đồng bộ xong, vụ 16:08
+      // 02/01/2027). Hàng thử lại chuyển avatar còn chờ / sửa mới phát
+      // sinh trong lúc push (event khác, sau startedAt) vẫn còn nguyên.
       await sbFetch(
         `sync_outbox?created_at=lte.${encodeURIComponent(startedAt)}`,
+        { method: 'DELETE' },
+      ).catch(() => undefined);
+      await sbFetch(
+        `sync_outbox?event_id=eq.${encodeURIComponent(eventId)}`,
         { method: 'DELETE' },
       ).catch(() => undefined);
       return json({
@@ -2227,6 +2235,14 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
           deleted: applied.deleted,
           rejected: rejected + applied.rejected,
           pending: Math.max(0, await countPendingOutbox()),
+          // Số ảnh family-app thật sự đã áp dụng ở chiều gửi đi: chuyển
+          // avatar sang Cloudinary xong mà mốc ảnh thua bên kia thì số
+          // này không tăng — hiện rõ trong báo cáo thay vì chỉ báo
+          // "đã chuyển" rồi người dùng sang family-app vẫn thấy ảnh cũ.
+          imageApplied:
+            typeof (pushCounts as Record<string, unknown> | null)?.imageApplied === 'number'
+              ? ((pushCounts as Record<string, unknown>).imageApplied as number)
+              : 0,
           pushCounts,
           // Ảnh avatar Storage đã chuyển sang Cloudinary / còn chờ
           // (hiện ngay dưới nút Đồng bộ toàn bộ).

@@ -285,6 +285,8 @@ export interface FamilyAppSyncReport {
   avatarPending?: number;
   avatarFailed?: number;
   avatarNote?: string;
+  /** Số ảnh family-app đã áp dụng ở chiều gửi đi (counts.imageApplied). */
+  imageApplied?: number;
 }
 
 /** Lỗi đồng bộ toàn bộ kèm trạng thái hàng đợi để hiện ngay dưới nút. */

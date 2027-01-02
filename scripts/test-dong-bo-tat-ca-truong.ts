@@ -513,6 +513,12 @@ check('api không còn đóng dấu sync từng người trong full push',
   api.includes('buildChunkedPayloads') && api.includes('writeMembersBulk'));
 check('full xếp hàng trước khi gửi, pending không báo 0 khi đã xếp',
   api.includes('queuedFirst') && api.includes('Math.max(1, await countPendingOutbox())'));
+check('full thành công xóa cả hàng full của chính lần này (hết báo chờ 1 sự kiện)',
+  api.includes('sync_outbox?event_id=eq.${encodeURIComponent(eventId)}') &&
+  api.includes('created_at=lte.${encodeURIComponent(startedAt)}'));
+check('báo cáo hiện số ảnh family-app đã áp dụng ở chiều gửi đi',
+  api.includes('imageApplied') && modal.includes('syncReport.imageApplied') &&
+  storeSrc.includes('imageApplied?: number'));
 check('báo cáo đồng bộ có số người/số lô hiện dưới nút',
   modal.includes('syncReport.people') && modal.includes('syncReport.chunks') &&
   storeSrc.includes('people?: number'));

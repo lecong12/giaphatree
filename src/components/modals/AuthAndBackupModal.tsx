@@ -778,6 +778,9 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
                         : ''}
                     </div>
                   ) : null}
+                  {typeof syncReport.imageApplied === 'number' ? (
+                    <div>Ảnh family-app đã áp dụng từ giaphatree: <strong>{syncReport.imageApplied}</strong></div>
+                  ) : null}
                   {syncReport.avatarNote ? <div>{syncReport.avatarNote}</div> : null}
                 </div>
               )}
