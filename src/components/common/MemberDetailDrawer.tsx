@@ -526,7 +526,7 @@ export function MemberDetailDrawer({
             </h3>
             {father && (
               <div className="flex items-center gap-2 py-1">
-                <span className="text-stone-500 w-14 shrink-0">Cha:</span>
+                <span className="text-stone-500 w-[6.5rem] shrink-0">Cha:</span>
                 <button
                   type="button"
                   className={`${roleColors(father.vai_tro).linkTextClass} hover:underline font-semibold cursor-pointer text-left`}
@@ -538,7 +538,7 @@ export function MemberDetailDrawer({
             )}
             {mother && (
               <div className="flex items-center gap-2 py-1">
-                <span className="text-stone-500 w-14 shrink-0">Mẹ:</span>
+                <span className="text-stone-500 w-[6.5rem] shrink-0">Mẹ:</span>
                 <button
                   type="button"
                   className={`${roleColors(mother.vai_tro).linkTextClass} hover:underline font-semibold cursor-pointer text-left`}
@@ -552,7 +552,7 @@ export function MemberDetailDrawer({
             {!mother && fatherWives.length > 0 && member.vai_tro !== 'vo_dau' && (
               role === 'admin' && onAssignChildMother ? (
                 <div className="flex flex-wrap items-center gap-2 py-1">
-                  <span className="text-stone-500 w-14 shrink-0">Mẹ:</span>
+                  <span className="text-stone-500 w-[6.5rem] shrink-0">Mẹ:</span>
                   <span className="text-amber-800 font-semibold">Chưa gán mẹ</span>
                   <select
                     aria-label="Chọn mẹ"
@@ -574,7 +574,7 @@ export function MemberDetailDrawer({
                 </div>
               ) : (
                 <div className="flex items-center gap-2 py-1">
-                  <span className="text-stone-500 w-14 shrink-0">Mẹ:</span>
+                  <span className="text-stone-500 w-[6.5rem] shrink-0">Mẹ:</span>
                   <span className="text-stone-600">Chưa rõ</span>
                 </div>
               )
@@ -584,8 +584,8 @@ export function MemberDetailDrawer({
                 {displayedWives.map((w, idx) => {
                   const selected = selectedWifeId === w.id;
                   return (
-                    <div key={w.id} className={`flex flex-wrap items-center gap-2 py-1.5 px-2 rounded-lg ${selected ? 'bg-amber-50 ring-1 ring-amber-300' : ''}`}>
-                      <span className="text-stone-500 w-20 shrink-0">{nhanVoHienThi(idx, wives.length)}:</span>
+                    <div key={w.id} className={`flex flex-wrap items-center gap-2 py-1.5 rounded-lg ${selected ? 'bg-amber-50 ring-1 ring-amber-300' : ''}`}>
+                      <span className="text-stone-500 w-[6.5rem] shrink-0">{nhanVoHienThi(idx, wives.length)}:</span>
                       <button type="button" className={`${roleColors(w.vai_tro).linkTextClass} hover:underline font-semibold cursor-pointer text-left flex-1 min-w-[130px]`} onClick={() => onNavigateToMember(w)}>{w.ho_ten}</button>
                       {wives.length > 1 && !selected && (role === 'admin' ? !!onReorderWife : role === 'member' && !!onProposeWifeOrder) && (
                         <button type="button" onClick={() => startWifeOrder(w)} className="min-h-[44px] px-2 rounded-lg border border-amber-300 bg-amber-50 text-sm font-semibold cursor-pointer">
@@ -624,7 +624,7 @@ export function MemberDetailDrawer({
             )}
             {member.vai_tro !== 'xuat_dinh' && spouse && (
               <div className="flex items-center gap-2 py-1">
-                <span className="text-stone-500 w-14 shrink-0">
+                <span className="text-stone-500 w-[6.5rem] shrink-0">
                   {member.vai_tro === 'con_re' ? 'Vợ:' : 'Chồng:'}
                 </span>
                 <button
@@ -646,7 +646,7 @@ export function MemberDetailDrawer({
                     <button
                       key={c.id}
                       type="button"
-                      className={`px-2 py-1 rounded-lg border text-base font-semibold cursor-pointer ${roleColors(c.vai_tro).chipClass}`}
+                      className={`px-2 py-0.5 rounded-lg border text-sm leading-snug font-semibold cursor-pointer ${roleColors(c.vai_tro).chipClass}`}
                       onClick={() => onNavigateToMember(c)}
                     >
                       {c.thu_tu ? `${c.thu_tu}. ` : ''}{titleCaseName(c.ho_ten)}
@@ -665,7 +665,7 @@ export function MemberDetailDrawer({
                     <button
                       key={s.id}
                       type="button"
-                      className={`px-2 py-1 rounded-lg border text-base font-semibold cursor-pointer ${roleColors(s.vai_tro).chipClass}`}
+                      className={`px-2 py-0.5 rounded-lg border text-sm leading-snug font-semibold cursor-pointer ${roleColors(s.vai_tro).chipClass}`}
                       onClick={() => onNavigateToMember(s)}
                     >
                       {s.thu_tu ? `${s.thu_tu}. ` : ''}{titleCaseName(s.ho_ten)}
@@ -753,7 +753,7 @@ export function MemberDetailDrawer({
                       <button
                         key={c.id}
                         type="button"
-                        className={`px-2 py-1 rounded-lg border text-base font-semibold cursor-pointer ${roleColors(c.vai_tro).chipClass}`}
+                        className={`px-2 py-0.5 rounded-lg border text-sm leading-snug font-semibold cursor-pointer ${roleColors(c.vai_tro).chipClass}`}
                         onClick={() => onNavigateToMember(c)}
                       >
                         {c.thu_tu ? `${c.thu_tu}. ` : ''}{titleCaseName(c.ho_ten)}
