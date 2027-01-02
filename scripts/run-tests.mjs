@@ -18,6 +18,7 @@ const mjsTests = [
 const tsTests = [
   'scripts/test-csv-day-du-data.ts',
   'scripts/test-anh-cloudinary.ts',
+  'scripts/test-dong-bo-anh-family-app.ts',
   'scripts/test-gedcom-anh-obje.ts',
   'scripts/test-anh-tu-note.ts',
   'scripts/test-save-members-image.ts',

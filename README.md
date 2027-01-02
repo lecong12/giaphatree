@@ -106,7 +106,7 @@ Tạo project mới của riêng dòng họ bạn, chọn vùng gần Việt Nam
 
 Mở **SQL Editor → New query**, dán toàn bộ **`supabase/schema-chinh-thuc.sql`** và chạy **một lần duy nhất**. Đây là file SQL chính thức, đã gom `schema.sql` + toàn bộ migration **`0001`–`0011`** theo đúng thứ tự phụ thuộc: tạo đủ **13 bảng**, bucket ảnh `gia-pha-media`, hàm lưu chỉ Admin, bật RLS (chưa đăng nhập `anon` không đọc/ghi được; Thành viên chỉ đọc + gửi đề xuất; chỉ Admin ghi dữ liệu chính), bảng bài viết/chuyên mục/sự kiện/sổ quỹ họ, sao lưu/khôi phục 13 bảng, quy tắc soát lỗi R1–R9 phía máy chủ, vai trò con rể `con_re` và cột phụ Data/dData đầy đủ cho CSV (kể cả cột link ảnh `image`; cột tên `user` phải trích dẫn `"user"` vì là từ khóa PostgreSQL).
 
-> **Không chạy lẻ** `supabase/schema.sql` hay từng file `supabase/migrations/0001`–`0011` nữa — các file lẻ chỉ giữ làm lịch sử (xem [supabase/migrations/README.md](supabase/migrations/README.md)). File chính thức **idempotent**: chạy lại an toàn, không xóa dữ liệu, nên bản cũ không chắc đã chạy file nào cũng cứ chạy lại toàn bộ file này. Nếu Supabase hỏi Row Level Security, bấm nút xanh **"Run and enable RLS"**. File này không tạo tài khoản — vẫn phải tạo 2 tài khoản Admin/Thành viên và gán vai trò ở bước 4.
+> **Không chạy lẻ** `supabase/schema.sql` hay từng file `supabase/migrations/0001`–`0012` nữa — các file lẻ chỉ giữ làm lịch sử (xem [supabase/migrations/README.md](supabase/migrations/README.md)). File chính thức **idempotent**: chạy lại an toàn, không xóa dữ liệu, nên bản cũ không chắc đã chạy file nào cũng cứ chạy lại toàn bộ file này. Nếu Supabase hỏi Row Level Security, bấm nút xanh **"Run and enable RLS"**. File này không tạo tài khoản — vẫn phải tạo 2 tài khoản Admin/Thành viên và gán vai trò ở bước 4.
 
 ### 4. Tạo tài khoản đăng nhập
 
@@ -160,6 +160,8 @@ Sao chép `.env.example` thành `.env` và điền thông tin từ Supabase (**S
 | `CLOUDINARY_CLOUD_NAME` | Up ảnh mới lên Cloudinary (tùy chọn) | Tên cloud Cloudinary; thiếu thì ảnh up mới tự lưu Supabase Storage |
 | `CLOUDINARY_API_KEY` | Up ảnh mới lên Cloudinary (tùy chọn) | API key Cloudinary (biến bí mật phía server, tự điền giá trị, không gửi vào chat/repo) |
 | `CLOUDINARY_API_SECRET` | Up ảnh mới lên Cloudinary (tùy chọn) | API secret Cloudinary (biến bí mật phía server, tự điền giá trị, không gửi vào chat/repo) |
+| `IMAGE_SYNC_SECRET` | Đồng bộ link ảnh với family-app | Khóa bí mật tự đặt, **cùng một giá trị** ở giaphatree và family-app; thiếu thì ảnh chỉ hiện ở app tải lên |
+| `FAMILY_APP_SYNC_URL` | Đồng bộ link ảnh với family-app (tùy chọn) | Mặc định `https://holecong.vercel.app/api/member-image-sync` |
 
 ### 6. Chạy thử, kiểm tra và triển khai
 
@@ -195,7 +197,7 @@ Repo đã có sẵn `wrangler.jsonc` và adapter `worker/index.ts` bọc lại t
 - **Biến môi trường trên Cloudflare Dashboard**:
   - `wrangler.jsonc` đã đặt sẵn các biến không bí mật (`VITE_ADMIN_EMAIL`, `VITE_MEMBER_EMAIL`, `VITE_KHUNG_IN_CO_SAN_CHU`) — đổi lại nếu project Supabase của bạn dùng email khác.
   - Đặt `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (và các `VITE_*` tùy chọn) ở **Build variables**.
-  - Đặt `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `RESEND_API_KEY`, `REMINDER_FROM_EMAIL` ở **Variables and Secrets** (dạng Secret).
+  - Đặt `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `RESEND_API_KEY`, `REMINDER_FROM_EMAIL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `IMAGE_SYNC_SECRET` ở **Variables and Secrets** (dạng Secret).
 
 > **Lưu ý về Supabase gói Free:** chỉ chạy 2 project cùng lúc và tự tạm dừng sau ~7 ngày ít hoạt động (bấm Resume trong 1 năm sẽ khôi phục nguyên trạng). Lịch `/api/keep-alive` chạy hằng ngày giúp giữ project luôn hoạt động. Gói Free không có sao lưu hằng ngày tự động — Admin cần chủ động sao lưu định kỳ.
 
@@ -223,7 +225,7 @@ Nếu đăng nhập báo sai mật khẩu dù đã tạo tài khoản, kiểm tr
 
 1. **Sao lưu** dữ liệu hiện tại trước khi cập nhật.
 2. Lấy code mới vào đúng repo hiện có, giữ nguyên dữ liệu/tùy chỉnh riêng.
-3. Trong Supabase **SQL Editor → New query**, chạy **một lần** toàn bộ **`supabase/schema-chinh-thuc.sql`** (file chính thức gom `0001`–`0011`, idempotent, chạy lại an toàn, không xóa dữ liệu). **Không chạy lẻ** từng migration nữa; bảng dưới chỉ để tra lịch sử (xem thêm [supabase/migrations/README.md](supabase/migrations/README.md)):
+3. Trong Supabase **SQL Editor → New query**, chạy **một lần** toàn bộ **`supabase/schema-chinh-thuc.sql`** (file chính thức gom `0001`–`0012`, idempotent, chạy lại an toàn, không xóa dữ liệu). **Không chạy lẻ** từng migration nữa; bảng dưới chỉ để tra lịch sử (xem thêm [supabase/migrations/README.md](supabase/migrations/README.md)):
 
 | Thứ tự | File lịch sử | Nội dung | Đã gộp vào `schema-chinh-thuc.sql`? |
 |---|---|---|---|
@@ -300,19 +302,21 @@ Chi tiết lịch sử từng phiên bản xem tại [CHANGELOG.md](CHANGELOG.md
 | `public/` | Tài nguyên tĩnh & PWA (`manifest.json`, `sw.js`, `fonts/`, `images/`, `mau/mau-nhap-gia-pha.xlsx`, `icon-192.png`, `icon-512.png`) |
 | `worker/index.ts`, `wrangler.jsonc` | Adapter & cấu hình triển khai Cloudflare Workers |
 | `vercel.json` | Cấu hình build, rewrite và cron trên Vercel |
-| `supabase/` | **`schema-chinh-thuc.sql`** (SQL chính thức chạy một lần, gom `0001`–`0011`); `schema.sql` và `migrations/0001`–`0011` chỉ giữ làm lịch sử |
+| `supabase/` | **`schema-chinh-thuc.sql`** (SQL chính thức chạy một lần, gom `0001`–`0012`); `schema.sql` và `migrations/0001`–`0012` chỉ giữ làm lịch sử |
 | `scripts/` | Kiểm tra CSV, sinh file mẫu Excel và bộ test (`run-tests.mjs`) |
 | `data/` | Dữ liệu giả họ Mẫu (`gia-pha-mau.csv`) |
 | `docs/` | Ảnh minh họa dữ liệu mẫu và mã QR ủng hộ dự án |
 
 ### Các API phía server (`api/`)
 
-Cả Vercel và Cloudflare Workers (`worker/index.ts`) đều chạy chung 3 endpoint sau:
+Cả Vercel và Cloudflare Workers (`worker/index.ts`) đều chạy chung các endpoint sau:
 
 | Endpoint | Chức năng | Bảo mật / ghi chú |
 |---|---|---|
 | `GET /api/keep-alive` | Đọc nhẹ `app_settings` mỗi ngày (`0 0 * * *` UTC) để giữ Supabase Free không tạm dừng | `CRON_SECRET` tùy chọn; ưu tiên `SUPABASE_SERVICE_ROLE_KEY`, chưa đặt thì dùng anon key |
 | `GET /api/remind-gio` | Gửi email tổng hợp ngày giỗ sắp tới qua Resend (`0 1 * * *` UTC) | **Bắt buộc** `CRON_SECRET` + `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`; thiếu `RESEND_API_KEY` hoặc email nhận thì tự bỏ qua |
+| `POST /api/cloudinary-upload` | Up ảnh đại diện lên Cloudinary, trả link lưu `members.image` | Token đăng nhập Supabase; cần `CLOUDINARY_*`, thiếu thì app lưu Supabase Storage |
+| `POST /api/member-image-sync` | Đồng bộ link ảnh với family-app (MongoDB) theo mã người, hai chiều | family-app gọi kèm `x-image-sync-secret`; trình duyệt gọi kèm token đăng nhập để máy chủ chuyển tiếp, secret không lộ ra trình duyệt |
 | `POST /api/doi-mat-khau` | Admin đổi mật khẩu Admin hoặc Thành viên ngay trong app | Yêu cầu token phiên Admin + mật khẩu Admin hiện tại; giới hạn thử sai **5 lần / 15 phút**; cần `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` |
 
 ## Đánh đổi mật khẩu chung

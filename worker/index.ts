@@ -19,6 +19,7 @@ import { GET as keepAlive } from '../api/keep-alive.js';
 import { GET as remindGio } from '../api/remind-gio.js';
 import { POST as doiMatKhau } from '../api/doi-mat-khau.js';
 import { POST as cloudinaryUpload } from '../api/cloudinary-upload.js';
+import { POST as memberImageSync } from '../api/member-image-sync.js';
 
 interface AssetsFetcher {
   fetch(request: Request): Promise<Response>;
@@ -70,6 +71,10 @@ async function handleApi(request: Request, env: Env): Promise<Response | null> {
   if (pathname === '/api/cloudinary-upload') {
     if (request.method !== 'POST') return json({ error: 'Chỉ nhận POST' }, 405);
     return cloudinaryUpload(request);
+  }
+  if (pathname === '/api/member-image-sync') {
+    if (request.method !== 'POST') return json({ error: 'Chỉ nhận POST' }, 405);
+    return memberImageSync(request);
   }
   if (pathname === '/api/doi-mat-khau') {
     if (request.method !== 'POST') return json({ error: 'Chỉ nhận POST' }, 405);

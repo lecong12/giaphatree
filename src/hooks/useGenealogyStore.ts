@@ -2709,6 +2709,31 @@ export function useGenealogyStore() {
     return supabase;
   }, [mediaAvailable]);
 
+
+  // Đồng bộ link ảnh Cloudinary sang family-app (MongoDB) theo mã người.
+  // Máy chủ giaphatree giữ IMAGE_SYNC_SECRET và chuyển tiếp; lỗi đồng bộ
+  // không làm mất ảnh đã lưu ở giaphatree nhưng phải báo rõ cho người tải.
+  const syncAvatarToFamilyApp = useCallback(
+    async (memberId: string, image: string): Promise<boolean> => {
+      if (!supabase) return false;
+      try {
+        const { data: sess } = await supabase.auth.getSession();
+        const r = await fetch('/api/member-image-sync', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${sess.session?.access_token ?? ''}`,
+          },
+          body: JSON.stringify({ memberId, image }),
+        });
+        return r.ok;
+      } catch {
+        return false;
+      }
+    },
+    [],
+  );
+
   /** Admin: tải/thay ảnh đại diện (nén 1024px để xem lớn rõ mặt). Ảnh cũ bị xóa khỏi kho. */
   const uploadAvatar = useCallback(
     async (memberId: string, file: File) => {
@@ -2726,8 +2751,15 @@ export function useGenealogyStore() {
         const r = await fetch('/api/cloudinary-upload', { method: 'POST', headers: { authorization: `Bearer ${sess.session?.access_token ?? ''}` }, body: fd });
         if (r.ok) url = String((await r.json()).url || '');
       } catch { /* chưa cấu hình Cloudinary -> fallback Supabase */ }
+      const isCloudinary = Boolean(url);
       if (!url) url = await uploadMediaFile(memberId, 'avatar', blob);
-      else void sb.from('members').update({ image: url }).eq('id', memberId);
+      else if (role !== 'member') {
+        const { error: imageError } = await sb
+          .from('members')
+          .update({ image: url })
+          .eq('id', memberId);
+        if (imageError) throw new Error(`Không lưu được link ảnh: ${imageError.message}`);
+      }
       if (role === 'member') {
         // Lệnh 004: Thành viên qua RPC, bắt buộc tên người tải, ghi lịch sử.
         let ten = editorName.trim();
@@ -2768,7 +2800,13 @@ export function useGenealogyStore() {
               : { id: `avatar-${memberId}-${Date.now()}`, member_id: memberId, kind: 'avatar', url: signedAvatar, caption: '', created_at: new Date().toISOString() },
           ),
         ]);
-        showToast('Đã cập nhật ảnh đại diện.', 'success');
+        const synced = isCloudinary ? await syncAvatarToFamilyApp(memberId, url) : true;
+        showToast(
+          synced
+            ? 'Đã cập nhật ảnh đại diện và đồng bộ sang family-app.'
+            : 'Đã cập nhật ảnh ở giaphatree nhưng chưa đồng bộ được sang family-app.',
+          synced ? 'success' : 'info',
+        );
         return;
       }
       const { data, error } = await sb
@@ -2789,9 +2827,15 @@ export function useGenealogyStore() {
         await sb.from('member_media').delete().eq('id', old.id);
         await deleteMediaFile(old.url);
       }
-      showToast('Đã cập nhật ảnh đại diện.', 'success');
+      const synced = isCloudinary ? await syncAvatarToFamilyApp(memberId, url) : true;
+      showToast(
+        synced
+          ? 'Đã cập nhật ảnh đại diện và đồng bộ sang family-app.'
+          : 'Đã cập nhật ảnh ở giaphatree nhưng chưa đồng bộ được sang family-app.',
+        synced ? 'success' : 'info',
+      );
     },
-    [editorName, media, requireMediaTables, role, setEditorName, showToast],
+    [editorName, media, requireMediaTables, role, setEditorName, showToast, syncAvatarToFamilyApp],
   );
 
   /** Admin: gỡ ảnh đại diện. */
@@ -2804,9 +2848,20 @@ export function useGenealogyStore() {
         await sb.from('member_media').delete().eq('id', old.id);
         await deleteMediaFile(old.url);
       }
-      showToast('Đã gỡ ảnh đại diện.', 'info');
+      const { error: imageError } = await sb
+        .from('members')
+        .update({ image: '' })
+        .eq('id', memberId);
+      if (imageError) throw new Error(`Không gỡ được link ảnh: ${imageError.message}`);
+      const synced = await syncAvatarToFamilyApp(memberId, '');
+      showToast(
+        synced
+          ? 'Đã gỡ ảnh đại diện và đồng bộ sang family-app.'
+          : 'Đã gỡ ảnh ở giaphatree nhưng chưa đồng bộ được sang family-app.',
+        'info',
+      );
     },
-    [media, requireMediaTables, showToast],
+    [media, requireMediaTables, showToast, syncAvatarToFamilyApp],
   );
 
   /** Admin: tải nhiều ảnh tư liệu (nén 1600px), chú thích chung cho đợt tải. */
