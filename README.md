@@ -343,4 +343,4 @@ Phần mềm miễn phí, cài trên tài khoản của chính dòng họ bạn.
 
 Nếu thấy hữu ích, hãy bấm Star cho repo.
 
-- Chi tiết người trên điện thoại: ô tìm kiếm chữ 16px tránh iOS tự phóng to làm modal lệch trái/mất ảnh; modal rộng tối đa 100dvw. Danh sách con cái/anh chị em dưới 5 người xếp 1 cột, từ 5 người xếp 2 cột. Con gái không sắp riêng: con trai con gái gộp chung trong con cái/anh chị em, xếp chung theo order gốc từng mẹ, không có mục Con gái riêng.
+- Chi tiết người trên điện thoại: ô tìm kiếm chữ 16px tránh iOS tự phóng to làm modal lệch trái/mất ảnh; modal rộng tối đa 100dvw. Danh sách con cái/anh chị em dưới 5 người xếp 1 cột, từ 5 người xếp 2 cột, không hiện chú thích số người/số cột. Con gái không sắp riêng: con trai con gái gộp chung trong con cái/anh chị em, xếp theo order chung từ bố, không có mục Con gái riêng.

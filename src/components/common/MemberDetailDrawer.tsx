@@ -640,7 +640,7 @@ export function MemberDetailDrawer({
             {family.children.length > 0 && member.vai_tro !== 'vo_dau' && (
               <div className="mt-2">
                 <p className="text-stone-600">
-                  Các con ({family.children.length} người, dưới 5 người 1 cột, từ 5 người 2 cột):
+                  Các con:
                 </p>
                 <div className={`mt-1 grid gap-1.5 justify-items-start ${family.children.length >= 5 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   {family.children.map((c) => (
