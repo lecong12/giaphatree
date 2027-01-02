@@ -15,6 +15,8 @@ const checks: [string, boolean][] = [
   ['khong con ghi link khong cho', !store.includes("void sb.from('members').update({ image: url })")],
   ['go anh xoa members.image', store.includes("update({ image: '' })")],
   ['api kiem khoa chung', api.includes('x-image-sync-secret') && api.includes('IMAGE_SYNC_SECRET')],
+  ['khong con dia chi vercel cung', !api.includes('holecong.vercel.app')],
+  ['mac dinh render family-app', api.includes('https://family-app-a02b.onrender.com/api/member-image-sync')],
   ['api ghi member_media', api.includes('member_media?member_id=eq.')],
   ['worker route dong bo', worker.includes("'/api/member-image-sync'")],
   ['schema 0012 nhan Cloudinary', schema.includes('0012: Thành viên tải ảnh lên Cloudinary')],

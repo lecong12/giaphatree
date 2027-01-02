@@ -12,8 +12,10 @@
 //   sang family-app kèm IMAGE_SYNC_SECRET (secret không lộ ra trình duyệt).
 //
 // Biến phía server: IMAGE_SYNC_SECRET (bắt buộc, đặt cùng giá trị ở hai
-// app), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; FAMILY_APP_SYNC_URL tùy
-// chọn, mặc định địa chỉ family-app hiện tại.
+// app), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; FAMILY_APP_SYNC_URL
+// tùy chọn để đổi địa chỉ family-app (mặc định bản deploy tạm trên
+// Render https://family-app-a02b.onrender.com, khi quay lại Vercel thì
+// đặt biến này trên Cloudflare).
 function json(b: unknown, s = 200): Response {
   return new Response(JSON.stringify(b), {
     status: s,
@@ -122,8 +124,21 @@ async function push(req: Request, memberId: string, image: string): Promise<Resp
   if (String(rows[0].image || '') !== image) {
     return json({ error: 'Link gửi đồng bộ không khớp ảnh đã lưu', synced: false }, 409);
   }
-  const target =
-    process.env.FAMILY_APP_SYNC_URL || 'https://holecong.vercel.app/api/member-image-sync';
+  const configured =
+    (process.env.FAMILY_APP_SYNC_URL || '').trim() ||
+    'https://family-app-a02b.onrender.com/api/member-image-sync';
+  let target: string;
+  try {
+    const u = new URL(configured);
+    if (u.protocol !== 'https:') throw new Error('not-https');
+    if (u.pathname === '/' || u.pathname === '') u.pathname = '/api/member-image-sync';
+    target = u.toString();
+  } catch {
+    return json(
+      { error: 'FAMILY_APP_SYNC_URL không phải địa chỉ https hợp lệ', synced: false },
+      501,
+    );
+  }
   const res = await fetch(target, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-image-sync-secret': secret },

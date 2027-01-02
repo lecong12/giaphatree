@@ -161,7 +161,7 @@ Sao chép `.env.example` thành `.env` và điền thông tin từ Supabase (**S
 | `CLOUDINARY_API_KEY` | Up ảnh mới lên Cloudinary (tùy chọn) | API key Cloudinary (biến bí mật phía server, tự điền giá trị, không gửi vào chat/repo) |
 | `CLOUDINARY_API_SECRET` | Up ảnh mới lên Cloudinary (tùy chọn) | API secret Cloudinary (biến bí mật phía server, tự điền giá trị, không gửi vào chat/repo) |
 | `IMAGE_SYNC_SECRET` | Đồng bộ link ảnh với family-app | Khóa bí mật tự đặt, **cùng một giá trị** ở giaphatree và family-app; thiếu thì ảnh chỉ hiện ở app tải lên |
-| `FAMILY_APP_SYNC_URL` | Đồng bộ link ảnh với family-app (tùy chọn) | Mặc định `https://holecong.vercel.app/api/member-image-sync` |
+| `FAMILY_APP_SYNC_URL` | Đồng bộ link ảnh với family-app (tùy chọn) | Mặc định `https://family-app-a02b.onrender.com/api/member-image-sync` (family-app deploy tạm trên Render); khi quay lại Vercel thì đặt biến này trên Cloudflare, điền địa chỉ gốc hoặc đầy đủ `.../api/member-image-sync` |
 
 ### 6. Chạy thử, kiểm tra và triển khai
 
@@ -197,7 +197,7 @@ Repo đã có sẵn `wrangler.jsonc` và adapter `worker/index.ts` bọc lại t
 - **Biến môi trường trên Cloudflare Dashboard**:
   - `wrangler.jsonc` đã đặt sẵn các biến không bí mật (`VITE_ADMIN_EMAIL`, `VITE_MEMBER_EMAIL`, `VITE_KHUNG_IN_CO_SAN_CHU`) — đổi lại nếu project Supabase của bạn dùng email khác.
   - Đặt `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (và các `VITE_*` tùy chọn) ở **Build variables**.
-  - Đặt `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `RESEND_API_KEY`, `REMINDER_FROM_EMAIL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `IMAGE_SYNC_SECRET` ở **Variables and Secrets** (dạng Secret).
+  - Đặt `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `RESEND_API_KEY`, `REMINDER_FROM_EMAIL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `IMAGE_SYNC_SECRET`, `FAMILY_APP_SYNC_URL` ở **Variables and Secrets** (dạng Secret). `IMAGE_SYNC_SECRET` phải cùng giá trị với biến cùng tên ở family-app trên Render; ở Render cũng đặt `GIAPHATREE_SYNC_URL` trỏ về `https://giaphatree.lecong12.workers.dev/api/member-image-sync` để family-app báo ngược.
 
 > **Lưu ý về Supabase gói Free:** chỉ chạy 2 project cùng lúc và tự tạm dừng sau ~7 ngày ít hoạt động (bấm Resume trong 1 năm sẽ khôi phục nguyên trạng). Lịch `/api/keep-alive` chạy hằng ngày giúp giữ project luôn hoạt động. Gói Free không có sao lưu hằng ngày tự động — Admin cần chủ động sao lưu định kỳ.
 
