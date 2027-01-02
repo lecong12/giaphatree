@@ -278,6 +278,20 @@ export interface FamilyAppSyncReport {
   pending: number;
 }
 
+/** Lỗi đồng bộ toàn bộ kèm trạng thái hàng đợi để hiện ngay dưới nút. */
+export class FamilyAppSyncError extends Error {
+  pending?: number;
+  queued?: boolean;
+  peer?: string;
+  constructor(message: string, opts?: { pending?: number; queued?: boolean; peer?: string }) {
+    super(message);
+    this.name = 'FamilyAppSyncError';
+    this.pending = opts?.pending;
+    this.queued = opts?.queued;
+    this.peer = opts?.peer;
+  }
+}
+
 export interface ExportRecord {
   fileName: string;
   peopleCount: number;
@@ -1215,10 +1229,16 @@ export function useGenealogyStore() {
     const data = (await r.json().catch(() => ({}))) as {
       error?: string;
       peer?: string;
+      queued?: boolean;
+      pending?: number;
       report?: Omit<FamilyAppSyncReport, 'peer'>;
     };
     if (!r.ok || !data.report) {
-      throw new Error(data.error || `Đồng bộ toàn bộ lỗi ${r.status}`);
+      throw new FamilyAppSyncError(data.error || `Đồng bộ toàn bộ lỗi ${r.status}`, {
+        pending: typeof data.pending === 'number' ? data.pending : undefined,
+        queued: data.queued === true,
+        peer: data.peer,
+      });
     }
     await fetchFreshMembers().catch(() => undefined);
     return { peer: data.peer ?? '', ...data.report };

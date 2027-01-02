@@ -1,5 +1,8 @@
 # Nhật ký cập nhật
 
+## Cập nhật — 02/01/2027 (báo cáo đồng bộ toàn bộ hiện ngay dưới nút)
+- Nút **Đồng bộ toàn bộ với family-app**: kết quả thành công/chờ thử lại/lỗi nay hiện cố định ngay dưới nút kèm số sự kiện `pending` trong hàng đợi và tự cuộn tới báo cáo; trước đây lỗi chỉ hiện ở thông báo phía trên hộp Xuất file, báo cáo thành công nằm khuất dưới màn hình nên bấm xong trông như không có gì xảy ra.
+
 ## Cập nhật — 02/01/2027 (đồng bộ tất cả trường giaphatree ↔ family-app, migration `0013`)
 - Thêm `POST /api/member-sync`: đồng bộ **tất cả trường dùng chung** giữa giaphatree (Supabase) và family-app (MongoDB) theo mã người, giao thức hai phía y hệt (`x-sync-secret`/`x-image-sync-secret` = `IMAGE_SYNC_SECRET`, mode `upsert/delete/pull/full`). Family-app Render + Vercel **cùng code, cùng một MongoDB** nên giaphatree chỉ gửi tới **một đầu mối chính** (mặc định Render, đổi bằng `FAMILY_APP_SYNC_URL`/`SYNC_PEERS` một địa chỉ); đầu Vercel tự thấy dữ liệu, sửa ở đâu family-app cũng báo về giaphatree.
 - Xung đột **bên sửa sau thắng** theo `members.sync_updated_at` (+ `sync_source`, `sync_event_id` idempotent), nhận từ peer không báo ngược; xóa chỉ khi `confirmed:true` và mới hơn, bảng `member_sync_tombstones` chặn bản cũ hồi sinh; `full` thiếu người không xóa ai. Ảnh đổi thì thay luôn avatar `member_media`.

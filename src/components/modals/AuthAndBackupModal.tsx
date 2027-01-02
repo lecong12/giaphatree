@@ -11,7 +11,7 @@ import { downloadGedcom, parseGedcom } from '../../utils/gedcom';
 import { serializeFullCsv, triggerFileDownload } from '../../utils/csv';
 import { timBanSaoNhapLap } from '../../utils/chongTrungNhap';
 import { ORDER_GOC_URL, deXuatSuaOrderGoc, phanTichOrderGoc } from '../../utils/suaOrderGoc';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CloudUpload,
   Download,
@@ -195,7 +195,16 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
   const replaceAllMode = false;
   const [statusMsg, setStatusMsg] = useState('');
   const [syncReport, setSyncReport] = useState<FamilyAppSyncReport | null>(null);
+  const [syncError, setSyncError] = useState<{ message: string; pending?: number; queued?: boolean; peer?: string } | null>(null);
   const [syncBusy, setSyncBusy] = useState(false);
+  const syncResultRef = useRef<HTMLDivElement>(null);
+  // Kết quả đồng bộ hiện cố định ngay dưới nút và tự cuộn tới, kẻo bấm
+  // xong báo cáo nằm khuất dưới màn hình trông như không có gì xảy ra.
+  useEffect(() => {
+    if (syncReport || syncError) {
+      syncResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [syncReport, syncError]);
   const [busy, setBusy] = useState(false);
   // Màn hình So sánh trước khi nhập (mục 2): hủy = không ghi gì.
   const [compareState, setCompareState] = useState<{
@@ -718,12 +727,17 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
                 onClick={async () => {
                   setSyncBusy(true);
                   setSyncReport(null);
+                  setSyncError(null);
                   try {
                     const report = await onSyncFamilyAppFull();
                     setSyncReport(report);
-                    setStatusMsg('✅ Đã đồng bộ toàn bộ với family-app.');
                   } catch (err: any) {
-                    setStatusMsg(`❌ Chưa đồng bộ được với family-app: ${err?.message || 'lỗi không rõ'}`);
+                    setSyncError({
+                      message: err?.message || 'lỗi không rõ',
+                      pending: typeof err?.pending === 'number' ? err.pending : undefined,
+                      queued: err?.queued === true,
+                      peer: typeof err?.peer === 'string' ? err.peer : undefined,
+                    });
                   } finally {
                     setSyncBusy(false);
                   }
@@ -733,8 +747,19 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
                 <RefreshCw className={`w-4 h-4 ${syncBusy ? 'animate-spin' : ''}`} />
                 {syncBusy ? 'Đang đồng bộ toàn bộ…' : 'Đồng bộ toàn bộ với family-app'}
               </button>
+              {syncError && (
+                <div ref={syncResultRef} role="alert" className={`p-3 rounded-xl border space-y-1 ${syncError.queued ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-rose-50 border-rose-300 text-rose-950'}`}>
+                  <div className="font-bold">{syncError.queued ? '⏳ Đã xếp hàng chờ đồng bộ với family-app' : '❌ Chưa đồng bộ được với family-app'}</div>
+                  <div>{syncError.message}</div>
+                  {syncError.peer ? <div>Đầu mối: <strong>{syncError.peer}</strong></div> : null}
+                  {typeof syncError.pending === 'number' ? (
+                    <div>Hàng đợi chờ đồng bộ: <strong>{syncError.pending}</strong> sự kiện{syncError.pending > 0 ? ' — app tự thử lại mỗi 5 phút, không mất dữ liệu' : ''}</div>
+                  ) : null}
+                </div>
+              )}
               {syncReport && (
-                <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-950 space-y-1">
+                <div ref={syncResultRef} role="status" className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-950 space-y-1">
+                  <div className="font-bold">{syncReport.pending > 0 ? '⏳ Đã đồng bộ, còn sự kiện chờ thử lại' : '✅ Đã đồng bộ toàn bộ với family-app'}</div>
                   <div>Đầu mối: <strong>{syncReport.peer}</strong></div>
                   <div>Khớp cả hai bên: <strong>{syncReport.matched}</strong> người</div>
                   <div>Chỉ có ở giaphatree: <strong>{syncReport.onlyGiaphatree}</strong> · Chỉ có ở family-app: <strong>{syncReport.onlyFamilyApp}</strong></div>

@@ -196,6 +196,11 @@ check('api kiểm cả hai header secret', api.includes('x-sync-secret') && api.
 check('worker route /api/member-sync', worker.includes("'/api/member-sync'"));
 check('client tự push sau lưu/xóa/nhập', storeSrc.includes("fetch('/api/member-sync'") && storeSrc.includes('syncMembersToFamilyApp'));
 check('nút đồng bộ toàn bộ trong Xuất nhập', modal.includes('Đồng bộ toàn bộ với family-app'));
+check('kết quả đồng bộ hiện cố định dưới nút + tự cuộn tới',
+  modal.includes('syncError') && modal.includes('syncResultRef') &&
+  modal.includes('scrollIntoView') && modal.includes('Đã xếp hàng chờ đồng bộ'));
+check('lỗi đồng bộ giữ pending/queued/peer để hiện dưới nút',
+  storeSrc.includes('FamilyAppSyncError') && storeSrc.includes('queued: data.queued === true'));
 check('migration 0013 có tombstone + RLS không policy anon',
   migration.includes('member_sync_tombstones') && migration.includes('enable row level security') && !migration.includes('create policy'));
 
