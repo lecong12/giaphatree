@@ -8,6 +8,7 @@ import { TRO_GIUP_THEO_O } from '../../content/huongDan';
 import { buildPersonIndex, lineageText, sameNameInDoi } from '../../utils/lineage';
 import { OrderNumberInput } from '../common/OrderNumberInput';
 import { identityChangeWarnings, kiemNam, normalizeHoTen, rankMemberSearch } from '../../utils/genealogyRules';
+import { nhanVoHienThi } from '../../utils/wifeOrder';
 import {
   CHUA_RO_ME,
   defaultMotherForNewChild,
@@ -971,9 +972,9 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                             className="w-full min-h-[44px] px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white font-semibold"
                           >
                             <option value="">-- Chọn mẹ (vợ của Cha) --</option>
-                            {wivesOfFather(allMembers, activeMember).map((w, i) => (
+                            {wivesOfFather(allMembers, activeMember).map((w, i, arr) => (
                               <option key={w.id} value={w.id}>
-                                Vợ thứ {i + 1}: {w.ho_ten}
+                                {nhanVoHienThi(i, arr.length)}: {w.ho_ten}
                                 {w.nam_sinh ? ` • sinh ${w.nam_sinh}` : ''}
                                 {w.hien_thi_in === false ? ' (đang ẩn)' : ''}
                               </option>

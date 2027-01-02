@@ -4,6 +4,20 @@ import type { Member } from '../types/genealogy';
 export const WIFE_ORDER_REQUEST_TYPE = 'doi_thu_tu_vo';
 export const WIFE_ORDER_CHANGE_FIELD = '_wife_order';
 
+const THU_VO = ['hai', 'ba', 'tư', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười'];
+
+/**
+ * Nhãn vợ hiển thị (chốt 02/01/2027 10:58): chỉ 1 vợ thì ghi "Vợ";
+ * từ 2 vợ mới phân biệt vợ cả/vợ thứ (3 vợ trở lên ghi Vợ thứ hai, ba...).
+ * viTri tính từ 0 theo thứ tự vợ.
+ */
+export function nhanVoHienThi(viTri: number, tongSoVo: number): string {
+  if (tongSoVo <= 1) return 'Vợ';
+  if (viTri <= 0) return 'Vợ cả';
+  if (tongSoVo === 2) return 'Vợ thứ';
+  return `Vợ thứ ${THU_VO[viTri - 1] ?? viTri + 1}`;
+}
+
 export function moveWifeInOrder(ids: string[], wifeId: string, direction: -1 | 1): string[] {
   const from = ids.indexOf(wifeId);
   const to = from + direction;

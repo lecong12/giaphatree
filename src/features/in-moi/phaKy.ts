@@ -70,12 +70,14 @@ export interface PhaKy {
   soDoi: number;
 }
 
-const THU_VO = ['cả', 'hai', 'ba', 'tư', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười'];
+const THU_VO = ['hai', 'ba', 'tư', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười'];
 
-/** Nhãn vợ theo thứ tự: 1 vợ → "Vợ"; nhiều vợ → "Vợ cả", "Vợ hai"… */
+/** Nhãn vợ (chốt 02/01/2027 10:58): 1 vợ → "Vợ"; 2 vợ → "Vợ cả"/"Vợ thứ"; 3+ → "Vợ thứ hai"… */
 export function nhanVo(thuTu: number, tongSoVo: number): string {
   if (tongSoVo <= 1) return 'Vợ';
-  return `Vợ ${THU_VO[thuTu - 1] ?? `thứ ${thuTu}`}`;
+  if (thuTu <= 1) return 'Vợ cả';
+  if (tongSoVo === 2) return 'Vợ thứ';
+  return `Vợ thứ ${THU_VO[thuTu - 2] ?? thuTu}`;
 }
 
 const coNam = (v: string) => /\d{4}/.test(v);

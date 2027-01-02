@@ -322,10 +322,21 @@ export function vaiTroHienThi(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong'>): 
 }
 
 /** Dòng thứ tự trong chi tiết: NGÀI ĐẦU HỌ không có "Con thứ", vợ NGÀI ĐẦU HỌ ghi rõ. */
-export function thuTuHienThi(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong' | 'thu_tu'>): string {
+export function thuTuHienThi(m: Pick<Member, 'vai_tro' | 'doi' | 'id_chong' | 'thu_tu'>, tongSoVo?: number): string {
   if (isCuTo(m)) return 'NGÀI ĐẦU HỌ dòng tộc';
-  if (isVoCuTo(m)) return m.thu_tu > 1 ? `Vợ thứ ${m.thu_tu} của NGÀI ĐẦU HỌ` : 'Vợ NGÀI ĐẦU HỌ';
-  if (m.vai_tro === 'vo_dau' && m.id_chong) return `Vợ thứ ${m.thu_tu}`;
+  if (isVoCuTo(m)) {
+    if (tongSoVo !== undefined && tongSoVo <= 1) return 'Vợ NGÀI ĐẦU HỌ';
+    if (m.thu_tu <= 1) return tongSoVo !== undefined && tongSoVo > 1 ? 'Vợ cả của NGÀI ĐẦU HỌ' : 'Vợ NGÀI ĐẦU HỌ';
+    return `Vợ thứ ${m.thu_tu} của NGÀI ĐẦU HỌ`;
+  }
+  if (m.vai_tro === 'vo_dau' && m.id_chong) {
+    // Chốt 02/01/2027 10:58: 1 vợ chỉ ghi "Vợ"; từ 2 vợ mới vợ cả/vợ thứ.
+    if (tongSoVo !== undefined && tongSoVo <= 1) return 'Vợ';
+    if (m.thu_tu <= 1) return 'Vợ cả';
+    if (tongSoVo === 2) return 'Vợ thứ';
+    const thu = ['hai', 'ba', 'tư', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười'][m.thu_tu - 2];
+    return thu ? `Vợ thứ ${thu}` : `Vợ thứ ${m.thu_tu}`;
+  }
   if (m.vai_tro === 'vo_dau') return 'Con dâu chưa rõ chồng';
   if (m.vai_tro === 'con_re') return 'Con rể';
   return `Con thứ ${m.thu_tu}`;

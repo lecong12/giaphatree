@@ -36,7 +36,8 @@ check('Vợ NGÀI ĐẦU HỌ nhận diện', isVoCuTo(voCuTo) && !isVoCuTo(voTh
 check('Nhãn Vợ NGÀI ĐẦU HỌ', vaiTroHienThi(voCuTo) === 'Vợ NGÀI ĐẦU HỌ', vaiTroHienThi(voCuTo));
 check('Thứ tự vợ NGÀI ĐẦU HỌ', thuTuHienThi(voCuTo) === 'Vợ NGÀI ĐẦU HỌ', thuTuHienThi(voCuTo));
 check('Con trai đời 2 vẫn Suất đinh/Con thứ 1', vaiTroHienThi(conTrai) === 'Suất đinh' && thuTuHienThi(conTrai) === 'Con thứ 1');
-check('Vợ thường vẫn Vợ/Con dâu, Vợ thứ 1', vaiTroHienThi(voThuong) === 'Vợ / Con dâu' && thuTuHienThi(voThuong) === 'Vợ thứ 1');
+check('Vợ thường 1 vợ chỉ ghi Vợ', vaiTroHienThi(voThuong) === 'Vợ / Con dâu' && thuTuHienThi(voThuong, 1) === 'Vợ');
+check('2 vợ: Vợ cả / Vợ thứ; 3 vợ: Vợ thứ hai/ba', thuTuHienThi(voThuong, 2) === 'Vợ cả' && thuTuHienThi({ ...voThuong, thu_tu: 2 }, 2) === 'Vợ thứ' && thuTuHienThi({ ...voThuong, thu_tu: 2 }, 3) === 'Vợ thứ hai' && thuTuHienThi({ ...voThuong, thu_tu: 3 }, 3) === 'Vợ thứ ba');
 check('Con gái giữ nguyên', vaiTroHienThi(conGai) === 'Con gái' && thuTuHienThi(conGai) === 'Con thứ 2');
 
 const stats = computeStatistics([cuTo, voCuTo, conTrai, voThuong, conGai]);

@@ -42,7 +42,7 @@ import { detectDataWarnings, hasOcrWarningText, rankMemberSearch } from './utils
 import { UpdateGuide } from './components/modals/UpdateGuide';
 import { ManChaoDaoHieu, danhDauDaXemChao, useCauDaoHieu } from './components/common/ManChaoDaoHieu';
 import { motherConfirmNote } from './utils/motherProposal';
-import { encodeWifeOrder, WIFE_ORDER_CHANGE_FIELD, WIFE_ORDER_REQUEST_TYPE, wivesOfHusband } from './utils/wifeOrder';
+import { encodeWifeOrder, nhanVoHienThi, WIFE_ORDER_CHANGE_FIELD, WIFE_ORDER_REQUEST_TYPE, wivesOfHusband } from './utils/wifeOrder';
 import { daysLeftLabel, upcomingAnniversaries } from './utils/lunar';
 import { isPrintVisible, membersForTree } from './utils/printVisibility';
 import { useXemCay } from './features/xem-cay/useXemCay';
@@ -1118,7 +1118,7 @@ export function App() {
             targetId: husband.id,
             baseVersion: husband.version || 1,
             type: WIFE_ORDER_REQUEST_TYPE,
-            note: `Đề xuất thứ tự vợ của ${husband.ho_ten}: ${orderedWives.map((w, i) => `Vợ thứ ${i + 1}: ${w.ho_ten}`).join('; ')}`,
+            note: `Đề xuất thứ tự vợ của ${husband.ho_ten}: ${orderedWives.map((w, i) => `${nhanVoHienThi(i, orderedWives.length)}: ${w.ho_ten}`).join('; ')}`,
             by: byName,
             changes: {
               [WIFE_ORDER_CHANGE_FIELD]: {

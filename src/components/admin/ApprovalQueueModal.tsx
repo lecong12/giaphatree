@@ -19,7 +19,7 @@ import {
   REQUEST_TYPE_LABELS,
 } from '../../types/genealogy';
 import { disputesForMember } from '../../utils/confirmation';
-import { decodeWifeOrder, WIFE_ORDER_CHANGE_FIELD, WIFE_ORDER_REQUEST_TYPE } from '../../utils/wifeOrder';
+import { decodeWifeOrder, nhanVoHienThi, WIFE_ORDER_CHANGE_FIELD, WIFE_ORDER_REQUEST_TYPE } from '../../utils/wifeOrder';
 import type { DoiMatKhauTarget } from '../../utils/matKhau';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { NutDongTron } from '../../features/menu-truot/NutDongTron';
@@ -470,8 +470,8 @@ export const ApprovalQueueModal: React.FC<ApprovalQueueModalProps> = ({
                             <div key={side} className={`p-2.5 rounded-lg border text-xs ${side === 'new' ? 'bg-emerald-50/70 border-emerald-200' : 'bg-stone-50 border-stone-200'}`}>
                               <div className="font-bold text-stone-900">{side === 'new' ? 'Thứ tự mới' : 'Thứ tự lúc gửi'}</div>
                               <ol className="mt-1 space-y-0.5 text-stone-800">
-                                {decodeWifeOrder(req.changes[WIFE_ORDER_CHANGE_FIELD]?.[side]).map((id, i) => (
-                                  <li key={id}>Vợ thứ {i + 1}: <strong>{byId.get(id)?.ho_ten ?? 'Người trong gia phả'}</strong></li>
+                                {decodeWifeOrder(req.changes[WIFE_ORDER_CHANGE_FIELD]?.[side]).map((id, i, arr) => (
+                                  <li key={id}>{nhanVoHienThi(i, arr.length)}: <strong>{byId.get(id)?.ho_ten ?? 'Người trong gia phả'}</strong></li>
                                 ))}
                               </ol>
                             </div>

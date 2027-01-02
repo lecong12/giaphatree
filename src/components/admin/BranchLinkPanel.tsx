@@ -13,7 +13,7 @@ import { AlertTriangle, CheckCircle2, Link2, RotateCcw, Search } from 'lucide-re
 import type { Member } from '../../types/genealogy';
 import { branchHeads, branchLinkDuplicateWarnings, previewBranchLink } from '../../utils/branchLink';
 import { boDau, PersonIndex, readTenBoMarker, tenDep } from '../../utils/lineage';
-import { wivesOfHusband } from '../../utils/wifeOrder';
+import { nhanVoHienThi, wivesOfHusband } from '../../utils/wifeOrder';
 import { PersonPicker } from '../common/PersonPicker';
 import { ChangeContextFields } from './ChangeContextFields';
 
@@ -33,7 +33,7 @@ interface Props {
   onConfirmedByChange: (value: string) => void;
 }
 
-const wifeLabel = (pos: number) => (pos === 0 ? 'Vợ cả' : pos === 1 ? 'Vợ hai' : `Vợ thứ ${pos + 1}`);
+const wifeLabel = nhanVoHienThi;
 
 export const BranchLinkPanel: React.FC<Props> = ({
   members,
@@ -260,7 +260,7 @@ export const BranchLinkPanel: React.FC<Props> = ({
                           </p>
                         ) : (
                           <div className="space-y-1.5">
-                            {wives.map((w, i) => (
+                            {wives.map((w, i, arr) => (
                               <label
                                 key={w.id}
                                 className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 cursor-pointer ${
@@ -277,7 +277,7 @@ export const BranchLinkPanel: React.FC<Props> = ({
                                   onChange={() => { setMotherChoice(w.id); resetAck(); }}
                                 />
                                 <span className="text-[15px]">
-                                  <strong>{wifeLabel(i)}</strong> — bà {tenDep(w)}
+                                  <strong>{wifeLabel(i, arr.length)}</strong> — bà {tenDep(w)}
                                   {w.nam_sinh ? <span className="text-stone-500"> · s. {w.nam_sinh}</span> : null}
                                 </span>
                               </label>

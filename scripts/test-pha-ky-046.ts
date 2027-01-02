@@ -104,7 +104,7 @@ check('tổng giảm 1 khi ẩn 1 người', sachAn.tong === mau.length - 1);
 
 // 7. Nhãn, dòng năm, tên họ.
 check('1 vợ = "Vợ"', nhanVo(1, 1) === 'Vợ');
-check('nhiều vợ = Vợ cả / Vợ hai', nhanVo(1, 2) === 'Vợ cả' && nhanVo(2, 2) === 'Vợ hai' && nhanVo(11, 11) === 'Vợ thứ 11');
+check('2 vợ = Vợ cả / Vợ thứ; 3+ vợ = Vợ thứ hai/ba', nhanVo(1, 2) === 'Vợ cả' && nhanVo(2, 2) === 'Vợ thứ' && nhanVo(2, 3) === 'Vợ thứ hai' && nhanVo(3, 3) === 'Vợ thứ ba' && nhanVo(11, 11) === 'Vợ thứ 11');
 check('dòng năm', dongNam({ namSinh: '1937', namMat: '2005', daMat: true }) === '1937 – 2005'
   && dongNam({ namSinh: '1937', namMat: '', daMat: false }) === 'Sinh 1937'
   && dongNam({ namSinh: '1937', namMat: '', daMat: true }) === '1937 – ?'
