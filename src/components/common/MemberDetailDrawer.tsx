@@ -8,7 +8,7 @@ import { TRANG_THAI_LABELS, XAC_NHAN_LABELS, isCuTo, showsHusbandInfo, showsCont
 import { confirmerLabel, untickNote } from '../../utils/confirmation';
 import { canRemindGio } from '../../utils/gioReminder';
 import { confirmationStatusBadgeClass } from './ConfirmationPage';
-import { chiNam, computeEldestSonIds, getFamilyRelations, getPersonSymbols, originalOrderComparator, titleCaseName } from '../../utils/genealogyRules';
+import { chiNam, computeEldestSonIds, getFamilyRelations, getPersonSymbols, originalOrderComparator } from '../../utils/genealogyRules';
 import { SymbolBadges } from '../tree/SymbolBadges';
 import { MemberHistorySection } from '../admin/ChangeHistory';
 import type { MemberChangesResult } from '../../hooks/useGenealogyStore';
@@ -649,7 +649,7 @@ export function MemberDetailDrawer({
                       className={`px-2 py-0.5 rounded-lg border text-sm leading-snug font-semibold cursor-pointer ${roleColors(c.vai_tro).chipClass}`}
                       onClick={() => onNavigateToMember(c)}
                     >
-                      {c.thu_tu ? `${c.thu_tu}. ` : ''}{titleCaseName(c.ho_ten)}
+                      {c.thu_tu ? `${c.thu_tu}. ` : ''}{c.ho_ten.toLocaleUpperCase('vi-VN')}
                     </button>
                   ))}
                 </div>
@@ -668,7 +668,7 @@ export function MemberDetailDrawer({
                       className={`px-2 py-0.5 rounded-lg border text-sm leading-snug font-semibold cursor-pointer ${roleColors(s.vai_tro).chipClass}`}
                       onClick={() => onNavigateToMember(s)}
                     >
-                      {s.thu_tu ? `${s.thu_tu}. ` : ''}{titleCaseName(s.ho_ten)}
+                      {s.thu_tu ? `${s.thu_tu}. ` : ''}{s.ho_ten.toLocaleUpperCase('vi-VN')}
                     </button>
                   ))}
                 </div>
@@ -719,7 +719,7 @@ export function MemberDetailDrawer({
                           />
                           <span className="min-w-0">
                             <span className={`font-semibold ${roleColors(child.vai_tro).linkTextClass}`}>
-                              {child.thu_tu ? `${child.thu_tu}. ` : ''}{titleCaseName(child.ho_ten)}
+                              {child.thu_tu ? `${child.thu_tu}. ` : ''}{child.ho_ten.toLocaleUpperCase('vi-VN')}
                               {child.nam_sinh ? ` • sinh ${chiNam(child.nam_sinh)}` : ''}
                             </span>
                             <span className="block text-base text-stone-500">
@@ -756,7 +756,7 @@ export function MemberDetailDrawer({
                         className={`px-2 py-0.5 rounded-lg border text-sm leading-snug font-semibold cursor-pointer ${roleColors(c.vai_tro).chipClass}`}
                         onClick={() => onNavigateToMember(c)}
                       >
-                        {c.thu_tu ? `${c.thu_tu}. ` : ''}{titleCaseName(c.ho_ten)}
+                        {c.thu_tu ? `${c.thu_tu}. ` : ''}{c.ho_ten.toLocaleUpperCase('vi-VN')}
                       </button>
                     ))}
                   </div>
