@@ -7,6 +7,7 @@
 import type { Member } from '../types/genealogy';
 import type { ExcelImportResult, ExcelIssue } from './excelImport';
 import { locNguoiTrungLap } from './chongTrungNhap';
+import { normalizeSiblingThuTu } from './genealogyRules';
 import { trichAnhTuGhiChu } from './anhTuGhiChu';
 
 const esc = (s: string) => String(s ?? '').replace(/\r?\n/g, ' ').replace(/@/g, '@@').trim();
@@ -379,6 +380,11 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
       version: 1,
     });
   }
+  // _ORDER/CHIL đánh theo từng FAM (từng mẹ); thu_tu lưu order chung
+  // từ bố, gộp các FAM cùng chồng theo thứ tự vợ, liên tục cả nhà.
+  const addedChung = normalizeSiblingThuTu(added);
+  added.length = 0;
+  added.push(...addedChung);
   // Trùng mã với cây hiện có: không bỏ qua hẳn — cập nhật thông tin bổ sung
   // còn trống từ file (đặc biệt link ảnh OBJE/FILE vào members.image), qua
   // màn So sánh như người trùng khác mã. Trước đây bỏ qua nên nhập lại file

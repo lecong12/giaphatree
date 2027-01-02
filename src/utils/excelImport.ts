@@ -505,18 +505,18 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
     idOf.set(r.stt, id);
   }
 
-  // 6. Thứ tự con: nối tiếp sau con đã có của cùng mẹ (order đánh theo
-  // từng mẹ, không gộp cả bố), theo thứ tự dòng trong file.
+  // 6. Thứ tự con: order chung từ bố (chốt 02/01/2027 08:21), nối tiếp
+  // sau con đã có của cùng bố, theo thứ tự dòng trong file.
   const kidCount = new Map<string, number>();
   for (const m of existing) {
     if ((m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai') && m.id_bo) {
-      const k = `${m.id_bo}|${m.id_me || ''}`;
+      const k = String(m.id_bo);
       kidCount.set(k, Math.max(kidCount.get(k) ?? 0, m.thu_tu || 0));
     }
   }
   const wifeNo = new Map<string, number>();
   for (const m of existing) if (m.vai_tro === 'vo_dau' && m.id_chong) wifeNo.set(m.id_chong, Math.max(wifeNo.get(m.id_chong) ?? 0, m.thu_tu || 0));
-  // Hạng order gốc TRONG file theo từng mẹ/chồng (mẫu STT không có cột
+  // Hạng order chung từ bố TRONG file (mẫu STT không có cột
   // Thứ tự, thứ tự dòng là order): nhập Thêm dùng hạng này sửa thu_tu
   // người trùng, tách khỏi thu_tu nối tiếp cấp cho người mới ở trên.
   const fileKidCount = new Map<string, number>();
@@ -539,7 +539,7 @@ export function parseGiaPhaRows(rows: unknown[][], existing: Member[], opts: { r
       thu_tu_goc_file = (fileWifeNo.get(id_chong) ?? 0) + 1;
       fileWifeNo.set(id_chong, thu_tu_goc_file);
     } else if (id_bo) {
-      const k = `${id_bo}|${refId(r.me)}`;
+      const k = String(id_bo);
       thu_tu = (kidCount.get(k) ?? 0) + 1;
       kidCount.set(k, thu_tu);
       thu_tu_goc_file = (fileKidCount.get(k) ?? 0) + 1;
@@ -709,7 +709,7 @@ function parseSimpleExcelRows(rows: unknown[][], existing: Member[]): ExcelImpor
   // Trùng thứ tự vợ cùng nhà / con cùng bố; nhiều NGÀI ĐẦU HỌ.
   const seenThu=new Map<string,number>();
   for(const r of parsed){
-    const k=r.vai==='vo_dau'&&r.chong?`vo|${r.chong}|${r.thu}`:r.vai!=='vo_dau'&&r.bo?`con|${r.bo}|${r.me}|${r.thu}`:'';
+    const k=r.vai==='vo_dau'&&r.chong?`vo|${r.chong}|${r.thu}`:r.vai!=='vo_dau'&&r.bo?`con|${r.bo}|${r.thu}`:'';
     if(k&&seenThu.has(k))warnings.push({row:r.row,column:'Thứ tự',message:`Trùng thứ tự với dòng ${seenThu.get(k)} trong cùng nhà, kiểm tra lại.`});
     else if(k)seenThu.set(k,r.row);
   }

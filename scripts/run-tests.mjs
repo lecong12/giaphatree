@@ -22,6 +22,7 @@ const tsTests = [
   'scripts/test-anh-tu-note.ts',
   'scripts/test-save-members-image.ts',
   'scripts/test-so-thu-tu-chi-tiet.ts',
+  'scripts/test-sua-order-goc.ts',
   'scripts/test-vet-tim-vo.ts',
   'scripts/test-bo-cuc-moi-nguoi-mot-o.ts',
   'scripts/test-diff-compare.ts',

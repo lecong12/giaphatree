@@ -10,6 +10,7 @@ import { HelpButton } from './Guide';
 import { downloadGedcom, parseGedcom } from '../../utils/gedcom';
 import { serializeFullCsv, triggerFileDownload } from '../../utils/csv';
 import { timBanSaoNhapLap } from '../../utils/chongTrungNhap';
+import { ORDER_GOC_URL, deXuatSuaOrderGoc, phanTichOrderGoc } from '../../utils/suaOrderGoc';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   CloudUpload,
@@ -527,6 +528,44 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     }
   };
 
+  // Khôi phục thu_tu theo order gốc: app tự nạp file SQL gốc từ repo,
+  // kiểm tra tổng rồi mở màn So sánh (chỉ đổi cột Thứ tự). Không chép
+  // SQL tay vào SQL Editor nữa — chép tay từng làm dãy order dịch vị trí.
+  const handleSuaOrderGoc = async () => {
+    if (busy) return;
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const res = await fetch(ORDER_GOC_URL, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`Không tải được file order gốc (mã ${res.status}).`);
+      const order = phanTichOrderGoc(await res.text());
+      const fresh = fetchFreshMembers ? await fetchFreshMembers() : members;
+      const { proposed, soLech } = deXuatSuaOrderGoc(fresh, order);
+      if (soLech === 0) {
+        setStatusMsg('Thứ tự trên cây đã khớp order gốc đủ 992 người, không cần sửa.');
+        return;
+      }
+      setCompareState({
+        current: fresh,
+        proposed,
+        label: `Khôi phục thứ tự theo order gốc (sửa ${soLech} người lệch trong 992 người)`,
+        fileName: 'sua-thu-tu-order-goc-992-nguoi.sql',
+        history: [],
+        historyAvailable: false,
+        notice:
+          'Chỉ đổi cột Thứ tự về order chung từ bố (gộp mẹ theo thứ tự vợ, con gái gộp chung con trai), ' +
+          'không đụng tên, quan hệ hay ảnh. File gốc đã qua kiểm tra tổng 992 người. ' +
+          'Soát các dòng rồi bấm Lưu, hoặc Hủy để không ghi gì.',
+        mode: 'partial',
+        nonce: Date.now(),
+      });
+    } catch (err: any) {
+      setStatusMsg(`Chưa sửa được thứ tự: ${err?.message || 'lỗi không rõ'}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/50 p-2 sm:p-4 backdrop-blur-[1px] overflow-y-auto overscroll-contain">
       <div className="bg-[#fdfaf3] w-full max-w-lg max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col rounded-2xl shadow-2xl border border-amber-900/20 overflow-hidden my-auto">
@@ -663,6 +702,10 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
               Chỉ rà bản sao nhập lặp ({members.length} người) — không phải nút xóa dữ liệu cũ
             </button>
             <p className="text-xs text-stone-500">Nhập lại cùng file Excel/GEDCOM: người đã có sẽ bị bỏ qua, không nhân bản. Nếu đã lỡ nhập lặp, bấm nút trên để rà và gỡ bản sao qua màn hình So sánh.</p>
+            <button type="button" disabled={busy} onClick={() => void handleSuaOrderGoc()} className="w-full min-h-[44px] p-2.5 rounded-xl bg-white border-2 border-emerald-600 hover:border-emerald-700 disabled:opacity-50 text-emerald-800 font-semibold flex items-center justify-center gap-2 text-xs cursor-pointer">
+              Khôi phục thứ tự theo order gốc (992 người) — qua màn hình So sánh
+            </button>
+            <p className="text-xs text-stone-500">App tự nạp file order gốc từ repo và kiểm tra tổng trước khi đề xuất sửa cột Thứ tự; không cần chép SQL tay vào Supabase.</p>
           </div>
 
         </div>

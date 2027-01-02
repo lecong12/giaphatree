@@ -309,7 +309,7 @@ function motherRank(m: Member, order?: MotherWifeOrder): number {
 }
 
 /**
- * Sắp anh chị em (cùng bố) theo order gốc từng mẹ (chốt 02/01/2027,
+ * Sắp anh chị em (cùng bố) theo order chung từ bố (chốt 02/01/2027 08:21,
  * thay quy tắc sắp theo tuổi cũ): gom theo thứ tự vợ của mẹ (con vợ cả
  * trước, con vợ hai sau), trong cùng mẹ tăng dần thu_tu (cột order của
  * Data/dData). Không sắp lại theo năm sinh, không đánh số gộp cả bố.
@@ -432,11 +432,13 @@ export function siblingComparator(members: Member[]): (a: Member, b: Member) => 
 }
 
 /**
- * Chuẩn hoá nhãn Thứ cho bản sao hiển thị cây/in: đánh lại 1..N trong
- * từng nhóm mẹ theo order gốc (con vợ cả 1..N, con vợ hai 1..M riêng),
- * không đánh gộp cả bố và không sửa dữ liệu gốc. Tính trên toàn bộ
- * danh sách nên người bị ẩn vẫn giữ chỗ. Vợ giữ thứ vợ, người không
- * có bố giữ nguyên; con dâu chưa rõ chồng xếp sau dãy con của bố.
+ * Chuẩn hoá nhãn Thứ cho bản sao hiển thị cây/in theo chốt 02/01/2027
+ * 08:21: thứ tự con tính CHUNG theo bố — gộp các mẹ theo thứ tự vợ,
+ * trong từng mẹ theo order gốc, đánh số liên tục 1..N cả nhà (vd nhà
+ * Lê Công Biên: con vợ cả 1..8, Thanh 9, Nhàn 10, Thuý 11, Kỷ 12).
+ * Không sửa dữ liệu gốc. Tính trên toàn bộ danh sách nên người bị ẩn
+ * vẫn giữ chỗ. Vợ giữ thứ vợ, người không có bố giữ nguyên; con dâu
+ * chưa rõ chồng xếp sau dãy con của bố.
  */
 export function normalizeSiblingThuTu(members: Member[]): Member[] {
   const order = motherWifeOrder(members);
@@ -452,8 +454,7 @@ export function normalizeSiblingThuTu(members: Member[]): Member[] {
         thuTu.set(m.id, numberedCount + dauRank);
         continue;
       }
-      const chuaDuMe = ordered.some((x) => !isStandaloneDaughterInLaw(x) && motherRank(x, order) === Number.MAX_SAFE_INTEGER);
-      const key = chuaDuMe ? '' : String(m.id_me || '');
+      const key = ''; // order chung từ bố: một dãy liên tục cả nhà
       const n = (count.get(key) ?? 0) + 1;
       count.set(key, n);
       thuTu.set(m.id, n);
@@ -516,11 +517,11 @@ export function applySiblingOrderShift(
     if (!deleted.has(m.id)) nextById.set(m.id, m);
   }
 
-  // Các nhóm bị ảnh hưởng: (id_bo, id_me) cũ + mới của hàng sắp ghi/xoá.
-  // Order gốc đánh theo từng mẹ nên dịch thứ tự chỉ trong cùng mẹ,
-  // không đánh số lại gộp cả bố (con vợ hai giữ order 1..M riêng).
+  // Các nhóm bị ảnh hưởng: id_bo cũ + mới của hàng sắp ghi/xoá.
+  // Order tính chung theo bố (chốt 02/01/2027 08:21): một dãy liên tục
+  // gộp các mẹ theo thứ tự vợ, dịch thứ tự trong cả nhà.
   const groupKey = (m: Member): string =>
-    `${String(m.id_bo).trim()}|${isStandaloneDaughterInLaw(m) ? '__dau__' : String(m.id_me || '').trim()}`;
+    `${String(m.id_bo).trim()}|${isStandaloneDaughterInLaw(m) ? '__dau__' : ''}`;
   const affectedFathers = new Set<string>();
   const noteFather = (m: Member | undefined) => {
     if (m && (isNumberedChild(m) || isStandaloneDaughterInLaw(m))) {
@@ -1276,37 +1277,34 @@ export function getFamilyRelations(members: Member[], memberId: string): FamilyR
         .filter((m) => laCon(m) && m.id !== member.id && m.id_bo === parentLink.id)
         .sort(bySiblingOrder)
     : [];
-  // Hiển thị order gốc từng mẹ: đánh lại 1..N trong từng nhóm mẹ theo
-  // thứ tự đã sắp, không dùng thu_tu đã bị đánh gộp/đẩy lệch trong DB
-  // (vd con vợ cả lưu 5..12 vẫn hiện 1..8, con vợ hai hiện 1,3,4).
-  const groupKey = (m: Member): string => {
-    if (m.id_me) return String(m.id_me);
-    const bo = m.id_bo ? byId.get(m.id_bo) : undefined;
-    // Nối theo mẹ: id_bo là mẹ con_gai, con chưa ghi id_me vẫn cùng
-    // một nhóm mẹ với anh chị em đã ghi id_me = mẹ.
-    return bo && isMotherLink(bo) ? bo.id : '';
-  };
-  const rankPerMother = (list: Member[], self?: Member): Member[] => {
+  // Hiển thị order chung từ bố (chốt 02/01/2027 08:21): đánh lại 1..N
+  // liên tục cả nhà theo thứ tự đã sắp (gộp mẹ theo thứ tự vợ, trong
+  // mẹ theo order gốc), không tin thu_tu tuyệt đối đang lưu trong DB.
+  const rankChung = (list: Member[], self?: Member): Member[] => {
     const full = self ? [...list, self].sort(bySiblingOrder) : list;
-    // Nhà chưa gán đủ mẹ: nhãn theo dãy giấy gộp cả bố; gán đủ mẹ mới
-    // đánh lại 1..N trong từng nhóm mẹ.
-    const chuaDuMe = full.some((m) => !groupKey(m)) && full.some((m) => groupKey(m));
-    const count = new Map<string, number>();
     const rank = new Map<string, number>();
-    for (const m of full) {
-      const key = chuaDuMe ? '' : groupKey(m);
-      const n = (count.get(key) ?? 0) + 1;
-      count.set(key, n);
-      rank.set(m.id, n);
-    }
+    full.forEach((m, i) => rank.set(m.id, i + 1));
     return list.map((m) => ({ ...m, thu_tu: rank.get(m.id) ?? m.thu_tu }));
   };
-  const rankedChildren = rankPerMother(children);
-  const rankedSiblings = rankPerMother(siblings, member);
+  // Con của một người vợ vẫn mang số chung từ bố (vd con vợ hai nhà
+  // Biên là 9..12), nên hạng tính trên toàn bộ con của chồng.
+  const rankedChildren = (() => {
+    const fatherId =
+      member.vai_tro === 'vo_dau' || member.vai_tro === 'con_re'
+        ? String(member.id_chong || '')
+        : member.id;
+    if (!fatherId) return rankChung(children);
+    const fullKids = members
+      .filter((m) => laCon(m) && m.id_bo === fatherId)
+      .sort(bySiblingOrder);
+    const rank = new Map<string, number>();
+    fullKids.forEach((m, i) => rank.set(m.id, i + 1));
+    return children.map((m) => ({ ...m, thu_tu: rank.get(m.id) ?? m.thu_tu }));
+  })();
+  const rankedSiblings = rankChung(siblings, member);
   const memberOrder = (() => {
     const full = [...siblings, member].sort(bySiblingOrder);
-    const chuaDuMe = full.some((m) => !groupKey(m)) && full.some((m) => groupKey(m));
-    return (chuaDuMe ? full : full.filter((m) => groupKey(m) === groupKey(member))).findIndex((m) => m.id === member.id) + 1;
+    return full.findIndex((m) => m.id === member.id) + 1;
   })();
   return {
     father, mother, parentLink, fatherWives, spouse,

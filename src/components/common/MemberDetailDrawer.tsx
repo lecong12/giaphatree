@@ -174,8 +174,8 @@ export function MemberDetailDrawer({
   const confirmTime = member.xac_nhan_luc ? new Date(member.xac_nhan_luc).toLocaleString('vi-VN') : '';
 
 
-  // Thứ tự anh chị em căn cứ order gốc (thu_tu theo từng mẹ), không
-  // đánh số lại gộp cả bố/theo tuổi.
+  // Thứ tự anh chị em theo order chung từ bố (gộp mẹ theo thứ tự vợ,
+  // liên tục cả nhà), không sắp lại theo tuổi.
   const displayMembers = allMembers;
   const displayMember = displayMembers.find((m) => m.id === member.id) ?? member;
   const family = getFamilyRelations(displayMembers, member.id);

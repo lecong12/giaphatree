@@ -42,26 +42,26 @@ const members = [
 const fam = getFamilyRelations(members, 'KY');
 check('anh chi em theo order tung me',
   fam.siblings.map((s) => `${s.thu_tu}.${s.id}`).join(',') ===
-  '1.NGOAN,2.DANG,3.DIEN,4.BANG,5.THIEU,6.MEN,7.CHUNG,8.DANG2,1.THANH,2.NHAN,3.THUY');
+  '1.NGOAN,2.DANG,3.DIEN,4.BANG,5.THIEU,6.MEN,7.CHUNG,8.DANG2,9.THANH,10.NHAN,11.THUY');
 const famBo = getFamilyRelations(members, 'BIEN');
-check('cac con theo order tung me, Ky order 4',
-  famBo.children.map((c) => `${c.thu_tu}.${c.id}`).join(',').endsWith('1.THANH,2.NHAN,3.THUY,4.KY'));
+check('cac con order chung tu bo, Ky 12',
+  famBo.children.map((c) => `${c.thu_tu}.${c.id}`).join(',').endsWith('9.THANH,10.NHAN,11.THUY,12.KY'));
 
-// Nhập toàn bộ (prev trống): order gốc giữ nguyên, không đánh gộp 1..12.
-const imported = applySiblingOrderShift([], members).members;
-check('nhap toan bo giu order goc',
-  imported.find((m) => m.id === 'KY')?.thu_tu === 4 &&
-  imported.find((m) => m.id === 'THANH')?.thu_tu === 1 &&
+// Nhập toàn bộ: order từng mẹ đổi thành order chung từ bố 1..12.
+const imported = applySiblingOrderShift([], normalizeSiblingThuTu(members)).members;
+check('nhap toan bo order chung tu bo',
+  imported.find((m) => m.id === 'KY')?.thu_tu === 12 &&
+  imported.find((m) => m.id === 'THANH')?.thu_tu === 9 &&
   imported.find((m) => m.id === 'NGOAN')?.thu_tu === 1 &&
   imported.find((m) => m.id === 'DANG2')?.thu_tu === 8);
 
-// DB bị đánh gộp: con vợ cả lưu 5..12, con vợ hai 1..4 — hiển thị
-// vẫn phải 1..8 rồi 1,3,4 (ca Lê Thị Nhàn).
+// DB lưu lệch số tuyệt đối: con vợ cả 5..12, con vợ hai 1..4 — hiển
+// thị vẫn order chung từ bố 1..12 (Nhàn 10).
 const merged = members.map((m) => m.id_me === 'XAN' ? { ...m, thu_tu: m.thu_tu + 4 } : m);
 const famNhan = getFamilyRelations(merged, 'NHAN');
 check('db danh gop van hien order tung me',
-  famNhan.siblings.map((s) => s.thu_tu).join(',') === '1,2,3,4,5,6,7,8,1,3,4' &&
-  famNhan.memberOrder === 2);
+  famNhan.siblings.map((s) => s.thu_tu).join(',') === '1,2,3,4,5,6,7,8,9,11,12' &&
+  famNhan.memberOrder === 10);
 
 const src = readFileSync('src/components/common/MemberDetailDrawer.tsx', 'utf8');
 check('khong danh so lai trong chi tiet', !src.includes('normalizeSiblingThuTu'));
@@ -86,40 +86,40 @@ check('mot me: con gai giu order trong anh chi em',
 check('cay: siblingComparator theo order tung me',
   motMe.filter((m) => m.id_bo === 'BO1').sort(siblingComparator(motMe)).map((m) => m.id).join(',') === 'G1,C2,C3');
 check('sua nam sinh khong ghi de order', reassignThuTuByAge(motMe) === motMe);
-// Cây/in: nhãn Thứ đánh lại theo từng mẹ, không gộp cả bố.
+// Cây/in: nhãn Thứ order chung từ bố, liên tục cả nhà.
 const nhanCay = normalizeSiblingThuTu(merged);
 check('cay/in: nhan Thu theo tung me',
   ['NGOAN','DANG','DIEN','BANG','THIEU','MEN','CHUNG','DANG2','THANH','NHAN','THUY','KY']
-    .map((id) => nhanCay.find((m) => m.id === id)?.thu_tu).join(',') === '1,2,3,4,5,6,7,8,1,2,3,4');
+    .map((id) => nhanCay.find((m) => m.id === id)?.thu_tu).join(',') === '1,2,3,4,5,6,7,8,9,10,11,12');
 check('cay: thu tu trai-phai gom me vo ca truoc',
   merged.filter((m) => m.id_bo === 'BIEN').sort(siblingComparator(merged)).map((m) => m.id).join(',') ===
   'NGOAN,DANG,DIEN,BANG,THIEU,MEN,CHUNG,DANG2,THANH,NHAN,THUY,KY');
 // merged chỉ lệch số tuyệt đối (+4) nên dãy tương đối vẫn đúng; DB sai
 // cả dãy tương đối (ca dbSai dưới) thì phải nhập lại file nguồn mới
 // khôi phục được — code không tự bịa order từ id/tên.
-// Anh chị em cùng mẹ (xem từ mẹ vợ hai): chỉ con mẹ đó, order 1..3.
-check('con cua me vo hai theo order',
-  getFamilyRelations(members, 'TRAI').children.map((c) => `${c.thu_tu}.${c.id}`).join(',') === '1.THANH,2.NHAN,3.THUY,4.KY');
+// Xem từ mẹ vợ hai: con của mẹ đó vẫn mang số chung từ bố 9..12.
+check('con cua me vo hai so chung tu bo',
+  getFamilyRelations(members, 'TRAI').children.map((c) => `${c.thu_tu}.${c.id}`).join(',') === '9.THANH,10.NHAN,11.THUY,12.KY');
 // Nhập Thêm/cập nhật: DB sai (Xân lưu 5..12 theo dãy Thiểu..Ngoạn),
 // file nguồn order gốc -> So sánh phải đề xuất thu_tu đúng và kế hoạch
-// ghi đưa về 1..8 / 1..4.
+// ghi đưa về order chung 1..12.
 const dbSai = members.map((m) => {
   const sai: Record<string, number> = { THIEU: 5, MEN: 6, CHUNG: 7, DANG2: 8, BANG: 9, DIEN: 10, DANG: 11, NGOAN: 12 };
   return sai[m.id] ? { ...m, thu_tu: sai[m.id] } : m;
 });
-const proposed = members.map((m) => ({ ...m, thu_tu_tu_file: true }));
+const proposed = normalizeSiblingThuTu(members).map((m) => ({ ...m, thu_tu_tu_file: true }));
 const diff = buildMemberDiff(dbSai, proposed, { mode: 'partial' });
-check('so sanh co o thu_tu can sua', diff.cells.filter((c) => c.field === 'thu_tu').length === 4);
+check('so sanh co o thu_tu can sua', diff.cells.filter((c) => c.field === 'thu_tu').length === 12);
 const plan = applySelectedDiff(dbSai, proposed, diff, new Set(diff.cells.map((c) => c.key)));
 const sauNhap = dbSai.map((m) => plan.rowsToWrite.find((r) => r.id === m.id) ?? m);
 check('nhap Them cap nhat order sai thanh dung',
   getFamilyRelations(sauNhap, 'KY').siblings.map((x) => `${x.thu_tu}.${x.id}`).join(',') ===
-  '1.NGOAN,2.DANG,3.DIEN,4.BANG,5.THIEU,6.MEN,7.CHUNG,8.DANG2,1.THANH,2.NHAN,3.THUY');
-// Thay toàn bộ: prev trống giữ nguyên order gốc kể cả hở số.
-const thayToanBo = applySiblingOrderShift([], members).members;
-check('thay toan bo giu order goc tung me',
+  '1.NGOAN,2.DANG,3.DIEN,4.BANG,5.THIEU,6.MEN,7.CHUNG,8.DANG2,9.THANH,10.NHAN,11.THUY');
+// Thay toàn bộ: order chung từ bố liên tục cả nhà.
+const thayToanBo = applySiblingOrderShift([], normalizeSiblingThuTu(members)).members;
+check('thay toan bo order chung tu bo',
   thayToanBo.filter((m) => m.id_bo === 'BIEN').sort(siblingComparator(thayToanBo)).map((m) => `${m.thu_tu}.${m.id}`).join(',') ===
-  '1.NGOAN,2.DANG,3.DIEN,4.BANG,5.THIEU,6.MEN,7.CHUNG,8.DANG2,1.THANH,2.NHAN,3.THUY,4.KY');
+  '1.NGOAN,2.DANG,3.DIEN,4.BANG,5.THIEU,6.MEN,7.CHUNG,8.DANG2,9.THANH,10.NHAN,11.THUY,12.KY');
 // CSV đầy đủ Data/dData: order + mid vào thu_tu/id_me, cờ từ file.
 const csvFull = [
   'id,full_name,gender,fid,mid,birth_date,death_date,is_live,branch,generation,order,pid,nguon_sheet',
@@ -134,23 +134,23 @@ const csvFull = [
 ].join('\n');
 const csvParsed = parseCSVToMembers(csvFull);
 check('csv day du: order/mid/co tu file',
-  csvParsed.members.find((m) => m.id === '495')?.thu_tu === 4 &&
+  csvParsed.members.find((m) => m.id === '495')?.thu_tu === 3 &&
   csvParsed.members.find((m) => m.id === '495')?.id_me === '5098' &&
   csvParsed.members.find((m) => m.id === '495')?.thu_tu_tu_file === true);
-// Excel mẫu Thứ tự (simple): trùng Thứ tự khác mẹ không cảnh báo trùng.
+// Excel mẫu Thứ tự (simple): Thứ tự là order chung từ bố.
 const excelSimple = parseGiaPhaRows([
   ['Mã người', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã bố', 'Mã mẹ', 'Mã chồng'],
   ['D8_001', 'Lê Công Biên', 'Con trai', 'Nam', 8, 7, '', '', ''],
   ['D8_001_V1', 'Nguyễn Thị Xân', 'Vợ', 'Nữ', 8, 1, '', '', 'D8_001'],
   ['D8_001_V2', 'Lê Thị Trai', 'Vợ', 'Nữ', 8, 2, '', '', 'D8_001'],
   ['D9_001', 'Lê Công Ngoạn', 'Con trai', 'Nam', 9, 1, 'D8_001', 'D8_001_V1', ''],
-  ['D9_002', 'Lê Thị Thanh', 'Con gái', 'Nữ', 9, 1, 'D8_001', 'D8_001_V2', ''],
+  ['D9_002', 'Lê Thị Thanh', 'Con gái', 'Nữ', 9, 9, 'D8_001', 'D8_001_V2', ''],
 ], []);
-check('excel thu tu: khong loi, order tung me giu nguyen',
+check('excel thu tu: khong loi, order chung tu bo giu nguyen',
   excelSimple.errors.length === 0 &&
-  excelSimple.added.find((m) => m.id === 'D9_002')?.thu_tu === 1 &&
+  excelSimple.added.find((m) => m.id === 'D9_002')?.thu_tu === 9 &&
   !excelSimple.warnings.some((w) => w.message.includes('Trùng thứ tự')));
-// Excel mẫu STT: thứ tự con đếm theo từng mẹ theo dòng file.
+// Excel mẫu STT: thứ tự con đếm chung từ bố theo dòng file.
 const HEAD = ['STT *', 'Họ và tên *', 'Giới tính *', 'Đời', 'Bố (STT)', 'Tên bố (nếu không biết STT)', 'Mẹ (STT)', 'Chồng (STT)', 'Năm sinh', 'Trạng thái', 'Năm mất', 'Ngày giỗ âm', 'Biệt danh', 'Nơi an táng', 'Ghi chú'];
 const excelStt = parseGiaPhaRows([
   HEAD,
@@ -161,10 +161,10 @@ const excelStt = parseGiaPhaRows([
   [5, 'LÊ THỊ THANH', 'Nữ', '', 1, '', 3, '', '', 'Còn sống', '', '', '', '', ''],
   [6, 'LÊ THỊ THIỂU', 'Nữ', '', 1, '', 2, '', '', 'Còn sống', '', '', '', '', ''],
 ], []);
-check('excel STT: thu tu con theo tung me',
+check('excel STT: thu tu con chung tu bo',
   excelStt.errors.length === 0 &&
-  excelStt.added.find((m) => m.ho_ten.includes('THANH'))?.thu_tu === 1 &&
-  excelStt.added.find((m) => m.ho_ten.includes('THIỂU'))?.thu_tu === 2);
+  excelStt.added.find((m) => m.ho_ten.includes('THANH'))?.thu_tu === 2 &&
+  excelStt.added.find((m) => m.ho_ten.includes('THIỂU'))?.thu_tu === 3);
 // GEDCOM chuẩn: dãy CHIL từng FAM (từng mẹ) là order; nhập Thêm cập nhật.
 const ged = [
   '0 HEAD', '1 CHAR UTF-8',
@@ -179,9 +179,9 @@ const ged = [
   '0 TRLR',
 ].join('\n');
 const gedParsed = parseGedcom(ged, []);
-check('gedcom: order theo tung FAM/me',
+check('gedcom: CHIL tung FAM doi thanh order chung tu bo',
   gedParsed.added.find((m) => m.id === 'GEDCOM_I5')?.thu_tu === 2 &&
-  gedParsed.added.find((m) => m.id === 'GEDCOM_I6')?.thu_tu === 1);
+  gedParsed.added.find((m) => m.id === 'GEDCOM_I6')?.thu_tu === 3);
 const gedSai = gedParsed.added.map((m) => m.id === 'GEDCOM_I5' ? { ...m, thu_tu: 9 } : m);
 const gedLai = parseGedcom(ged, gedSai);
 check('gedcom nhap Them: cap nhat thu_tu sai',
