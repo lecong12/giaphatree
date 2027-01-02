@@ -279,6 +279,12 @@ export interface FamilyAppSyncReport {
   rejected: number;
   /** Sự kiện còn chờ trong hàng đợi sync_outbox (Render đang ngủ). */
   pending: number;
+  /** Ảnh avatar trong kho Supabase đã chuyển sang Cloudinary lần này. */
+  avatarConverted?: number;
+  /** Ảnh avatar còn chờ chuyển (app tự thử lại, chưa gửi ảnh cũ). */
+  avatarPending?: number;
+  avatarFailed?: number;
+  avatarNote?: string;
 }
 
 /** Lỗi đồng bộ toàn bộ kèm trạng thái hàng đợi để hiện ngay dưới nút. */
@@ -550,8 +556,20 @@ export function useGenealogyStore() {
             synced?: boolean;
             queued?: boolean;
             pending?: number;
+            avatarConverted?: number;
+            avatarPending?: number;
+            avatarNote?: string;
           };
-          if (data.queued && !opts?.quiet) {
+          if (!opts?.quiet && (data.avatarPending ?? 0) > 0) {
+            // Ảnh avatar trong kho Supabase chưa chuyển hết sang
+            // Cloudinary: máy chủ đã xếp hàng thử lại và không gửi ảnh
+            // cũ sang family-app cho những người này.
+            showToast(
+              data.avatarNote ||
+                `Còn ${data.avatarPending} ảnh đại diện trong kho giaphatree chờ chuyển sang Cloudinary để đồng bộ family-app — app tự thử lại.`,
+              'info',
+            );
+          } else if (data.queued && !opts?.quiet) {
             showToast(
               `family-app (Render) chưa nhận — có thể đang ngủ. Đã xếp hàng chờ đồng bộ (${data.pending ?? 1} sự kiện), app tự thử lại, sửa không mất.`,
               'info',
@@ -2984,11 +3002,17 @@ export function useGenealogyStore() {
               : { id: `avatar-${memberId}-${Date.now()}`, member_id: memberId, kind: 'avatar', url: signedAvatar, caption: '', created_at: new Date().toISOString() },
           ),
         ]);
-        const synced = isCloudinary ? await syncAvatarToFamilyApp(memberId, url) : true;
+        // Fallback Supabase Storage: ảnh CHƯA đồng bộ sang family-app
+        // (bucket riêng tư, family-app không đọc được) — tuyệt đối
+        // không báo đã đồng bộ. Máy chủ tự chuyển sang Cloudinary khi
+        // đồng bộ nếu biến CLOUDINARY_* đã cấu hình.
+        const synced = isCloudinary ? await syncAvatarToFamilyApp(memberId, url) : false;
         showToast(
           synced
             ? 'Đã cập nhật ảnh đại diện và đồng bộ sang family-app.'
-            : 'Đã cập nhật ảnh ở giaphatree nhưng chưa đồng bộ được sang family-app.',
+            : isCloudinary
+              ? 'Đã cập nhật ảnh ở giaphatree nhưng chưa đồng bộ được sang family-app.'
+              : 'Đã lưu ảnh đại diện ở giaphatree (kho Supabase), chưa đồng bộ sang family-app. Ảnh sẽ tự chuyển sang Cloudinary và đồng bộ khi bấm Đồng bộ toàn bộ, nếu Cloudinary đã cấu hình.',
           synced ? 'success' : 'info',
         );
         return;
@@ -3016,11 +3040,15 @@ export function useGenealogyStore() {
         await sb.from('member_media').delete().eq('id', old.id);
         await deleteMediaFile(old.url);
       }
-      const synced = isCloudinary ? await syncAvatarToFamilyApp(memberId, url) : true;
+      // Fallback Supabase Storage: chưa đồng bộ sang family-app, máy
+      // chủ tự chuyển sang Cloudinary khi đồng bộ (xem nhánh Thành viên).
+      const synced = isCloudinary ? await syncAvatarToFamilyApp(memberId, url) : false;
       showToast(
         synced
           ? 'Đã cập nhật ảnh đại diện và đồng bộ sang family-app.'
-          : 'Đã cập nhật ảnh ở giaphatree nhưng chưa đồng bộ được sang family-app.',
+          : isCloudinary
+            ? 'Đã cập nhật ảnh ở giaphatree nhưng chưa đồng bộ được sang family-app.'
+            : 'Đã lưu ảnh đại diện ở giaphatree (kho Supabase), chưa đồng bộ sang family-app. Ảnh sẽ tự chuyển sang Cloudinary và đồng bộ khi bấm Đồng bộ toàn bộ, nếu Cloudinary đã cấu hình.',
         synced ? 'success' : 'info',
       );
     },

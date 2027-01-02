@@ -53,8 +53,31 @@
 // hàng loạt (upsert/delete theo lô), tuyệt đối không PATCH từng người
 // để đóng dấu sync — bản cũ làm vậy nên bấm Đồng bộ toàn bộ bị
 // "Too many subrequests by single Worker invocation" (02/01/2027).
+//
+// Avatar fallback Supabase Storage (vụ Lê Công Sang đời 11, Đồng bộ toàn
+// bộ 15:33 ngày 02/01/2027: 992 khớp, giaphatree hiện ảnh quân phục mới
+// mà family-app vẫn ảnh cũ): khi Cloudinary chưa cấu hình lúc up, avatar
+// nằm ở member_media dạng đường dẫn bucket riêng tư gia-pha-media
+// (`avatars/<mã>/…`), members.image giữ link cũ và uploadAvatar còn báo
+// đã đồng bộ. Đường dẫn Storage không đồng bộ được (isSyncableImage
+// false) nên trước đây buildOutgoingMembers gửi members.image cũ, có
+// khi không mốc, family-app giữ/đóng dấu mới cho ảnh cũ vĩnh viễn. Nay
+// khi push/full/pull, máy chủ tự chuyển avatar Storage đang hiển thị
+// sang Cloudinary family-app/members (giới hạn số ảnh mỗi lần gọi theo
+// ngân sách subrequest, còn lại xếp hàng sync_outbox thử lại), cập nhật
+// members.image + member_media.url với mốc đủ mới để thắng mốc ảnh cũ
+// đã bị bump, rồi mới gửi kèm imageUpdatedAt. Chưa chuyển được (thiếu
+// Cloudinary/lỗi/quá giới hạn) thì KHÔNG gửi members.image cũ (bỏ hẳn
+// trường image) để không đóng dấu mới cho ảnh cũ, và báo số đã
+// chuyển/còn chờ trong báo cáo đồng bộ.
 
-import { isSyncableImage } from './member-image-sync.js';
+import {
+  cloudinaryConfigured,
+  isSyncableImage,
+  storageAvatarPath,
+  uploadAvatarToCloudinary,
+  MEDIA_BUCKET,
+} from './member-image-sync.js';
 
 export const CANONICAL_FIELDS = [
   'full_name', 'other_names', 'gender', 'birth_date', 'death_date', 'is_live',
@@ -492,6 +515,19 @@ export interface ApplyCounts {
 export async function applyIncomingSync(
   payload: { eventId: string; members: SyncMemberIn[]; deleted: SyncDeletedIn[] },
   store: SyncStore,
+  opts?: {
+    /** Dòng members đã đọc sẵn (full pull: khỏi đọc lại theo lô, tiết kiệm subrequest). */
+    existingRows?: MemberRow[];
+    /** Bia mộ đã đọc sẵn, đi cùng existingRows. */
+    tombstones?: Tombstone[];
+    /**
+     * Avatar member_media mới nhất đang có ở giaphatree: ảnh đến từ
+     * family-app không được đè avatar đang hiển thị (nhất là avatar
+     * Storage chưa chuyển sang Cloudinary) trừ khi mốc ảnh đến mới hơn
+     * hẳn created_at của avatar.
+     */
+    localAvatars?: Map<string, AvatarMediaInfo>;
+  },
 ): Promise<ApplyCounts> {
   const counts: ApplyCounts = {
     applied: 0, conflicts: 0, idempotent: 0, rejected: 0,
@@ -499,9 +535,12 @@ export async function applyIncomingSync(
   };
   const memberIds = payload.members.map((m) => m.id);
   const deletedIds = payload.deleted.map((d) => d.id);
-  const existingRows = await store.getMembersByIds([...new Set([...memberIds, ...deletedIds])]);
+  const existingRows = opts?.existingRows
+    ?? await store.getMembersByIds([...new Set([...memberIds, ...deletedIds])]);
   const existingById = new Map(existingRows.map((r) => [r.id, r]));
-  const tombById = new Map((await store.getTombstones()).map((t) => [t.member_id, t]));
+  const tombById = new Map(
+    (opts?.tombstones ?? await store.getTombstones()).map((t) => [t.member_id, t]),
+  );
   // Gom ghi/xóa/avatar/bia mộ để ghi hàng loạt theo lô ở cuối (không ghi
   // từng người: 992 người = 992 subrequest, vượt giới hạn Workers Free).
   const writes = new Map<string, { id: string; patch: Record<string, unknown>; existing: MemberRow | null }>();
@@ -535,9 +574,34 @@ export async function applyIncomingSync(
     const imgStampT = s(m.imageUpdatedAt) ? Date.parse(s(m.imageUpdatedAt)) : NaN;
     const hasImgStamp = Number.isFinite(imgStampT);
     const curImage = s(existing?.image);
-    const curStampT = existing ? Date.parse(s(existing.image_updated_at)) : NaN;
+    const rawCurStampT = existing ? Date.parse(s(existing.image_updated_at)) : NaN;
+    // Avatar member_media đang hiển thị (mới hơn/không cũ hơn mốc
+    // members.image) là ảnh thật của người này: mốc so sánh phải tính
+    // cả created_at của avatar, nếu không ảnh cũ từ family-app (mốc đã
+    // bị bump bởi đồng bộ/import trước) sẽ đè mất avatar Storage chưa
+    // kịp chuyển sang Cloudinary và thay luôn member_media.
+    const localAvatar = existing ? opts?.localAvatars?.get(m.id) : undefined;
+    const localAvatarUrl = localAvatar ? s(localAvatar.url) : '';
+    const localAvatarT = localAvatar ? Date.parse(s(localAvatar.created_at)) : NaN;
+    const localAvatarIsStorage = Boolean(localAvatarUrl && storageAvatarPath(localAvatarUrl));
+    const avatarDisplayed = Boolean(
+      localAvatarUrl &&
+      localAvatarUrl !== incomingImage &&
+      // Avatar Storage đang chờ chuyển không thua mốc bump của ảnh cũ
+      // (xem displayedImage); avatar thường mới so mốc như hiển thị.
+      (localAvatarIsStorage ||
+        !(Number.isFinite(rawCurStampT) && rawCurStampT > (Number.isFinite(localAvatarT) ? localAvatarT : 0) && /^https:\/\//i.test(curImage))),
+    );
+    // Ảnh đang hiển thị chưa đồng bộ được (Storage/link ngoài) thì ảnh
+    // đến không bao giờ đè, kể cả mốc đến mới hơn: mốc đó có thể chỉ là
+    // mốc bump của chính ảnh cũ. Ảnh hiển thị sẽ thắng khi chuyển xong
+    // với mốc thời điểm chuyển.
+    const avatarUnsyncable = avatarDisplayed && !isSyncableImage(localAvatarUrl);
+    const curStampT = avatarDisplayed && Number.isFinite(localAvatarT)
+      ? Math.max(Number.isFinite(rawCurStampT) ? rawCurStampT : 0, localAvatarT)
+      : rawCurStampT;
     let imageApply = false;
-    if (incomingImage !== null) {
+    if (incomingImage !== null && !avatarUnsyncable) {
       if (!existing) {
         // Người mới áp tất cả; ảnh rỗng không mốc thì không đóng dấu.
         imageApply = hasImgStamp || incomingImage !== '';
@@ -546,9 +610,9 @@ export async function applyIncomingSync(
         // đã áp rồi, áp lại chỉ làm member_media bị thay vô ích mỗi
         // lần đồng bộ toàn bộ.
         imageApply = imgStampT > (Number.isFinite(curStampT) ? curStampT : 0);
-      } else if (curImage === '' && incomingImage !== '') {
+      } else if (curImage === '' && !avatarDisplayed && incomingImage !== '') {
         imageApply = true;
-      } else if (curImage !== '' && curImage === incomingImage) {
+      } else if (!avatarDisplayed && curImage !== '' && curImage === incomingImage) {
         // Trùng link, mốc không rõ: áp để thay avatar member_media cũ
         // đang che link, trừ khi đã đóng dấu từ mốc này trở đi.
         imageApply = !(Number.isFinite(curStampT) && curStampT >= Date.parse(m.updatedAt));
@@ -681,6 +745,70 @@ export async function applyIncomingSync(
 export interface AvatarMediaInfo {
   url: string;
   created_at: string;
+  /** Mã dòng member_media (để cập nhật tại chỗ khi chuyển sang Cloudinary). */
+  id?: string;
+  caption?: string;
+  xoa_de_xuat_boi?: string;
+  xoa_de_xuat_luc?: string | null;
+}
+
+/**
+ * Ảnh đang thật sự hiển thị ở giaphatree cho một người, theo đúng quy
+ * tắc avatarUrls trong useGenealogyStore: members.image (https) chỉ
+ * thắng khi image_updated_at mới hơn created_at của avatar member_media;
+ * còn lại avatar thắng; đã gỡ ảnh (image rỗng, mốc gỡ mới hơn avatar)
+ * thì không hiện avatar cũ nữa.
+ * - avatar-syncable: avatar Cloudinary family-app/members, gửi được.
+ * - avatar-unsyncable: avatar đang hiển thị nhưng family-app không đọc
+ *   được (đường dẫn Storage gia-pha-media, link ngoài…). storagePath
+ *   khác null = chuyển sang Cloudinary được.
+ * - members-image: gửi members.image (kể cả rỗng = gỡ ảnh) + mốc.
+ * - image-unsyncable: không có avatar thắng, members.image tự nó không
+ *   đồng bộ được (vd đường dẫn Storage ghi thẳng vào members.image).
+ */
+export type DisplayedImage =
+  | { kind: 'avatar-syncable'; url: string; stampMs: number }
+  | { kind: 'avatar-unsyncable'; url: string; stampMs: number; storagePath: string | null }
+  | { kind: 'members-image'; url: string; stampMs: number | null }
+  | { kind: 'image-unsyncable'; url: string; stampMs: number | null; storagePath: string | null };
+
+export function displayedImage(row: MemberRow, avatar?: AvatarMediaInfo): DisplayedImage {
+  const image = s(row.image);
+  const stampT = Date.parse(s(row.image_updated_at));
+  const stampMs = Number.isFinite(stampT) ? stampT : null;
+  const avatarUrl = avatar ? s(avatar.url) : '';
+  const avatarT = avatar ? Date.parse(s(avatar.created_at)) : NaN;
+  const avatarMs = Number.isFinite(avatarT) ? avatarT : 0;
+  const removed = !image && stampMs !== null && stampMs > avatarMs;
+  // Avatar Storage không bao giờ thua members.image chỉ vì mốc: trạng
+  // thái "avatar Storage + members.image https + image_updated_at mới
+  // hơn avatar" không sinh ra từ luồng up ảnh (up Cloudinary thay luôn
+  // avatar member_media), chỉ sinh ra khi mốc ảnh cũ bị bump bởi đồng
+  // bộ/import. Ảnh thật đang chờ chuyển phải thắng; mốc chuyển sẽ đủ
+  // mới để thắng cả mốc bump đó (conversionStampMs).
+  const avatarIsStorage = Boolean(avatarUrl && storageAvatarPath(avatarUrl));
+  const imageWins =
+    !avatarIsStorage &&
+    /^https:\/\//i.test(image) && stampMs !== null && stampMs > avatarMs;
+  if (avatarUrl && !removed && !imageWins) {
+    // Mốc gửi đi không được cũ hơn mốc members.image đang có: ảnh hiển
+    // thị thắng cả hai mốc (vd mốc gỡ/import cũ đã bump image_updated_at
+    // mà avatar vẫn là ảnh thật).
+    const effStamp = Math.max(avatarMs, stampMs ?? 0);
+    if (isSyncableImage(avatarUrl)) {
+      return { kind: 'avatar-syncable', url: avatarUrl, stampMs: effStamp };
+    }
+    return {
+      kind: 'avatar-unsyncable',
+      url: avatarUrl,
+      stampMs: effStamp,
+      storagePath: storageAvatarPath(avatarUrl),
+    };
+  }
+  if (image && !isSyncableImage(image)) {
+    return { kind: 'image-unsyncable', url: image, stampMs, storagePath: storageAvatarPath(image) };
+  }
+  return { kind: 'members-image', url: image, stampMs };
 }
 
 /** Đóng gói payload gửi đi từ các dòng members + tombstones. */
@@ -699,27 +827,24 @@ export function buildOutgoingMembers(
       syncAt && updAt
         ? (Date.parse(updAt) > Date.parse(syncAt) ? updAt : syncAt)
         : syncAt || updAt || new Date().toISOString();
-    const fields = memberRowToCanonical(row);
-    // Mốc riêng của ảnh: avatar member_media đồng bộ được và không cũ
-    // hơn image_updated_at thì lấy avatar + created_at làm mốc (đường
-    // cứu ảnh đã up trước khi có image_updated_at, vd ảnh quân phục up
-    // ở giaphatree mà members.image chưa có mốc); ngược lại lấy
-    // members.image + image_updated_at nếu có.
+    const fields: CanonicalFields = memberRowToCanonical(row);
+    const shown = displayedImage(row, avatars?.get(row.id));
     let imageUpdatedAt: string | undefined;
-    const stampT = Date.parse(s(row.image_updated_at));
-    const avatar = avatars?.get(row.id);
-    const avatarUrl = avatar ? s(avatar.url) : '';
-    const avatarT = avatar ? Date.parse(s(avatar.created_at)) : NaN;
-    if (
-      avatarUrl &&
-      isSyncableImage(avatarUrl) &&
-      Number.isFinite(avatarT) &&
-      avatarT >= (Number.isFinite(stampT) ? stampT : 0)
-    ) {
-      fields.image = avatarUrl;
-      imageUpdatedAt = new Date(avatarT).toISOString();
-    } else if (Number.isFinite(stampT)) {
-      imageUpdatedAt = new Date(stampT).toISOString();
+    if (shown.kind === 'avatar-syncable') {
+      fields.image = shown.url;
+      if (shown.stampMs > 0) imageUpdatedAt = new Date(shown.stampMs).toISOString();
+    } else if (shown.kind === 'members-image') {
+      fields.image = shown.url;
+      if (shown.stampMs !== null) imageUpdatedAt = new Date(shown.stampMs).toISOString();
+    } else {
+      // Ảnh đang hiển thị chưa đồng bộ được (avatar Storage chưa chuyển
+      // sang Cloudinary, thiếu Cloudinary/lỗi/quá giới hạn mỗi lần gọi):
+      // TUYỆT ĐỐI không gửi members.image cũ — gửi là family-app giữ ảnh
+      // cũ và có thể đóng dấu mốc mới cho nó, ảnh thật không bao giờ
+      // thắng nữa (vụ Lê Công Sang). Bỏ hẳn trường image + mốc: bên kia
+      // giữ nguyên ảnh của họ, các trường khác vẫn đồng bộ, ảnh thật sẽ
+      // sang ở lần chuyển thành công sau.
+      delete fields.image;
     }
     return {
       id: row.id,
@@ -729,6 +854,276 @@ export function buildOutgoingMembers(
       fields,
     };
   });
+}
+
+// ---------- Chuyển avatar Storage -> Cloudinary khi đồng bộ ----------
+
+export interface AvatarConversionCandidate {
+  id: string;
+  row: MemberRow;
+  avatar?: AvatarMediaInfo;
+  storagePath: string;
+  avatarCreatedMs: number;
+}
+
+/**
+ * Người cần chuyển ảnh: ảnh đang hiển thị là file trong bucket
+ * gia-pha-media và khác members.image (đã trùng link Cloudinary thì
+ * không cần). Avatar đang chờ Admin duyệt xóa thì bỏ qua lần này —
+ * chuyển lúc này sẽ làm mất đề xuất xóa và hồi sinh ảnh sắp bị gỡ.
+ * Xếp avatar cũ trước để hàng đợi công bằng qua các lần gọi.
+ */
+export function findAvatarConversionCandidates(
+  rows: MemberRow[],
+  avatars?: Map<string, AvatarMediaInfo>,
+): AvatarConversionCandidate[] {
+  const out: AvatarConversionCandidate[] = [];
+  for (const row of rows) {
+    const avatar = avatars?.get(row.id);
+    if (avatar && s(avatar.xoa_de_xuat_boi)) continue;
+    const shown = displayedImage(row, avatar);
+    if (
+      (shown.kind === 'avatar-unsyncable' || shown.kind === 'image-unsyncable') &&
+      shown.storagePath
+    ) {
+      // Gồm cả ca members.image tự nó là đường dẫn Storage (không có
+      // avatar member_media riêng): vẫn chuyển file để family-app đọc
+      // được. Avatar chờ duyệt xóa đã bị bỏ qua ở trên.
+      out.push({
+        id: row.id,
+        row,
+        avatar: shown.kind === 'avatar-unsyncable' ? avatar : undefined,
+        storagePath: shown.storagePath,
+        avatarCreatedMs: shown.kind === 'avatar-unsyncable' ? shown.stampMs : (shown.stampMs ?? 0),
+      });
+    }
+  }
+  return out.sort((a, b) => a.avatarCreatedMs - b.avatarCreatedMs || a.id.localeCompare(b.id));
+}
+
+/**
+ * Mốc ảnh sau khi chuyển: phải thắng mốc ảnh cũ bên family-app, mà mốc
+ * đó có thể đã bị bump mới hơn created_at của avatar bởi các lần đồng
+ * bộ/import trước (ảnh cũ gửi không mốc rồi được đóng dấu lúc áp).
+ * Vì vậy mốc chuyển = thời điểm chuyển (now), và nếu image_updated_at
+ * cục bộ còn mới hơn now (đã bump/import mốc tương lai gần) thì lấy
+ * mốc đó + 1 giây. Trần now + 23 giờ để không bị validate phía nhận
+ * chặn "imageUpdatedAt ở tương lai quá 1 ngày" khi mốc cục bộ là rác
+ * tương lai xa — trường hợp đó ảnh vẫn sang, chỉ mốc bị kẹp.
+ */
+export function conversionStampMs(row: MemberRow, avatarCreatedMs: number, nowMs: number): number {
+  const stampT = Date.parse(s(row.image_updated_at));
+  const wanted = Math.max(
+    nowMs,
+    avatarCreatedMs + 1000,
+    Number.isFinite(stampT) ? stampT + 1000 : 0,
+  );
+  return Math.min(wanted, nowMs + 23 * 3600 * 1000);
+}
+
+export type SyncCallKind = 'full-browser' | 'full-deliver' | 'push' | 'pull' | 'receive-outbox';
+
+/**
+ * Ngân sách subrequest mục tiêu cho một lần gọi (giới hạn Workers Free
+ * là 50; chừa biên cho lần gửi peer phải thử lại khi Render đang thức).
+ */
+export const SUBREQUEST_BUDGET = 42;
+/** Subrequest cố định của bước chuyển ảnh: ghi members hàng loạt 1 + ghi member_media hàng loạt 1–2 + xếp hàng thử lại 1. */
+export const CONVERSION_FIXED_SUBREQUESTS = 4;
+/** Mỗi avatar chuyển tốn 2 subrequest: tải file Storage + tải lên Cloudinary. */
+export const CONVERSION_SUBREQUESTS_PER_AVATAR = 2;
+export const MAX_AVATAR_CONVERSIONS_PER_CALL = 10;
+
+/** Ước lượng subrequest nền của một lần đồng bộ (chưa tính chuyển ảnh). */
+export function estimateSyncBaseSubrequests(kind: SyncCallKind, people: number): number {
+  const chunks = Math.max(1, Math.ceil(people / SYNC_CHUNK_SIZE));
+  switch (kind) {
+    case 'full-browser':
+      // Nút Đồng bộ toàn bộ 992 người (5 lô): auth + xếp hàng + đọc
+      // members/tombstones/avatar + gửi 5 lô + pull + áp dụng hàng loạt
+      // + xóa hàng đợi + đếm pending ≈ 28 như đã đo/ước lượng trước đây.
+      return 23 + chunks;
+    case 'full-deliver':
+      // Chỉ gửi toàn bộ từ hàng đợi (cron/push gộp): đọc 3 + gửi theo lô
+      // + liệt kê/xóa/đếm hàng đợi.
+      return 11 + chunks;
+    case 'push':
+      // Mỗi lô: đọc + đóng dấu + đọc avatar + gửi (tính cả thử lại) ≈ 5,
+      // cộng auth/xếp hàng/liệt kê/xóa/đếm ≈ 5.
+      return 5 + 5 * chunks;
+    case 'pull':
+      // Family-app kéo về: đọc members/tombstones/avatar.
+      return 4;
+    case 'receive-outbox':
+      // Đang trong lần nhận payload từ family-app (đã tốn subrequest áp
+      // dụng): không chuyển ảnh ở đây, chỉ xếp hàng cho cron/lần sau.
+      return Number.POSITIVE_INFINITY;
+  }
+}
+
+/**
+ * Số avatar Storage tối đa được chuyển trong một lần gọi sao cho tổng
+ * subrequest (nền + cố định + 2/ảnh) không vượt ngân sách. Full 992
+ * người: nền 28 -> chuyển tối đa 5 ảnh/lần, còn lại xếp hàng thử lại.
+ */
+export function avatarConversionCap(kind: SyncCallKind, people: number): number {
+  const base = estimateSyncBaseSubrequests(kind, people);
+  if (!Number.isFinite(base)) return 0;
+  const cap = Math.floor(
+    (SUBREQUEST_BUDGET - base - CONVERSION_FIXED_SUBREQUESTS) /
+      CONVERSION_SUBREQUESTS_PER_AVATAR,
+  );
+  return Math.max(0, Math.min(MAX_AVATAR_CONVERSIONS_PER_CALL, cap));
+}
+
+export interface AvatarConversionReport {
+  /** Tổng người có avatar Storage đang hiển thị cần chuyển. */
+  candidates: number;
+  /** Đã chuyển sang Cloudinary trong lần gọi này. */
+  converted: number;
+  /** Còn chờ (quá giới hạn mỗi lần gọi / lỗi / thiếu Cloudinary). */
+  pending: number;
+  /** Số ảnh thử chuyển nhưng lỗi trong lần gọi này. */
+  failed: number;
+  pendingIds: string[];
+  cloudinaryConfigured: boolean;
+  note?: string;
+}
+
+export function emptyAvatarReport(cloudinaryConfigured = true): AvatarConversionReport {
+  return {
+    candidates: 0, converted: 0, pending: 0, failed: 0,
+    pendingIds: [], cloudinaryConfigured,
+  };
+}
+
+export interface ConvertedAvatar {
+  id: string;
+  row: MemberRow;
+  avatar?: AvatarMediaInfo;
+  image: string;
+  stampIso: string;
+}
+
+export interface AvatarConversionDeps {
+  cloudinaryConfigured: boolean;
+  download: (storagePath: string) => Promise<Blob>;
+  upload: (memberId: string, file: Blob) => Promise<string>;
+  /** Ghi members.image + image_updated_at và member_media.url hàng loạt. */
+  persist: (entries: ConvertedAvatar[]) => Promise<void>;
+  /** Xếp hàng sync_outbox thử lại các mã còn chờ (cron 5 phút/lần sau). */
+  enqueueRetry?: (ids: string[]) => Promise<void>;
+  now?: () => number;
+}
+
+/**
+ * Chuyển tối đa `cap` avatar Storage đang hiển thị sang Cloudinary,
+ * cập nhật tại chỗ rows/avatars để payload gửi ngay sau đó mang link
+ * mới + imageUpdatedAt đủ mới. Ảnh chưa chuyển được giữ nguyên trạng
+ * thái (buildOutgoingMembers sẽ bỏ trường image, không gửi ảnh cũ) và
+ * được xếp hàng thử lại tự động khi Cloudinary đã cấu hình. Thiếu
+ * Cloudinary thì không xếp hàng vòng lặp vô ích, chỉ báo rõ trong note.
+ */
+export async function convertStorageAvatars(
+  rows: MemberRow[],
+  avatars: Map<string, AvatarMediaInfo> | undefined,
+  cap: number,
+  deps: AvatarConversionDeps,
+): Promise<AvatarConversionReport> {
+  const candidates = findAvatarConversionCandidates(rows, avatars);
+  const report = emptyAvatarReport(deps.cloudinaryConfigured);
+  report.candidates = candidates.length;
+  // Ảnh đang hiển thị không đồng bộ được nhưng cũng không phải file
+  // Storage (link ngoài…): không chuyển tự động được, payload bỏ trường
+  // image như thường, nhưng phải đếm + báo rõ chứ không im lặng.
+  const blocked = rows.filter((row) => {
+    const shown = displayedImage(row, avatars?.get(row.id));
+    return (
+      (shown.kind === 'avatar-unsyncable' || shown.kind === 'image-unsyncable') &&
+      !shown.storagePath
+    );
+  }).length;
+  const blockedNote = blocked
+    ? ` Có ${blocked} ảnh đại diện đang hiển thị không phải link Cloudinary/kho Supabase nên chưa đồng bộ sang family-app được (chưa gửi ảnh cũ cho những người này).`
+    : '';
+  if (!candidates.length) {
+    report.pending = blocked;
+    if (blockedNote) report.note = blockedNote.trim();
+    return report;
+  }
+  if (!deps.cloudinaryConfigured) {
+    report.pending = candidates.length + blocked;
+    report.pendingIds = candidates.map((c) => c.id);
+    report.note =
+      `Còn ${candidates.length} ảnh đại diện nằm trong kho Supabase của giaphatree chưa chuyển sang ` +
+      'Cloudinary được vì chưa đặt biến CLOUDINARY_* trên Cloudflare; chưa gửi ảnh cũ sang family-app.' +
+      blockedNote;
+    return report;
+  }
+  const nowMs = deps.now?.() ?? Date.now();
+  const converted: ConvertedAvatar[] = [];
+  const failedIds: string[] = [];
+  for (const candidate of candidates.slice(0, Math.max(0, cap))) {
+    try {
+      const file = await deps.download(candidate.storagePath);
+      const image = await deps.upload(candidate.id, file);
+      if (!isSyncableImage(image) || !image) {
+        throw new Error('Link Cloudinary trả về không hợp lệ');
+      }
+      const stampIso = new Date(
+        conversionStampMs(candidate.row, candidate.avatarCreatedMs, nowMs),
+      ).toISOString();
+      converted.push({
+        id: candidate.id, row: candidate.row, avatar: candidate.avatar, image, stampIso,
+      });
+    } catch {
+      failedIds.push(candidate.id);
+    }
+  }
+  let persisted: ConvertedAvatar[] = [];
+  if (converted.length) {
+    try {
+      await deps.persist(converted);
+      persisted = converted;
+    } catch {
+      // Ghi DB hụt: coi như chưa chuyển (payload sẽ bỏ trường image,
+      // không gửi ảnh cũ), xếp hàng thử lại toàn bộ.
+      failedIds.push(...converted.map((c) => c.id));
+    }
+  }
+  for (const entry of persisted) {
+    entry.row.image = entry.image;
+    entry.row.image_updated_at = entry.stampIso;
+    entry.row.version = (toIntOrNull(entry.row.version) ?? 1) + 1;
+    if (avatars) {
+      avatars.set(entry.id, {
+        ...(entry.avatar ?? {}),
+        url: entry.image,
+        created_at: entry.stampIso,
+      });
+    }
+  }
+  const doneIds = new Set(persisted.map((c) => c.id));
+  report.converted = persisted.length;
+  report.failed = failedIds.length;
+  report.pendingIds = candidates.filter((c) => !doneIds.has(c.id)).map((c) => c.id);
+  report.pending = report.pendingIds.length + blocked;
+  if (report.pendingIds.length > 0) {
+    report.note =
+      `Đã chuyển ${report.converted} ảnh đại diện từ kho Supabase sang Cloudinary, còn ` +
+      `${report.pendingIds.length} ảnh chờ chuyển (giới hạn subrequest mỗi lần gọi) — app tự thử lại, ` +
+      'chưa gửi ảnh cũ sang family-app cho các người này.' + blockedNote;
+    if (deps.enqueueRetry) {
+      await deps.enqueueRetry(report.pendingIds).catch(() => undefined);
+    }
+  } else if (report.converted > 0) {
+    report.note =
+      `Đã chuyển ${report.converted} ảnh đại diện từ kho Supabase sang Cloudinary để đồng bộ sang family-app.` +
+      blockedNote;
+  } else if (blockedNote) {
+    report.note = blockedNote.trim();
+  }
+  return report;
 }
 
 /**
@@ -849,25 +1244,26 @@ export interface OutboxDeps {
   listDue: () => Promise<OutboxRow[]>;
   remove: (rowIds: string[]) => Promise<void>;
   fail: (rows: OutboxRow[], error: string, nextAttemptAt: string) => Promise<void>;
-  deliver: (merged: CoalescedOutbox) => Promise<void>;
+  deliver: (merged: CoalescedOutbox) => Promise<AvatarConversionReport | void>;
   countPending: () => Promise<number>;
   now?: () => number;
 }
 
 /**
  * Thử gửi các sự kiện đến hạn một lượt (đã gộp). Thành công xóa hàng
- * đợi; hụt giữ lại, tăng attempts và hẹn lần sau theo backoff.
+ * đợi; hụt giữ lại, tăng attempts và hẹn lần sau theo backoff. Báo cáo
+ * chuyển avatar Storage (nếu có) đi kèm để hiện cho người dùng.
  */
 export async function processOutboxWithDeps(
   deps: OutboxDeps,
-): Promise<{ delivered: boolean; pending: number; error?: string }> {
+): Promise<{ delivered: boolean; pending: number; error?: string; avatar?: AvatarConversionReport }> {
   const rows = await deps.listDue();
   if (!rows.length) return { delivered: false, pending: await deps.countPending() };
   const merged = coalesceOutbox(rows);
   try {
-    await deps.deliver(merged);
+    const avatar = (await deps.deliver(merged)) || undefined;
     await deps.remove(merged.rowIds);
-    return { delivered: true, pending: await deps.countPending() };
+    return { delivered: true, pending: await deps.countPending(), ...(avatar ? { avatar } : {}) };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Lỗi gửi đồng bộ';
     const maxAttempts = Math.max(...rows.map((r) => r.attempts || 0));
@@ -1185,9 +1581,11 @@ async function countPendingOutbox(): Promise<number> {
 
 /**
  * Đọc avatar member_media hàng loạt để buildOutgoingMembers cứu mốc
- * ảnh: có ids thì 1 query/lô 200 người, không ids (full/pull) thì
- * phân trang sbGetAll (member_media có thể quá 1000 dòng). Chỉ giữ
- * avatar mới nhất của mỗi người.
+ * ảnh + chuyển avatar Storage sang Cloudinary: có ids thì 1 query/lô
+ * 200 người, không ids (full/pull) thì phân trang sbGetAll
+ * (member_media có thể quá 1000 dòng). Chỉ giữ avatar mới nhất của mỗi
+ * người, kèm mã dòng/caption/đề xuất xóa để cập nhật tại chỗ khi
+ * chuyển. Schema cũ chưa có cột xoa_* thì đọc lại dạng rút gọn.
  */
 async function fetchAvatarMap(ids?: string[]): Promise<Map<string, AvatarMediaInfo>> {
   const map = new Map<string, AvatarMediaInfo>();
@@ -1199,30 +1597,155 @@ async function fetchAvatarMap(ids?: string[]): Promise<Map<string, AvatarMediaIn
       if (!id || !url) continue;
       const prev = map.get(id);
       if (!prev || Date.parse(createdAt) >= Date.parse(prev.created_at)) {
-        map.set(id, { url, created_at: createdAt });
+        map.set(id, {
+          url,
+          created_at: createdAt,
+          id: s(r.id) || undefined,
+          caption: s(r.caption),
+          // Schema cũ chưa có cột xoa_*: để undefined để persist không
+          // gửi cột không tồn tại.
+          xoa_de_xuat_boi: 'xoa_de_xuat_boi' in r ? s(r.xoa_de_xuat_boi) : undefined,
+          xoa_de_xuat_luc: 'xoa_de_xuat_luc' in r ? s(r.xoa_de_xuat_luc) || null : undefined,
+        });
       }
     }
   };
-  if (ids) {
-    for (const chunk of chunkArray(ids, SYNC_CHUNK_SIZE)) {
-      const inList = chunk.map((id) => `"${id.replace(/"/g, '')}"`).join(',');
-      const res = await sbFetch(
-        `member_media?select=member_id,url,created_at&kind=eq.avatar&member_id=in.(${encodeURIComponent(inList)})&order=created_at.asc,member_id.asc`,
-        { method: 'GET' },
-      );
-      if (!res.ok) throw new Error(`Không đọc được avatar member_media (${res.status})`);
-      add((await res.json().catch(() => [])) as Record<string, unknown>[]);
+  const fullSelect = 'id,member_id,url,created_at,caption,xoa_de_xuat_boi,xoa_de_xuat_luc';
+  const basicSelect = 'id,member_id,url,created_at,caption';
+  const fetchWith = async (select: string): Promise<boolean> => {
+    if (ids) {
+      for (const chunk of chunkArray(ids, SYNC_CHUNK_SIZE)) {
+        const inList = chunk.map((id) => `"${id.replace(/"/g, '')}"`).join(',');
+        const res = await sbFetch(
+          `member_media?select=${select}&kind=eq.avatar&member_id=in.(${encodeURIComponent(inList)})&order=created_at.asc,member_id.asc`,
+          { method: 'GET' },
+        );
+        if (!res.ok) return false;
+        add((await res.json().catch(() => [])) as Record<string, unknown>[]);
+      }
+    } else {
+      try {
+        add(await sbGetAll(
+          `member_media?select=${select}&kind=eq.avatar&order=created_at.asc,member_id.asc`,
+        ));
+      } catch {
+        return false;
+      }
     }
-  } else {
-    add(await sbGetAll(
-      'member_media?select=member_id,url,created_at&kind=eq.avatar&order=created_at.asc,member_id.asc',
-    ));
+    return true;
+  };
+  if (!(await fetchWith(fullSelect))) {
+    map.clear();
+    if (!(await fetchWith(basicSelect))) {
+      throw new Error('Không đọc được avatar member_media');
+    }
   }
   return map;
 }
 
+/**
+ * Bộ máy chuyển avatar Storage -> Cloudinary phía server: tải file từ
+ * bucket riêng tư gia-pha-media bằng service role, tải lên Cloudinary
+ * family-app/members bằng biến CLOUDINARY_*, ghi members.image +
+ * image_updated_at và member_media.url hàng loạt (mỗi bảng 1
+ * subrequest/lô), còn chờ thì xếp hàng sync_outbox thử lại tự động.
+ */
+function makeAvatarConversionDeps(store: SyncStore): AvatarConversionDeps {
+  return {
+    cloudinaryConfigured: cloudinaryConfigured(process.env),
+    async download(storagePath) {
+      const sb = supabaseAdmin();
+      if (!sb) throw new Error('missing-service-role');
+      const encoded = storagePath.split('/').map(encodeURIComponent).join('/');
+      const res = await fetch(`${sb.url}/storage/v1/object/${MEDIA_BUCKET}/${encoded}`, {
+        headers: { apikey: sb.key, authorization: `Bearer ${sb.key}` },
+      });
+      if (!res.ok) throw new Error(`Không tải được file ảnh trong kho Supabase (${res.status})`);
+      return res.blob();
+    },
+    upload: (memberId, file) => uploadAvatarToCloudinary(memberId, file, process.env),
+    async persist(entries) {
+      // members: ghi nguyên dòng + image/mốc mới/version+1 hàng loạt.
+      const memberEntries = entries.map((e) => ({
+        id: e.id,
+        existing: e.row,
+        patch: {
+          image: e.image,
+          image_updated_at: e.stampIso,
+          version: (toIntOrNull(e.row.version) ?? 1) + 1,
+        },
+      }));
+      if (store.writeMembersBulk) await store.writeMembersBulk(memberEntries);
+      else for (const e of memberEntries) await store.writeMember(e.id, e.patch, e.existing);
+      // member_media: dòng avatar đã có thì upsert tại chỗ theo id (giữ
+      // caption/đề xuất xóa), chưa có dòng avatar thì chèn mới.
+      const updates = entries.filter((e) => e.avatar?.id);
+      const inserts = entries.filter((e) => !e.avatar?.id);
+      if (updates.length) {
+        const res = await sbFetch('member_media?on_conflict=id', {
+          method: 'POST',
+          headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(updates.map((e) => ({
+            id: e.avatar?.id,
+            member_id: e.id,
+            kind: 'avatar',
+            url: e.image,
+            caption: e.avatar?.caption ?? '',
+            created_at: e.stampIso,
+            ...(e.avatar?.xoa_de_xuat_boi !== undefined
+              ? {
+                  xoa_de_xuat_boi: e.avatar.xoa_de_xuat_boi,
+                  xoa_de_xuat_luc: e.avatar.xoa_de_xuat_luc ?? null,
+                }
+              : {}),
+          }))),
+        });
+        if (!res.ok) throw new Error(`Chưa cập nhật được member_media (${res.status})`);
+      }
+      if (inserts.length) {
+        const res = await sbFetch('member_media', {
+          method: 'POST',
+          headers: { prefer: 'return=minimal' },
+          body: JSON.stringify(inserts.map((e) => ({
+            member_id: e.id, kind: 'avatar', url: e.image, caption: '',
+            created_at: e.stampIso,
+          }))),
+        });
+        if (!res.ok) throw new Error(`Chưa ghi được member_media (${res.status})`);
+      }
+    },
+    async enqueueRetry(ids) {
+      await enqueueOutbox('push', { ids }, newEventId());
+    },
+  };
+}
+
+/**
+ * Chuyển avatar Storage đang hiển thị sang Cloudinary trước khi đóng
+ * gói gửi đi, giới hạn theo ngân sách subrequest của loại lần gọi.
+ * Không có ứng viên thì không tốn subrequest nào.
+ */
+async function convertAvatarsForSync(
+  kind: SyncCallKind,
+  rows: MemberRow[],
+  avatars: Map<string, AvatarMediaInfo>,
+  store: SyncStore,
+): Promise<AvatarConversionReport> {
+  return convertStorageAvatars(
+    rows,
+    avatars,
+    avatarConversionCap(kind, rows.length),
+    makeAvatarConversionDeps(store),
+  );
+}
+
 /** Gửi một đợt push đã gộp: đọc bản mới nhất từ DB, đóng dấu LWW, gửi peer. */
-async function deliverPush(ids: string[], deletedIds: string[], eventId: string): Promise<void> {
+async function deliverPush(
+  ids: string[],
+  deletedIds: string[],
+  eventId: string,
+  kind: SyncCallKind = 'push',
+): Promise<AvatarConversionReport> {
   const store = makeSupabaseStore();
   const nowIso = new Date().toISOString();
   const existing = await store.getMembersByIds([...new Set([...ids, ...deletedIds])]);
@@ -1258,40 +1781,65 @@ async function deliverPush(ids: string[], deletedIds: string[], eventId: string)
     deleted.push({ id, updatedAt: nowIso, confirmed: true, eventId });
   }
   if (tombs.length) await store.putTombstonesBulk?.(tombs);
-  if (!rows.length && !deleted.length) return;
+  if (!rows.length && !deleted.length) return emptyAvatarReport(cloudinaryConfigured(process.env));
   const avatars = await fetchAvatarMap(rows.map((r) => r.id));
+  // Avatar Storage đang hiển thị: chuyển sang Cloudinary trước khi gửi
+  // (giới hạn theo subrequest); chưa chuyển được thì payload bỏ trường
+  // image, không gửi ảnh cũ sang family-app.
+  const avatar = await convertAvatarsForSync(kind, rows, avatars, store);
   await sendChunkedToPeer(
     buildOutgoingMembers(rows, avatars),
     deleted,
     deleted.length && !rows.length ? 'delete' : 'upsert',
     eventId,
   );
+  return avatar;
 }
 
 /**
  * Gửi toàn bộ (full push) sang đầu mối chính theo lô 200 người; trả số
- * người/lô đã gửi + rows để nút đồng bộ khỏi đọc DB lại lần nữa.
- * Không đóng dấu sync từng người ở đây: mốc LWW gửi đi lấy max(updated_at,
- * sync_updated_at), bản kéo về sau đó đóng dấu hàng loạt.
+ * người/lô đã gửi + rows/tombs/avatars để nút đồng bộ khỏi đọc DB lại
+ * lần nữa khi áp bản kéo về. Không đóng dấu sync từng người ở đây: mốc
+ * LWW gửi đi lấy max(updated_at, sync_updated_at), bản kéo về sau đó
+ * đóng dấu hàng loạt. Avatar Storage đang hiển thị được chuyển sang
+ * Cloudinary trước khi gửi, tối đa avatarConversionCap ảnh/lần gọi
+ * (full 992 người: 5 ảnh), còn lại xếp hàng sync_outbox thử lại.
  */
 async function deliverFullPush(
   eventId: string,
-): Promise<{ people: number; chunks: number; pushCounts: unknown; rows: MemberRow[] }> {
+  kind: SyncCallKind = 'full-deliver',
+): Promise<{
+  people: number;
+  chunks: number;
+  pushCounts: unknown;
+  rows: MemberRow[];
+  tombs: Tombstone[];
+  avatars: Map<string, AvatarMediaInfo>;
+  avatar: AvatarConversionReport;
+}> {
   const store = makeSupabaseStore();
   const [rows, tombs, avatars] = await Promise.all([
     store.getAllMembers(), store.getTombstones(), fetchAvatarMap(),
   ]);
+  const avatar = await convertAvatarsForSync(kind, rows, avatars, store);
   const sent = await sendChunkedToPeer(
     buildOutgoingMembers(rows, avatars),
     buildOutgoingDeleted(tombs),
     'full',
     eventId,
   );
-  return { people: rows.length, chunks: sent.chunks, pushCounts: sent.counts, rows };
+  return { people: rows.length, chunks: sent.chunks, pushCounts: sent.counts, rows, tombs, avatars, avatar };
 }
 
-/** Thử gửi hàng đợi đến hạn (gộp sự kiện); dùng cho push/cron/receive. */
-async function processOutbox(): Promise<{ delivered: boolean; pending: number; error?: string }> {
+/**
+ * Thử gửi hàng đợi đến hạn (gộp sự kiện); dùng cho push/cron/receive.
+ * context 'receive': đang trong lần nhận payload từ family-app nên
+ * không chuyển avatar Storage ở đây (cap 0, chỉ xếp hàng cho cron/lần
+ * đồng bộ sau) để không vượt 50 subrequest của lần gọi nhận.
+ */
+async function processOutbox(
+  context: 'browser' | 'cron' | 'receive' = 'cron',
+): Promise<{ delivered: boolean; pending: number; error?: string; avatar?: AvatarConversionReport }> {
   return processOutboxWithDeps({
     async listDue() {
       const nowIso = new Date().toISOString();
@@ -1332,8 +1880,16 @@ async function processOutbox(): Promise<{ delivered: boolean; pending: number; e
       }
     },
     async deliver(merged) {
-      if (merged.full) await deliverFullPush(merged.eventId || newEventId());
-      else await deliverPush(merged.ids, merged.deletedIds, merged.eventId || newEventId());
+      const kind: SyncCallKind = context === 'receive'
+        ? 'receive-outbox'
+        : merged.full
+          ? 'full-deliver'
+          : 'push';
+      if (merged.full) {
+        const delivered = await deliverFullPush(merged.eventId || newEventId(), kind);
+        return delivered.avatar;
+      }
+      return deliverPush(merged.ids, merged.deletedIds, merged.eventId || newEventId(), kind);
     },
     countPending: countPendingOutbox,
   });
@@ -1359,6 +1915,10 @@ async function receive(body: SyncPayload): Promise<Response> {
       const [rows, tombs, avatars] = await Promise.all([
         store.getAllMembers(), store.getTombstones(), fetchAvatarMap(),
       ]);
+      // Avatar Storage đang hiển thị chuyển sang Cloudinary trước khi
+      // trả bản full (giới hạn subrequest, còn chờ xếp hàng thử lại);
+      // chưa chuyển được thì entry bỏ trường image, không gửi ảnh cũ.
+      const avatar = await convertAvatarsForSync('pull', rows, avatars, store);
       return json({
         ok: true,
         source: 'giaphatree',
@@ -1367,7 +1927,12 @@ async function receive(body: SyncPayload): Promise<Response> {
         mode: 'full',
         members: buildOutgoingMembers(rows, avatars),
         deleted: buildOutgoingDeleted(tombs),
-        counts: { members: rows.length, deleted: tombs.length },
+        counts: {
+          members: rows.length,
+          deleted: tombs.length,
+          avatarConverted: avatar.converted,
+          avatarPending: avatar.pending,
+        },
       });
     }
     const rawMembers = Array.isArray(body.members) ? body.members : [];
@@ -1397,9 +1962,23 @@ async function receive(body: SyncPayload): Promise<Response> {
         deleted.push(d as SyncDeletedIn);
       }
     }
-    const counts = await applyIncomingSync({ eventId, members, deleted }, store);
-    // family-app vừa gọi về = Render đang thức: tranh thủ gửi hàng chờ.
-    void processOutbox().catch(() => undefined);
+    // Avatar đang hiển thị ở giaphatree (nhất là avatar Storage chưa
+    // chuyển) không bị ảnh cũ từ family-app đè mất: chỉ đọc avatar của
+    // những người payload có mang trường image.
+    const imageIds = members
+      .filter((m) => Object.prototype.hasOwnProperty.call(m.fields, 'image'))
+      .map((m) => m.id);
+    const localAvatars = imageIds.length
+      ? await fetchAvatarMap(imageIds).catch(() => undefined)
+      : undefined;
+    const counts = await applyIncomingSync(
+      { eventId, members, deleted },
+      store,
+      { localAvatars },
+    );
+    // family-app vừa gọi về = Render đang thức: tranh thủ gửi hàng chờ
+    // (không chuyển avatar Storage trong lần gọi nhận này, cap 0).
+    void processOutbox('receive').catch(() => undefined);
     return json({
       ok: true,
       source: 'giaphatree',
@@ -1443,6 +2022,17 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
   const action = s(body.action);
   const peer = resolveSyncPeer(process.env as { SYNC_PEERS?: string; FAMILY_APP_SYNC_URL?: string });
   const store = makeSupabaseStore();
+  // Số ảnh avatar Storage đã chuyển/còn chờ để trình duyệt báo rõ
+  // (toast khi push, báo cáo dưới nút khi Đồng bộ toàn bộ).
+  const avatarFields = (avatar?: AvatarConversionReport) =>
+    avatar && (avatar.candidates > 0 || avatar.converted > 0 || avatar.pending > 0)
+      ? {
+          avatarConverted: avatar.converted,
+          avatarPending: avatar.pending,
+          avatarFailed: avatar.failed,
+          ...(avatar.note ? { avatarNote: avatar.note } : {}),
+        }
+      : {};
 
   // Cron Worker (mỗi 5 phút) thử lại hàng đợi: xác thực bằng CRON_SECRET.
   if (action === 'retry') {
@@ -1451,8 +2041,8 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
     if (!cronSecret || !safeEqual(given, cronSecret)) {
       return json({ error: 'Sai khóa cron', synced: false }, 401);
     }
-    const result = await processOutbox();
-    return json({ ok: true, peer, ...result });
+    const result = await processOutbox('cron');
+    return json({ ok: true, peer, ...result, ...avatarFields(result.avatar) });
   }
 
   const role = await authRole(req);
@@ -1472,8 +2062,8 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
         // Chưa chạy schema 0013 (chưa có sync_outbox): gửi thẳng một lần,
         // hụt thì báo rõ để bấm Đồng bộ toàn bộ bù sau khi chạy schema.
         try {
-          await deliverPush(ids, deletedIds, eventId);
-          return json({ ok: true, synced: true, peer, pending: 0 });
+          const avatar = await deliverPush(ids, deletedIds, eventId);
+          return json({ ok: true, synced: true, peer, pending: 0, ...avatarFields(avatar) });
         } catch (err) {
           return json(
             {
@@ -1485,9 +2075,12 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
           );
         }
       }
-      const result = await processOutbox();
+      const result = await processOutbox('browser');
       if (result.delivered) {
-        return json({ ok: true, synced: true, peer, pending: result.pending });
+        return json({
+          ok: true, synced: true, peer, pending: result.pending,
+          ...avatarFields(result.avatar),
+        });
       }
       // Render có thể đang ngủ: sự kiện đã nằm bền trong sync_outbox,
       // cron/lần push sau/family-app gọi về sẽ thử lại với backoff.
@@ -1535,12 +2128,18 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
       let pushedPeople = 0;
       let pushedChunks = 0;
       let localRows: MemberRow[] = [];
+      let localTombs: Tombstone[] = [];
+      let localAvatars: Map<string, AvatarMediaInfo> | undefined;
+      let avatarReport: AvatarConversionReport | undefined;
       try {
-        const delivered = await deliverFullPush(eventId);
+        const delivered = await deliverFullPush(eventId, 'full-browser');
         pushCounts = delivered.pushCounts;
         pushedPeople = delivered.people;
         pushedChunks = delivered.chunks;
         localRows = delivered.rows;
+        localTombs = delivered.tombs;
+        localAvatars = delivered.avatars;
+        avatarReport = delivered.avatar;
       } catch (err) {
         const raw = err instanceof Error ? err.message : 'Lỗi đồng bộ toàn bộ';
         const message = /too many subrequests/i.test(raw)
@@ -1581,6 +2180,7 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
             pending: await queuedPending(),
             peer,
             pushCounts,
+            ...avatarFields(avatarReport),
           },
           502,
         );
@@ -1599,9 +2199,14 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
       const applied = await applyIncomingSync(
         { eventId: s(pullRes.data.eventId) || newEventId(), members: validMembers, deleted: peerDeleted },
         store,
+        // Đã đọc sẵn lúc push: khỏi đọc lại members/tombstones theo lô
+        // (tiết kiệm subrequest cho bước chuyển avatar), và avatar đang
+        // hiển thị không bị ảnh cũ kéo về đè mất.
+        { existingRows: localRows, tombstones: localTombs, localAvatars },
       );
       // Full thành công thay thế mọi sự kiện chờ tạo trước lúc bắt đầu
-      // (gồm hàng full vừa xếp ở trên).
+      // (gồm hàng full vừa xếp ở trên). Hàng thử lại chuyển avatar còn
+      // chờ được xếp trong lúc push (sau startedAt) nên vẫn còn nguyên.
       await sbFetch(
         `sync_outbox?created_at=lte.${encodeURIComponent(startedAt)}`,
         { method: 'DELETE' },
@@ -1623,6 +2228,12 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
           rejected: rejected + applied.rejected,
           pending: Math.max(0, await countPendingOutbox()),
           pushCounts,
+          // Ảnh avatar Storage đã chuyển sang Cloudinary / còn chờ
+          // (hiện ngay dưới nút Đồng bộ toàn bộ).
+          avatarConverted: avatarReport?.converted ?? 0,
+          avatarPending: avatarReport?.pending ?? 0,
+          avatarFailed: avatarReport?.failed ?? 0,
+          ...(avatarReport?.note ? { avatarNote: avatarReport.note } : {}),
         },
       });
     }

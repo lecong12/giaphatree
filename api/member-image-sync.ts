@@ -47,6 +47,95 @@ export function isSyncableImage(image: string): boolean {
   }
 }
 
+/** Bucket Supabase Storage riêng tư chứa ảnh fallback của giaphatree. */
+export const MEDIA_BUCKET = 'gia-pha-media';
+
+/**
+ * Đường dẫn file trong bucket gia-pha-media từ giá trị avatar đang lưu:
+ * đường dẫn thuần (`avatars/<mã>/avatar-….jpg`, fallback khi Cloudinary
+ * chưa cấu hình lúc up) hoặc URL Storage của đúng bucket đó
+ * (public/sign/authenticated). Giá trị khác (Cloudinary, link ngoài,
+ * rỗng, chứa `..`) trả null. Ảnh dạng này family-app không đọc được
+ * (bucket riêng tư, link ký hết hạn) nên khi đồng bộ máy chủ phải tự
+ * chuyển file sang Cloudinary trước khi gửi — vụ Lê Công Sang đời 11
+ * vẫn ảnh cũ bên family-app sau Đồng bộ toàn bộ 15:33 ngày 02/01/2027:
+ * avatar quân phục nằm ở member_media dạng đường dẫn Storage, còn
+ * members.image vẫn link cũ nên family-app giữ ảnh cũ vĩnh viễn.
+ */
+export function storageAvatarPath(value: string): string | null {
+  const v = (value || '').trim();
+  if (!v || v.includes('..')) return null;
+  if (/^https?:\/\//i.test(v)) {
+    for (const kind of ['public', 'sign', 'authenticated']) {
+      const marker = `/storage/v1/object/${kind}/${MEDIA_BUCKET}/`;
+      const idx = v.indexOf(marker);
+      if (idx !== -1) {
+        const path = decodeURIComponent(v.slice(idx + marker.length).split('?')[0]);
+        return path && !path.includes('..') ? path : null;
+      }
+    }
+    return null;
+  }
+  // Đường dẫn thuần trong bucket: không scheme, không bắt đầu bằng `/`,
+  // chỉ chữ/số và `._-/` (tên file app tự sinh luôn đúng dạng này).
+  if (/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(v) && v.includes('/')) return v;
+  return null;
+}
+
+export interface CloudinaryEnv {
+  CLOUDINARY_CLOUD_NAME?: string;
+  CLOUDINARY_API_KEY?: string;
+  CLOUDINARY_API_SECRET?: string;
+}
+
+export function cloudinaryConfigured(env: CloudinaryEnv): boolean {
+  return Boolean(env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET);
+}
+
+async function sha1Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Tải 1 file ảnh lên Cloudinary thư mục family-app/members (ký phía máy
+ * chủ, secret không lộ ra trình duyệt), trả secure_url. Dùng chung cho
+ * up ảnh mới (/api/cloudinary-upload) và chuyển avatar Storage sang
+ * Cloudinary khi đồng bộ (/api/member-sync). Ném lỗi khi chưa cấu hình
+ * hoặc Cloudinary từ chối — nơi gọi quyết định fallback/báo cáo.
+ */
+export async function uploadAvatarToCloudinary(
+  memberId: string,
+  file: Blob,
+  env: CloudinaryEnv,
+): Promise<string> {
+  const cloud = env.CLOUDINARY_CLOUD_NAME || '';
+  const key = env.CLOUDINARY_API_KEY || '';
+  const secret = env.CLOUDINARY_API_SECRET || '';
+  if (!cloud || !key || !secret) throw new Error('Chưa cấu hình Cloudinary');
+  const safeId = memberId.replace(/[^A-Za-z0-9_-]/g, '_');
+  const timestamp = Math.floor(Date.now() / 1000);
+  const folder = 'family-app/members';
+  const publicId = `${safeId}_${timestamp}`;
+  const signature = await sha1Hex(
+    `folder=${folder}&public_id=${publicId}&timestamp=${timestamp}${secret}`,
+  );
+  const up = new FormData();
+  up.set('file', file, 'avatar.jpg');
+  up.set('api_key', key);
+  up.set('timestamp', String(timestamp));
+  up.set('folder', folder);
+  up.set('public_id', publicId);
+  up.set('signature', signature);
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, {
+    method: 'POST',
+    body: up,
+  });
+  const data = (await res.json().catch(() => ({}))) as { secure_url?: string };
+  if (!res.ok || !data.secure_url) throw new Error('Cloudinary từ chối tải ảnh');
+  return data.secure_url;
+}
+
 function supabaseAdmin(): { url: string; key: string } | null {
   const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';

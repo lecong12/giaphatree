@@ -769,6 +769,16 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
                   <div>Đã áp dụng bản mới từ family-app: <strong>{syncReport.applied}</strong> · Xung đột (bản cũ bị bỏ qua): <strong>{syncReport.conflicts}</strong></div>
                   <div>Đã xóa theo family-app: <strong>{syncReport.deleted}</strong> · Bị từ chối (dữ liệu không hợp lệ): <strong>{syncReport.rejected}</strong></div>
                   <div>Hàng đợi chờ đồng bộ (Render ngủ): <strong>{syncReport.pending}</strong> sự kiện{syncReport.pending > 0 ? ' — app tự thử lại mỗi 5 phút' : ''}</div>
+                  {typeof syncReport.avatarConverted === 'number' || typeof syncReport.avatarPending === 'number' ? (
+                    <div>
+                      Ảnh đại diện trong kho Supabase đã chuyển sang Cloudinary: <strong>{syncReport.avatarConverted ?? 0}</strong>
+                      {' · '}còn chờ chuyển: <strong>{syncReport.avatarPending ?? 0}</strong>
+                      {(syncReport.avatarPending ?? 0) > 0
+                        ? ' — app tự thử lại mỗi 5 phút (hoặc bấm Đồng bộ toàn bộ lại), chưa gửi ảnh cũ sang family-app cho những người này'
+                        : ''}
+                    </div>
+                  ) : null}
+                  {syncReport.avatarNote ? <div>{syncReport.avatarNote}</div> : null}
                 </div>
               )}
             </div>
