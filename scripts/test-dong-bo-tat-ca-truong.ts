@@ -1,0 +1,246 @@
+// Test đồng bộ tất cả trường giaphatree ↔ family-app (api/member-sync.ts):
+// ánh xạ hai chiều, LWW, idempotent, delete không confirmed, tombstone
+// chặn hồi sinh, validate whitelist/mã/image, chọn đầu mối chính duy nhất.
+import { readFileSync } from 'node:fs';
+import {
+  applyIncomingSync,
+  buildOutgoingMembers,
+  canonicalToMemberRow,
+  decideLww,
+  coalesceOutbox,
+  memberRowToCanonical,
+  processOutboxWithDeps,
+  resolveSyncPeer,
+  retryDelayMs,
+  validateSyncMember,
+  type MemberRow,
+  type SyncStore,
+  type Tombstone,
+} from '../api/member-sync';
+
+let fail = 0;
+const check = (name: string, ok: boolean) => {
+  console.log(ok ? 'OK' : 'FAIL', name);
+  if (!ok) fail += 1;
+};
+
+// --- Ánh xạ giaphatree -> canonical ---
+const wife = memberRowToCanonical({
+  id: '100_V1', ho_ten: 'NGUYỄN THỊ A', biet_danh: 'A', vai_tro: 'vo_dau',
+  gioi_tinh: 'Nu', doi: 5, id_bo: '', id_me: '', id_chong: '100', thu_tu: 2,
+  trang_thai: 'da_mat', nam_sinh: '1900', ngay_mat: '1970', ngay_gio_am: '15/08',
+  dia_chi: 'Linh An', so_dien_thoai: '090', nghe_nghiep: 'Nông', ghi_chu: 'ghi',
+  image: 'https://res.cloudinary.com/x/image/upload/family-app/members/a.jpg',
+  branch: 'Phái Nhất', biography: 'tiểu sử',
+  birth_lunar_year: '1900', birth_lunar_is_leap: '1', latitude: '16.8', longitude: '107.1',
+  gps_province: 'Quảng Trị', gps_province_code: '45',
+});
+check('vo_dau -> sheet_source dData + pid=id_chong', wife.sheet_source === 'dData' && wife.pid === '100' && wife.fid === '');
+check('gioi_tinh Nu -> Nữ, da_mat -> is_live false', wife.gender === 'Nữ' && wife.is_live === false);
+check('biet_danh -> other_names', wife.other_names === 'A');
+check('ngay_gio_am suy death_anniv 15/8', wife.death_anniv_lunar_day === 15 && wife.death_anniv_lunar_month === 8);
+check('lunar/gps text -> số/bool', wife.birth_lunar_year === 1900 && wife.birth_lunar_is_leap === true && wife.latitude === 16.8);
+check('gps code giữ chuỗi', wife.gps_province_code === '45');
+
+const sonInLaw = memberRowToCanonical({
+  id: '200', ho_ten: 'TRẦN VĂN B', vai_tro: 'con_re', gioi_tinh: 'Nam', doi: 6,
+  id_chong: '201', thu_tu: 1, trang_thai: 'con_song',
+});
+check('con_re -> Data + pid=mã vợ', sonInLaw.sheet_source === 'Data' && sonInLaw.pid === '201');
+const daughter = memberRowToCanonical({
+  id: '201', ho_ten: 'LÊ THỊ C', vai_tro: 'con_gai', gioi_tinh: 'Nu', doi: 6,
+  id_bo: '100', id_me: '100_V1', thu_tu: 3, trang_thai: 'con_song',
+});
+check('con_gai -> Data + fid/mid', daughter.sheet_source === 'Data' && daughter.fid === '100' && daughter.mid === '100_V1' && daughter.pid === '');
+
+// --- Ánh xạ canonical -> giaphatree ---
+const newWife = canonicalToMemberRow(
+  { full_name: 'PHẠM THỊ D', gender: 'Nữ', sheet_source: 'dData', pid: '100', generation: 5, order: 1, is_live: true },
+  null,
+);
+check('dData+Nữ người mới -> vo_dau, id_chong=pid', newWife.vai_tro === 'vo_dau' && newWife.id_chong === '100' && newWife.gioi_tinh === 'Nu');
+const newSonInLaw = canonicalToMemberRow(
+  { full_name: 'HOÀNG VĂN E', gender: 'Nam', sheet_source: 'dData', pid: '201', generation: 6, order: 1 },
+  null,
+);
+check('dData+Nam người mới -> con_re', newSonInLaw.vai_tro === 'con_re' && newSonInLaw.id_chong === '201');
+const keepConRe = canonicalToMemberRow(
+  { full_name: 'TRẦN VĂN B', gender: 'Nam', sheet_source: 'Data', pid: '', generation: 6, order: 1 },
+  { id: '200', vai_tro: 'con_re', id_chong: '201', gioi_tinh: 'Nam' },
+);
+check('đã có con_re không bị phá vai trò/nối vợ', keepConRe.vai_tro === 'con_re' && keepConRe.id_chong === '201');
+const keepConGai = canonicalToMemberRow(
+  { full_name: 'LÊ THỊ C', gender: 'Nữ', sheet_source: 'dData', pid: '999', fid: '100', mid: '100_V1' },
+  { id: '201', vai_tro: 'con_gai', id_bo: '100', id_me: '100_V1', gioi_tinh: 'Nu' },
+);
+check('đã có con_gai không bị đổi thành vo_dau', keepConGai.vai_tro === 'con_gai' && keepConGai.id_bo === '100');
+const partial = canonicalToMemberRow(
+  { phone: '091' },
+  { id: '100', vai_tro: 'xuat_dinh', gioi_tinh: 'Nam', ho_ten: 'LÊ CÔNG X' },
+);
+check('trường vắng mặt giữ nguyên (chỉ patch phone)', partial.so_dien_thoai === '091' && !('ho_ten' in partial));
+check('trường riêng giaphatree không bị đụng', !('thong_tin_chong' in partial) && !('xac_nhan' in partial));
+const anniv = canonicalToMemberRow({ death_anniv_lunar_day: 3, death_anniv_lunar_month: 2 }, null);
+check('death_anniv suy ngay_gio_am 03/02', anniv.ngay_gio_am === '03/02' && anniv.death_anniv_lunar_day === '3');
+
+// --- Validate ---
+const base = { id: '100', updatedAt: '2027-01-02T00:00:00.000Z', fields: { full_name: 'A', gender: 'Nam', sheet_source: 'Data' } };
+check('validate bản đúng', validateSyncMember(base).length === 0);
+check('validate trường lạ bị chặn', validateSyncMember({ ...base, fields: { ...base.fields, mat_khau: 'x' } }).length > 0);
+check('validate mã xấu bị chặn', validateSyncMember({ ...base, id: '../etc' }).length > 0);
+check('validate image ngoài Cloudinary bị chặn', validateSyncMember({ ...base, fields: { ...base.fields, image: 'https://example.com/a.jpg' } }).length > 0);
+check('validate gender sai bị chặn', validateSyncMember({ ...base, fields: { ...base.fields, gender: 'Khác' } }).length > 0);
+check('validate updatedAt tương lai bị chặn', validateSyncMember({ ...base, updatedAt: '2999-01-01T00:00:00.000Z' }).length > 0);
+
+// --- LWW ---
+check('LWW mới hơn -> apply', decideLww('2027-01-01T00:00:00Z', 'e1', '2027-01-02T00:00:00Z', 'e2') === 'apply');
+check('LWW cũ hơn -> conflict', decideLww('2027-01-02T00:00:00Z', 'e2', '2027-01-01T00:00:00Z', 'e1') === 'conflict');
+check('LWW bằng + cùng event -> idempotent', decideLww('2027-01-02T00:00:00Z', 'e2', '2027-01-02T00:00:00Z', 'e2') === 'idempotent');
+check('LWW bằng + khác event -> conflict', decideLww('2027-01-02T00:00:00Z', 'e2', '2027-01-02T00:00:00Z', 'e9') === 'conflict');
+check('LWW chưa có mốc -> apply', decideLww(null, null, '2027-01-02T00:00:00Z', 'e1') === 'apply');
+
+// --- Đầu mối chính duy nhất (Render+Vercel chung MongoDB) ---
+check('mặc định Render', resolveSyncPeer({}) === 'https://family-app-a02b.onrender.com/api/member-sync');
+check(
+  'FAMILY_APP_SYNC_URL cũ member-image-sync -> member-sync',
+  resolveSyncPeer({ FAMILY_APP_SYNC_URL: 'https://family-app-a02b.onrender.com/api/member-image-sync' }) ===
+    'https://family-app-a02b.onrender.com/api/member-sync',
+);
+check(
+  'SYNC_PEERS nhiều địa chỉ chỉ lấy đầu tiên',
+  resolveSyncPeer({ SYNC_PEERS: 'https://holecong.vercel.app, https://family-app-a02b.onrender.com' }) ===
+    'https://holecong.vercel.app/api/member-sync',
+);
+
+// --- Áp dụng vào store giả: upsert/idempotent/conflict/delete/tombstone ---
+function fakeStore(): SyncStore & { rows: Map<string, MemberRow>; tombs: Map<string, Tombstone>; avatars: Map<string, string> } {
+  const rows = new Map<string, MemberRow>();
+  const tombs = new Map<string, Tombstone>();
+  const avatars = new Map<string, string>();
+  return {
+    rows, tombs, avatars,
+    async getMembersByIds(ids) { return ids.map((id) => rows.get(id)).filter(Boolean) as MemberRow[]; },
+    async getAllMembers() { return [...rows.values()]; },
+    async getTombstones() { return [...tombs.values()]; },
+    async writeMember(id, patch, existing) {
+      rows.set(id, { ...(existing ?? { id, version: 1 }), ...patch, id });
+    },
+    async deleteMember(id) { rows.delete(id); },
+    async putTombstone(t) { tombs.set(t.member_id, t); },
+    async replaceAvatar(id, image) { if (image) avatars.set(id, image); else avatars.delete(id); },
+  };
+}
+
+const store = fakeStore();
+const img = 'https://res.cloudinary.com/x/image/upload/family-app/members/100.jpg';
+const payload1 = {
+  eventId: 'evt-1',
+  members: [{
+    id: '100', updatedAt: '2027-01-02T01:00:00.000Z',
+    fields: { full_name: 'LÊ CÔNG X', gender: 'Nam', sheet_source: 'Data', generation: 5, order: 1, is_live: false, image: img },
+  }],
+  deleted: [],
+};
+const c1 = await applyIncomingSync(payload1, store);
+check('upsert người mới applied=1', c1.applied === 1 && store.rows.get('100')?.ho_ten === 'LÊ CÔNG X');
+check('ghi sync_updated_at/source/event', store.rows.get('100')?.sync_source === 'family-app' && store.rows.get('100')?.sync_event_id === 'evt-1');
+check('image đổi -> thay avatar member_media', store.avatars.get('100') === img);
+
+const c2 = await applyIncomingSync(payload1, store);
+check('gửi lại cùng event -> idempotent, không ghi đè', c2.idempotent === 1 && c2.applied === 0);
+
+const c3 = await applyIncomingSync({
+  eventId: 'evt-0',
+  members: [{ id: '100', updatedAt: '2027-01-01T01:00:00.000Z', fields: { full_name: 'BẢN CŨ', gender: 'Nam', sheet_source: 'Data' } }],
+  deleted: [],
+}, store);
+check('bản cũ hơn -> conflict, giữ bản mới', c3.conflicts === 1 && store.rows.get('100')?.ho_ten === 'LÊ CÔNG X');
+
+const c4 = await applyIncomingSync({
+  eventId: 'evt-2', members: [],
+  deleted: [{ id: '100', updatedAt: '2027-01-02T02:00:00.000Z' }],
+}, store);
+check('delete thiếu confirmed bị từ chối, người còn nguyên', c4.rejected === 1 && store.rows.has('100'));
+
+const c5 = await applyIncomingSync({
+  eventId: 'evt-3', members: [],
+  deleted: [{ id: '100', updatedAt: '2027-01-02T03:00:00.000Z', confirmed: true }],
+}, store);
+check('delete confirmed mới hơn -> xóa + tombstone', c5.deleted === 1 && !store.rows.has('100') && store.tombs.has('100'));
+
+const c6 = await applyIncomingSync(payload1, store);
+check('upsert cũ không hồi sinh người đã xóa (tombstone)', c6.applied === 0 && c6.conflicts === 1 && !store.rows.has('100'));
+
+const c7 = await applyIncomingSync({
+  eventId: 'evt-4',
+  members: [{ id: '100', updatedAt: '2027-01-02T04:00:00.000Z', fields: { full_name: 'LÊ CÔNG X', gender: 'Nam', sheet_source: 'Data', generation: 5, order: 1 } }],
+  deleted: [],
+}, store);
+check('upsert mới hơn tombstone -> sống lại hợp lệ', c7.applied === 1 && store.rows.has('100'));
+
+// full thiếu người không xóa ai: payload rỗng không đụng store.
+const c8 = await applyIncomingSync({ eventId: 'evt-5', members: [], deleted: [] }, store);
+check('full thiếu người không xóa', c8.deleted === 0 && store.rows.has('100'));
+
+// Đóng gói gửi đi giữ mốc/event gốc (chuyển tiếp không vòng lặp).
+const out = buildOutgoingMembers([...store.rows.values()]);
+check('outgoing giữ updatedAt/eventId gốc', out[0].updatedAt === '2027-01-02T04:00:00.000Z' && out[0].eventId === 'evt-4');
+
+// --- Móc nối code thật ---
+const api = readFileSync('api/member-sync.ts', 'utf8');
+const worker = readFileSync('worker/index.ts', 'utf8');
+const storeSrc = readFileSync('src/hooks/useGenealogyStore.ts', 'utf8');
+const modal = readFileSync('src/components/modals/AuthAndBackupModal.tsx', 'utf8');
+const migration = readFileSync('supabase/migrations/0013_dong_bo_tat_ca_truong.sql', 'utf8');
+check('api kiểm cả hai header secret', api.includes('x-sync-secret') && api.includes('x-image-sync-secret'));
+check('worker route /api/member-sync', worker.includes("'/api/member-sync'"));
+check('client tự push sau lưu/xóa/nhập', storeSrc.includes("fetch('/api/member-sync'") && storeSrc.includes('syncMembersToFamilyApp'));
+check('nút đồng bộ toàn bộ trong Xuất nhập', modal.includes('Đồng bộ toàn bộ với family-app'));
+check('migration 0013 có tombstone + RLS không policy anon',
+  migration.includes('member_sync_tombstones') && migration.includes('enable row level security') && !migration.includes('create policy'));
+
+// --- Hàng đợi thử lại sync_outbox (Render ngủ) ---
+check('backoff 30s/1m/2m, trần 30 phút',
+  retryDelayMs(0) === 30_000 && retryDelayMs(1) === 60_000 &&
+  retryDelayMs(2) === 120_000 && retryDelayMs(20) === 30 * 60_000);
+const merged = coalesceOutbox([
+  { id: 'r1', event_id: 'e1', kind: 'push', payload: { ids: ['100', '101'] }, attempts: 0, next_attempt_at: '' },
+  { id: 'r2', event_id: 'e2', kind: 'push', payload: { ids: ['101'], deletedIds: ['102'] }, attempts: 1, next_attempt_at: '' },
+]);
+check('gộp sự kiện cùng người, eventId mới nhất',
+  merged.ids.join(',') === '100,101' && merged.deletedIds.join(',') === '102' && merged.eventId === 'e2' && !merged.full);
+const mergedFull = coalesceOutbox([
+  { id: 'r1', event_id: 'e1', kind: 'push', payload: { ids: ['100'] }, attempts: 0, next_attempt_at: '' },
+  { id: 'r2', event_id: 'e2', kind: 'full', payload: {}, attempts: 0, next_attempt_at: '' },
+]);
+check('có full thì gộp thành full', mergedFull.full && mergedFull.rowIds.length === 2);
+
+{
+  // Hụt lần đầu (Render ngủ) -> giữ hàng, hẹn backoff; lần sau gửi được -> xóa hàng.
+  let rows = [
+    { id: 'r1', event_id: 'e1', kind: 'push' as const, payload: { ids: ['100'] }, attempts: 0, next_attempt_at: '' },
+  ];
+  let failInfo: { error: string; next: string } | null = null;
+  const deps = {
+    listDue: async () => rows,
+    remove: async (ids: string[]) => { rows = rows.filter((r) => !ids.includes(r.id)); },
+    fail: async (_r: typeof rows, error: string, next: string) => {
+      failInfo = { error, next };
+      rows = rows.map((r) => ({ ...r, attempts: r.attempts + 1 }));
+    },
+    deliver: async () => { throw new Error('Render đang ngủ'); },
+    countPending: async () => rows.length,
+    now: () => Date.parse('2027-01-02T00:00:00.000Z'),
+  };
+  const r1 = await processOutboxWithDeps(deps);
+  check('gửi hụt giữ hàng chờ + hẹn backoff 30s',
+    !r1.delivered && r1.pending === 1 && failInfo !== null &&
+    (failInfo as { next: string }).next === '2027-01-02T00:00:30.000Z');
+  const r2 = await processOutboxWithDeps({ ...deps, deliver: async () => undefined });
+  check('thử lại thành công xóa hàng đợi', r2.delivered && r2.pending === 0 && rows.length === 0);
+}
+check('migration 0013 có sync_outbox', migration.includes('sync_outbox'));
+check('worker cron thử lại 5 phút', worker.includes("'*/5 * * * *'"));
+
+if (fail) process.exit(1);
+console.log('Tất cả test đồng bộ tất cả trường đạt.');

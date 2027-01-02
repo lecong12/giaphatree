@@ -20,6 +20,7 @@ import { GET as remindGio } from '../api/remind-gio.js';
 import { POST as doiMatKhau } from '../api/doi-mat-khau.js';
 import { POST as cloudinaryUpload } from '../api/cloudinary-upload.js';
 import { POST as memberImageSync } from '../api/member-image-sync.js';
+import { POST as memberSync } from '../api/member-sync.js';
 
 interface AssetsFetcher {
   fetch(request: Request): Promise<Response>;
@@ -76,6 +77,10 @@ async function handleApi(request: Request, env: Env): Promise<Response | null> {
     if (request.method !== 'POST') return json({ error: 'Chỉ nhận POST' }, 405);
     return memberImageSync(request);
   }
+  if (pathname === '/api/member-sync') {
+    if (request.method !== 'POST') return json({ error: 'Chỉ nhận POST' }, 405);
+    return memberSync(request);
+  }
   if (pathname === '/api/doi-mat-khau') {
     if (request.method !== 'POST') return json({ error: 'Chỉ nhận POST' }, 405);
     return doiMatKhau(request);
@@ -103,9 +108,25 @@ export default {
   // Cron Triggers khai trong wrangler.jsonc, giờ UTC, khớp vercel.json:
   //   "0 0 * * *" -> giữ Supabase thức (7 giờ sáng Việt Nam)
   //   "0 1 * * *" -> nhắc giỗ qua email (8 giờ sáng Việt Nam)
+  //   "*/5 * * * *" -> thử lại hàng đợi đồng bộ family-app (sync_outbox,
+  //     Render miễn phí ngủ nên lần gửi đầu có thể hụt)
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     applyEnv(env);
-    if (controller.cron === '0 1 * * *') {
+    if (controller.cron === '*/5 * * * *') {
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (typeof env.CRON_SECRET === 'string' && env.CRON_SECRET) {
+        headers['x-cron-secret'] = env.CRON_SECRET;
+      }
+      ctx.waitUntil(
+        memberSync(
+          new Request('https://giaphatree.internal/api/member-sync', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ action: 'retry' }),
+          }),
+        ),
+      );
+    } else if (controller.cron === '0 1 * * *') {
       ctx.waitUntil(remindGio(cronRequest('/api/remind-gio', env)));
     } else {
       ctx.waitUntil(keepAlive(cronRequest('/api/keep-alive', env)));

@@ -1395,6 +1395,7 @@ export function App() {
             recordExport={store.recordExport}
             prepareProposed={store.prepareProposedWithSpouseSync}
             onCheckAdminPassword={store.checkAdminPassword}
+            onSyncFamilyAppFull={store.syncFamilyAppFull}
             onLogFinalExportReasons={(reasons) =>
               store.logFinalExportReasons(reasons, store.editorName).then(() => undefined)
             }

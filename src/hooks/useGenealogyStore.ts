@@ -263,6 +263,21 @@ export class VersionConflictError extends Error {
   }
 }
 
+/** Báo cáo nút "Đồng bộ toàn bộ với family-app" (POST /api/member-sync). */
+export interface FamilyAppSyncReport {
+  peer: string;
+  matched: number;
+  onlyGiaphatree: number;
+  onlyFamilyApp: number;
+  applied: number;
+  conflicts: number;
+  idempotent: number;
+  deleted: number;
+  rejected: number;
+  /** Sự kiện còn chờ trong hàng đợi sync_outbox (Render đang ngủ). */
+  pending: number;
+}
+
 export interface ExportRecord {
   fileName: string;
   peopleCount: number;
@@ -490,6 +505,55 @@ export function useGenealogyStore() {
     const timer = setTimeout(() => setToast(null), 4200);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  // Đồng bộ tất cả trường với family-app (MongoDB chung Render+Vercel):
+  // sau lưu/sửa/xóa/nhập thành công, báo máy chủ giaphatree đọc DB và gửi
+  // canonical sang MỘT đầu mối family-app chính (mặc định Render) kèm
+  // secret phía server. Không chặn thao tác chính, nhưng lỗi đồng bộ
+  // phải hiện toast rõ, không nuốt.
+  const syncMembersToFamilyApp = useCallback(
+    (
+      payload: { action: 'push'; ids?: string[]; deletedIds?: string[] } | { action: 'full' },
+      opts?: { quiet?: boolean },
+    ): void => {
+      if (!isSupabaseConfigured || !supabase) return;
+      void (async () => {
+        try {
+          const { data: sess } = await supabase.auth.getSession();
+          const token = sess.session?.access_token ?? '';
+          if (!token) return;
+          const r = await fetch('/api/member-sync', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+            body: JSON.stringify(payload),
+          });
+          const data = (await r.json().catch(() => ({}))) as {
+            error?: string;
+            synced?: boolean;
+            queued?: boolean;
+            pending?: number;
+          };
+          if (data.queued && !opts?.quiet) {
+            showToast(
+              `family-app (Render) chưa nhận — có thể đang ngủ. Đã xếp hàng chờ đồng bộ (${data.pending ?? 1} sự kiện), app tự thử lại, sửa không mất.`,
+              'info',
+            );
+          } else if ((!r.ok || data.synced === false) && !opts?.quiet) {
+            showToast(
+              `Đã lưu ở giaphatree nhưng chưa đồng bộ được sang family-app: ${data.error || `lỗi ${r.status}`}`,
+              'error',
+            );
+          }
+        } catch {
+          if (!opts?.quiet) {
+            showToast('Đã lưu ở giaphatree nhưng chưa đồng bộ được sang family-app (mất mạng).', 'error');
+          }
+        }
+      })();
+    },
+    [showToast],
+  );
+
 
   const setRole = useCallback((nextRole: UserRole) => {
     setRoleState(nextRole);
@@ -1135,6 +1199,31 @@ export function useGenealogyStore() {
     return fresh;
   }, [members]);
 
+  /** Nút "Đồng bộ toàn bộ với family-app": push toàn bộ + pull áp dụng LWW. */
+  const syncFamilyAppFull = useCallback(async (): Promise<FamilyAppSyncReport> => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Chưa nối Supabase nên chưa đồng bộ với family-app được.');
+    }
+    const { data: sess } = await supabase.auth.getSession();
+    const token = sess.session?.access_token ?? '';
+    if (!token) throw new Error('Cần đăng nhập Admin để đồng bộ toàn bộ với family-app.');
+    const r = await fetch('/api/member-sync', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action: 'full' }),
+    });
+    const data = (await r.json().catch(() => ({}))) as {
+      error?: string;
+      peer?: string;
+      report?: Omit<FamilyAppSyncReport, 'peer'>;
+    };
+    if (!r.ok || !data.report) {
+      throw new Error(data.error || `Đồng bộ toàn bộ lỗi ${r.status}`);
+    }
+    await fetchFreshMembers().catch(() => undefined);
+    return { peer: data.peer ?? '', ...data.report };
+  }, [fetchFreshMembers]);
+
   // ===== Mục 4: xác nhận cả họ =====
   // Ghi trạng thái xac_nhan qua đường ghi members thường (UPDATE từng
   // phần + khóa version + ngữ cảnh nhật ký source='xac_nhan'), không qua
@@ -1572,6 +1661,12 @@ export function useGenealogyStore() {
             ? await saveRowsVersionChecked(rowsToWrite, ctx, writeExpected)
             : await upsertMemberRowsToSupabase(rowsToWrite, ctx);
           setSupabaseNeedsSeed(false);
+          // Đồng bộ family-app: nhập/thay toàn bộ gửi full, sửa thường
+          // gửi đúng các người vừa ghi (kể cả anh chị em bị dịch thứ tự).
+          if (replaceAll) syncMembersToFamilyApp({ action: 'full' });
+          else if (rowsToWrite.length > 0) {
+            syncMembersToFamilyApp({ action: 'push', ids: rowsToWrite.map((r) => r.id) });
+          }
           return writeResult;
         } catch (err) {
           // Lệch version: trạng thái local vừa cập nhật lạc quan không còn
@@ -1592,7 +1687,7 @@ export function useGenealogyStore() {
       persistLocal(nextAll);
       return { droppedIdMe: false, droppedChangeContext: false, droppedXacNhan: false };
     },
-    [buildContext, fetchFreshMembers, persistLocal, saveRowsVersionChecked, showToast, upsertMemberRowsToSupabase]
+    [buildContext, fetchFreshMembers, persistLocal, saveRowsVersionChecked, showToast, syncMembersToFamilyApp, upsertMemberRowsToSupabase]
   );
 
   // Nạp dữ liệu mẫu kèm theo lên Supabase từ giao diện Admin
@@ -2278,9 +2373,10 @@ export function useGenealogyStore() {
       };
       membersRef.current = membersRef.current.map(apply);
       setMembers((prev) => prev.map(apply));
+      syncMembersToFamilyApp({ action: 'push', ids: rows.map((r) => r.id) });
       showToast(`Đã áp dụng ${rows.length} thay đổi gán con cho ${mother.ho_ten} — ${clean}.`, 'success');
     },
-    [adminUpdateMembers, fetchFreshMembers, showToast],
+    [adminUpdateMembers, fetchFreshMembers, showToast, syncMembersToFamilyApp],
   );
 
   // Admin: Delete a member (optional safeguard with Undo)
@@ -2316,12 +2412,17 @@ export function useGenealogyStore() {
         if (shiftedRows.length > 0) {
           await upsertMemberRowsToSupabase(shiftedRows, deleteCtx);
         }
+        syncMembersToFamilyApp({
+          action: 'push',
+          ids: shiftedRows.map((r) => r.id),
+          deletedIds: [memberId],
+        });
       } else {
         persistLocal(next);
       }
       showToast(`Đã xóa thẻ ${target.ho_ten}. Có thể bấm Hoàn tác nếu nhầm.`, 'info');
     },
-    [buildContext, deleteMembersWithContext, members, persistLocal, pushUndo, showToast, upsertMemberRowsToSupabase]
+    [buildContext, deleteMembersWithContext, members, persistLocal, pushUndo, showToast, syncMembersToFamilyApp, upsertMemberRowsToSupabase]
   );
 
   // Admin: Undo last action (nhật ký ghi source='undo', cùng một batch_id)
@@ -2367,12 +2468,17 @@ export function useGenealogyStore() {
       if (addedIds.length > 0) {
         await deleteMembersWithContext(addedIds, undoCtx);
       }
+      syncMembersToFamilyApp({
+        action: 'push',
+        ids: toUpsert.map((r) => r.id),
+        deletedIds: addedIds,
+      });
     } else {
       persistLocal(latest.previousMembers);
     }
 
     showToast(`↩ Đã hoàn tác: ${latest.label}`, 'info');
-  }, [buildContext, deleteMembersWithContext, members, persistLocal, saveRowsVersionChecked, showToast, undoStack]);
+  }, [buildContext, deleteMembersWithContext, members, persistLocal, saveRowsVersionChecked, showToast, syncMembersToFamilyApp, undoStack]);
 
   // ===== Nhật ký sửa: đọc member_changes (chỉ đọc) =====
   // Chưa có bảng (chưa chạy migration) thì available=false để giao diện hiện
@@ -2644,6 +2750,18 @@ export function useGenealogyStore() {
         persistLocal(next);
       }
       showToast(`Đã lưu: ${label}`, 'success');
+      if (isSupabaseConfigured && supabase) {
+        if (plan.rowsToWrite.length > 50) {
+          // Nhập hàng loạt: đồng bộ toàn bộ sang family-app.
+          syncMembersToFamilyApp({ action: 'full' });
+        } else {
+          syncMembersToFamilyApp({
+            action: 'push',
+            ids: plan.rowsToWrite.map((r) => r.id),
+            deletedIds: plan.deleteIds,
+          });
+        }
+      }
     },
     [
       buildContext,
@@ -2654,6 +2772,7 @@ export function useGenealogyStore() {
       pushUndo,
       saveRowsVersionChecked,
       showToast,
+      syncMembersToFamilyApp,
     ],
   );
 
@@ -2726,12 +2845,17 @@ export function useGenealogyStore() {
           },
           body: JSON.stringify({ memberId, image }),
         });
+        if (r.ok) {
+          // Đóng dấu mốc LWW cho lần đổi ảnh ở giaphatree (quiet: toast
+          // ảnh ở nơi gọi đã báo kết quả đồng bộ).
+          syncMembersToFamilyApp({ action: 'push', ids: [memberId] }, { quiet: true });
+        }
         return r.ok;
       } catch {
         return false;
       }
     },
-    [],
+    [syncMembersToFamilyApp],
   );
 
   /** Admin: tải/thay ảnh đại diện (nén 1024px để xem lớn rõ mặt). Ảnh cũ bị xóa khỏi kho. */
@@ -3055,6 +3179,11 @@ export function useGenealogyStore() {
         if (error) throw new Error(`Không xóa được ảnh: ${error.message}`);
         setMedia((prev) => prev.filter((x) => x.id !== item.id));
         await deleteMediaFile(item.url);
+        if (item.kind === 'avatar') {
+          // Gỡ luôn members.image + báo family-app, kẻo link cũ còn đồng bộ.
+          await sb.from('members').update({ image: '' }).eq('id', item.member_id);
+          await syncAvatarToFamilyApp(item.member_id, '');
+        }
         showToast('Đã xóa ảnh.', 'info');
         return;
       }
@@ -3078,7 +3207,7 @@ export function useGenealogyStore() {
       setMedia((prev) => prev.map((x) => (x.id === item.id ? { ...x, xoa_de_xuat_boi: ten, xoa_de_xuat_luc: luc } : x)));
       showToast('Đã gửi đề xuất xóa ảnh. Admin duyệt xong ô sẽ trống để tải ảnh mới.', 'success');
     },
-    [editorName, requireMediaTables, role, setEditorName, showToast],
+    [editorName, requireMediaTables, role, setEditorName, showToast, syncAvatarToFamilyApp],
   );
 
   /** Lệnh 031 (Admin): duyệt đề xuất xóa ảnh = xóa ảnh khỏi bảng và kho. */
@@ -3089,9 +3218,13 @@ export function useGenealogyStore() {
       if (error) throw new Error(`Không xóa được ảnh: ${error.message}`);
       setMedia((prev) => prev.filter((x) => x.id !== item.id));
       await deleteMediaFile(item.url);
+      if (item.kind === 'avatar') {
+        await sb.from('members').update({ image: '' }).eq('id', item.member_id);
+        await syncAvatarToFamilyApp(item.member_id, '');
+      }
       showToast('Đã duyệt xóa ảnh. Ô ảnh đã trống để tải ảnh mới.', 'success');
     },
-    [requireMediaTables, showToast],
+    [requireMediaTables, showToast, syncAvatarToFamilyApp],
   );
 
   /** Lệnh 031 (Admin): không đồng ý xóa — giữ ảnh, bỏ dòng chờ xóa. */
@@ -3256,6 +3389,7 @@ export function useGenealogyStore() {
     adminDeleteMember,
     undoLastAction,
     seedBundledCsvToSupabase,
+    syncFamilyAppFull,
     generateNextMemberId,
   };
 }

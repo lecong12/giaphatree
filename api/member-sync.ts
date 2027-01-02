@@ -1,0 +1,1237 @@
+// POST /api/member-sync — đồng bộ TẤT CẢ trường dùng chung giữa
+// giaphatree (Supabase) và family-app (MongoDB).
+//
+// Bối cảnh đã chốt 02/01/2027: family-app chạy ở hai nơi — Render
+// (https://family-app-a02b.onrender.com) và Vercel
+// (https://holecong.vercel.app) — nhưng CÙNG code và CÙNG một MongoDB.
+// Vì vậy chỉ có 2 database thật (Supabase ↔ MongoDB chung) và giaphatree
+// chỉ gửi tới MỘT đầu mối family-app chính (mặc định Render, đổi bằng
+// FAMILY_APP_SYNC_URL hoặc SYNC_PEERS một địa chỉ) để tránh ghi trùng vào
+// cùng MongoDB. Đầu Vercel tự thấy dữ liệu vì chung MongoDB; khi sửa trên
+// Vercel (hay Render) family-app tự báo về endpoint này kèm secret.
+//
+// Giao thức chung hai phía (family-app làm y hệt):
+//   POST /api/member-sync
+//   header x-sync-secret (hoặc x-image-sync-secret) = IMAGE_SYNC_SECRET
+//   body { source:'giaphatree'|'family-app', eventId, sentAt ISO,
+//          mode:'upsert'|'delete'|'pull'|'full',
+//          members:[{ id, updatedAt ISO, fields:{...canonical} }],
+//          deleted:[{ id, updatedAt, confirmed:true }] }
+// Nhận từ peer KHÔNG báo ngược (chống vòng lặp); xung đột giải quyết
+// last-writer-wins theo members.sync_updated_at: cũ hơn bỏ qua (conflict),
+// bằng + cùng sync_event_id là idempotent, mới hơn mới ghi.
+//
+// Hàng đợi thử lại bền vững: family-app Render miễn phí ngủ khi lâu
+// không mở nên lần gửi đầu có thể chậm/hụt. Mọi sự kiện push/full từ
+// trình duyệt được ghi vào bảng sync_outbox (Supabase) TRƯỚC khi gửi,
+// gửi với timeout dài cho Render thức dậy, hụt thì giữ lại thử lại với
+// backoff (cron Worker mỗi 5 phút, lần push sau, hoặc khi family-app
+// gọi về — lúc đó Render chắc chắn đang thức). Sự kiện cùng người được
+// gộp, luôn đọc bản mới nhất từ DB khi gửi nên không mất sửa. Gửi thành
+// công mới xóa hàng đợi; nút Đồng bộ toàn bộ cũng bù được mọi hàng chờ.
+//
+// Trình duyệt giaphatree gọi cùng endpoint kèm token đăng nhập:
+//   { action:'push', ids:[...], deletedIds:[...] } sau lưu/sửa/xóa
+//   { action:'full' } sau nhập hàng loạt / nút "Đồng bộ toàn bộ":
+//     push toàn bộ sang đầu mối chính + pull về áp dụng LWW + báo cáo.
+// Secret chỉ nằm phía server, không lộ ra trình duyệt.
+//
+// Biến phía server: IMAGE_SYNC_SECRET (bắt buộc, cùng giá trị ở
+// Cloudflare/Render/Vercel), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY;
+// FAMILY_APP_SYNC_URL / SYNC_PEERS tùy chọn đổi đầu mối chính.
+
+import { isSyncableImage } from './member-image-sync.js';
+
+export const CANONICAL_FIELDS = [
+  'full_name', 'other_names', 'gender', 'birth_date', 'death_date', 'is_live',
+  'fid', 'mid', 'pid', 'sheet_source', 'generation', 'order', 'branch',
+  'address', 'phone', 'job', 'biography', 'note', 'image',
+  'birth_calendar', 'birth_lunar_year', 'birth_lunar_month', 'birth_lunar_day',
+  'birth_lunar_is_leap', 'death_calendar', 'death_lunar_year',
+  'death_lunar_month', 'death_lunar_day', 'death_lunar_is_leap',
+  'death_anniv_lunar_month', 'death_anniv_lunar_day', 'death_anniv_lunar_is_leap',
+  'latitude', 'longitude', 'gps_province', 'gps_province_code', 'gps_ward',
+  'gps_ward_code', 'gps_hamlet', 'gps_precision',
+] as const;
+export type CanonicalField = (typeof CANONICAL_FIELDS)[number];
+export type CanonicalFields = Partial<Record<CanonicalField, unknown>>;
+
+export interface SyncMemberIn {
+  id: string;
+  updatedAt: string;
+  /** eventId riêng của người này khi chuyển tiếp bản nhận từ peer (tùy chọn). */
+  eventId?: string;
+  fields: CanonicalFields;
+}
+export interface SyncDeletedIn {
+  id: string;
+  updatedAt: string;
+  confirmed?: unknown;
+  eventId?: string;
+}
+export interface SyncPayload {
+  source?: unknown;
+  eventId?: unknown;
+  sentAt?: unknown;
+  mode?: unknown;
+  members?: unknown;
+  deleted?: unknown;
+}
+
+export type MemberRow = Record<string, unknown> & { id: string };
+export interface Tombstone {
+  member_id: string;
+  deleted_at: string;
+  source: string;
+  event_id: string;
+}
+
+const MEMBER_ID_RE = /^[A-Za-z0-9_.-]{1,64}$/;
+export function isValidMemberId(id: unknown): id is string {
+  return typeof id === 'string' && MEMBER_ID_RE.test(id) && !id.includes('..');
+}
+
+function json(b: unknown, s = 200): Response {
+  return new Response(JSON.stringify(b), {
+    status: s,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+function safeEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+const s = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());
+
+function toIntOrNull(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = typeof v === 'number' ? v : Number(String(v).trim());
+  return Number.isFinite(n) ? Math.trunc(n) : null;
+}
+function toNumOrNull(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = typeof v === 'number' ? v : Number(String(v).trim().replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+function toBoolOrNull(v: unknown): boolean | null {
+  if (typeof v === 'boolean') return v;
+  if (v === 1 || v === '1' || v === 'true') return true;
+  if (v === 0 || v === '0' || v === 'false') return false;
+  return null;
+}
+
+/**
+ * Ánh xạ một dòng members (Supabase) -> fields canonical gửi family-app.
+ * sheet_source theo đúng cách xuất CSV Data/dData hiện tại của app:
+ * vo_dau = dData, còn lại (xuat_dinh/con_gai/con_re) = Data
+ * (src/utils/csv.ts fullCsvRow). pid chỉ cho vo_dau/con_re (= id_chong,
+ * với con_re là mã vợ); fid/mid chỉ cho người trong họ.
+ */
+export function memberRowToCanonical(row: MemberRow): Record<CanonicalField, unknown> {
+  const vaiTro = s(row.vai_tro) || 'xuat_dinh';
+  const spouseRole = vaiTro === 'vo_dau' || vaiTro === 'con_re';
+  let annivMonth = toIntOrNull(row.death_anniv_lunar_month);
+  let annivDay = toIntOrNull(row.death_anniv_lunar_day);
+  if ((annivMonth === null || annivDay === null) && s(row.ngay_gio_am)) {
+    const m = /^(\d{1,2})\/(\d{1,2})$/.exec(s(row.ngay_gio_am));
+    if (m) {
+      annivDay = annivDay ?? Number(m[1]);
+      annivMonth = annivMonth ?? Number(m[2]);
+    }
+  }
+  return {
+    full_name: s(row.ho_ten),
+    other_names: s(row.biet_danh),
+    gender: s(row.gioi_tinh) === 'Nu' ? 'Nữ' : 'Nam',
+    birth_date: s(row.nam_sinh),
+    death_date: s(row.ngay_mat),
+    is_live: s(row.trang_thai) !== 'da_mat',
+    fid: spouseRole ? '' : s(row.id_bo),
+    mid: spouseRole ? '' : s(row.id_me),
+    pid: spouseRole ? s(row.id_chong) : '',
+    sheet_source: vaiTro === 'vo_dau' ? 'dData' : 'Data',
+    generation: toIntOrNull(row.doi) ?? 1,
+    order: toIntOrNull(row.thu_tu) ?? 1,
+    branch: s(row.branch),
+    address: s(row.dia_chi),
+    phone: s(row.so_dien_thoai),
+    job: s(row.nghe_nghiep),
+    biography: s(row.biography),
+    note: s(row.ghi_chu),
+    image: s(row.image),
+    birth_calendar: s(row.birth_calendar),
+    birth_lunar_year: toIntOrNull(row.birth_lunar_year),
+    birth_lunar_month: toIntOrNull(row.birth_lunar_month),
+    birth_lunar_day: toIntOrNull(row.birth_lunar_day),
+    birth_lunar_is_leap: toBoolOrNull(row.birth_lunar_is_leap) ?? false,
+    death_calendar: s(row.death_calendar),
+    death_lunar_year: toIntOrNull(row.death_lunar_year),
+    death_lunar_month: toIntOrNull(row.death_lunar_month),
+    death_lunar_day: toIntOrNull(row.death_lunar_day),
+    death_lunar_is_leap: toBoolOrNull(row.death_lunar_is_leap) ?? false,
+    death_anniv_lunar_month: annivMonth,
+    death_anniv_lunar_day: annivDay,
+    death_anniv_lunar_is_leap: toBoolOrNull(row.death_anniv_lunar_is_leap) ?? false,
+    latitude: toNumOrNull(row.latitude),
+    longitude: toNumOrNull(row.longitude),
+    gps_province: s(row.gps_province),
+    gps_province_code: s(row.gps_province_code),
+    gps_ward: s(row.gps_ward),
+    gps_ward_code: s(row.gps_ward_code),
+    gps_hamlet: s(row.gps_hamlet),
+    gps_precision: s(row.gps_precision),
+  };
+}
+
+/**
+ * Ánh xạ fields canonical nhận từ family-app -> cột members để ghi.
+ * Trường vắng mặt = giữ nguyên bản hiện có (existing); trường có mặt
+ * (kể cả rỗng/null) = ghi đè. Chỉ trả các cột canonical ánh xạ được nên
+ * trường riêng giaphatree (thong_tin_chong, noi_cong_tac, hoc_vi, hoc_ham,
+ * giai_thuong, chua_xac_minh, hien_thi_in, xac_nhan*, noi_an_tang,
+ * link_ban_do, last_change_*) không bị đụng. ngay_gio_am suy từ
+ * death_anniv_lunar_day/month khi có đủ (như nhập CSV Data/dData).
+ * vai_tro: bản đã có con_re/con_gai thì giữ nguyên (không phá nối con rể/
+ * con gái); còn lại suy từ sheet_source + gender (dData: Nam=con_re,
+ * Nữ=vo_dau; Data: Nam=xuat_dinh, Nữ=con_gai — như parseFullCsvRows).
+ */
+export function canonicalToMemberRow(
+  fields: CanonicalFields,
+  existing?: MemberRow | null,
+): Record<string, unknown> {
+  const has = (k: CanonicalField) => Object.prototype.hasOwnProperty.call(fields, k);
+  const out: Record<string, unknown> = {};
+  const text = (k: CanonicalField, col: string) => {
+    if (has(k)) out[col] = s(fields[k]);
+  };
+  const intText = (k: CanonicalField, col: string) => {
+    if (has(k)) {
+      const n = toIntOrNull(fields[k]);
+      out[col] = n === null ? '' : String(n);
+    }
+  };
+  const boolText = (k: CanonicalField, col: string) => {
+    if (has(k)) out[col] = toBoolOrNull(fields[k]) ? '1' : '0';
+  };
+
+  text('full_name', 'ho_ten');
+  if (has('other_names')) {
+    const v = fields.other_names;
+    out.biet_danh = Array.isArray(v) ? v.map((x) => s(x)).filter(Boolean).join(', ') : s(v);
+  }
+  const genderRaw = has('gender') ? s(fields.gender) : s(existing?.gioi_tinh) === 'Nu' ? 'Nữ' : 'Nam';
+  const isNu = /^(nữ|nu|f|gai)$/i.test(genderRaw);
+  if (has('gender')) out.gioi_tinh = isNu ? 'Nu' : 'Nam';
+  text('birth_date', 'nam_sinh');
+  text('death_date', 'ngay_mat');
+  if (has('is_live')) {
+    const live = toBoolOrNull(fields.is_live);
+    if (live !== null) out.trang_thai = live ? 'con_song' : 'da_mat';
+  } else if (!existing && s(fields.death_date)) {
+    out.trang_thai = 'da_mat';
+  }
+  if (has('generation')) out.doi = toIntOrNull(fields.generation) ?? toIntOrNull(existing?.doi) ?? 1;
+  if (has('order')) out.thu_tu = toIntOrNull(fields.order) ?? toIntOrNull(existing?.thu_tu) ?? 1;
+  text('branch', 'branch');
+  text('address', 'dia_chi');
+  text('phone', 'so_dien_thoai');
+  text('job', 'nghe_nghiep');
+  text('biography', 'biography');
+  text('note', 'ghi_chu');
+  text('image', 'image');
+  text('birth_calendar', 'birth_calendar');
+  intText('birth_lunar_year', 'birth_lunar_year');
+  intText('birth_lunar_month', 'birth_lunar_month');
+  intText('birth_lunar_day', 'birth_lunar_day');
+  boolText('birth_lunar_is_leap', 'birth_lunar_is_leap');
+  text('death_calendar', 'death_calendar');
+  intText('death_lunar_year', 'death_lunar_year');
+  intText('death_lunar_month', 'death_lunar_month');
+  intText('death_lunar_day', 'death_lunar_day');
+  boolText('death_lunar_is_leap', 'death_lunar_is_leap');
+  intText('death_anniv_lunar_month', 'death_anniv_lunar_month');
+  intText('death_anniv_lunar_day', 'death_anniv_lunar_day');
+  boolText('death_anniv_lunar_is_leap', 'death_anniv_lunar_is_leap');
+  if (has('latitude')) {
+    const n = toNumOrNull(fields.latitude);
+    out.latitude = n === null ? '' : String(n);
+  }
+  if (has('longitude')) {
+    const n = toNumOrNull(fields.longitude);
+    out.longitude = n === null ? '' : String(n);
+  }
+  text('gps_province', 'gps_province');
+  text('gps_province_code', 'gps_province_code');
+  text('gps_ward', 'gps_ward');
+  text('gps_ward_code', 'gps_ward_code');
+  text('gps_hamlet', 'gps_hamlet');
+  text('gps_precision', 'gps_precision');
+
+  const annivDay = has('death_anniv_lunar_day') ? toIntOrNull(fields.death_anniv_lunar_day) : null;
+  const annivMonth = has('death_anniv_lunar_month') ? toIntOrNull(fields.death_anniv_lunar_month) : null;
+  if (annivDay !== null && annivMonth !== null) {
+    out.ngay_gio_am = `${String(annivDay).padStart(2, '0')}/${String(annivMonth).padStart(2, '0')}`;
+  }
+
+  // Vai trò + nối quan hệ.
+  const existingRole = s(existing?.vai_tro);
+  const sheetSource = has('sheet_source')
+    ? s(fields.sheet_source)
+    : existingRole === 'vo_dau'
+      ? 'dData'
+      : 'Data';
+  let vaiTro: string;
+  if (existingRole === 'con_re' || existingRole === 'con_gai') {
+    vaiTro = existingRole;
+  } else if (sheetSource === 'dData') {
+    vaiTro = isNu ? 'vo_dau' : 'con_re';
+  } else {
+    vaiTro = isNu ? 'con_gai' : 'xuat_dinh';
+  }
+  out.vai_tro = vaiTro;
+  const spouseRole = vaiTro === 'vo_dau' || vaiTro === 'con_re';
+  if (spouseRole) {
+    out.id_bo = '';
+    out.id_me = '';
+    out.id_chong = has('pid') && s(fields.pid) ? s(fields.pid) : s(existing?.id_chong);
+  } else {
+    out.id_chong = '';
+    out.id_bo = has('fid') ? s(fields.fid) : s(existing?.id_bo);
+    out.id_me = has('mid') ? s(fields.mid) : s(existing?.id_me);
+  }
+  return out;
+}
+
+const TEXT_LIMITS: Partial<Record<CanonicalField, number>> = {
+  full_name: 200, other_names: 500, birth_date: 30, death_date: 30,
+  branch: 200, address: 500, phone: 50, job: 300, biography: 20000,
+  note: 20000, birth_calendar: 30, death_calendar: 30,
+  gps_province: 200, gps_province_code: 30, gps_ward: 200,
+  gps_ward_code: 30, gps_hamlet: 200, gps_precision: 100,
+};
+
+/** Kiểm tra một người trong payload; trả danh sách lỗi (rỗng = hợp lệ). */
+export function validateSyncMember(m: unknown, now = Date.now()): string[] {
+  const errors: string[] = [];
+  if (!m || typeof m !== 'object') return ['không phải object'];
+  const rec = m as Record<string, unknown>;
+  if (!isValidMemberId(rec.id)) errors.push('mã người không hợp lệ');
+  const updatedAt = Date.parse(s(rec.updatedAt));
+  if (!Number.isFinite(updatedAt)) errors.push('updatedAt không phải ISO hợp lệ');
+  else if (updatedAt > now + 24 * 3600 * 1000) errors.push('updatedAt ở tương lai quá 1 ngày');
+  const fields = rec.fields;
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
+    errors.push('thiếu fields');
+    return errors;
+  }
+  const f = fields as Record<string, unknown>;
+  for (const key of Object.keys(f)) {
+    if (!(CANONICAL_FIELDS as readonly string[]).includes(key)) {
+      errors.push(`trường lạ ngoài whitelist: ${key}`);
+    }
+  }
+  if ('full_name' in f && !s(f.full_name)) errors.push('full_name rỗng');
+  for (const [k, limit] of Object.entries(TEXT_LIMITS)) {
+    if (k in f && f[k] !== null && typeof f[k] !== 'string' && typeof f[k] !== 'number') {
+      errors.push(`${k} phải là chuỗi`);
+    } else if (k in f && s(f[k]).length > (limit as number)) {
+      errors.push(`${k} quá dài`);
+    }
+  }
+  if ('other_names' in f && !Array.isArray(f.other_names) && typeof f.other_names !== 'string' && f.other_names !== null) {
+    errors.push('other_names phải là chuỗi hoặc mảng chuỗi');
+  }
+  if ('gender' in f && !/^(nam|nữ|nu)$/i.test(s(f.gender))) errors.push('gender phải là Nam/Nữ');
+  if ('is_live' in f && toBoolOrNull(f.is_live) === null) errors.push('is_live phải là boolean');
+  if ('sheet_source' in f && !['Data', 'dData'].includes(s(f.sheet_source))) {
+    errors.push('sheet_source phải là Data/dData');
+  }
+  for (const k of ['fid', 'mid', 'pid'] as const) {
+    if (k in f && s(f[k]) && !isValidMemberId(s(f[k]))) errors.push(`${k} không phải mã người hợp lệ`);
+    if (k in f && s(f[k]) && s(f[k]) === s(rec.id)) errors.push(`${k} trỏ về chính mình`);
+  }
+  if ('generation' in f) {
+    const g = toIntOrNull(f.generation);
+    if (g === null || g < 1 || g > 40) errors.push('generation ngoài 1–40');
+  }
+  if ('order' in f) {
+    const o = toIntOrNull(f.order);
+    if (o === null || o < 1 || o > 100000) errors.push('order không hợp lệ');
+  }
+  if ('image' in f && !isSyncableImage(s(f.image))) {
+    errors.push('image không phải link Cloudinary family-app/members');
+  }
+  const lunarRanges: [CanonicalField, number, number][] = [
+    ['birth_lunar_year', 0, 9999], ['death_lunar_year', 0, 9999],
+    ['birth_lunar_month', 1, 12], ['death_lunar_month', 1, 12],
+    ['death_anniv_lunar_month', 1, 12],
+    ['birth_lunar_day', 1, 31], ['death_lunar_day', 1, 31],
+    ['death_anniv_lunar_day', 1, 31],
+  ];
+  for (const [k, lo, hi] of lunarRanges) {
+    if (k in f && f[k] !== null && f[k] !== '') {
+      const n = toIntOrNull(f[k]);
+      if (n === null || n < lo || n > hi) errors.push(`${k} ngoài ${lo}–${hi}`);
+    }
+  }
+  for (const k of ['birth_lunar_is_leap', 'death_lunar_is_leap', 'death_anniv_lunar_is_leap'] as const) {
+    if (k in f && f[k] !== null && f[k] !== '' && toBoolOrNull(f[k]) === null) {
+      errors.push(`${k} phải là boolean`);
+    }
+  }
+  if ('latitude' in f && f.latitude !== null && f.latitude !== '') {
+    const n = toNumOrNull(f.latitude);
+    if (n === null || n < -90 || n > 90) errors.push('latitude ngoài -90–90');
+  }
+  if ('longitude' in f && f.longitude !== null && f.longitude !== '') {
+    const n = toNumOrNull(f.longitude);
+    if (n === null || n < -180 || n > 180) errors.push('longitude ngoài -180–180');
+  }
+  return errors;
+}
+
+export type LwwDecision = 'apply' | 'conflict' | 'idempotent';
+/**
+ * Last-writer-wins: bản đến mới hơn sync_updated_at đang có thì ghi;
+ * bằng nhau + cùng eventId là gửi lại (idempotent, không ghi);
+ * cũ hơn hoặc bằng mà khác eventId thì bỏ qua (conflict).
+ * Chưa có mốc (null) = chưa từng đồng bộ -> nhận.
+ */
+export function decideLww(
+  existingSyncUpdatedAt: string | null | undefined,
+  existingEventId: string | null | undefined,
+  incomingUpdatedAt: string,
+  incomingEventId: string,
+): LwwDecision {
+  if (!existingSyncUpdatedAt) return 'apply';
+  const cur = Date.parse(existingSyncUpdatedAt);
+  const inc = Date.parse(incomingUpdatedAt);
+  if (!Number.isFinite(cur)) return 'apply';
+  if (inc > cur) return 'apply';
+  if (inc === cur && existingEventId && existingEventId === incomingEventId) return 'idempotent';
+  return 'conflict';
+}
+
+export interface SyncStore {
+  getMembersByIds(ids: string[]): Promise<MemberRow[]>;
+  getAllMembers(): Promise<MemberRow[]>;
+  getTombstones(): Promise<Tombstone[]>;
+  /** Ghi một người (insert khi existing=null, patch khi đã có). */
+  writeMember(id: string, patch: Record<string, unknown>, existing: MemberRow | null): Promise<void>;
+  deleteMember(id: string): Promise<void>;
+  putTombstone(t: Tombstone): Promise<void>;
+  /** Thay avatar member_media khi image đổi (rỗng = gỡ). */
+  replaceAvatar(id: string, image: string): Promise<void>;
+}
+
+export interface ApplyCounts {
+  applied: number;
+  conflicts: number;
+  idempotent: number;
+  rejected: number;
+  deleted: number;
+  deleteConflicts: number;
+  errors: { id: string; error: string }[];
+}
+
+/**
+ * Áp dụng payload nhận từ family-app vào store (Supabase ở server,
+ * store giả trong test). KHÔNG báo ngược lại peer.
+ * - upsert/full: LWW theo sync_updated_at; tombstone mới hơn/equal chặn
+ *   hồi sinh bởi upsert cũ; full thiếu người KHÔNG xóa ai.
+ * - delete: chỉ confirmed===true và mới hơn bản hiện có/tombstone cũ.
+ */
+export async function applyIncomingSync(
+  payload: { eventId: string; members: SyncMemberIn[]; deleted: SyncDeletedIn[] },
+  store: SyncStore,
+): Promise<ApplyCounts> {
+  const counts: ApplyCounts = {
+    applied: 0, conflicts: 0, idempotent: 0, rejected: 0,
+    deleted: 0, deleteConflicts: 0, errors: [],
+  };
+  const memberIds = payload.members.map((m) => m.id);
+  const deletedIds = payload.deleted.map((d) => d.id);
+  const existingRows = await store.getMembersByIds([...new Set([...memberIds, ...deletedIds])]);
+  const existingById = new Map(existingRows.map((r) => [r.id, r]));
+  const tombById = new Map((await store.getTombstones()).map((t) => [t.member_id, t]));
+
+  for (const m of payload.members) {
+    const eventId = s(m.eventId) || payload.eventId;
+    const tomb = tombById.get(m.id);
+    if (tomb && Date.parse(m.updatedAt) <= Date.parse(tomb.deleted_at)) {
+      counts.conflicts += 1;
+      continue;
+    }
+    const existing = existingById.get(m.id) ?? null;
+    const decision = decideLww(
+      existing ? s(existing.sync_updated_at) || null : null,
+      existing ? s(existing.sync_event_id) : null,
+      m.updatedAt,
+      eventId,
+    );
+    if (decision === 'idempotent') { counts.idempotent += 1; continue; }
+    if (decision === 'conflict') { counts.conflicts += 1; continue; }
+    const patch = canonicalToMemberRow(m.fields, existing);
+    if (!existing && !s(patch.ho_ten)) {
+      counts.rejected += 1;
+      counts.errors.push({ id: m.id, error: 'người mới thiếu full_name' });
+      continue;
+    }
+    patch.sync_updated_at = new Date(m.updatedAt).toISOString();
+    patch.sync_source = 'family-app';
+    patch.sync_event_id = eventId;
+    patch.updated_at = new Date(m.updatedAt).toISOString();
+    patch.last_changed_by = 'family-app';
+    patch.last_change_source = 'sync_family_app';
+    patch.last_change_note = `Đồng bộ từ family-app (event ${eventId})`;
+    patch.last_batch_id = eventId;
+    if (existing) patch.version = (toIntOrNull(existing.version) ?? 1) + 1;
+    await store.writeMember(m.id, patch, existing);
+    counts.applied += 1;
+    const newImage = 'image' in patch ? s(patch.image) : null;
+    if (newImage !== null && newImage !== s(existing?.image)) {
+      await store.replaceAvatar(m.id, newImage);
+    }
+    existingById.set(m.id, { ...(existing ?? { id: m.id }), ...patch, id: m.id });
+  }
+
+  for (const d of payload.deleted) {
+    if (d.confirmed !== true) {
+      counts.rejected += 1;
+      counts.errors.push({ id: d.id, error: 'delete thiếu confirmed:true' });
+      continue;
+    }
+    const eventId = s(d.eventId) || payload.eventId;
+    const existing = existingById.get(d.id) ?? null;
+    const tomb = tombById.get(d.id);
+    const curSync = existing ? s(existing.sync_updated_at) : '';
+    if (curSync && Date.parse(d.updatedAt) <= Date.parse(curSync)) {
+      counts.deleteConflicts += 1;
+      continue;
+    }
+    if (tomb && Date.parse(d.updatedAt) <= Date.parse(tomb.deleted_at)) {
+      if (tomb.event_id === eventId) counts.idempotent += 1;
+      else counts.deleteConflicts += 1;
+      continue;
+    }
+    if (existing) {
+      await store.deleteMember(d.id);
+      existingById.delete(d.id);
+    }
+    const tombstone: Tombstone = {
+      member_id: d.id,
+      deleted_at: new Date(d.updatedAt).toISOString(),
+      source: 'family-app',
+      event_id: eventId,
+    };
+    await store.putTombstone(tombstone);
+    tombById.set(d.id, tombstone);
+    counts.deleted += 1;
+  }
+  return counts;
+}
+
+/** Đóng gói payload gửi đi từ các dòng members + tombstones. */
+export function buildOutgoingMembers(rows: MemberRow[]): SyncMemberIn[] {
+  return rows.map((row) => ({
+    id: row.id,
+    updatedAt: s(row.sync_updated_at) || s(row.updated_at) || new Date().toISOString(),
+    eventId: s(row.sync_event_id) || undefined,
+    fields: memberRowToCanonical(row),
+  }));
+}
+export function buildOutgoingDeleted(tombs: Tombstone[]): SyncDeletedIn[] {
+  return tombs.map((t) => ({
+    id: t.member_id,
+    updatedAt: t.deleted_at,
+    confirmed: true,
+    eventId: t.event_id || undefined,
+  }));
+}
+
+/**
+ * Đầu mối family-app chính duy nhất để gửi: SYNC_PEERS (danh sách cách
+ * nhau dấu phẩy — chỉ lấy địa chỉ ĐẦU TIÊN vì Render+Vercel chung một
+ * MongoDB, gửi cả hai là ghi trùng) hoặc FAMILY_APP_SYNC_URL cũ; mặc
+ * định Render. Địa chỉ gốc hay .../api/member-image-sync đều đổi path
+ * thành /api/member-sync.
+ */
+export function resolveSyncPeer(env: {
+  SYNC_PEERS?: string;
+  FAMILY_APP_SYNC_URL?: string;
+}): string {
+  const candidates = [
+    ...(env.SYNC_PEERS || '').split(',').map((x) => x.trim()).filter(Boolean),
+    (env.FAMILY_APP_SYNC_URL || '').trim(),
+    'https://family-app-a02b.onrender.com',
+  ].filter(Boolean);
+  for (const c of candidates) {
+    try {
+      const u = new URL(c);
+      if (u.protocol !== 'https:') continue;
+      u.pathname = '/api/member-sync';
+      u.search = '';
+      u.hash = '';
+      return u.toString();
+    } catch {
+      continue;
+    }
+  }
+  return 'https://family-app-a02b.onrender.com/api/member-sync';
+}
+
+// ---------- Hàng đợi thử lại sync_outbox ----------
+
+export interface OutboxRow {
+  id: string;
+  event_id: string;
+  kind: 'push' | 'full';
+  payload: { ids?: string[]; deletedIds?: string[] };
+  attempts: number;
+  next_attempt_at: string;
+  last_error?: string;
+  created_at?: string;
+}
+
+/** Backoff thử lại: 30s, 1m, 2m, 4m… tối đa 30 phút. */
+export function retryDelayMs(attempts: number): number {
+  const base = 30_000 * 2 ** Math.max(0, attempts);
+  return Math.min(base, 30 * 60_000);
+}
+
+export interface CoalescedOutbox {
+  full: boolean;
+  ids: string[];
+  deletedIds: string[];
+  rowIds: string[];
+  eventId: string;
+}
+
+/**
+ * Gộp các sự kiện chờ: có full thì một lần full thay tất cả; push gộp
+ * mã người (bản mới nhất đọc từ DB lúc gửi nên sửa sau thắng). Người
+ * vừa sửa vừa xóa trong hàng chờ: giữ cả hai mã, lúc gửi tra DB quyết
+ * định theo tồn tại thật. eventId lấy của sự kiện mới nhất.
+ */
+export function coalesceOutbox(rows: OutboxRow[]): CoalescedOutbox {
+  const ids = new Set<string>();
+  const deletedIds = new Set<string>();
+  let full = false;
+  for (const r of rows) {
+    if (r.kind === 'full') full = true;
+    for (const id of r.payload?.ids ?? []) ids.add(id);
+    for (const id of r.payload?.deletedIds ?? []) deletedIds.add(id);
+  }
+  return {
+    full,
+    ids: [...ids],
+    deletedIds: [...deletedIds],
+    rowIds: rows.map((r) => r.id),
+    eventId: rows.length ? rows[rows.length - 1].event_id : '',
+  };
+}
+
+export interface OutboxDeps {
+  listDue: () => Promise<OutboxRow[]>;
+  remove: (rowIds: string[]) => Promise<void>;
+  fail: (rows: OutboxRow[], error: string, nextAttemptAt: string) => Promise<void>;
+  deliver: (merged: CoalescedOutbox) => Promise<void>;
+  countPending: () => Promise<number>;
+  now?: () => number;
+}
+
+/**
+ * Thử gửi các sự kiện đến hạn một lượt (đã gộp). Thành công xóa hàng
+ * đợi; hụt giữ lại, tăng attempts và hẹn lần sau theo backoff.
+ */
+export async function processOutboxWithDeps(
+  deps: OutboxDeps,
+): Promise<{ delivered: boolean; pending: number; error?: string }> {
+  const rows = await deps.listDue();
+  if (!rows.length) return { delivered: false, pending: await deps.countPending() };
+  const merged = coalesceOutbox(rows);
+  try {
+    await deps.deliver(merged);
+    await deps.remove(merged.rowIds);
+    return { delivered: true, pending: await deps.countPending() };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Lỗi gửi đồng bộ';
+    const maxAttempts = Math.max(...rows.map((r) => r.attempts || 0));
+    const next = new Date((deps.now?.() ?? Date.now()) + retryDelayMs(maxAttempts)).toISOString();
+    await deps.fail(rows, message, next).catch(() => undefined);
+    return { delivered: false, pending: await deps.countPending(), error: message };
+  }
+}
+
+// ---------- Store Supabase (service role qua PostgREST) ----------
+
+function supabaseAdmin(): { url: string; key: string } | null {
+  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  return url && key ? { url, key } : null;
+}
+
+async function sbFetch(path: string, init: RequestInit): Promise<Response> {
+  const sb = supabaseAdmin();
+  if (!sb) throw new Error('missing-service-role');
+  return fetch(`${sb.url}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: sb.key,
+      authorization: `Bearer ${sb.key}`,
+      'content-type': 'application/json',
+      ...(init.headers || {}),
+    },
+  });
+}
+
+async function sbGetAll(path: string): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  const page = 1000;
+  for (let offset = 0; ; offset += page) {
+    const res = await sbFetch(`${path}${path.includes('?') ? '&' : '?'}limit=${page}&offset=${offset}`, {
+      method: 'GET',
+    });
+    if (!res.ok) throw new Error(`Supabase GET ${path.split('?')[0]} lỗi ${res.status}`);
+    const rows = (await res.json().catch(() => [])) as Record<string, unknown>[];
+    out.push(...rows);
+    if (rows.length < page) break;
+  }
+  return out;
+}
+
+function makeSupabaseStore(): SyncStore {
+  return {
+    async getMembersByIds(ids) {
+      if (!ids.length) return [];
+      const rows: MemberRow[] = [];
+      for (let i = 0; i < ids.length; i += 200) {
+        const chunk = ids.slice(i, i + 200);
+        const inList = chunk.map((id) => `"${id.replace(/"/g, '')}"`).join(',');
+        const res = await sbFetch(`members?id=in.(${encodeURIComponent(inList)})&select=*`, {
+          method: 'GET',
+        });
+        if (!res.ok) throw new Error(`Không đọc được members (${res.status})`);
+        rows.push(...((await res.json().catch(() => [])) as MemberRow[]));
+      }
+      return rows;
+    },
+    async getAllMembers() {
+      return (await sbGetAll('members?select=*&order=id')) as MemberRow[];
+    },
+    async getTombstones() {
+      return (await sbGetAll('member_sync_tombstones?select=*')) as unknown as Tombstone[];
+    },
+    async writeMember(id, patch, existing) {
+      if (existing) {
+        const version = toIntOrNull(existing.version);
+        const filter = version === null
+          ? `members?id=eq.${encodeURIComponent(id)}`
+          : `members?id=eq.${encodeURIComponent(id)}&version=eq.${version}`;
+        const res = await sbFetch(filter, {
+          method: 'PATCH',
+          headers: { prefer: 'return=representation' },
+          body: JSON.stringify(patch),
+        });
+        if (!res.ok) throw new Error(`Không ghi được người ${id} (${res.status})`);
+        const rows = (await res.json().catch(() => [])) as unknown[];
+        if (!rows.length) throw new Error(`Người ${id} vừa đổi version, bỏ qua để tránh ghi đè`);
+      } else {
+        const res = await sbFetch('members', {
+          method: 'POST',
+          headers: { prefer: 'return=minimal' },
+          body: JSON.stringify({ id, version: 1, ...patch }),
+        });
+        if (!res.ok) throw new Error(`Không thêm được người ${id} (${res.status})`);
+      }
+    },
+    async deleteMember(id) {
+      const res = await sbFetch(`members?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`Không xóa được người ${id} (${res.status})`);
+      await sbFetch(`member_media?member_id=eq.${encodeURIComponent(id)}&kind=eq.avatar`, {
+        method: 'DELETE',
+      }).catch(() => undefined);
+    },
+    async putTombstone(t) {
+      const res = await sbFetch('member_sync_tombstones?on_conflict=member_id', {
+        method: 'POST',
+        headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(t),
+      });
+      if (!res.ok) throw new Error(`Không ghi được tombstone ${t.member_id} (${res.status})`);
+    },
+    async replaceAvatar(id, image) {
+      const del = await sbFetch(
+        `member_media?member_id=eq.${encodeURIComponent(id)}&kind=eq.avatar`,
+        { method: 'DELETE' },
+      );
+      if (!del.ok) throw new Error(`Chưa thay được avatar của ${id} (${del.status})`);
+      if (image) {
+        const ins = await sbFetch('member_media', {
+          method: 'POST',
+          body: JSON.stringify({ member_id: id, kind: 'avatar', url: image, caption: '' }),
+        });
+        if (!ins.ok) throw new Error(`Chưa ghi được avatar của ${id} (${ins.status})`);
+      }
+    },
+  };
+}
+
+function newEventId(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  return c?.randomUUID ? c.randomUUID() : `evt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+async function sendToPeer(body: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+  const secret = process.env.IMAGE_SYNC_SECRET || '';
+  const peer = resolveSyncPeer(process.env as { SYNC_PEERS?: string; FAMILY_APP_SYNC_URL?: string });
+  // Render miễn phí ngủ khi lâu không mở, thức dậy có thể mất ~1 phút:
+  // timeout 55s mỗi lần thử; hụt nhanh (mất mạng/502 lúc đang thức) thử
+  // lại một lần trong cùng request, hụt nữa thì hàng đợi sync_outbox
+  // thử lại sau với backoff.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const started = Date.now();
+    const res = await fetch(peer, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-sync-secret': secret },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(55_000),
+    }).catch(() => null);
+    if (res) {
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (res.ok || attempt === 1 || Date.now() - started > 20_000) {
+        return { ok: res.ok, status: res.status, data };
+      }
+    } else if (attempt === 1 || Date.now() - started > 20_000) {
+      return {
+        ok: false,
+        status: 0,
+        data: { error: `Không gọi được family-app (${peer}) — có thể Render đang ngủ` },
+      };
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return { ok: false, status: 0, data: { error: `Không gọi được family-app (${peer})` } };
+}
+
+
+// ---------- sync_outbox phía server (Supabase, service role) ----------
+
+/** Ghi sự kiện chờ trước khi gửi; false nếu chưa chạy schema 0013. */
+async function enqueueOutbox(
+  kind: 'push' | 'full',
+  payload: { ids?: string[]; deletedIds?: string[] },
+  eventId: string,
+): Promise<boolean> {
+  const res = await sbFetch('sync_outbox', {
+    method: 'POST',
+    headers: { prefer: 'return=minimal' },
+    body: JSON.stringify({ event_id: eventId, kind, payload }),
+  }).catch(() => null);
+  return Boolean(res?.ok);
+}
+
+async function countPendingOutbox(): Promise<number> {
+  const res = await sbFetch('sync_outbox?select=id', { method: 'GET' }).catch(() => null);
+  if (!res?.ok) return 0;
+  const rows = (await res.json().catch(() => [])) as unknown[];
+  return Array.isArray(rows) ? rows.length : 0;
+}
+
+/** Gửi một đợt push đã gộp: đọc bản mới nhất từ DB, đóng dấu LWW, gửi peer. */
+async function deliverPush(ids: string[], deletedIds: string[], eventId: string): Promise<void> {
+  const store = makeSupabaseStore();
+  const nowIso = new Date().toISOString();
+  const existing = await store.getMembersByIds([...new Set([...ids, ...deletedIds])]);
+  const existingIds = new Set(existing.map((r) => r.id));
+  const rows = existing.filter((r) => ids.includes(r.id));
+  for (const row of rows) {
+    const res = await sbFetch(`members?id=eq.${encodeURIComponent(row.id)}`, {
+      method: 'PATCH',
+      headers: { prefer: 'return=minimal' },
+      body: JSON.stringify({
+        sync_updated_at: nowIso,
+        sync_source: 'giaphatree',
+        sync_event_id: eventId,
+      }),
+    });
+    if (!res.ok) throw new Error(`Không đóng dấu đồng bộ cho ${row.id} (${res.status})`);
+    row.sync_updated_at = nowIso;
+    row.sync_source = 'giaphatree';
+    row.sync_event_id = eventId;
+  }
+  // Xóa chỉ áp cho người thật sự không còn trong DB (đã tạo lại thì thôi).
+  const deleted: SyncDeletedIn[] = [];
+  for (const id of deletedIds) {
+    if (existingIds.has(id)) continue;
+    await store.putTombstone({
+      member_id: id, deleted_at: nowIso, source: 'giaphatree', event_id: eventId,
+    });
+    deleted.push({ id, updatedAt: nowIso, confirmed: true, eventId });
+  }
+  if (!rows.length && !deleted.length) return;
+  const sent = await sendToPeer({
+    source: 'giaphatree',
+    eventId,
+    sentAt: nowIso,
+    mode: deleted.length && !rows.length ? 'delete' : 'upsert',
+    members: buildOutgoingMembers(rows),
+    deleted,
+  });
+  if (!sent.ok) {
+    throw new Error(
+      s(sent.data.error) || `family-app chưa nhận đồng bộ (${sent.status || 'mất mạng'})`,
+    );
+  }
+}
+
+/** Gửi toàn bộ (full push) sang đầu mối chính; trả số người đã gửi. */
+async function deliverFullPush(eventId: string): Promise<{ people: number; pushCounts: unknown }> {
+  const store = makeSupabaseStore();
+  const [rows, tombs] = await Promise.all([store.getAllMembers(), store.getTombstones()]);
+  // Người sửa ở giaphatree mà chưa kịp đóng dấu (updated_at mới hơn
+  // sync_updated_at) thì lấy updated_at làm mốc LWW và đóng dấu lại.
+  for (const row of rows) {
+    const syncAt = s(row.sync_updated_at);
+    const updAt = s(row.updated_at);
+    if (updAt && (!syncAt || Date.parse(updAt) > Date.parse(syncAt) + 1000)) {
+      const res = await sbFetch(`members?id=eq.${encodeURIComponent(row.id)}`, {
+        method: 'PATCH',
+        headers: { prefer: 'return=minimal' },
+        body: JSON.stringify({
+          sync_updated_at: updAt,
+          sync_source: 'giaphatree',
+          sync_event_id: eventId,
+        }),
+      });
+      if (res.ok) {
+        row.sync_updated_at = updAt;
+        row.sync_source = 'giaphatree';
+        row.sync_event_id = eventId;
+      }
+    }
+  }
+  const sent = await sendToPeer({
+    source: 'giaphatree',
+    eventId,
+    sentAt: new Date().toISOString(),
+    mode: 'full',
+    members: buildOutgoingMembers(rows),
+    deleted: buildOutgoingDeleted(tombs),
+  });
+  if (!sent.ok) {
+    throw new Error(
+      s(sent.data.error) || `family-app chưa nhận đồng bộ toàn bộ (${sent.status || 'mất mạng'})`,
+    );
+  }
+  return { people: rows.length, pushCounts: sent.data.counts ?? null };
+}
+
+/** Thử gửi hàng đợi đến hạn (gộp sự kiện); dùng cho push/cron/receive. */
+async function processOutbox(): Promise<{ delivered: boolean; pending: number; error?: string }> {
+  return processOutboxWithDeps({
+    async listDue() {
+      const nowIso = new Date().toISOString();
+      const res = await sbFetch(
+        `sync_outbox?next_attempt_at=lte.${encodeURIComponent(nowIso)}&order=created_at.asc&limit=200&select=*`,
+        { method: 'GET' },
+      ).catch(() => null);
+      if (!res?.ok) return [];
+      return ((await res.json().catch(() => [])) as OutboxRow[]) ?? [];
+    },
+    async remove(rowIds) {
+      for (const id of rowIds) {
+        await sbFetch(`sync_outbox?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+      }
+    },
+    async fail(rows, error, nextAttemptAt) {
+      for (const r of rows) {
+        await sbFetch(`sync_outbox?id=eq.${encodeURIComponent(r.id)}`, {
+          method: 'PATCH',
+          headers: { prefer: 'return=minimal' },
+          body: JSON.stringify({
+            attempts: (r.attempts || 0) + 1,
+            next_attempt_at: nextAttemptAt,
+            last_error: error.slice(0, 500),
+            updated_at: new Date().toISOString(),
+          }),
+        });
+      }
+    },
+    async deliver(merged) {
+      if (merged.full) await deliverFullPush(merged.eventId || newEventId());
+      else await deliverPush(merged.ids, merged.deletedIds, merged.eventId || newEventId());
+    },
+    countPending: countPendingOutbox,
+  });
+}
+
+/** Nhận payload từ family-app (đã kiểm secret). Không báo ngược. */
+async function receive(body: SyncPayload): Promise<Response> {
+  if (s(body.source) !== 'family-app') {
+    return json({ error: 'source phải là family-app' }, 400);
+  }
+  const mode = s(body.mode);
+  if (!['upsert', 'delete', 'pull', 'full'].includes(mode)) {
+    return json({ error: 'mode phải là upsert/delete/pull/full' }, 400);
+  }
+  const eventId = s(body.eventId);
+  if (!eventId || eventId.length > 128) return json({ error: 'Thiếu eventId hợp lệ' }, 400);
+  if (!supabaseAdmin()) {
+    return json({ error: 'Chưa đặt SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY' }, 501);
+  }
+  const store = makeSupabaseStore();
+  try {
+    if (mode === 'pull') {
+      const [rows, tombs] = await Promise.all([store.getAllMembers(), store.getTombstones()]);
+      return json({
+        ok: true,
+        source: 'giaphatree',
+        eventId: newEventId(),
+        sentAt: new Date().toISOString(),
+        mode: 'full',
+        members: buildOutgoingMembers(rows),
+        deleted: buildOutgoingDeleted(tombs),
+        counts: { members: rows.length, deleted: tombs.length },
+      });
+    }
+    const rawMembers = Array.isArray(body.members) ? body.members : [];
+    const rawDeleted = Array.isArray(body.deleted) ? body.deleted : [];
+    if (rawMembers.length > 5000 || rawDeleted.length > 5000) {
+      return json({ error: 'Payload quá lớn (tối đa 5000 người/lần)' }, 413);
+    }
+    const members: SyncMemberIn[] = [];
+    const errors: { id: string; error: string }[] = [];
+    let rejected = 0;
+    for (const m of rawMembers) {
+      const errs = validateSyncMember(m);
+      if (errs.length) {
+        rejected += 1;
+        errors.push({ id: s((m as Record<string, unknown>)?.id) || '?', error: errs.join('; ') });
+      } else {
+        members.push(m as SyncMemberIn);
+      }
+    }
+    const deleted: SyncDeletedIn[] = [];
+    for (const d of rawDeleted) {
+      const rec = (d ?? {}) as Record<string, unknown>;
+      if (!isValidMemberId(rec.id) || !Number.isFinite(Date.parse(s(rec.updatedAt)))) {
+        rejected += 1;
+        errors.push({ id: s(rec.id) || '?', error: 'deleted thiếu mã/updatedAt hợp lệ' });
+      } else {
+        deleted.push(d as SyncDeletedIn);
+      }
+    }
+    const counts = await applyIncomingSync({ eventId, members, deleted }, store);
+    // family-app vừa gọi về = Render đang thức: tranh thủ gửi hàng chờ.
+    void processOutbox().catch(() => undefined);
+    return json({
+      ok: true,
+      source: 'giaphatree',
+      eventId,
+      mode,
+      counts: { ...counts, rejected: counts.rejected + rejected, errors: [...errors, ...counts.errors].slice(0, 50) },
+    });
+  } catch (err) {
+    return json({ error: err instanceof Error ? err.message : 'Lỗi đồng bộ' }, 502);
+  }
+}
+
+/** Kiểm tra token đăng nhập Supabase; trả role trong app_metadata. */
+async function authRole(req: Request): Promise<string | null> {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+  const anon = process.env.VITE_SUPABASE_ANON_KEY || '';
+  if (!token || !sbUrl) return null;
+  const me = await fetch(`${sbUrl}/auth/v1/user`, {
+    headers: { authorization: `Bearer ${token}`, apikey: anon },
+  }).catch(() => null);
+  if (!me || !me.ok) return null;
+  const user = (await me.json().catch(() => null)) as
+    | { app_metadata?: { role?: unknown } }
+    | null;
+  return s(user?.app_metadata?.role) || 'member';
+}
+
+/**
+ * Trình duyệt báo vừa lưu/sửa/xóa/nhập: máy chủ đọc DB, đóng dấu
+ * sync_updated_at cho người vừa sửa ở giaphatree rồi gửi canonical sang
+ * đầu mối family-app chính kèm secret phía server.
+ * action 'full': push toàn bộ + pull về áp dụng LWW + báo cáo khớp/lệch.
+ */
+async function browserAction(req: Request, body: Record<string, unknown>): Promise<Response> {
+  const secret = process.env.IMAGE_SYNC_SECRET || '';
+  if (!secret) return json({ error: 'Chưa đặt IMAGE_SYNC_SECRET', synced: false }, 501);
+  if (!supabaseAdmin()) {
+    return json({ error: 'Chưa đặt SUPABASE_SERVICE_ROLE_KEY', synced: false }, 501);
+  }
+  const action = s(body.action);
+  const peer = resolveSyncPeer(process.env as { SYNC_PEERS?: string; FAMILY_APP_SYNC_URL?: string });
+  const store = makeSupabaseStore();
+
+  // Cron Worker (mỗi 5 phút) thử lại hàng đợi: xác thực bằng CRON_SECRET.
+  if (action === 'retry') {
+    const cronSecret = process.env.CRON_SECRET || '';
+    const given = req.headers.get('x-cron-secret') || '';
+    if (!cronSecret || !safeEqual(given, cronSecret)) {
+      return json({ error: 'Sai khóa cron', synced: false }, 401);
+    }
+    const result = await processOutbox();
+    return json({ ok: true, peer, ...result });
+  }
+
+  const role = await authRole(req);
+  if (!role) return json({ error: 'Chưa đăng nhập', synced: false }, 401);
+  try {
+    if (action === 'push') {
+      const ids = (Array.isArray(body.ids) ? body.ids : []).map(s).filter(isValidMemberId);
+      const deletedIds = (Array.isArray(body.deletedIds) ? body.deletedIds : [])
+        .map(s)
+        .filter(isValidMemberId);
+      if (!ids.length && !deletedIds.length) {
+        return json({ ok: true, synced: true, peer, pending: await countPendingOutbox() });
+      }
+      const eventId = newEventId();
+      const queued = await enqueueOutbox('push', { ids, deletedIds }, eventId);
+      if (!queued) {
+        // Chưa chạy schema 0013 (chưa có sync_outbox): gửi thẳng một lần,
+        // hụt thì báo rõ để bấm Đồng bộ toàn bộ bù sau khi chạy schema.
+        try {
+          await deliverPush(ids, deletedIds, eventId);
+          return json({ ok: true, synced: true, peer, pending: 0 });
+        } catch (err) {
+          return json(
+            {
+              error: `${err instanceof Error ? err.message : 'Lỗi đồng bộ'} (chưa có hàng đợi chờ: chạy lại supabase/schema.sql gom 0013)`,
+              synced: false,
+              peer,
+            },
+            502,
+          );
+        }
+      }
+      const result = await processOutbox();
+      if (result.delivered) {
+        return json({ ok: true, synced: true, peer, pending: result.pending });
+      }
+      // Render có thể đang ngủ: sự kiện đã nằm bền trong sync_outbox,
+      // cron/lần push sau/family-app gọi về sẽ thử lại với backoff.
+      return json(
+        {
+          ok: true,
+          synced: false,
+          queued: true,
+          pending: result.pending,
+          peer,
+          error: result.error || 'family-app chưa nhận, đã xếp hàng chờ thử lại',
+        },
+        202,
+      );
+    }
+
+    if (action === 'full') {
+      if (role !== 'admin') {
+        return json({ error: 'Chỉ Admin đồng bộ toàn bộ được', synced: false }, 403);
+      }
+      const eventId = newEventId();
+      const startedAt = new Date().toISOString();
+      let pushCounts: unknown = null;
+      try {
+        pushCounts = (await deliverFullPush(eventId)).pushCounts;
+      } catch (err) {
+        // Hụt (Render ngủ): xếp hàng full chờ thử lại, báo rõ trạng thái.
+        await enqueueOutbox('full', {}, eventId);
+        return json(
+          {
+            error: `${err instanceof Error ? err.message : 'Lỗi đồng bộ toàn bộ'} — đã xếp hàng chờ thử lại tự động`,
+            synced: false,
+            queued: true,
+            pending: await countPendingOutbox(),
+            peer,
+          },
+          502,
+        );
+      }
+      const pullRes = await sendToPeer({
+        source: 'giaphatree',
+        eventId: newEventId(),
+        sentAt: new Date().toISOString(),
+        mode: 'pull',
+        members: [],
+        deleted: [],
+      });
+      if (!pullRes.ok) {
+        return json(
+          {
+            error: s(pullRes.data.error) || `Đã gửi sang family-app nhưng chưa kéo về được (${pullRes.status || 'mất mạng'})`,
+            synced: false,
+            peer,
+            pushCounts,
+          },
+          502,
+        );
+      }
+      const rows = await store.getAllMembers();
+      const peerMembers = (Array.isArray(pullRes.data.members) ? pullRes.data.members : []) as SyncMemberIn[];
+      const peerDeleted = (Array.isArray(pullRes.data.deleted) ? pullRes.data.deleted : []) as SyncDeletedIn[];
+      const validMembers: SyncMemberIn[] = [];
+      let rejected = 0;
+      for (const m of peerMembers) {
+        if (validateSyncMember(m).length) rejected += 1;
+        else validMembers.push(m);
+      }
+      const localIds = new Set(rows.map((r) => r.id));
+      const peerIds = new Set(validMembers.map((m) => m.id));
+      const matched = [...localIds].filter((id) => peerIds.has(id)).length;
+      const applied = await applyIncomingSync(
+        { eventId: s(pullRes.data.eventId) || newEventId(), members: validMembers, deleted: peerDeleted },
+        store,
+      );
+      // Full thành công thay thế mọi sự kiện chờ tạo trước lúc bắt đầu.
+      await sbFetch(
+        `sync_outbox?created_at=lte.${encodeURIComponent(startedAt)}`,
+        { method: 'DELETE' },
+      ).catch(() => undefined);
+      return json({
+        ok: true,
+        synced: true,
+        peer,
+        report: {
+          matched,
+          onlyGiaphatree: localIds.size - matched,
+          onlyFamilyApp: peerIds.size - matched,
+          applied: applied.applied,
+          conflicts: applied.conflicts,
+          idempotent: applied.idempotent,
+          deleted: applied.deleted,
+          rejected: rejected + applied.rejected,
+          pending: await countPendingOutbox(),
+          pushCounts,
+        },
+      });
+    }
+    return json({ error: 'action phải là push/full/retry', synced: false }, 400);
+  } catch (err) {
+    return json(
+      { error: err instanceof Error ? err.message : 'Lỗi đồng bộ', synced: false, peer },
+      502,
+    );
+  }
+}
+
+export async function POST(req: Request): Promise<Response> {
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body || typeof body !== 'object') return json({ error: 'Body không phải JSON' }, 400);
+  const given = req.headers.get('x-sync-secret') || req.headers.get('x-image-sync-secret') || '';
+  if (given) {
+    const secret = process.env.IMAGE_SYNC_SECRET || '';
+    if (!secret) return json({ error: 'Chưa đặt IMAGE_SYNC_SECRET' }, 501);
+    if (!safeEqual(given, secret)) return json({ error: 'Sai khóa đồng bộ' }, 401);
+    return receive(body as SyncPayload);
+  }
+  return browserAction(req, body);
+}

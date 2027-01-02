@@ -15,6 +15,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   CloudUpload,
   Download,
+  RefreshCw,
   FileSpreadsheet,
   KeyRound,
   LogOut,
@@ -29,6 +30,7 @@ import { buildMemberDiff, SelectedWritePlan } from '../../utils/diffCompare';
 import { PasswordInput } from '../common/PasswordInput';
 import {
   ExportRecord,
+  FamilyAppSyncReport,
   MemberChangesResult,
   VersionConflictError,
 } from '../../hooks/useGenealogyStore';
@@ -169,6 +171,8 @@ interface AdminBackupModalProps {
   onCheckAdminPassword?: (password?: string) => Promise<boolean>;
   /** Mục 4: ghi lý do xuất bản cuối vào nhật ký (trước khi tải file). */
   onLogFinalExportReasons?: (reasons: FinalExportReason[]) => Promise<void>;
+  /** Đồng bộ toàn bộ tất cả trường với family-app (Admin). */
+  onSyncFamilyAppFull?: () => Promise<FamilyAppSyncReport>;
   onClose: () => void;
 }
 
@@ -185,10 +189,13 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
   fetchFreshMembers,
   prepareProposed,
   onCheckAdminPassword,
+  onSyncFamilyAppFull,
   onClose,
 }) => {
   const replaceAllMode = false;
   const [statusMsg, setStatusMsg] = useState('');
+  const [syncReport, setSyncReport] = useState<FamilyAppSyncReport | null>(null);
+  const [syncBusy, setSyncBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   // Màn hình So sánh trước khi nhập (mục 2): hủy = không ghi gì.
   const [compareState, setCompareState] = useState<{
@@ -695,6 +702,49 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
               <Download className="w-4 h-4" /> Xuất CSV một file duy nhất (gộp Data + dData){branchSel.members.length ? ` (${branchSel.members.length} người)` : ''}
             </button>
           </div>
+
+          {isSupabaseConfigured && onSyncFamilyAppFull && (
+            <div className="bg-white rounded-xl border border-teal-300 p-4 space-y-2.5">
+              <div className="font-bold text-stone-900 text-sm">Đồng bộ với family-app</div>
+              <p className="text-xs text-stone-600">
+                Gửi toàn bộ người sang family-app (đầu mối chính trên Render; bản Vercel
+                chung MongoDB nên tự thấy dữ liệu) rồi kéo bản mới nhất về, bên nào sửa
+                sau thắng. Sửa/xóa/nhập thường ngày app tự đồng bộ ngay, nút này để
+                đối chiếu toàn bộ khi cần.
+              </p>
+              <button
+                type="button"
+                disabled={syncBusy}
+                onClick={async () => {
+                  setSyncBusy(true);
+                  setSyncReport(null);
+                  try {
+                    const report = await onSyncFamilyAppFull();
+                    setSyncReport(report);
+                    setStatusMsg('✅ Đã đồng bộ toàn bộ với family-app.');
+                  } catch (err: any) {
+                    setStatusMsg(`❌ Chưa đồng bộ được với family-app: ${err?.message || 'lỗi không rõ'}`);
+                  } finally {
+                    setSyncBusy(false);
+                  }
+                }}
+                className="w-full min-h-[48px] p-3 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${syncBusy ? 'animate-spin' : ''}`} />
+                {syncBusy ? 'Đang đồng bộ toàn bộ…' : 'Đồng bộ toàn bộ với family-app'}
+              </button>
+              {syncReport && (
+                <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-950 space-y-1">
+                  <div>Đầu mối: <strong>{syncReport.peer}</strong></div>
+                  <div>Khớp cả hai bên: <strong>{syncReport.matched}</strong> người</div>
+                  <div>Chỉ có ở giaphatree: <strong>{syncReport.onlyGiaphatree}</strong> · Chỉ có ở family-app: <strong>{syncReport.onlyFamilyApp}</strong></div>
+                  <div>Đã áp dụng bản mới từ family-app: <strong>{syncReport.applied}</strong> · Xung đột (bản cũ bị bỏ qua): <strong>{syncReport.conflicts}</strong></div>
+                  <div>Đã xóa theo family-app: <strong>{syncReport.deleted}</strong> · Bị từ chối (dữ liệu không hợp lệ): <strong>{syncReport.rejected}</strong></div>
+                  <div>Hàng đợi chờ đồng bộ (Render ngủ): <strong>{syncReport.pending}</strong> sự kiện{syncReport.pending > 0 ? ' — app tự thử lại mỗi 5 phút' : ''}</div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="rounded-xl border border-dashed border-stone-300 p-3 space-y-1.5">
             <div className="font-semibold text-stone-700 text-xs">Việc phụ: gỡ bản sao nhập lặp</div>

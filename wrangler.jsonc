@@ -36,6 +36,6 @@
   },
   "triggers": {
     // Giờ UTC, khớp crons trong vercel.json. Chỉ chạy trên bản chính thức.
-    "crons": ["0 0 * * *", "0 1 * * *"]
+    "crons": ["0 0 * * *", "0 1 * * *", "*/5 * * * *"]
   }
 }

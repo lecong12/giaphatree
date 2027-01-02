@@ -356,7 +356,8 @@ export type ChangeSource =
   | 'create'
   | 'delete'
   | 'xac_nhan'
-  | 'member_confirm';
+  | 'member_confirm'
+  | 'sync_family_app';
 
 export const CHANGE_SOURCE_LABELS: Record<ChangeSource, string> = {
   admin_direct: 'Admin sửa trực tiếp',
@@ -367,6 +368,7 @@ export const CHANGE_SOURCE_LABELS: Record<ChangeSource, string> = {
   delete: 'Xóa người',
   xac_nhan: 'Xác nhận cả họ',
   member_confirm: 'Thành viên xác nhận',
+  sync_family_app: 'Đồng bộ từ family-app',
 };
 
 /**
