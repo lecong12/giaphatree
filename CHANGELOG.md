@@ -1,5 +1,8 @@
 # Nhật ký cập nhật
 
+## Cập nhật — 02/01/2027 (schema đầy đủ đổi về tên gốc `schema.sql`)
+- File SQL chính thức duy nhất nay là **`supabase/schema.sql`** (tên gốc đầu tiên), đã bổ sung đầy đủ gom migration `0001`–`0012` (gồm cột Data/dData + `members.image`, `save_members` ghi đủ cột mở rộng, Thành viên tải ảnh Cloudinary ghi `members.image` để đồng bộ family-app). File `supabase/schema-chinh-thuc.sql` đã xóa để không còn hai file lệch nhau; mọi tham chiếu trong README, code, test và instruction đã đổi sang `schema.sql`. Cài mới/nâng cấp: chạy lại toàn bộ `supabase/schema.sql` một lần trên Supabase (idempotent, không xóa dữ liệu), không chạy lẻ từng migration.
+
 ## Cập nhật mở rộng — 31/12/2026 (Cổng di sản, Đợt 1–5, Đồng bộ Supabase `0007`, Tìm kiếm & Nhãn phái)
 - **Nhãn ô cây & thanh tìm kiếm**:
   - Bỏ chữ "Thứ" trên nhãn ô cây, hiển thị nhãn **Phái Nhất / Nhì / Ba / Bốn** từ đời 5 (`1284d8c`).

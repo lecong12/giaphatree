@@ -20,7 +20,7 @@ check('ô chồng+vợ cao đủ header+thân+chồng+vợ+đệm đáy',
 check('ô không vợ cũng có đệm đáy',
   familyCardHeight(chong, [], false) >= CARD_HEADER_H + 8 + 35 + CARD_BOTTOM_PAD_H);
 
-for (const f of ['supabase/schema-chinh-thuc.sql', 'supabase/migrations/0011_csv_day_du_data_ddata.sql']) {
+for (const f of ['supabase/schema.sql', 'supabase/migrations/0011_csv_day_du_data_ddata.sql']) {
   const sql = readFileSync(join(process.cwd(), f), 'utf8');
   check(`${f}: cột "user" trích dẫn`, sql.includes('add column if not exists "user" text'));
   check(`${f}: không còn user trần gây lỗi 42601`, !sql.includes('add column if not exists user text'));

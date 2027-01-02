@@ -1,3 +1,30 @@
+-- ============================================================
+-- GIAPHATREE — SQL CHÍNH THỨC, CHẠY MỘT LẦN (gom 0001–0012)
+-- ============================================================
+-- Cài mới: Supabase Dashboard → SQL Editor → New query → dán TOÀN BỘ
+-- file này → Run. Chỉ chạy MỘT file này (supabase/schema.sql),
+-- KHÔNG chạy lẻ từng migration 0001–0012 nữa.
+-- Nâng cấp bản cũ / không chắc đã chạy file nào: chạy lại toàn bộ
+-- file này cũng an toàn (idempotent: create if not exists /
+-- create or replace / drop policy if exists), không xóa dữ liệu.
+-- Nội dung gom theo đúng thứ tự phụ thuộc:
+--   Phần 1: schema gốc (đã gồm 0001, 0002, 0003, 0004,
+--           0009 quy tắc soát lỗi R1–R9, 0010 con rể con_re)
+--   Phần 2: 0005 kiểm quyền
+--   Phần 3: 0006 bảng quản trị/bài viết/sự kiện
+--   Phần 4: 0007 sổ quỹ + RLS đồng bộ
+--   Phần 5: 0008 sao lưu/khôi phục mở rộng đủ 13 bảng
+--   Phần 6: 0011 cột Data/dData đầy đủ + save_members ghi cột mở rộng
+--           gồm link ảnh image (cột "user" trích dẫn)
+--   Phần 7: 0012 Thành viên tải ảnh Cloudinary, ghi members.image
+-- Sau khi chạy xong vẫn phải tạo 2 tài khoản Admin/Thành viên và
+-- gán vai trò theo instruction (mục B2) — file này không tạo tài khoản.
+-- Hộp thoại hỏi Row Level Security: bấm nút xanh "Run and enable RLS".
+-- ============================================================
+
+
+-- ===== PHẦN 1: schema gốc (gồm 0001–0004, 0009, 0010) =====
+
 -- Gia phả dòng tộc — Supabase schema
 -- Chạy 1 lần trong SQL Editor của project Supabase (Dashboard → SQL Editor → New query).
 -- Các bảng mà app đọc/ghi (xem src/hooks/useGenealogyStore.ts):
@@ -58,8 +85,8 @@ create table if not exists public.members (
 );
 
 -- Project cũ đã có members thì bổ sung cột mẹ + backfill (chạy lại vẫn an toàn,
--- không ghi đè id_me Admin đã gán): bố đúng 1 vợ -> mẹ là vợ đó; con nối theo
--- mẹ con_gai (id_bo trỏ về mẹ) -> id_me = mẹ; bố nhiều vợ để trống cho Admin chọn.
+-- không ghi đè id_me Admin đã gán): Cha đúng 1 vợ -> mẹ là vợ đó; con nối theo
+-- mẹ con_gai (id_bo trỏ về mẹ) -> id_me = mẹ; Cha nhiều vợ để trống cho Admin chọn.
 alter table public.members add column if not exists id_me text not null default '';
 alter table public.members add column if not exists hien_thi_in boolean not null default true;
 -- Project cũ: bổ sung 5 cột ngữ cảnh nhật ký sửa (last_change_note = người xác nhận):
@@ -444,11 +471,11 @@ begin
     if r_id = '' then
       v_rule := 'R1'; v_msg := 'Thiếu id.';
     elsif v_id_bo = r_id and r_id <> '' then
-      v_rule := 'R7'; v_msg := 'Tự làm bố/mẹ của chính mình (vòng lặp bố-con).';
+      v_rule := 'R7'; v_msg := 'Tự làm Cha/mẹ của chính mình (vòng lặp Cha-con).';
     end if;
 
-    -- R2/R3: chồng (vợ) hoặc bố (con). Tra người tham chiếu trong đợt
-    -- ghi trước (nhập CSV thêm cả bố lẫn con), không có mới tra bảng.
+    -- R2/R3: chồng (vợ) hoặc Cha (con). Tra người tham chiếu trong đợt
+    -- ghi trước (nhập CSV thêm cả Cha lẫn con), không có mới tra bảng.
     if v_rule is null and v_vai_tro = 'vo_dau' then
       if v_id_chong = '' then
         v_rule := 'R2'; v_msg := 'Vợ/con dâu chưa gắn id_chong.';
@@ -484,16 +511,16 @@ begin
         if ref_vai_tro is null then
           v_rule := 'R2'; v_msg := 'id_bo "' || v_id_bo || '" không tồn tại.';
         elsif ref_vai_tro = 'vo_dau' then
-          v_rule := 'R2'; v_msg := 'Bố "' || v_id_bo || '" là vo_dau, sai vai trò.';
+          v_rule := 'R2'; v_msg := 'Cha "' || v_id_bo || '" là vo_dau, sai vai trò.';
         elsif ref_doi <> v_doi - 1 then
-          -- bố con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
+          -- Cha con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
           v_rule := 'R3';
-          v_msg := 'Đời con (' || v_doi || ') khác đời bố/mẹ + 1 (' || (ref_doi + 1) || ').';
+          v_msg := 'Đời con (' || v_doi || ') khác đời Cha/mẹ + 1 (' || (ref_doi + 1) || ').';
         end if;
       end if;
     end if;
 
-    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của bố chỉ cảnh báo phía app,
+    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của Cha chỉ cảnh báo phía app,
     -- máy chủ không chặn.
     if v_rule is null and v_id_me <> '' then
       if v_id_me = r_id then
@@ -521,7 +548,7 @@ begin
       end if;
     end if;
 
-    -- R7: vòng lặp bố-con (đi theo id_bo trong đợt ghi + bảng).
+    -- R7: vòng lặp Cha-con (đi theo id_bo trong đợt ghi + bảng).
     if v_rule is null and v_id_bo <> '' then
       v_seen := array[r_id];
       v_cur := v_id_bo;
@@ -530,7 +557,7 @@ begin
         v_guard := v_guard + 1;
         if v_cur = any(v_seen) then
           v_rule := 'R7';
-          v_msg := 'Vòng lặp bố-con qua "' || v_cur || '".';
+          v_msg := 'Vòng lặp Cha-con qua "' || v_cur || '".';
           exit;
         end if;
         v_seen := v_seen || v_cur;
@@ -1072,11 +1099,11 @@ begin
     if r_id = '' then
       v_rule := 'R1'; v_msg := 'Thiếu id.';
     elsif v_id_bo = r_id and r_id <> '' then
-      v_rule := 'R7'; v_msg := 'Tự làm bố/mẹ của chính mình (vòng lặp bố-con).';
+      v_rule := 'R7'; v_msg := 'Tự làm Cha/mẹ của chính mình (vòng lặp Cha-con).';
     end if;
 
-    -- R2/R3: chồng (vợ) hoặc bố (con). Tra người tham chiếu trong đợt
-    -- ghi trước (nhập CSV thêm cả bố lẫn con), không có mới tra bảng.
+    -- R2/R3: chồng (vợ) hoặc Cha (con). Tra người tham chiếu trong đợt
+    -- ghi trước (nhập CSV thêm cả Cha lẫn con), không có mới tra bảng.
     if v_rule is null and v_vai_tro = 'vo_dau' then
       if v_id_chong = '' then
         v_rule := 'R2'; v_msg := 'Vợ/con dâu chưa gắn id_chong.';
@@ -1112,16 +1139,16 @@ begin
         if ref_vai_tro is null then
           v_rule := 'R2'; v_msg := 'id_bo "' || v_id_bo || '" không tồn tại.';
         elsif ref_vai_tro = 'vo_dau' then
-          v_rule := 'R2'; v_msg := 'Bố "' || v_id_bo || '" là vo_dau, sai vai trò.';
+          v_rule := 'R2'; v_msg := 'Cha "' || v_id_bo || '" là vo_dau, sai vai trò.';
         elsif ref_doi <> v_doi - 1 then
-          -- bố con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
+          -- Cha con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
           v_rule := 'R3';
-          v_msg := 'Đời con (' || v_doi || ') khác đời bố/mẹ + 1 (' || (ref_doi + 1) || ').';
+          v_msg := 'Đời con (' || v_doi || ') khác đời Cha/mẹ + 1 (' || (ref_doi + 1) || ').';
         end if;
       end if;
     end if;
 
-    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của bố chỉ cảnh báo phía app,
+    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của Cha chỉ cảnh báo phía app,
     -- máy chủ không chặn.
     if v_rule is null and v_id_me <> '' then
       if v_id_me = r_id then
@@ -1149,7 +1176,7 @@ begin
       end if;
     end if;
 
-    -- R7: vòng lặp bố-con (đi theo id_bo trong đợt ghi + bảng).
+    -- R7: vòng lặp Cha-con (đi theo id_bo trong đợt ghi + bảng).
     if v_rule is null and v_id_bo <> '' then
       v_seen := array[r_id];
       v_cur := v_id_bo;
@@ -1158,7 +1185,7 @@ begin
         v_guard := v_guard + 1;
         if v_cur = any(v_seen) then
           v_rule := 'R7';
-          v_msg := 'Vòng lặp bố-con qua "' || v_cur || '".';
+          v_msg := 'Vòng lặp Cha-con qua "' || v_cur || '".';
           exit;
         end if;
         v_seen := v_seen || v_cur;
@@ -2033,11 +2060,11 @@ begin
     if r_id = '' then
       v_rule := 'R1'; v_msg := 'Thiếu id.';
     elsif v_id_bo = r_id and r_id <> '' then
-      v_rule := 'R7'; v_msg := 'Tự làm bố/mẹ của chính mình (vòng lặp bố-con).';
+      v_rule := 'R7'; v_msg := 'Tự làm Cha/mẹ của chính mình (vòng lặp Cha-con).';
     end if;
 
-    -- R2/R3: chồng (vợ) hoặc bố (con). Tra người tham chiếu trong đợt
-    -- ghi trước (nhập CSV thêm cả bố lẫn con), không có mới tra bảng.
+    -- R2/R3: chồng (vợ) hoặc Cha (con). Tra người tham chiếu trong đợt
+    -- ghi trước (nhập CSV thêm cả Cha lẫn con), không có mới tra bảng.
     -- R5a: đời 1-3 không được ghi còn sống (khôi phục 31/12/2026).
     if v_rule is null and v_doi between 1 and 3
        and coalesce(r ->> 'trang_thai', '') = 'con_song' then
@@ -2045,7 +2072,7 @@ begin
     end if;
 
     if v_rule is null and v_vai_tro = 'vo_dau' then
-      -- Vợ họ khác: không cần nối bố mẹ; chưa rõ chồng không chặn lưu.
+      -- Vợ họ khác: không cần nối Cha mẹ; chưa rõ chồng không chặn lưu.
       if v_id_chong = '' then
         null;
       else
@@ -2080,16 +2107,16 @@ begin
         if ref_vai_tro is null then
           v_rule := 'R2'; v_msg := 'id_bo "' || v_id_bo || '" không tồn tại.';
         elsif ref_vai_tro = 'vo_dau' then
-          v_rule := 'R2'; v_msg := 'Bố "' || v_id_bo || '" là vo_dau, sai vai trò.';
+          v_rule := 'R2'; v_msg := 'Cha "' || v_id_bo || '" là vo_dau, sai vai trò.';
         elsif ref_doi <> v_doi - 1 then
-          -- bố con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
+          -- Cha con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
           v_rule := 'R3';
-          v_msg := 'Đời con (' || v_doi || ') khác đời bố/mẹ + 1 (' || (ref_doi + 1) || ').';
+          v_msg := 'Đời con (' || v_doi || ') khác đời Cha/mẹ + 1 (' || (ref_doi + 1) || ').';
         end if;
       end if;
     end if;
 
-    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của bố chỉ cảnh báo phía app,
+    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của Cha chỉ cảnh báo phía app,
     -- máy chủ không chặn.
     if v_rule is null and v_id_me <> '' and v_vai_tro <> 'vo_dau' then
       if v_id_me = r_id then
@@ -2117,7 +2144,7 @@ begin
       end if;
     end if;
 
-    -- R7: vòng lặp bố-con (đi theo id_bo trong đợt ghi + bảng).
+    -- R7: vòng lặp Cha-con (đi theo id_bo trong đợt ghi + bảng).
     if v_rule is null and v_id_bo <> '' and v_vai_tro <> 'vo_dau' then
       v_seen := array[r_id];
       v_cur := v_id_bo;
@@ -2126,7 +2153,7 @@ begin
         v_guard := v_guard + 1;
         if v_cur = any(v_seen) then
           v_rule := 'R7';
-          v_msg := 'Vòng lặp bố-con qua "' || v_cur || '".';
+          v_msg := 'Vòng lặp Cha-con qua "' || v_cur || '".';
           exit;
         end if;
         v_seen := v_seen || v_cur;
@@ -2667,7 +2694,7 @@ grant execute on function public._sl_bo_khoa(text, jsonb), public._sl_md5_khoa(t
 -- id_chong lưu mã VỢ (con_gai cùng đời), không cần id_bo/id_me.
 -- Tạo lại save_members nguyên trạng 0009 + nhánh kiểm tra con_re
 -- (R2 chưa nối vợ / vợ không phải con_gai, R3 lệch đời vợ) và loại
--- con_re khỏi kiểm tra mẹ (id_me) + vòng lặp bố-con (R7).
+-- con_re khỏi kiểm tra mẹ (id_me) + vòng lặp Cha-con (R7).
 -- Chạy sau 0009. Không sửa dữ liệu. BẮT BUỘC chạy trước khi lưu
 -- người con rể đầu tiên: RPC 0009 sẽ chặn con_re đời > 1 chưa có
 -- id_bo bằng lỗi R2.
@@ -2736,11 +2763,11 @@ begin
     if r_id = '' then
       v_rule := 'R1'; v_msg := 'Thiếu id.';
     elsif v_id_bo = r_id and r_id <> '' then
-      v_rule := 'R7'; v_msg := 'Tự làm bố/mẹ của chính mình (vòng lặp bố-con).';
+      v_rule := 'R7'; v_msg := 'Tự làm Cha/mẹ của chính mình (vòng lặp Cha-con).';
     end if;
 
-    -- R2/R3: chồng (vợ) hoặc bố (con). Tra người tham chiếu trong đợt
-    -- ghi trước (nhập CSV thêm cả bố lẫn con), không có mới tra bảng.
+    -- R2/R3: chồng (vợ) hoặc Cha (con). Tra người tham chiếu trong đợt
+    -- ghi trước (nhập CSV thêm cả Cha lẫn con), không có mới tra bảng.
     -- R5a: đời 1-3 không được ghi còn sống (khôi phục 31/12/2026).
     if v_rule is null and v_doi between 1 and 3
        and coalesce(r ->> 'trang_thai', '') = 'con_song' then
@@ -2748,7 +2775,7 @@ begin
     end if;
 
     if v_rule is null and v_vai_tro = 'vo_dau' then
-      -- Vợ họ khác: không cần nối bố mẹ; chưa rõ chồng không chặn lưu.
+      -- Vợ họ khác: không cần nối Cha mẹ; chưa rõ chồng không chặn lưu.
       if v_id_chong = '' then
         null;
       else
@@ -2769,7 +2796,7 @@ begin
         end if;
       end if;
     elsif v_rule is null and v_vai_tro = 'con_re' then
-      -- Con rể: id_chong = mã vợ (con_gai cùng đời), không cần bố mẹ.
+      -- Con rể: id_chong = mã vợ (con_gai cùng đời), không cần Cha mẹ.
       if v_id_chong = '' then
         v_rule := 'R2'; v_msg := 'Con rể chưa gắn mã vợ (id_chong).';
       else
@@ -2804,16 +2831,16 @@ begin
         if ref_vai_tro is null then
           v_rule := 'R2'; v_msg := 'id_bo "' || v_id_bo || '" không tồn tại.';
         elsif ref_vai_tro = 'vo_dau' or ref_vai_tro = 'con_re' then
-          v_rule := 'R2'; v_msg := 'Bố "' || v_id_bo || '" là ' || ref_vai_tro || ', sai vai trò.';
+          v_rule := 'R2'; v_msg := 'Cha "' || v_id_bo || '" là ' || ref_vai_tro || ', sai vai trò.';
         elsif ref_doi <> v_doi - 1 then
-          -- bố con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
+          -- Cha con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
           v_rule := 'R3';
-          v_msg := 'Đời con (' || v_doi || ') khác đời bố/mẹ + 1 (' || (ref_doi + 1) || ').';
+          v_msg := 'Đời con (' || v_doi || ') khác đời Cha/mẹ + 1 (' || (ref_doi + 1) || ').';
         end if;
       end if;
     end if;
 
-    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của bố chỉ cảnh báo phía app,
+    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của Cha chỉ cảnh báo phía app,
     -- máy chủ không chặn.
     if v_rule is null and v_id_me <> '' and v_vai_tro <> 'vo_dau' and v_vai_tro <> 'con_re' then
       if v_id_me = r_id then
@@ -2841,7 +2868,7 @@ begin
       end if;
     end if;
 
-    -- R7: vòng lặp bố-con (đi theo id_bo trong đợt ghi + bảng).
+    -- R7: vòng lặp Cha-con (đi theo id_bo trong đợt ghi + bảng).
     if v_rule is null and v_id_bo <> '' and v_vai_tro <> 'vo_dau' and v_vai_tro <> 'con_re' then
       v_seen := array[r_id];
       v_cur := v_id_bo;
@@ -2850,7 +2877,7 @@ begin
         v_guard := v_guard + 1;
         if v_cur = any(v_seen) then
           v_rule := 'R7';
-          v_msg := 'Vòng lặp bố-con qua "' || v_cur || '".';
+          v_msg := 'Vòng lặp Cha-con qua "' || v_cur || '".';
           exit;
         end if;
         v_seen := v_seen || v_cur;
@@ -3010,3 +3037,912 @@ begin
   return results;
 end;
 $$;
+
+
+
+-- ===== PHẦN 2: migration 0005_kiem_quyen_004.sql =====
+
+-- Migration 0005 (lệnh 048, v1.5.1): chốt 3 điểm an toàn còn lại của lệnh 004 lần 2.
+-- Chạy sau 0004. Chạy lại nhiều lần không lỗi, không xóa dữ liệu.
+-- Cả file chạy trong 1 giao dịch: một bước kiểm không đạt thì DỪNG, không đổi gì.
+--
+--  A. save_members phải chặn mọi vai trò khác Admin (chỉ kiểm, không tạo lại hàm).
+--  B. app_settings không còn cột mật khẩu dạng chữ (chỉ kiểm, không xóa gì).
+--  C. set_member_avatar: ngoài chặn rỗng, đường dẫn ảnh phải nằm đúng thư mục
+--     avatars/<mã người>/ trong kho ảnh. App luôn gửi đúng dạng này, nên người
+--     dùng không thấy khác; chỉ chặn ai gọi thẳng API gắn ảnh lạ cho người khác.
+
+begin;
+
+do $$
+declare
+  v_save text;
+  v_avatar text;
+begin
+  select p.prosrc into v_save
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname = 'save_members';
+  if v_save is null then
+    raise exception 'DUNG: chua co ham save_members. Chay supabase/schema.sql va 0001-0004 truoc.';
+  end if;
+  if position('current_role_name() <> ''admin''' in v_save) = 0 then
+    raise exception 'DUNG: save_members chua chan vai tro khac Admin. Khong chay tiep, bao lai CL.';
+  end if;
+
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'app_settings'
+                and column_name in ('member', 'admin', 'admin_password', 'member_password', 'mat_khau')) then
+    raise exception 'DUNG: app_settings con cot mat khau dang chu. Khong chay tiep, bao lai CL.';
+  end if;
+
+  select p.prosrc into v_avatar
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname = 'set_member_avatar';
+  if v_avatar is null or position('Anh dang cho duyet xoa' in v_avatar) = 0 then
+    raise exception 'DUNG: set_member_avatar chua phai ban 0002 (chan anh cho duyet xoa). Chay 0002 truoc.';
+  end if;
+end $$;
+
+-- C. Bản 0002 + chặn đường dẫn ngoài avatars/<mã người>/.
+create or replace function public.set_member_avatar(p_member_id text, p_avatar_url text, p_ten_nguoi_tai text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_old text;
+begin
+  if public.current_role_name() not in ('admin','member') then
+    raise exception 'Chua dang nhap';
+  end if;
+  if coalesce(trim(p_ten_nguoi_tai),'') = '' then
+    raise exception 'Phai dien ten nguoi tai anh';
+  end if;
+  if coalesce(trim(p_avatar_url),'') = '' then
+    raise exception 'Anh dai dien khong duoc de trong';
+  end if;
+  if coalesce(p_member_id,'') = ''
+     or left(p_avatar_url, length('avatars/' || p_member_id || '/')) <> 'avatars/' || p_member_id || '/'
+     or length(p_avatar_url) <= length('avatars/' || p_member_id || '/')
+     or position('..' in p_avatar_url) > 0 then
+    raise exception 'Duong dan anh dai dien khong hop le';
+  end if;
+  if not exists (select 1 from public.members where id = p_member_id) then
+    raise exception 'Khong co nguoi nay';
+  end if;
+  if exists (select 1 from public.member_media
+              where member_media.member_id = p_member_id and kind = 'avatar'
+                and coalesce(xoa_de_xuat_boi,'') <> '') then
+    raise exception 'Anh dang cho duyet xoa';
+  end if;
+  select url into v_old from public.member_media
+   where member_media.member_id = p_member_id and kind = 'avatar'
+   order by created_at desc limit 1;
+  delete from public.member_media
+   where member_media.member_id = p_member_id and kind = 'avatar';
+  insert into public.member_media(member_id, kind, url, caption)
+  values (p_member_id, 'avatar', p_avatar_url, '');
+  insert into public.member_changes(member_id, field, old_value, new_value, changed_by, source)
+  values (p_member_id, 'avatar_url', v_old, p_avatar_url,
+          p_ten_nguoi_tai, 'avatar-' || public.current_role_name());
+end $$;
+
+-- Quyền gọi: chỉ người đã đăng nhập, không cho khách (anon).
+revoke execute on function public.set_member_avatar(text,text,text) from anon, public;
+grant execute on function public.set_member_avatar(text,text,text) to authenticated;
+revoke execute on function public.save_members(jsonb) from anon, public;
+grant execute on function public.save_members(jsonb) to authenticated;
+
+commit;
+
+-- Kết quả kiểm (dán vào báo cáo): mọi hàm security definer trong public,
+-- có kiểm vai trò ở đầu hàm không, anon/authenticated có quyền gọi không.
+-- Mong đợi: anon_goi = false ở mọi dòng; kiem_vai_tro = true ở mọi dòng
+-- trừ log_member_change (hàm trigger, không gọi thẳng được).
+select p.proname as ham,
+       (position('current_role_name' in p.prosrc) > 0
+        or position('_sl_quyen_ok' in p.prosrc) > 0) as kiem_vai_tro,
+       has_function_privilege('anon', p.oid, 'execute') as anon_goi,
+       has_function_privilege('authenticated', p.oid, 'execute') as dang_nhap_goi
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and p.prosecdef
+ order by p.proname;
+
+
+
+-- ===== PHẦN 3: migration 0006_quan_tri_bai_viet.sql =====
+
+-- Đợt 2 (31/12/2026): bảng cho Quản trị — bài viết & duyệt, chuyên mục,
+-- sự kiện tin nóng. CHƯA chạy tự động: Admin tự chạy file này trên Supabase
+-- (SQL Editor) khi sẵn sàng đồng bộ bài viết/sự kiện cho cả họ.
+-- Trước khi chạy, app lưu các mục này trên máy của người dùng.
+
+create table if not exists public.article_categories (
+  id text primary key,
+  name text not null default '',
+  description text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.articles (
+  id text primary key,
+  title text not null default '',
+  category_id text not null default 'tin-tuc',
+  content text not null default '',
+  author text not null default '',
+  status text not null default 'cho_duyet'
+    check (status in ('cho_duyet', 'da_dang', 'tu_choi')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists articles_status_idx on public.articles (status, created_at desc);
+
+create table if not exists public.events (
+  id text primary key,
+  title text not null default '',
+  event_date date,
+  place text not null default '',
+  content text not null default '',
+  is_hot boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists events_date_idx on public.events (event_date);
+
+insert into public.article_categories (id, name, description) values
+  ('tin-tuc', 'Tin tức dòng họ', 'Tin mới của họ, của các phái/chi'),
+  ('su-kien', 'Sự kiện & giỗ chạp', 'Giỗ tổ, họp họ, khánh thành, mừng thọ'),
+  ('tu-lieu', 'Tư liệu & ký ức', 'Ảnh cũ, lời kể, văn bia, sắc phong'),
+  ('khuyen-hoc', 'Khuyến học', 'Học bổng, đỗ đạt, gương học tập'),
+  ('thong-bao', 'Thông báo ban quản trị', 'Thông báo chính thức của ban quản trị họ')
+on conflict (id) do nothing;
+
+
+
+-- ===== PHẦN 4: migration 0007_dong_bo_quan_tri_quy.sql =====
+
+-- Đồng bộ cả họ (31/12/2026): policy RLS cho bài viết/chuyên mục/sự kiện
+-- (bảng đã tạo ở 0006) + bảng sổ quỹ họ. Admin chạy file này MỘT LẦN trên
+-- Supabase (SQL Editor) sau 0006; chạy lại vẫn an toàn (idempotent).
+-- Vai trò lấy từ app_metadata.role ('admin' | 'member') như schema chính.
+-- Chưa đăng nhập (anon): không đọc, không ghi các bảng này.
+
+create or replace function public.current_role_name() returns text
+language sql stable as $$
+  select coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '')
+$$;
+revoke execute on function public.current_role_name() from anon, public;
+grant execute on function public.current_role_name() to authenticated;
+
+-- Bảng sổ quỹ họ & công đức (đợt 4 mới có, 0006 chưa gồm).
+create table if not exists public.fund_entries (
+  id text primary key,
+  entry_date date,
+  kind text not null default 'thu' check (kind in ('thu', 'chi')),
+  category text not null default 'Khác',
+  person text not null default '',
+  amount numeric not null default 0 check (amount > 0),
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists fund_entries_date_idx
+  on public.fund_entries (entry_date desc, created_at desc);
+
+-- Chuyên mục mặc định (phòng khi 0006 chưa gieo).
+insert into public.article_categories (id, name, description) values
+  ('tin-tuc', 'Tin tức dòng họ', 'Tin mới của họ, của các phái/chi'),
+  ('su-kien', 'Sự kiện & giỗ chạp', 'Giỗ tổ, họp họ, khánh thành, mừng thọ'),
+  ('tu-lieu', 'Tư liệu & ký ức', 'Ảnh cũ, lời kể, văn bia, sắc phong'),
+  ('khuyen-hoc', 'Khuyến học', 'Học bổng, đỗ đạt, gương học tập'),
+  ('thong-bao', 'Thông báo ban quản trị', 'Thông báo chính thức của ban quản trị họ')
+on conflict (id) do nothing;
+
+revoke all on public.article_categories, public.articles,
+  public.events, public.fund_entries from anon;
+grant select, insert, update, delete on public.article_categories,
+  public.articles, public.events, public.fund_entries to authenticated;
+
+-- Chuyên mục: Admin/Thành viên đọc, chỉ Admin sửa.
+alter table public.article_categories enable row level security;
+drop policy if exists ac_read on public.article_categories;
+create policy ac_read on public.article_categories for select to authenticated
+  using (public.current_role_name() in ('admin','member'));
+drop policy if exists ac_admin on public.article_categories;
+create policy ac_admin on public.article_categories for all to authenticated
+  using (public.current_role_name() = 'admin')
+  with check (public.current_role_name() = 'admin');
+
+-- Bài viết: Admin/Thành viên đọc; Thành viên chỉ gửi bài chờ duyệt,
+-- Admin đăng/duyệt/từ chối/xóa.
+alter table public.articles enable row level security;
+drop policy if exists art_read on public.articles;
+create policy art_read on public.articles for select to authenticated
+  using (public.current_role_name() in ('admin','member'));
+drop policy if exists art_insert on public.articles;
+create policy art_insert on public.articles for insert to authenticated
+  with check (
+    public.current_role_name() = 'admin'
+    or (public.current_role_name() = 'member' and status = 'cho_duyet')
+  );
+drop policy if exists art_admin on public.articles;
+create policy art_admin on public.articles for all to authenticated
+  using (public.current_role_name() = 'admin')
+  with check (public.current_role_name() = 'admin');
+
+-- Sự kiện tin nóng: Admin/Thành viên đọc, chỉ Admin đăng/xóa.
+alter table public.events enable row level security;
+drop policy if exists ev_read on public.events;
+create policy ev_read on public.events for select to authenticated
+  using (public.current_role_name() in ('admin','member'));
+drop policy if exists ev_admin on public.events;
+create policy ev_admin on public.events for all to authenticated
+  using (public.current_role_name() = 'admin')
+  with check (public.current_role_name() = 'admin');
+
+-- Sổ quỹ họ: Admin/Thành viên đọc và ghi khoản mới, chỉ Admin sửa/xóa
+-- (giữ sổ minh bạch, tránh xóa khoản đã ghi).
+alter table public.fund_entries enable row level security;
+drop policy if exists fund_read on public.fund_entries;
+create policy fund_read on public.fund_entries for select to authenticated
+  using (public.current_role_name() in ('admin','member'));
+drop policy if exists fund_insert on public.fund_entries;
+create policy fund_insert on public.fund_entries for insert to authenticated
+  with check (public.current_role_name() in ('admin','member'));
+drop policy if exists fund_admin on public.fund_entries;
+create policy fund_admin on public.fund_entries for all to authenticated
+  using (public.current_role_name() = 'admin')
+  with check (public.current_role_name() = 'admin');
+
+
+
+-- ===== PHẦN 5: migration 0008_sao_luu_mo_rong.sql =====
+
+-- Migration 0008: Mở rộng Sao lưu & Khôi phục cho 4 bảng quản trị / quỹ họ
+-- (article_categories, articles, events, fund_entries — từ 0006 & 0007).
+-- Chạy sau 0004 (và nên chạy sau 0006, 0007). Chạy lại nhiều lần an toàn,
+-- không xóa hay sửa dữ liệu nào.
+--
+-- Tương thích ngược:
+-- - File sao lưu mới (phien_ban = 3) chứa 9 bảng gốc + 4 bảng mở rộng nào
+--   đang có trên Supabase (tổng 13 bảng).
+-- - File sao lưu cũ (phien_ban 1/2, chỉ có 9 bảng gốc) vẫn khôi phục bình
+--   thường và giữ nguyên dữ liệu 4 bảng mở rộng hiện có.
+
+begin;
+
+do $$
+begin
+  if to_regprocedure('public.sao_luu_du_lieu()') is null
+     or to_regprocedure('public.khoi_phuc_du_lieu(jsonb,text)') is null
+     or to_regprocedure('public._sl_quyen_ok()') is null then
+    raise exception 'DUNG: chua co ham sao luu 0004. Chay schema.sql hoac 0004_sao_luu_khoi_phuc.sql truoc.';
+  end if;
+end $$;
+
+create or replace function public.sao_luu_du_lieu() returns jsonb
+language plpgsql stable security definer
+set search_path = public set timezone = 'UTC' as $$
+declare
+  bang_goc text[] := array['members','pending_requests','app_settings','print_editions','member_media',
+                           'member_stories','member_changes','member_confirmations','exports'];
+  bang_mo_rong text[] := array['article_categories','articles','events','fund_entries'];
+  bang text[];
+  t text;
+  du_lieu jsonb := '{}'::jsonb;
+  kiem_bang jsonb := '{}'::jsonb;
+  rows jsonb;
+  n bigint;
+  h text;
+  co_mo_rong boolean := false;
+begin
+  if not public._sl_quyen_ok() then raise exception 'Chi Admin duoc sao luu'; end if;
+  bang := bang_goc;
+  foreach t in array bang_mo_rong loop
+    if to_regclass(format('public.%I', t)) is not null then
+      bang := array_append(bang, t);
+      co_mo_rong := true;
+    end if;
+  end loop;
+  foreach t in array bang loop
+    execute format(
+      'select coalesce(jsonb_agg(public._sl_bo_khoa(%L, to_jsonb(x))), ''[]''::jsonb), count(*),
+              md5(coalesce(string_agg(public._sl_md5_khoa(%L, to_jsonb(x))::text, ''|''
+                  order by public._sl_md5_khoa(%L, to_jsonb(x))::text), ''''))
+         from public.%I x', t, t, t, t)
+      into rows, n, h;
+    du_lieu := du_lieu || jsonb_build_object(t, rows);
+    kiem_bang := kiem_bang || jsonb_build_object(t, jsonb_build_object('so_dong', n, 'md5', h));
+  end loop;
+  return jsonb_build_object(
+    'loai', 'sao-luu-gia-pha',
+    'phien_ban', case when co_mo_rong then 3 else 2 end,
+    'luc', now(),
+    'kiem', jsonb_build_object(
+      'bang', kiem_bang,
+      'anh', (select coalesce(jsonb_agg(jsonb_build_object('ten', name, 'byte', (metadata->>'size')::bigint) order by name), '[]'::jsonb)
+                from storage.objects where bucket_id = 'gia-pha-media'),
+      'tai_khoan', (select coalesce(jsonb_object_agg(vt, c), '{}'::jsonb)
+                      from (select coalesce(raw_app_meta_data->>'role', '(trong)') vt, count(*) c from auth.users group by 1) a)),
+    'tai_khoan', (select coalesce(jsonb_agg(jsonb_build_object('email', email, 'vai_tro', raw_app_meta_data->>'role') order by email), '[]'::jsonb)
+                    from auth.users),
+    'du_lieu', du_lieu);
+end $$;
+
+create or replace function public.khoi_phuc_du_lieu(p jsonb, p_xac_nhan text) returns jsonb
+language plpgsql volatile security definer
+set search_path = public set timezone = 'UTC' as $$
+declare
+  bang_goc text[] := array['members','pending_requests','app_settings','print_editions','member_media',
+                           'member_stories','member_changes','member_confirmations','exports'];
+  bang_mo_rong text[] := array['article_categories','articles','events','fund_entries'];
+  bang_nap text[];
+  t text;
+  cols text[];
+  mang jsonb;
+  dich jsonb;
+  n_hien_co bigint;
+  n bigint;
+  ket_qua jsonb := '{}'::jsonb;
+begin
+  if not public._sl_quyen_ok() then raise exception 'Chi Admin duoc khoi phuc'; end if;
+  if p is null or p->>'loai' is distinct from 'sao-luu-gia-pha' then
+    raise exception 'File khong phai ban sao luu gia pha';
+  end if;
+
+  bang_nap := bang_goc;
+  foreach t in array bang_mo_rong loop
+    if to_regclass(format('public.%I', t)) is not null and (p->'du_lieu') ? t then
+      bang_nap := array_append(bang_nap, t);
+    end if;
+  end loop;
+
+  -- Kiểm file TRƯỚC khi đụng vào dữ liệu: đủ dòng, đúng md5 lúc sao lưu.
+  foreach t in array bang_nap loop
+    mang := p->'du_lieu'->t;
+    if jsonb_typeof(mang) is distinct from 'array'
+       or jsonb_array_length(mang) <> (p->'kiem'->'bang'->t->>'so_dong')::bigint then
+      raise exception 'File hong: bang % khong du dong', t;
+    end if;
+    if not (t = 'app_settings' and coalesce((p->>'phien_ban')::int, 1) < 2)
+       and public._sl_md5_mang(t, mang, null) is distinct from p->'kiem'->'bang'->t->>'md5' then
+      raise exception 'File hong hoac da bi sua: bang % sai so kiem md5', t;
+    end if;
+  end loop;
+
+  select count(*) into n_hien_co from public.members;
+  if n_hien_co > 0 and coalesce(trim(p_xac_nhan), '') <> 'GHI DE ' || n_hien_co then
+    raise exception 'Chua go dung xac nhan: phai go GHI DE %', n_hien_co;
+  end if;
+
+  create temp table _sl_giu on commit drop as
+    select id, reminder_email, reminder_days_before from public.app_settings
+     where coalesce(reminder_email, '') <> '';
+
+  alter table public.members disable trigger members_log_change;
+  truncate public.members, public.pending_requests, public.app_settings, public.print_editions,
+           public.member_media, public.member_stories, public.member_changes,
+           public.member_confirmations, public.exports;
+  foreach t in array bang_mo_rong loop
+    if t = any(bang_nap) then
+      execute format('truncate public.%I', t);
+    end if;
+  end loop;
+
+  foreach t in array bang_nap loop
+    mang := public._sl_bo_khoa_mang(t, p->'du_lieu'->t);
+    select array_agg(c.column_name::text order by c.ordinal_position) into cols
+      from information_schema.columns c
+     where c.table_schema = 'public' and c.table_name = t
+       and exists (select 1 from jsonb_array_elements(mang) e where e ? c.column_name);
+    if cols is not null then
+      execute format('insert into public.%1$I (%2$s) select %2$s from jsonb_populate_recordset(null::public.%1$I, $1)',
+                     t, (select string_agg(format('%I', x), ',') from unnest(cols) x))
+        using mang;
+    end if;
+    execute format('select count(*), coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', t)
+      into n, dich;
+    if n <> jsonb_array_length(mang) then
+      raise exception 'Bang % nap % dong, file co %', t, n, jsonb_array_length(mang);
+    end if;
+    if n > 0 and public._sl_md5_mang(t, dich, cols) is distinct from public._sl_md5_mang(t, mang, cols) then
+      raise exception 'Bang % nap xong nhung noi dung khac file', t;
+    end if;
+    ket_qua := ket_qua || jsonb_build_object(t, n);
+  end loop;
+
+  update public.app_settings a set reminder_email = g.reminder_email, reminder_days_before = g.reminder_days_before
+    from _sl_giu g where g.id = a.id;
+  alter table public.members enable trigger members_log_change;
+  return jsonb_build_object('so_dong', ket_qua, 'ghi_de', n_hien_co);
+end $$;
+
+revoke execute on function public.sao_luu_du_lieu() from anon, public;
+grant execute on function public.sao_luu_du_lieu() to authenticated;
+revoke execute on function public.khoi_phuc_du_lieu(jsonb, text) from anon, public;
+grant execute on function public.khoi_phuc_du_lieu(jsonb, text) to authenticated;
+
+commit;
+
+-- 0011_csv_day_du_data_ddata: cột Data/dData đầy đủ cho CSV 41 cột.
+alter table public.members add column if not exists branch text not null default '';
+alter table public.members add column if not exists image text not null default '';
+alter table public.members add column if not exists biography text not null default '';
+alter table public.members add column if not exists "user" text not null default '';
+alter table public.members add column if not exists timestamp text not null default '';
+alter table public.members add column if not exists check_pid text not null default '';
+alter table public.members add column if not exists birth_calendar text not null default '';
+alter table public.members add column if not exists birth_lunar_year text not null default '';
+alter table public.members add column if not exists birth_lunar_month text not null default '';
+alter table public.members add column if not exists birth_lunar_day text not null default '';
+alter table public.members add column if not exists birth_lunar_is_leap text not null default '';
+alter table public.members add column if not exists death_calendar text not null default '';
+alter table public.members add column if not exists death_lunar_year text not null default '';
+alter table public.members add column if not exists death_lunar_month text not null default '';
+alter table public.members add column if not exists death_lunar_day text not null default '';
+alter table public.members add column if not exists death_lunar_is_leap text not null default '';
+alter table public.members add column if not exists death_anniv_lunar_month text not null default '';
+alter table public.members add column if not exists death_anniv_lunar_day text not null default '';
+alter table public.members add column if not exists death_anniv_lunar_is_leap text not null default '';
+alter table public.members add column if not exists latitude text not null default '';
+alter table public.members add column if not exists longitude text not null default '';
+alter table public.members add column if not exists gps_province text not null default '';
+alter table public.members add column if not exists gps_province_code text not null default '';
+alter table public.members add column if not exists gps_ward text not null default '';
+alter table public.members add column if not exists gps_ward_code text not null default '';
+alter table public.members add column if not exists gps_hamlet text not null default '';
+alter table public.members add column if not exists gps_precision text not null default '';
+
+-- 0011 (bổ sung 01/01/2027): save_members ghi đủ cột mở rộng Data/dData
+-- gồm link ảnh image. Trước đây 0011 chỉ thêm cột mà không tạo lại RPC,
+-- nên client gửi image lên vẫn bị RPC cũ nuốt mất (Supabase giữ image='').
+-- App cũ không gửi cột nào thì giữ nguyên giá trị đang có (UPDATE);
+-- người mới không gửi thì để trống. Idempotent, không xóa dữ liệu.
+create or replace function public.save_members(rows jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r jsonb;
+  r_id text;
+  r_expected_version integer;
+  v_new_version integer;
+  v_current_version integer;
+  v_ord bigint;
+  v_doi integer;
+  v_vai_tro text;
+  v_id_bo text;
+  v_id_chong text;
+  v_id_me text;
+  v_note text;
+  v_rule text;
+  v_msg text;
+  ref_vai_tro text;
+  ref_doi integer;
+  v_seen text[];
+  v_cur text;
+  v_next text;
+  v_guard integer;
+  results jsonb := '[]'::jsonb;
+begin
+  if public.current_role_name() <> 'admin' then
+    raise exception 'Chi Admin duoc luu';
+  end if;
+  -- rows null / không phải mảng -> không có gì để lưu.
+  if rows is null or jsonb_typeof(rows) <> 'array' then
+    return results;
+  end if;
+
+  for r, v_ord in
+    select elem.value, elem.ord
+    from jsonb_array_elements(rows) with ordinality as elem(value, ord)
+    order by elem.ord
+  loop
+    r_id := coalesce(r ->> 'id', '');
+    r_expected_version := nullif(r ->> 'expected_version', '')::integer;
+    v_new_version := null;
+    v_current_version := null;
+
+    -- Mục 3: kiểm tra R1/R2/R3/R7 phía máy chủ. Vi phạm -> không ghi
+    -- dòng này, trả reason='data_rule' kèm rule + message. Admin bỏ qua
+    -- có lý do: last_change_note chứa tiền tố "[Bỏ qua R3 <id>: ...]"
+    -- (app ghi) thì cho qua đúng quy tắc đó, lý do nằm trong nhật ký.
+    v_doi := coalesce(nullif(r ->> 'doi', '')::integer, 1);
+    v_vai_tro := coalesce(r ->> 'vai_tro', 'xuat_dinh');
+    v_id_bo := coalesce(r ->> 'id_bo', '');
+    v_id_chong := coalesce(r ->> 'id_chong', '');
+    v_id_me := coalesce(r ->> 'id_me', '');
+    v_note := coalesce(r ->> 'last_change_note', '');
+    v_rule := null;
+    v_msg := null;
+
+    -- R1: thiếu id / trùng id trong cùng đợt ghi.
+    if r_id = '' then
+      v_rule := 'R1'; v_msg := 'Thiếu id.';
+    elsif v_id_bo = r_id and r_id <> '' then
+      v_rule := 'R7'; v_msg := 'Tự làm Cha/mẹ của chính mình (vòng lặp Cha-con).';
+    end if;
+
+    -- R2/R3: chồng (vợ) hoặc Cha (con). Tra người tham chiếu trong đợt
+    -- ghi trước (nhập CSV thêm cả Cha lẫn con), không có mới tra bảng.
+    -- R5a: đời 1-3 không được ghi còn sống (khôi phục 31/12/2026).
+    if v_rule is null and v_doi between 1 and 3
+       and coalesce(r ->> 'trang_thai', '') = 'con_song' then
+      v_rule := 'R5a'; v_msg := 'Đời ' || v_doi || ' không được ghi còn sống.';
+    end if;
+
+    if v_rule is null and v_vai_tro = 'vo_dau' then
+      -- Vợ họ khác: không cần nối Cha mẹ; chưa rõ chồng không chặn lưu.
+      if v_id_chong = '' then
+        null;
+      else
+        select e.value ->> 'vai_tro', nullif(e.value ->> 'doi', '')::integer
+          into ref_vai_tro, ref_doi
+          from jsonb_array_elements(rows) as e(value)
+          where e.value ->> 'id' = v_id_chong limit 1;
+        if not found then
+          select vai_tro, doi into ref_vai_tro, ref_doi
+            from public.members where id = v_id_chong;
+        end if;
+        if ref_vai_tro is null then
+          v_rule := 'R2'; v_msg := 'id_chong "' || v_id_chong || '" không tồn tại.';
+        elsif ref_vai_tro <> 'xuat_dinh' then
+          v_rule := 'R2'; v_msg := 'Chồng "' || v_id_chong || '" không phải xuat_dinh.';
+        elsif ref_doi <> v_doi then
+          v_rule := 'R3'; v_msg := 'Đời vợ (' || v_doi || ') lệch đời chồng (' || ref_doi || ').';
+        end if;
+      end if;
+    elsif v_rule is null and v_vai_tro = 'con_re' then
+      -- Con rể: id_chong = mã vợ (con_gai cùng đời), không cần Cha mẹ.
+      if v_id_chong = '' then
+        v_rule := 'R2'; v_msg := 'Con rể chưa gắn mã vợ (id_chong).';
+      else
+        select e.value ->> 'vai_tro', nullif(e.value ->> 'doi', '')::integer
+          into ref_vai_tro, ref_doi
+          from jsonb_array_elements(rows) as e(value)
+          where e.value ->> 'id' = v_id_chong limit 1;
+        if not found then
+          select vai_tro, doi into ref_vai_tro, ref_doi
+            from public.members where id = v_id_chong;
+        end if;
+        if ref_vai_tro is null then
+          v_rule := 'R2'; v_msg := 'Mã vợ "' || v_id_chong || '" không tồn tại.';
+        elsif ref_vai_tro <> 'con_gai' then
+          v_rule := 'R2'; v_msg := 'Vợ "' || v_id_chong || '" không phải con_gai.';
+        elsif ref_doi <> v_doi then
+          v_rule := 'R3'; v_msg := 'Đời con rể (' || v_doi || ') lệch đời vợ (' || ref_doi || ').';
+        end if;
+      end if;
+    elsif v_rule is null and v_doi > 1 then
+      if v_id_bo = '' then
+        v_rule := 'R2'; v_msg := 'Đời ' || v_doi || ' chưa gắn id_bo.';
+      else
+        select e.value ->> 'vai_tro', nullif(e.value ->> 'doi', '')::integer
+          into ref_vai_tro, ref_doi
+          from jsonb_array_elements(rows) as e(value)
+          where e.value ->> 'id' = v_id_bo limit 1;
+        if not found then
+          select vai_tro, doi into ref_vai_tro, ref_doi
+            from public.members where id = v_id_bo;
+        end if;
+        if ref_vai_tro is null then
+          v_rule := 'R2'; v_msg := 'id_bo "' || v_id_bo || '" không tồn tại.';
+        elsif ref_vai_tro = 'vo_dau' or ref_vai_tro = 'con_re' then
+          v_rule := 'R2'; v_msg := 'Cha "' || v_id_bo || '" là ' || ref_vai_tro || ', sai vai trò.';
+        elsif ref_doi <> v_doi - 1 then
+          -- Cha con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
+          v_rule := 'R3';
+          v_msg := 'Đời con (' || v_doi || ') khác đời Cha/mẹ + 1 (' || (ref_doi + 1) || ').';
+        end if;
+      end if;
+    end if;
+
+    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của Cha chỉ cảnh báo phía app,
+    -- máy chủ không chặn.
+    if v_rule is null and v_id_me <> '' and v_vai_tro <> 'vo_dau' and v_vai_tro <> 'con_re' then
+      if v_id_me = r_id then
+        v_rule := 'R2'; v_msg := 'id_me trỏ về chính mình.';
+      else
+        select e.value ->> 'vai_tro', nullif(e.value ->> 'doi', '')::integer
+          into ref_vai_tro, ref_doi
+          from jsonb_array_elements(rows) as e(value)
+          where e.value ->> 'id' = v_id_me limit 1;
+        if not found then
+          select vai_tro, doi into ref_vai_tro, ref_doi
+            from public.members where id = v_id_me;
+        end if;
+        if ref_vai_tro is null then
+          v_rule := 'R2'; v_msg := 'id_me "' || v_id_me || '" không tồn tại.';
+        elsif ref_vai_tro = 'vo_dau' or (ref_vai_tro = 'con_gai' and v_id_bo = v_id_me) then
+          if ref_doi <> v_doi - 1 then
+            v_rule := 'R3';
+            v_msg := 'Đời con (' || v_doi || ') khác đời mẹ + 1 (' || (ref_doi + 1) || ').';
+          end if;
+        else
+          v_rule := 'R2';
+          v_msg := 'Mẹ "' || v_id_me || '" phải là vo_dau hoặc mẹ con_gai nối theo mẹ.';
+        end if;
+      end if;
+    end if;
+
+    -- R7: vòng lặp Cha-con (đi theo id_bo trong đợt ghi + bảng).
+    if v_rule is null and v_id_bo <> '' and v_vai_tro <> 'vo_dau' and v_vai_tro <> 'con_re' then
+      v_seen := array[r_id];
+      v_cur := v_id_bo;
+      v_guard := 0;
+      while v_cur <> '' and v_guard < 200 loop
+        v_guard := v_guard + 1;
+        if v_cur = any(v_seen) then
+          v_rule := 'R7';
+          v_msg := 'Vòng lặp Cha-con qua "' || v_cur || '".';
+          exit;
+        end if;
+        v_seen := v_seen || v_cur;
+        select coalesce(e.value ->> 'id_bo', '') into v_next
+          from jsonb_array_elements(rows) as e(value)
+          where e.value ->> 'id' = v_cur limit 1;
+        if not found then
+          select coalesce(id_bo, '') into v_next
+            from public.members where id = v_cur;
+        end if;
+        v_cur := coalesce(v_next, '');
+        v_next := null;
+      end loop;
+    end if;
+
+    if v_rule is not null
+       and v_note not like '%[Bỏ qua ' || v_rule || ' %' then
+      results := results || jsonb_build_object(
+        'id', r_id, 'ok', false, 'reason', 'data_rule',
+        'rule', v_rule, 'message', v_msg);
+      continue;
+    end if;
+
+    if r_expected_version is null then
+      -- Người mới: trùng id thì ON CONFLICT bỏ qua, không ghi đè.
+      insert into public.members (
+        id, ho_ten, vai_tro, gioi_tinh, doi, id_bo, id_chong, thu_tu,
+        trang_thai, nam_sinh, ngay_mat, ngay_gio_am, thong_tin_chong,
+        nghe_nghiep, noi_cong_tac, hoc_vi, hoc_ham, giai_thuong,
+        so_dien_thoai, dia_chi, ghi_chu, chua_xac_minh, id_me, hien_thi_in,
+        biet_danh, noi_an_tang, link_ban_do,
+        branch, image, biography, "user", "timestamp", check_pid, birth_calendar, birth_lunar_year, birth_lunar_month, birth_lunar_day, birth_lunar_is_leap, death_calendar, death_lunar_year, death_lunar_month, death_lunar_day, death_lunar_is_leap, death_anniv_lunar_month, death_anniv_lunar_day, death_anniv_lunar_is_leap, latitude, longitude, gps_province, gps_province_code, gps_ward, gps_ward_code, gps_hamlet, gps_precision,
+        xac_nhan, xac_nhan_boi, xac_nhan_luc,
+        last_changed_by, last_change_source, last_change_note,
+        last_batch_id, last_request_id,
+        version, updated_at
+      ) values (
+        r_id,
+        coalesce(r ->> 'ho_ten', ''),
+        coalesce(r ->> 'vai_tro', 'xuat_dinh'),
+        coalesce(r ->> 'gioi_tinh', 'Nam'),
+        coalesce(nullif(r ->> 'doi', '')::integer, 1),
+        coalesce(r ->> 'id_bo', ''),
+        coalesce(r ->> 'id_chong', ''),
+        coalesce(nullif(r ->> 'thu_tu', '')::integer, 1),
+        coalesce(r ->> 'trang_thai', 'con_song'),
+        coalesce(r ->> 'nam_sinh', ''),
+        coalesce(r ->> 'ngay_mat', ''),
+        coalesce(r ->> 'ngay_gio_am', ''),
+        coalesce(r ->> 'thong_tin_chong', ''),
+        coalesce(r ->> 'nghe_nghiep', ''),
+        coalesce(r ->> 'noi_cong_tac', ''),
+        coalesce(r ->> 'hoc_vi', ''),
+        coalesce(r ->> 'hoc_ham', ''),
+        coalesce(r ->> 'giai_thuong', ''),
+        coalesce(r ->> 'so_dien_thoai', ''),
+        coalesce(r ->> 'dia_chi', ''),
+        coalesce(r ->> 'ghi_chu', ''),
+        coalesce(lower(r ->> 'chua_xac_minh') in ('true', 't', '1', 'yes'), false),
+        coalesce(r ->> 'id_me', ''),
+        case when r ? 'hien_thi_in' then coalesce(lower(r ->> 'hien_thi_in') not in ('false', 'f', '0', 'no'), true) else true end,
+        left(coalesce(r ->> 'biet_danh', ''), 200),
+        left(coalesce(r ->> 'noi_an_tang', ''), 500),
+        case when coalesce(r ->> 'link_ban_do', '') ~* '^https://[^[:space:]]+$'
+             then left(r ->> 'link_ban_do', 1000) else '' end,
+        coalesce(r ->> 'branch', ''),
+        coalesce(r ->> 'image', ''),
+        coalesce(r ->> 'biography', ''),
+        coalesce(r ->> 'user', ''),
+        coalesce(r ->> 'timestamp', ''),
+        coalesce(r ->> 'check_pid', ''),
+        coalesce(r ->> 'birth_calendar', ''),
+        coalesce(r ->> 'birth_lunar_year', ''),
+        coalesce(r ->> 'birth_lunar_month', ''),
+        coalesce(r ->> 'birth_lunar_day', ''),
+        coalesce(r ->> 'birth_lunar_is_leap', ''),
+        coalesce(r ->> 'death_calendar', ''),
+        coalesce(r ->> 'death_lunar_year', ''),
+        coalesce(r ->> 'death_lunar_month', ''),
+        coalesce(r ->> 'death_lunar_day', ''),
+        coalesce(r ->> 'death_lunar_is_leap', ''),
+        coalesce(r ->> 'death_anniv_lunar_month', ''),
+        coalesce(r ->> 'death_anniv_lunar_day', ''),
+        coalesce(r ->> 'death_anniv_lunar_is_leap', ''),
+        coalesce(r ->> 'latitude', ''),
+        coalesce(r ->> 'longitude', ''),
+        coalesce(r ->> 'gps_province', ''),
+        coalesce(r ->> 'gps_province_code', ''),
+        coalesce(r ->> 'gps_ward', ''),
+        coalesce(r ->> 'gps_ward_code', ''),
+        coalesce(r ->> 'gps_hamlet', ''),
+        coalesce(r ->> 'gps_precision', ''),
+        case when coalesce(r ->> 'xac_nhan', 'chua') in ('chua', 'cho_duyet', 'da_xac_nhan', 'tranh_chap')
+             then r ->> 'xac_nhan' else 'chua' end,
+        coalesce(r ->> 'xac_nhan_boi', ''),
+        nullif(r ->> 'xac_nhan_luc', '')::timestamptz,
+        coalesce(r ->> 'last_changed_by', ''),
+        coalesce(r ->> 'last_change_source', ''),
+        coalesce(r ->> 'last_change_note', ''),
+        coalesce(r ->> 'last_batch_id', ''),
+        coalesce(r ->> 'last_request_id', ''),
+        1, now()
+      )
+      on conflict (id) do nothing
+      returning version into v_new_version;
+
+      if v_new_version is not null then
+        results := results || jsonb_build_object(
+          'id', r_id, 'ok', true, 'new_version', v_new_version);
+      else
+        results := results || jsonb_build_object(
+          'id', r_id, 'ok', false, 'reason', 'exists');
+      end if;
+    else
+      -- Người đã có: chỉ cập nhật khi version còn khớp bản app đã đọc.
+      update public.members set
+        id = r_id,
+        ho_ten = coalesce(r ->> 'ho_ten', ''),
+        vai_tro = coalesce(r ->> 'vai_tro', 'xuat_dinh'),
+        gioi_tinh = coalesce(r ->> 'gioi_tinh', 'Nam'),
+        doi = coalesce(nullif(r ->> 'doi', '')::integer, 1),
+        id_bo = coalesce(r ->> 'id_bo', ''),
+        id_chong = coalesce(r ->> 'id_chong', ''),
+        thu_tu = coalesce(nullif(r ->> 'thu_tu', '')::integer, 1),
+        trang_thai = coalesce(r ->> 'trang_thai', 'con_song'),
+        nam_sinh = coalesce(r ->> 'nam_sinh', ''),
+        ngay_mat = coalesce(r ->> 'ngay_mat', ''),
+        ngay_gio_am = coalesce(r ->> 'ngay_gio_am', ''),
+        thong_tin_chong = coalesce(r ->> 'thong_tin_chong', ''),
+        nghe_nghiep = coalesce(r ->> 'nghe_nghiep', ''),
+        noi_cong_tac = coalesce(r ->> 'noi_cong_tac', ''),
+        hoc_vi = coalesce(r ->> 'hoc_vi', ''),
+        hoc_ham = coalesce(r ->> 'hoc_ham', ''),
+        giai_thuong = coalesce(r ->> 'giai_thuong', ''),
+        so_dien_thoai = coalesce(r ->> 'so_dien_thoai', ''),
+        dia_chi = coalesce(r ->> 'dia_chi', ''),
+        ghi_chu = coalesce(r ->> 'ghi_chu', ''),
+        chua_xac_minh = coalesce(lower(r ->> 'chua_xac_minh') in ('true', 't', '1', 'yes'), false),
+        id_me = coalesce(r ->> 'id_me', ''),
+        hien_thi_in = case when r ? 'hien_thi_in' then coalesce(lower(r ->> 'hien_thi_in') not in ('false', 'f', '0', 'no'), true) else hien_thi_in end,
+        -- Lệnh 013: app cũ (chưa biết 3 cột mới) không gửi thì giữ nguyên.
+        biet_danh = case when r ? 'biet_danh' then left(coalesce(r ->> 'biet_danh', ''), 200) else biet_danh end,
+        noi_an_tang = case when r ? 'noi_an_tang' then left(coalesce(r ->> 'noi_an_tang', ''), 500) else noi_an_tang end,
+        link_ban_do = case
+          when not (r ? 'link_ban_do') then link_ban_do
+          when coalesce(r ->> 'link_ban_do', '') ~* '^https://[^[:space:]]+$' then left(r ->> 'link_ban_do', 1000)
+          else '' end,
+        branch = case when r ? 'branch' then coalesce(r ->> 'branch', '') else branch end,
+        image = case when r ? 'image' then coalesce(r ->> 'image', '') else image end,
+        biography = case when r ? 'biography' then coalesce(r ->> 'biography', '') else biography end,
+        "user" = case when r ? 'user' then coalesce(r ->> 'user', '') else "user" end,
+        "timestamp" = case when r ? 'timestamp' then coalesce(r ->> 'timestamp', '') else "timestamp" end,
+        check_pid = case when r ? 'check_pid' then coalesce(r ->> 'check_pid', '') else check_pid end,
+        birth_calendar = case when r ? 'birth_calendar' then coalesce(r ->> 'birth_calendar', '') else birth_calendar end,
+        birth_lunar_year = case when r ? 'birth_lunar_year' then coalesce(r ->> 'birth_lunar_year', '') else birth_lunar_year end,
+        birth_lunar_month = case when r ? 'birth_lunar_month' then coalesce(r ->> 'birth_lunar_month', '') else birth_lunar_month end,
+        birth_lunar_day = case when r ? 'birth_lunar_day' then coalesce(r ->> 'birth_lunar_day', '') else birth_lunar_day end,
+        birth_lunar_is_leap = case when r ? 'birth_lunar_is_leap' then coalesce(r ->> 'birth_lunar_is_leap', '') else birth_lunar_is_leap end,
+        death_calendar = case when r ? 'death_calendar' then coalesce(r ->> 'death_calendar', '') else death_calendar end,
+        death_lunar_year = case when r ? 'death_lunar_year' then coalesce(r ->> 'death_lunar_year', '') else death_lunar_year end,
+        death_lunar_month = case when r ? 'death_lunar_month' then coalesce(r ->> 'death_lunar_month', '') else death_lunar_month end,
+        death_lunar_day = case when r ? 'death_lunar_day' then coalesce(r ->> 'death_lunar_day', '') else death_lunar_day end,
+        death_lunar_is_leap = case when r ? 'death_lunar_is_leap' then coalesce(r ->> 'death_lunar_is_leap', '') else death_lunar_is_leap end,
+        death_anniv_lunar_month = case when r ? 'death_anniv_lunar_month' then coalesce(r ->> 'death_anniv_lunar_month', '') else death_anniv_lunar_month end,
+        death_anniv_lunar_day = case when r ? 'death_anniv_lunar_day' then coalesce(r ->> 'death_anniv_lunar_day', '') else death_anniv_lunar_day end,
+        death_anniv_lunar_is_leap = case when r ? 'death_anniv_lunar_is_leap' then coalesce(r ->> 'death_anniv_lunar_is_leap', '') else death_anniv_lunar_is_leap end,
+        latitude = case when r ? 'latitude' then coalesce(r ->> 'latitude', '') else latitude end,
+        longitude = case when r ? 'longitude' then coalesce(r ->> 'longitude', '') else longitude end,
+        gps_province = case when r ? 'gps_province' then coalesce(r ->> 'gps_province', '') else gps_province end,
+        gps_province_code = case when r ? 'gps_province_code' then coalesce(r ->> 'gps_province_code', '') else gps_province_code end,
+        gps_ward = case when r ? 'gps_ward' then coalesce(r ->> 'gps_ward', '') else gps_ward end,
+        gps_ward_code = case when r ? 'gps_ward_code' then coalesce(r ->> 'gps_ward_code', '') else gps_ward_code end,
+        gps_hamlet = case when r ? 'gps_hamlet' then coalesce(r ->> 'gps_hamlet', '') else gps_hamlet end,
+        gps_precision = case when r ? 'gps_precision' then coalesce(r ->> 'gps_precision', '') else gps_precision end,
+        -- Mục 4: giữ trạng thái xác nhận app gửi kèm; app cũ không gửi
+        -- 3 cột này thì giữ nguyên giá trị đang có (không xóa xác nhận).
+        xac_nhan = case
+          when r ? 'xac_nhan' and coalesce(r ->> 'xac_nhan', 'chua') in ('chua', 'cho_duyet', 'da_xac_nhan', 'tranh_chap')
+            then r ->> 'xac_nhan'
+          when r ? 'xac_nhan' then 'chua'
+          else xac_nhan end,
+        xac_nhan_boi = case when r ? 'xac_nhan_boi' then coalesce(r ->> 'xac_nhan_boi', '') else xac_nhan_boi end,
+        xac_nhan_luc = case when r ? 'xac_nhan_luc' then nullif(r ->> 'xac_nhan_luc', '')::timestamptz else xac_nhan_luc end,
+        last_changed_by = coalesce(r ->> 'last_changed_by', ''),
+        last_change_source = coalesce(r ->> 'last_change_source', ''),
+        last_change_note = coalesce(r ->> 'last_change_note', ''),
+        last_batch_id = coalesce(r ->> 'last_batch_id', ''),
+        last_request_id = coalesce(r ->> 'last_request_id', ''),
+        version = version + 1,
+        updated_at = now()
+      where id = r_id and version = r_expected_version
+      returning version into v_new_version;
+
+      if v_new_version is not null then
+        results := results || jsonb_build_object(
+          'id', r_id, 'ok', true, 'new_version', v_new_version);
+      else
+        select version into v_current_version
+        from public.members where id = r_id;
+        if v_current_version is not null then
+          results := results || jsonb_build_object(
+            'id', r_id, 'ok', false, 'reason', 'version_conflict',
+            'current_version', v_current_version);
+        else
+          results := results || jsonb_build_object(
+            'id', r_id, 'ok', false, 'reason', 'missing');
+        end if;
+      end if;
+    end if;
+  end loop;
+
+  return results;
+end;
+$$;
+
+revoke execute on function public.save_members(jsonb) from anon, public;
+grant execute on function public.save_members(jsonb) to authenticated;
+-- 0012: Thành viên tải ảnh lên Cloudinary được lưu link vào members.image
+-- để đồng bộ sang family-app (MongoDB) theo mã người.
+-- Trước đây set_member_avatar chỉ nhận đường dẫn avatars/<mã>/ trong
+-- Supabase Storage nên link Cloudinary của Thành viên bị RPC từ chối.
+-- Bản này nhận thêm link https://res.cloudinary.com/<cloud>/image/upload/
+-- .../family-app/members/<file>, đồng thời ghi members.image.
+-- Đã gộp vào supabase/schema.sql; cài mới chỉ chạy file chính thức.
+begin;
+
+create or replace function public.set_member_avatar(p_member_id text, p_avatar_url text, p_ten_nguoi_tai text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_old text;
+begin
+  if public.current_role_name() not in ('admin','member') then
+    raise exception 'Chua dang nhap';
+  end if;
+  if coalesce(trim(p_ten_nguoi_tai),'') = '' then
+    raise exception 'Phai dien ten nguoi tai anh';
+  end if;
+  if coalesce(trim(p_avatar_url),'') = '' then
+    raise exception 'Anh dai dien khong duoc de trong';
+  end if;
+  if coalesce(p_member_id,'') = ''
+     or position('..' in p_avatar_url) > 0
+     or not (
+       (left(p_avatar_url, length('avatars/' || p_member_id || '/')) = 'avatars/' || p_member_id || '/'
+        and length(p_avatar_url) > length('avatars/' || p_member_id || '/'))
+       or p_avatar_url ~ '^https://res\.cloudinary\.com/[^/]+/image/upload/([^/]+/)*family-app/members/[^/]+$'
+     ) then
+    raise exception 'Duong dan anh dai dien khong hop le';
+  end if;
+  if not exists (select 1 from public.members where id = p_member_id) then
+    raise exception 'Khong co nguoi nay';
+  end if;
+  if exists (select 1 from public.member_media
+              where member_media.member_id = p_member_id and kind = 'avatar'
+                and coalesce(xoa_de_xuat_boi,'') <> '') then
+    raise exception 'Anh dang cho duyet xoa';
+  end if;
+  select url into v_old from public.member_media
+   where member_media.member_id = p_member_id and kind = 'avatar'
+   order by created_at desc limit 1;
+  delete from public.member_media
+   where member_media.member_id = p_member_id and kind = 'avatar';
+  insert into public.member_media(member_id, kind, url, caption)
+  values (p_member_id, 'avatar', p_avatar_url, '');
+  if p_avatar_url like 'https://res.cloudinary.com/%' then
+    update public.members set image = p_avatar_url where id = p_member_id;
+  end if;
+  insert into public.member_changes(member_id, field, old_value, new_value, changed_by, source)
+  values (p_member_id, 'avatar_url', v_old, p_avatar_url,
+          p_ten_nguoi_tai, 'avatar-' || public.current_role_name());
+end $$;
+
+revoke execute on function public.set_member_avatar(text,text,text) from anon, public;
+grant execute on function public.set_member_avatar(text,text,text) to authenticated;
+
+commit;

@@ -1,12 +1,12 @@
 # Migration database
 
 **Cài mới / nâng cấp: chạy MỘT LẦN file chính thức
-`supabase/schema-chinh-thuc.sql`** (gom schema.sql + migration
+`supabase/schema.sql`** (gom migration
 0001–0012 theo đúng thứ tự phụ thuộc, idempotent, chạy lại an toàn,
 không xóa dữ liệu). Không chạy lẻ từng file nữa.
 
 Các file lẻ dưới đây chỉ giữ làm lịch sử. Migration phát sinh sau này:
-thêm file số tiếp theo (0012…) VÀ gộp luôn vào file chính thức, ghi
+thêm file số tiếp theo (0013…) VÀ gộp luôn vào `supabase/schema.sql`, ghi
 CHANGELOG, không sửa/đổi tên file cũ.
 
 | Thứ tự | File | Nội dung |

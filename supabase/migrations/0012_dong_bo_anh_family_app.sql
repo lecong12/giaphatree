@@ -4,7 +4,7 @@
 -- Supabase Storage nên link Cloudinary của Thành viên bị RPC từ chối.
 -- Bản này nhận thêm link https://res.cloudinary.com/<cloud>/image/upload/
 -- .../family-app/members/<file>, đồng thời ghi members.image.
--- Đã gộp vào supabase/schema-chinh-thuc.sql; cài mới chỉ chạy file chính thức.
+-- Đã gộp vào supabase/schema.sql; cài mới chỉ chạy file chính thức.
 begin;
 
 create or replace function public.set_member_avatar(p_member_id text, p_avatar_url text, p_ten_nguoi_tai text)

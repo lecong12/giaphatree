@@ -1,6 +1,6 @@
 # Gia Phả Dòng Tộc LC
 
-Ứng dụng web quản lý, tra cứu và in ấn gia phả dạng cây cho một dòng họ. Bản gốc là bản chia sẻ miễn phí (dữ liệu mẫu họ "Mẫu", 44 người, 9 đời); repo này đã bổ sung thêm các phân hệ mở rộng (Cổng di sản, Tiện ích, Quản trị, Hồ sơ & xác nhận, Việc họ, Quản lý nâng cao), đồng bộ Supabase cho bài viết/sự kiện/quỹ họ, **6 luồng in độc lập** (4 luồng phả đồ khổ lớn, Xuất cuốn gia phả PDF và In sổ gia phả — Phục lục Phụ ý), nối **con rể** với vợ, SQL Supabase chính thức chạy một lần (`supabase/schema-chinh-thuc.sql`) và adapter triển khai trên **Cloudflare Workers** bên cạnh **Vercel**.
+Ứng dụng web quản lý, tra cứu và in ấn gia phả dạng cây cho một dòng họ. Bản gốc là bản chia sẻ miễn phí (dữ liệu mẫu họ "Mẫu", 44 người, 9 đời); repo này đã bổ sung thêm các phân hệ mở rộng (Cổng di sản, Tiện ích, Quản trị, Hồ sơ & xác nhận, Việc họ, Quản lý nâng cao), đồng bộ Supabase cho bài viết/sự kiện/quỹ họ, **6 luồng in độc lập** (4 luồng phả đồ khổ lớn, Xuất cuốn gia phả PDF và In sổ gia phả — Phục lục Phụ ý), nối **con rể** với vợ, SQL Supabase chính thức chạy một lần (`supabase/schema.sql`) và adapter triển khai trên **Cloudflare Workers** bên cạnh **Vercel**.
 
 ## Tính năng chính
 
@@ -12,6 +12,7 @@
 - **Menu trượt gọn (v1.6.2)** trong nút **☰ Menu** trên đầu trang (luôn hiện cả chữ; không nút Menu nổi góc dưới trái vì che nội dung), nút **X tròn to (48px)** ở góc trên phải mọi màn; đầu trang nền đỏ trên điện thoại thu gọn thành thanh mỏng, chú thích màu thẻ ẩn mặc định; chống hiện họ "Mẫu" khi đã nối Supabase và có màn chờ khi mất mạng (**v1.6.1**).
 - Tra xưng hô, lịch giỗ âm lịch, nhắc ngày giỗ (email tùy chọn), ảnh đại diện/ảnh mộ, biệt danh, nơi an táng, link bản đồ.
 - **Ảnh đồng thời Cloudinary + up trực tiếp**: link ảnh Cloudinary trong cột `image` (CSV/Data/dData) hiện ngay trên cây, chi tiết và bản in (hai app family-app/giaphatree dùng chung một link khi thông tin người giống nhau); up ảnh mới từ thiết bị được đẩy lên Cloudinary (thư mục `family-app/members`), link trả về lưu vào Supabase `members.image` — không tốn dung lượng Supabase. Chưa cấu hình Cloudinary thì tự lưu Supabase Storage như cũ; có cả hai thì ảnh up trực tiếp ưu tiên.
+- **Đồng bộ link ảnh hai chiều giaphatree ↔ family-app** (02/01/2027): chung tài khoản Cloudinary chỉ là chung nơi chứa file; giaphatree giữ link ở Supabase `members.image`, family-app giữ ở MongoDB `Member.image`, khớp theo **mã người**. Up/đổi/gỡ ảnh ở app nào thì app đó báo link mới sang app kia qua `POST /api/member-image-sync` kèm khóa chung `IMAGE_SYNC_SECRET`, nên ảnh hiện ở cả hai app. Family-app đang deploy tạm trên Render tại https://family-app-a02b.onrender.com/ (Vercel bị giới hạn); giaphatree mặc định gửi tới `https://family-app-a02b.onrender.com/api/member-image-sync`, đổi địa chỉ bằng biến `FAMILY_APP_SYNC_URL` trên Cloudflare khi family-app quay lại Vercel. Phía family-app trên Render đặt `GIAPHATREE_SYNC_URL` trỏ về `https://giaphatree.lecong12.workers.dev/api/member-image-sync` để báo ngược. `IMAGE_SYNC_SECRET` đặt **cùng một giá trị** ở Cloudflare (giaphatree) và Render (family-app), tự điền giá trị, không gửi vào chat/repo. Sau khi sửa RPC trong schema (vd `save_members`, `set_member_avatar`) phải chạy lại toàn bộ `supabase/schema.sql` một lần trên Supabase rồi mới up/nhập lại ảnh.
 - **Chi tiết người**: các con và anh chị em hiện **"1. Tên, 2. Tên…"** căn cứ **order chung từ Cha** (chốt 02/01/2027 08:21: gộp các mẹ theo thứ tự vợ, trong từng mẹ theo cột `order` Data/dData, đánh số liên tục cả nhà — vd nhà Lê Công Biên con vợ cả 1..8, Thanh 9, Nhàn 10, Thuý 11, Kỷ 12), không sắp lại theo tuổi; tên trong ô Các con/Anh chị em **viết hoa toàn bộ** (vd "1. LÊ THỊ THIỂU", chốt 02/01/2027 11:17). Áp dụng toàn diện mọi nhà/mọi đường: chi tiết, cây, bản in, form thêm/nối con và nhập CSV/Excel/GEDCOM đều đổi về order chung từ Cha, sửa năm sinh không tự sắp lại theo tuổi. **Order ghi rõ trong file nguồn là nguồn sự thật** (CSV đầy đủ cột `order`/`thu_tu`, Excel cột Thứ tự hoặc hạng dòng chung từ Cha ở mẫu STT, GEDCOM `_ORDER`/`_THU_TU` — ưu tiên hơn dãy `CHIL`): mọi đường nhập Thêm/thay toàn bộ giữ nguyên đúng số gốc kể cả hở số, khớp người trùng theo **cùng mã trước** nên anh em ruột trùng tên (vd nhiều Lê HVVD) không khớp nhầm khi `thu_tu` trên cây đang sai; sửa ghi chú/năm sinh không đánh số lại cả nhà, chỉ thêm mới/sửa tay Thứ N mới chèn/dịch. Nhập **Thêm** cập nhật cả `thu_tu`/Cha/mẹ/chồng cho người trùng qua màn So sánh (mặc định chọn mọi ô thay đổi), nên dữ liệu cũ đã sai order chỉ cần nhập lại file nguồn là khôi phục, không cần thay toàn bộ. Riêng bộ họ Lê Công 992 người: Admin mở **Xuất nhập file dữ liệu → Việc phụ → Khôi phục thứ tự theo order gốc**, app tự nạp `scripts/sua-thu-tu-order-goc-992-nguoi.sql` từ repo, kiểm tra tổng (992 người, tổng thứ tự 3540, tổng mã×thứ tự 2376184) rồi mở màn So sánh chỉ đổi cột Thứ tự — không chép SQL tay vào Supabase SQL Editor (chép tay từng làm dãy order dịch vị trí mà SQL vẫn tự báo khớp).
 
 ### Xác nhận, nhập liệu & an toàn dữ liệu
@@ -21,7 +22,7 @@
 - Tích **"Hiển thị trên phả đồ và file in"** cho từng người; xem **Danh sách ẩn** trong mục In ấn.
 - Nhập/xuất **CSV đầy đủ 41 cột Data/dData** (kèm pid/nguồn sheet + cột riêng app, tổng 57 cột; file CSV cũ 22–27 cột vẫn nhập được). Nút **"Xuất CSV một file duy nhất (gộp Data + dData)"** tải thẳng một file `.csv` gộp cả hai sheet (không zip, không tách hai file; CSV trong gói sao lưu zip cũng là một file gộp này), **Excel** (mẫu khóa ô theo vai trò) và **GEDCOM (.ged)**; hộp Xuất nhập xếp theo bước **1 Sao lưu → 2 Chọn cách nhập (Thêm người mới, bỏ qua trùng / Thay thế toàn bộ dữ liệu cũ) → 3 Chọn file**, chống nhập trùng, tải dữ liệu theo trang nên họ đông người (khoảng 1.000 người) không bị cắt ở 1.000 dòng.
 - **Nối con rể với vợ** (vai trò `con_re`): con rể hiện trong ô của vợ là con gái trong họ, hết hàng "Chưa nối"; sửa thông tin có ô chọn Vợ và gợi ý nối một chạm. Vợ thuộc họ khác nên không cần nối Cha mẹ.
-- **Nhập Excel/GEDCOM chế độ Thêm cập nhật người trùng**: người đã có trên cây không bị bỏ qua hẳn mà được cập nhật thông tin bổ sung từ file qua màn So sánh (trạng thái `is_live` 0 = đã mất/1 = còn sống và cột Trạng thái, năm sinh/mất, ngày giỗ, ghi chú... điền chỗ còn trống, nối quan hệ còn thiếu); tự nối con rể theo ghi chú "Con rể, chồng của X (mã vợ)" là quy tắc chung cho mọi trường hợp, không hardcode tên — kể cả người đã có trên cây chưa nối. Chế độ Thay thế toàn bộ xóa sạch dữ liệu cũ rồi nhập đủ file. Nhập GEDCOM đọc link ảnh `OBJE/FILE` vào `members.image`; link ảnh nằm trong `NOTE`/`note`/`ghi_chu` dạng `image` xuống dòng/tab/`:` rồi tới URL Cloudinary (dữ liệu cũ Google Sheet/family-app, cột `image` trống) cũng được trích vào `members.image` ở cả GEDCOM, CSV đầy đủ Data/dData và Excel, phần ghi chú còn lại giữ nguyên, kể cả nhập lại trùng mã vào cây đã có (điền chỗ trống, không ghi đè ảnh đã có); xuất GEDCOM ghi lại `OBJE/FILE`. Hàm lưu `save_members` trong schema chính thức ghi đủ cột mở rộng Data/dData gồm `image` (bản 0011 đầu chỉ thêm cột nên link ảnh từng bị RPC cũ nuốt mất); **Sau khi sửa `save_members`, bắt buộc chạy lại `supabase/schema-chinh-thuc.sql` một lần trên Supabase (SQL Editor → Run) rồi mới nhập lại file, link ảnh mới vào `members.image`** — đã kiểm chứng tối 01/01/2027: trước khi chạy lại, nhập GEDCOM/Excel bao nhiêu lần Supabase vẫn 0 link; anh chạy lại schema xong, nhập lại là có ảnh ngay. Đừng nói "không cần chạy lại schema" khi vừa sửa hàm RPC. App còn đọc lại sau khi lưu và ghi thẳng cột mở rộng làm dự phòng, nhưng dự phòng không thay được việc chạy lại schema.
+- **Nhập Excel/GEDCOM chế độ Thêm cập nhật người trùng**: người đã có trên cây không bị bỏ qua hẳn mà được cập nhật thông tin bổ sung từ file qua màn So sánh (trạng thái `is_live` 0 = đã mất/1 = còn sống và cột Trạng thái, năm sinh/mất, ngày giỗ, ghi chú... điền chỗ còn trống, nối quan hệ còn thiếu); tự nối con rể theo ghi chú "Con rể, chồng của X (mã vợ)" là quy tắc chung cho mọi trường hợp, không hardcode tên — kể cả người đã có trên cây chưa nối. Chế độ Thay thế toàn bộ xóa sạch dữ liệu cũ rồi nhập đủ file. Nhập GEDCOM đọc link ảnh `OBJE/FILE` vào `members.image`; link ảnh nằm trong `NOTE`/`note`/`ghi_chu` dạng `image` xuống dòng/tab/`:` rồi tới URL Cloudinary (dữ liệu cũ Google Sheet/family-app, cột `image` trống) cũng được trích vào `members.image` ở cả GEDCOM, CSV đầy đủ Data/dData và Excel, phần ghi chú còn lại giữ nguyên, kể cả nhập lại trùng mã vào cây đã có (điền chỗ trống, không ghi đè ảnh đã có); xuất GEDCOM ghi lại `OBJE/FILE`. Hàm lưu `save_members` trong schema chính thức ghi đủ cột mở rộng Data/dData gồm `image` (bản 0011 đầu chỉ thêm cột nên link ảnh từng bị RPC cũ nuốt mất); **Sau khi sửa `save_members`, bắt buộc chạy lại `supabase/schema.sql` một lần trên Supabase (SQL Editor → Run) rồi mới nhập lại file, link ảnh mới vào `members.image`** — đã kiểm chứng tối 01/01/2027: trước khi chạy lại, nhập GEDCOM/Excel bao nhiêu lần Supabase vẫn 0 link; anh chạy lại schema xong, nhập lại là có ảnh ngay. Đừng nói "không cần chạy lại schema" khi vừa sửa hàm RPC. App còn đọc lại sau khi lưu và ghi thẳng cột mở rộng làm dự phòng, nhưng dự phòng không thay được việc chạy lại schema.
 - **Quy tắc soát lỗi R1–R9** khi sửa từng người và phía máy chủ (trùng mã, nối sai người thân, sai đời, chưa đủ Cha mẹ, tuổi thọ, nối vòng…); nhập hàng loạt GEDCOM/Excel chỉ chặn lỗi nguy hiểm thật, thiếu thông tin chỉ cảnh báo vàng.
 - **Sao lưu đầy đủ `.zip`** (dữ liệu + ảnh) về máy hoặc lên **Google Drive**, kèm khôi phục kiểm tra toàn vẹn.
 
@@ -44,7 +45,7 @@ Trong hộp In ấn gia phả, 6 luồng liền nhau đúng thứ tự 1→6 (ki
 - **Hồ sơ & xác nhận** (`src/features/ho-so/`): gom xác nhận cả họ từng người, kho ảnh tư liệu, ký ức lời kể, lịch sử thay đổi, lịch sử ấn bản in.
 - **Việc họ** (`src/features/dot-bon/`): tra xưng hô hai chiều, mộ phần & chỉ đường, **sổ quỹ họ & bảng vàng công đức**, nhắc giỗ email & mừng thọ, thống kê tổng hợp.
 - **Quản lý nâng cao** (`src/features/dot-nam/`): khôi phục từng giá trị trong lịch sử thay đổi (Admin, xác nhận 2 bước, ghi nhật ký), bật/tắt tiện ích, danh mục chi phái, nhập học vấn thủ công.
-- **Đồng bộ Supabase cả họ** (`src/features/dong-bo/`): bài viết, chuyên mục, sự kiện và sổ quỹ họ đồng bộ qua các bảng đã gộp trong `supabase/schema-chinh-thuc.sql`; chưa chạy SQL chính thức hoặc mất mạng thì tự lưu tạm trên máy (`localStorage`), không mất dữ liệu.
+- **Đồng bộ Supabase cả họ** (`src/features/dong-bo/`): bài viết, chuyên mục, sự kiện và sổ quỹ họ đồng bộ qua các bảng đã gộp trong `supabase/schema.sql`; chưa chạy SQL chính thức hoặc mất mạng thì tự lưu tạm trên máy (`localStorage`), không mất dữ liệu.
 
 Bản gốc kèm dữ liệu giả họ "Mẫu" (`data/gia-pha-mau.csv`, 44 người, 9 đời) có đủ các ca thường gặp: nhiều vợ, con nuôi, con nối theo mẹ, liệt sỹ, chưa rõ còn sống hay đã mất, người ngoài họ lấy vào và nhánh đứt.
 
@@ -104,9 +105,9 @@ Tạo project mới của riêng dòng họ bạn, chọn vùng gần Việt Nam
 
 ### 3. Chạy file SQL
 
-Mở **SQL Editor → New query**, dán toàn bộ **`supabase/schema-chinh-thuc.sql`** và chạy **một lần duy nhất**. Đây là file SQL chính thức, đã gom `schema.sql` + toàn bộ migration **`0001`–`0011`** theo đúng thứ tự phụ thuộc: tạo đủ **13 bảng**, bucket ảnh `gia-pha-media`, hàm lưu chỉ Admin, bật RLS (chưa đăng nhập `anon` không đọc/ghi được; Thành viên chỉ đọc + gửi đề xuất; chỉ Admin ghi dữ liệu chính), bảng bài viết/chuyên mục/sự kiện/sổ quỹ họ, sao lưu/khôi phục 13 bảng, quy tắc soát lỗi R1–R9 phía máy chủ, vai trò con rể `con_re` và cột phụ Data/dData đầy đủ cho CSV (kể cả cột link ảnh `image`; cột tên `user` phải trích dẫn `"user"` vì là từ khóa PostgreSQL).
+Mở **SQL Editor → New query**, dán toàn bộ **`supabase/schema.sql`** và chạy **một lần duy nhất**. Đây là file SQL chính thức, đã gom toàn bộ migration **`0001`–`0012`** theo đúng thứ tự phụ thuộc: tạo đủ **13 bảng**, bucket ảnh `gia-pha-media`, hàm lưu chỉ Admin, bật RLS (chưa đăng nhập `anon` không đọc/ghi được; Thành viên chỉ đọc + gửi đề xuất; chỉ Admin ghi dữ liệu chính), bảng bài viết/chuyên mục/sự kiện/sổ quỹ họ, sao lưu/khôi phục 13 bảng, quy tắc soát lỗi R1–R9 phía máy chủ, vai trò con rể `con_re` và cột phụ Data/dData đầy đủ cho CSV (kể cả cột link ảnh `image`; cột tên `user` phải trích dẫn `"user"` vì là từ khóa PostgreSQL).
 
-> **Không chạy lẻ** `supabase/schema.sql` hay từng file `supabase/migrations/0001`–`0012` nữa — các file lẻ chỉ giữ làm lịch sử (xem [supabase/migrations/README.md](supabase/migrations/README.md)). File chính thức **idempotent**: chạy lại an toàn, không xóa dữ liệu, nên bản cũ không chắc đã chạy file nào cũng cứ chạy lại toàn bộ file này. Nếu Supabase hỏi Row Level Security, bấm nút xanh **"Run and enable RLS"**. File này không tạo tài khoản — vẫn phải tạo 2 tài khoản Admin/Thành viên và gán vai trò ở bước 4.
+> **Không chạy lẻ** từng file `supabase/migrations/0001`–`0012` nữa — các file lẻ chỉ giữ làm lịch sử (xem [supabase/migrations/README.md](supabase/migrations/README.md)). File chính thức **idempotent**: chạy lại an toàn, không xóa dữ liệu, nên bản cũ không chắc đã chạy file nào cũng cứ chạy lại toàn bộ file này. Nếu Supabase hỏi Row Level Security, bấm nút xanh **"Run and enable RLS"**. File này không tạo tài khoản — vẫn phải tạo 2 tài khoản Admin/Thành viên và gán vai trò ở bước 4.
 
 ### 4. Tạo tài khoản đăng nhập
 
@@ -160,7 +161,8 @@ Sao chép `.env.example` thành `.env` và điền thông tin từ Supabase (**S
 | `CLOUDINARY_CLOUD_NAME` | Up ảnh mới lên Cloudinary (tùy chọn) | Tên cloud Cloudinary; thiếu thì ảnh up mới tự lưu Supabase Storage |
 | `CLOUDINARY_API_KEY` | Up ảnh mới lên Cloudinary (tùy chọn) | API key Cloudinary (biến bí mật phía server, tự điền giá trị, không gửi vào chat/repo) |
 | `CLOUDINARY_API_SECRET` | Up ảnh mới lên Cloudinary (tùy chọn) | API secret Cloudinary (biến bí mật phía server, tự điền giá trị, không gửi vào chat/repo) |
-| `IMAGE_SYNC_SECRET` | Đồng bộ link ảnh với family-app | Khóa bí mật tự đặt, **cùng một giá trị** ở giaphatree và family-app; thiếu thì ảnh chỉ hiện ở app tải lên |
+| `IMAGE_SYNC_SECRET` | Đồng bộ link ảnh với family-app | Khóa bí mật tự đặt, **cùng một giá trị** đặt ở Cloudflare (giaphatree) và Render (family-app); thiếu/lệch khóa thì ảnh chỉ hiện ở app tải lên, lỗi đồng bộ hiện rõ trên toast |
+| `GIAPHATREE_SYNC_URL` | Đặt ở **family-app trên Render** (không phải giaphatree) | Địa chỉ báo ngược về giaphatree, vd `https://giaphatree.lecong12.workers.dev/api/member-image-sync` |
 | `FAMILY_APP_SYNC_URL` | Đồng bộ link ảnh với family-app (tùy chọn) | Mặc định `https://family-app-a02b.onrender.com/api/member-image-sync` (family-app deploy tạm trên Render); khi quay lại Vercel thì đặt biến này trên Cloudflare, điền địa chỉ gốc hoặc đầy đủ `.../api/member-image-sync` |
 
 ### 6. Chạy thử, kiểm tra và triển khai
@@ -225,9 +227,9 @@ Nếu đăng nhập báo sai mật khẩu dù đã tạo tài khoản, kiểm tr
 
 1. **Sao lưu** dữ liệu hiện tại trước khi cập nhật.
 2. Lấy code mới vào đúng repo hiện có, giữ nguyên dữ liệu/tùy chỉnh riêng.
-3. Trong Supabase **SQL Editor → New query**, chạy **một lần** toàn bộ **`supabase/schema-chinh-thuc.sql`** (file chính thức gom `0001`–`0012`, idempotent, chạy lại an toàn, không xóa dữ liệu). **Không chạy lẻ** từng migration nữa; bảng dưới chỉ để tra lịch sử (xem thêm [supabase/migrations/README.md](supabase/migrations/README.md)):
+3. Trong Supabase **SQL Editor → New query**, chạy **một lần** toàn bộ **`supabase/schema.sql`** (file chính thức gom `0001`–`0012`, idempotent, chạy lại an toàn, không xóa dữ liệu). **Không chạy lẻ** từng migration nữa; bảng dưới chỉ để tra lịch sử (xem thêm [supabase/migrations/README.md](supabase/migrations/README.md)):
 
-| Thứ tự | File lịch sử | Nội dung | Đã gộp vào `schema-chinh-thuc.sql`? |
+| Thứ tự | File lịch sử | Nội dung | Đã gộp vào `schema.sql`? |
 |---|---|---|---|
 | 0001 | `supabase/migrations/0001_nhap_lieu.sql` | Biệt danh, nơi an táng, link bản đồ, ảnh mộ | Có |
 | 0002 | `supabase/migrations/0002_xoa_anh.sql` | Đề xuất xóa ảnh chờ Admin duyệt | Có |
@@ -240,8 +242,9 @@ Nếu đăng nhập báo sai mật khẩu dù đã tạo tài khoản, kiểm tr
 | 0009 | `supabase/migrations/0009_quy_tac_soat_loi.sql` | Quy tắc soát lỗi R1–R9 phía máy chủ | Có |
 | 0010 | `supabase/migrations/0010_con_re.sql` | Vai trò con rể `con_re` nối với vợ | Có |
 | 0011 | `supabase/migrations/0011_csv_day_du_data_ddata.sql` | Cột phụ Data/dData đầy đủ cho CSV 41 cột (gồm link ảnh `image`, `"user"` trích dẫn) + tạo lại `save_members` ghi đủ cột mở rộng gồm `image` | Có |
+| 0012 | `supabase/migrations/0012_dong_bo_anh_family_app.sql` | Thành viên tải ảnh Cloudinary, ghi `members.image` để đồng bộ link ảnh với family-app | Có |
 
-Migration phát sinh sau này: thêm file số tiếp theo (`0012`…) **và gộp luôn vào `schema-chinh-thuc.sql`**, ghi CHANGELOG, không sửa/đổi tên file cũ.
+Migration phát sinh sau này: thêm file số tiếp theo (`0013`…) **và gộp luôn vào `supabase/schema.sql`**, ghi CHANGELOG, không sửa/đổi tên file cũ.
 
 4. Kiểm tra các biến môi trường ở bước 5 (đặc biệt `VITE_KHUNG_IN_CO_SAN_CHU=1` nếu nâng từ v1.0.0–v1.2.3 và `CRON_SECRET` nếu bật nhắc giỗ email từ v1.2.4).
 5. Deploy lại, sau đó tải lại trang (Ctrl+Shift+R trên máy tính hoặc đóng hẳn app mở lại trên điện thoại) để tránh giữ bản cũ trong Service Worker.
@@ -262,7 +265,7 @@ Chi tiết lịch sử từng phiên bản xem tại [CHANGELOG.md](CHANGELOG.md
   - *Phả đồ một tờ*: toàn họ trên một tờ ngang, vợ chồng chung ô, đời 1–5 ô ngang, đời 6+ ô dọc tô màu 4 phái; khổ mặc định **176×480 cm**.
   - *Xuất cuốn gia phả PDF* (mục 5): 5 mẫu, tùy chỉnh bìa/chương, xem trước rồi xuất PDF.
   - *In sổ gia phả — Phục lục Phụ ý* (mục 6): mỗi suất nam huyết thống một trang viết tay, lật trang vuốt/kéo góc giấy, in một mặt A4.
-- **Con rể:** mở hồ sơ con rể, chọn vợ là con gái trong họ (hoặc bấm gợi ý nối một chạm) — con rể hiện cạnh vợ trên cây, không còn ở hàng "Chưa nối". Cần đã chạy `supabase/schema-chinh-thuc.sql` trước khi lưu con rể đầu tiên.
+- **Con rể:** mở hồ sơ con rể, chọn vợ là con gái trong họ (hoặc bấm gợi ý nối một chạm) — con rể hiện cạnh vợ trên cây, không còn ở hàng "Chưa nối". Cần đã chạy `supabase/schema.sql` trước khi lưu con rể đầu tiên.
 
 ## Vận hành và sao lưu
 
@@ -302,7 +305,7 @@ Chi tiết lịch sử từng phiên bản xem tại [CHANGELOG.md](CHANGELOG.md
 | `public/` | Tài nguyên tĩnh & PWA (`manifest.json`, `sw.js`, `fonts/`, `images/`, `mau/mau-nhap-gia-pha.xlsx`, `icon-192.png`, `icon-512.png`) |
 | `worker/index.ts`, `wrangler.jsonc` | Adapter & cấu hình triển khai Cloudflare Workers |
 | `vercel.json` | Cấu hình build, rewrite và cron trên Vercel |
-| `supabase/` | **`schema-chinh-thuc.sql`** (SQL chính thức chạy một lần, gom `0001`–`0012`); `schema.sql` và `migrations/0001`–`0012` chỉ giữ làm lịch sử |
+| `supabase/` | **`schema.sql`** (SQL chính thức duy nhất, chạy một lần, gom `0001`–`0012`); `migrations/0001`–`0012` chỉ giữ làm lịch sử |
 | `scripts/` | Kiểm tra CSV, sinh file mẫu Excel và bộ test (`run-tests.mjs`) |
 | `data/` | Dữ liệu giả họ Mẫu (`gia-pha-mau.csv`) |
 | `docs/` | Ảnh minh họa dữ liệu mẫu và mã QR ủng hộ dự án |

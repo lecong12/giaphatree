@@ -955,7 +955,7 @@ export function useGenealogyStore() {
           // Cột mở rộng chưa có (chưa chạy 0011/schema chính thức): báo rõ
           // thay vì im lặng mất link ảnh như trước.
           showToast(
-            `Đã lưu người nhưng chưa ghi được link ảnh/cột mở rộng: ${fallbackError?.message ?? fallbackError}. Hãy chạy lại supabase/schema-chinh-thuc.sql trên Supabase rồi nhập lại file.`,
+            `Đã lưu người nhưng chưa ghi được link ảnh/cột mở rộng: ${fallbackError?.message ?? fallbackError}. Hãy chạy lại supabase/schema.sql trên Supabase rồi nhập lại file.`,
             'error',
           );
           throw fallbackError;

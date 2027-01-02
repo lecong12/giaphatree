@@ -11,7 +11,7 @@ const check = (name: string, ok: boolean, extra = '') => {
 
 const EXTRA = ['branch','image','biography','user','timestamp','check_pid','birth_calendar','birth_lunar_year','birth_lunar_month','birth_lunar_day','birth_lunar_is_leap','death_calendar','death_lunar_year','death_lunar_month','death_lunar_day','death_lunar_is_leap','death_anniv_lunar_month','death_anniv_lunar_day','death_anniv_lunar_is_leap','latitude','longitude','gps_province','gps_province_code','gps_ward','gps_ward_code','gps_hamlet','gps_precision'];
 
-for (const rel of ['supabase/schema-chinh-thuc.sql', 'supabase/migrations/0011_csv_day_du_data_ddata.sql']) {
+for (const rel of ['supabase/schema.sql', 'supabase/migrations/0011_csv_day_du_data_ddata.sql']) {
   const sql = readFileSync(rel, 'utf8');
   const starts = [...sql.matchAll(/create or replace function public\.save_members\(rows jsonb\)/g)];
   const last = sql.slice(starts[starts.length - 1].index);

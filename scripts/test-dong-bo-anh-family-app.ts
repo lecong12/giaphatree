@@ -4,7 +4,7 @@ import { isSyncableImage } from '../api/member-image-sync';
 const store = readFileSync('src/hooks/useGenealogyStore.ts', 'utf8');
 const api = readFileSync('api/member-image-sync.ts', 'utf8');
 const worker = readFileSync('worker/index.ts', 'utf8');
-const schema = readFileSync('supabase/schema-chinh-thuc.sql', 'utf8');
+const schema = readFileSync('supabase/schema.sql', 'utf8');
 const checks: [string, boolean][] = [
   ['nhan link Cloudinary thanh vien', isSyncableImage('https://res.cloudinary.com/doqmshx5y/image/upload/v1/family-app/members/495_1.jpg')],
   ['nhan link co bien doi', isSyncableImage('https://res.cloudinary.com/doqmshx5y/image/upload/c_fill,w_400/v1/family-app/members/abc.jpg')],
