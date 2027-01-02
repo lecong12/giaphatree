@@ -1208,6 +1208,30 @@ export function retryDelayMs(attempts: number): number {
   return Math.min(base, 30 * 60_000);
 }
 
+export const PUSH_SOFT_TIMEOUT_MS = 10_000;
+
+/**
+ * Chờ một việc tối đa softMs: xong kịp thì trả kết quả, quá hạn trả
+ * { timedOut: true } để nơi gọi báo đã xếp hàng, việc gốc vẫn chạy
+ * tiếp ở nền (hàng đợi sync_outbox là lưới an toàn nếu nền bị cắt).
+ */
+export async function withSoftTimeout<T>(
+  work: Promise<T>,
+  softMs: number,
+): Promise<{ timedOut: false; value: T } | { timedOut: true }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work.then((value) => ({ timedOut: false as const, value })),
+      new Promise<{ timedOut: true }>((resolve) => {
+        timer = setTimeout(() => resolve({ timedOut: true }), softMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export interface CoalescedOutbox {
   full: boolean;
   ids: string[];
@@ -1767,30 +1791,15 @@ async function deliverPush(
 ): Promise<AvatarConversionReport> {
   const store = makeSupabaseStore();
   const nowIso = new Date().toISOString();
-  const existing = await store.getMembersByIds([...new Set([...ids, ...deletedIds])]);
+  // Song song các việc độc lập để rút ngắn đường sửa một người: đọc
+  // members và avatar cùng lúc thay vì nối tiếp nhau.
+  const [existing, avatars] = await Promise.all([
+    store.getMembersByIds([...new Set([...ids, ...deletedIds])]),
+    ids.length ? fetchAvatarMap(ids) : Promise.resolve(new Map<string, AvatarMediaInfo>()),
+  ]);
   const existingIds = new Set(existing.map((r) => r.id));
   const idSet = new Set(ids);
   const rows = existing.filter((r) => idSet.has(r.id));
-  // Đóng dấu hàng loạt theo lô id (1 PATCH/lô 200 người, không PATCH
-  // từng người — vượt 50 subrequest Workers Free khi nhập hàng loạt).
-  for (const chunk of chunkArray(rows, SYNC_CHUNK_SIZE)) {
-    const inList = chunk.map((r) => `"${r.id.replace(/"/g, '')}"`).join(',');
-    const res = await sbFetch(`members?id=in.(${encodeURIComponent(inList)})`, {
-      method: 'PATCH',
-      headers: { prefer: 'return=minimal' },
-      body: JSON.stringify({
-        sync_updated_at: nowIso,
-        sync_source: 'giaphatree',
-        sync_event_id: eventId,
-      }),
-    });
-    if (!res.ok) throw new Error(`Không đóng dấu đồng bộ hàng loạt được (${res.status})`);
-    for (const row of chunk) {
-      row.sync_updated_at = nowIso;
-      row.sync_source = 'giaphatree';
-      row.sync_event_id = eventId;
-    }
-  }
   // Xóa chỉ áp cho người thật sự không còn trong DB (đã tạo lại thì thôi).
   const deleted: SyncDeletedIn[] = [];
   const tombs: Tombstone[] = [];
@@ -1799,9 +1808,32 @@ async function deliverPush(
     tombs.push({ member_id: id, deleted_at: nowIso, source: 'giaphatree', event_id: eventId });
     deleted.push({ id, updatedAt: nowIso, confirmed: true, eventId });
   }
-  if (tombs.length) await store.putTombstonesBulk?.(tombs);
+  // Đóng dấu hàng loạt theo lô id (1 PATCH/lô 200 người) và ghi bia mộ
+  // là hai việc độc lập: chạy song song.
+  await Promise.all([
+    (async () => {
+      for (const chunk of chunkArray(rows, SYNC_CHUNK_SIZE)) {
+        const inList = chunk.map((r) => `"${r.id.replace(/"/g, '')}"`).join(',');
+        const res = await sbFetch(`members?id=in.(${encodeURIComponent(inList)})`, {
+          method: 'PATCH',
+          headers: { prefer: 'return=minimal' },
+          body: JSON.stringify({
+            sync_updated_at: nowIso,
+            sync_source: 'giaphatree',
+            sync_event_id: eventId,
+          }),
+        });
+        if (!res.ok) throw new Error(`Không đóng dấu đồng bộ hàng loạt được (${res.status})`);
+        for (const row of chunk) {
+          row.sync_updated_at = nowIso;
+          row.sync_source = 'giaphatree';
+          row.sync_event_id = eventId;
+        }
+      }
+    })(),
+    tombs.length ? store.putTombstonesBulk?.(tombs) : Promise.resolve(),
+  ]);
   if (!rows.length && !deleted.length) return emptyAvatarReport(cloudinaryConfigured(process.env));
-  const avatars = await fetchAvatarMap(rows.map((r) => r.id));
   // Avatar Storage đang hiển thị: chuyển sang Cloudinary trước khi gửi
   // (giới hạn theo subrequest); chưa chuyển được thì payload bỏ trường
   // image, không gửi ảnh cũ sang family-app.
@@ -2032,7 +2064,11 @@ async function authRole(req: Request): Promise<string | null> {
  * đầu mối family-app chính kèm secret phía server.
  * action 'full': push toàn bộ + pull về áp dụng LWW + báo cáo khớp/lệch.
  */
-async function browserAction(req: Request, body: Record<string, unknown>): Promise<Response> {
+async function browserAction(
+  req: Request,
+  body: Record<string, unknown>,
+  ctx?: { waitUntil(promise: Promise<unknown>): void },
+): Promise<Response> {
   const secret = process.env.IMAGE_SYNC_SECRET || '';
   if (!secret) return json({ error: 'Chưa đặt IMAGE_SYNC_SECRET', synced: false }, 501);
   if (!supabaseAdmin()) {
@@ -2073,7 +2109,7 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
         .map(s)
         .filter(isValidMemberId);
       if (!ids.length && !deletedIds.length) {
-        return json({ ok: true, synced: true, peer, pending: Math.max(0, await countPendingOutbox()) });
+        return json({ ok: true, synced: true, peer, pending: 0 });
       }
       const eventId = newEventId();
       const queued = await enqueueOutbox('push', { ids, deletedIds }, eventId);
@@ -2102,31 +2138,57 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
       // 02/01/2027). Hàng đợi chỉ là lưới an toàn: xếp trước để không
       // mất sửa, gửi thẳng ngay, thành công xóa hàng, hụt mới hẹn
       // backoff cho cron/lần push sau thử lại.
-      try {
-        const avatar = await deliverPush(ids, deletedIds, eventId);
-        await removeOutboxEvent(eventId);
-        return json({
-          ok: true, synced: true, peer,
-          pending: Math.max(0, await countPendingOutbox()),
-          ...avatarFields(avatar),
-        });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'family-app chưa nhận đồng bộ';
-        await markOutboxEventFailed(eventId, message);
-        // Render có thể đang ngủ: sự kiện đã nằm bền trong sync_outbox,
-        // cron/lần push sau/family-app gọi về sẽ thử lại với backoff.
+      // Gửi ngay, nhưng chỉ chờ tối đa 10 giây trong request này:
+      // Render thức thì xong trong khoảng đó; Render ngủ lâu hơn thì
+      // báo đã xếp hàng cho trình duyệt khỏi chờ cả phút, việc gửi vẫn
+      // chạy nền qua waitUntil, hụt nữa hàng đợi cron thử lại.
+      const work = deliverPush(ids, deletedIds, eventId).then(
+        async (avatar) => {
+          // Xóa hàng đợi chạy nền, không chặn toast thành công; không
+          // đếm pending trên đường thành công (bớt 1 subrequest + chờ).
+          const cleanup = removeOutboxEvent(eventId);
+          if (ctx) ctx.waitUntil(cleanup);
+          else void cleanup;
+          return { ok: true as const, avatar };
+        },
+        async (err: unknown) => {
+          const message = err instanceof Error ? err.message : 'family-app chưa nhận đồng bộ';
+          await markOutboxEventFailed(eventId, message);
+          return { ok: false as const, message };
+        },
+      );
+      const raced = await withSoftTimeout(work, PUSH_SOFT_TIMEOUT_MS);
+      if (raced.timedOut) {
+        if (ctx) ctx.waitUntil(work);
         return json(
           {
             ok: true,
             synced: false,
             queued: true,
-            pending: Math.max(1, await countPendingOutbox()),
+            pending: 1,
             peer,
-            error: message,
+            error: 'family-app (Render) đang thức dậy, đã xếp hàng và đang gửi nền',
           },
           202,
         );
       }
+      if (raced.value.ok) {
+        return json({
+          ok: true, synced: true, peer, pending: 0,
+          ...avatarFields(raced.value.avatar),
+        });
+      }
+      return json(
+        {
+          ok: true,
+          synced: false,
+          queued: true,
+          pending: 1,
+          peer,
+          error: raced.value.message,
+        },
+        202,
+      );
     }
 
     if (action === 'full') {
@@ -2294,7 +2356,10 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
   }
 }
 
-export async function POST(req: Request): Promise<Response> {
+export async function POST(
+  req: Request,
+  ctx?: { waitUntil(promise: Promise<unknown>): void },
+): Promise<Response> {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== 'object') return json({ error: 'Body không phải JSON' }, 400);
   const given = req.headers.get('x-sync-secret') || req.headers.get('x-image-sync-secret') || '';
@@ -2304,5 +2369,5 @@ export async function POST(req: Request): Promise<Response> {
     if (!safeEqual(given, secret)) return json({ error: 'Sai khóa đồng bộ' }, 401);
     return receive(body as SyncPayload);
   }
-  return browserAction(req, body);
+  return browserAction(req, body, ctx);
 }

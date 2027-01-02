@@ -1,5 +1,10 @@
 # Nhật ký cập nhật
 
+## Cập nhật — 02/01/2027 (đồng bộ nhanh hơn)
+- Anh Lê yêu cầu 16:26 "cho nó đồng bộ nhanh hơn tí": đường sửa một người ở giaphatree nay đọc members/avatar song song, đóng dấu/bia mộ song song, bỏ đếm hàng đợi khỏi đường thành công, xóa hàng đợi chạy nền qua `waitUntil`.
+- Render thức: kỳ vọng toast "Đã đồng bộ sang family-app" trong khoảng 0,8–2,5 giây. Render ngủ quá 10 giây: toast báo đã xếp hàng trong khoảng 10 giây thay vì chờ cả phút, việc gửi vẫn chạy nền, hụt nữa hàng đợi `sync_outbox` thử lại tự động — sửa không mất.
+- Không đổi schema, không cần chạy lại SQL.
+
 ## Cập nhật — 02/01/2027 (sửa ở giaphatree tự đồng bộ ngay sang family-app)
 - Anh Lê báo 16:17: sửa bên family-app tự sang giaphatree, nhưng sửa bên giaphatree phải bấm **Đồng bộ toàn bộ** mới sang family-app. Nguyên nhân: đường sửa thường xếp sự kiện vào `sync_outbox` rồi chỉ gửi các hàng “đến hạn” (`next_attempt_at` lấy giờ Supabase) và gộp với hàng chờ cũ — lệch đồng hồ Worker/Supabase hoặc hàng full cũ đang chờ là lần sửa nằm chờ cron 5 phút, trong khi nút Đồng bộ toàn bộ gửi thẳng nên bấm là qua.
 - Nay sửa/lưu/xóa/hoàn tác/gán mẹ/đổi-gỡ ảnh ở giaphatree **gửi ngay trong chính request** sang family-app Render; hàng đợi chỉ là lưới an toàn (xếp trước để không mất sửa, gửi thành công xóa hàng, hụt vì Render ngủ mới hẹn backoff cho cron/lần push sau thử lại và toast báo rõ đang chờ). Client dùng `keepalive` để chuyển/đóng tab ngay sau khi sửa không cắt lần gửi, báo toast “Đã đồng bộ sang family-app” khi qua, hết phiên đăng nhập cũng báo rõ thay vì im lặng.

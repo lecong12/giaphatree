@@ -58,7 +58,7 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-async function handleApi(request: Request, env: Env): Promise<Response | null> {
+async function handleApi(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response | null> {
   const { pathname } = new URL(request.url);
   applyEnv(env);
   if (pathname === '/api/keep-alive') {
@@ -79,7 +79,7 @@ async function handleApi(request: Request, env: Env): Promise<Response | null> {
   }
   if (pathname === '/api/member-sync') {
     if (request.method !== 'POST') return json({ error: 'Chỉ nhận POST' }, 405);
-    return memberSync(request);
+    return memberSync(request, ctx);
   }
   if (pathname === '/api/doi-mat-khau') {
     if (request.method !== 'POST') return json({ error: 'Chỉ nhận POST' }, 405);
@@ -99,8 +99,8 @@ function cronRequest(path: string, env: Env): Request {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const apiResponse = await handleApi(request, env);
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const apiResponse = await handleApi(request, env, ctx);
     if (apiResponse) return apiResponse;
     return env.ASSETS.fetch(request);
   },

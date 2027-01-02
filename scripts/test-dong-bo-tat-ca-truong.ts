@@ -17,6 +17,8 @@ import {
   resolveSyncPeer,
   retryDelayMs,
   validateSyncMember,
+  withSoftTimeout,
+  PUSH_SOFT_TIMEOUT_MS,
   type MemberRow,
   type SyncStore,
   type Tombstone,
@@ -451,9 +453,11 @@ check('migration 0013 có sync_outbox', migration.includes('sync_outbox'));
 check('worker cron thử lại 5 phút', worker.includes("'*/5 * * * *'"));
 check('sửa thường gửi ngay, không chờ hàng đợi đến hạn/cron',
   api.includes('Sửa thường phải gửi NGAY') &&
-  api.includes('const avatar = await deliverPush(ids, deletedIds, eventId);') &&
-  api.includes('await removeOutboxEvent(eventId);') &&
-  api.includes('await markOutboxEventFailed(eventId, message);') &&
+  api.includes('deliverPush(ids, deletedIds, eventId)') &&
+  api.includes('removeOutboxEvent(eventId)') &&
+  api.includes('markOutboxEventFailed(eventId, message)') &&
+  api.includes('withSoftTimeout(work, PUSH_SOFT_TIMEOUT_MS)') &&
+  api.includes('ctx.waitUntil(work)') &&
   !api.includes("const result = await processOutbox('browser');"));
 check('client giữ lần gửi khi chuyển tab + báo đã đồng bộ/chờ rõ',
   storeSrc.includes('keepalive: true') &&
@@ -551,6 +555,27 @@ check('báo cáo đồng bộ có số người/số lô hiện dưới nút',
   });
   check('xếp hàng rồi gửi hụt + đếm pending hụt -> pending vẫn >= 1', !r.delivered && r.pending >= 1);
 }
+
+{
+  const fast = await withSoftTimeout(Promise.resolve(42), 1000);
+  check('soft timeout: việc nhanh trả kết quả ngay', !fast.timedOut && fast.value === 42);
+  let backgroundDone = false;
+  const slow = await withSoftTimeout(
+    new Promise((r) => setTimeout(() => { backgroundDone = true; r(1); }, 60)),
+    10,
+  );
+  check('soft timeout: Render ngủ quá hạn báo xếp hàng, việc gốc vẫn chạy nền',
+    slow.timedOut && PUSH_SOFT_TIMEOUT_MS === 10_000);
+  await new Promise((r) => setTimeout(r, 80));
+  check('soft timeout: việc nền hoàn tất sau khi đã báo xếp hàng', backgroundDone);
+}
+check('push thành công không đếm pending, xóa hàng đợi chạy nền',
+  api.includes('pending: 0,') && api.includes('ctx.waitUntil(cleanup)'));
+check('deliverPush đọc members/avatar song song, đóng dấu/bia mộ song song',
+  api.includes('const [existing, avatars] = await Promise.all([') &&
+  api.includes('tombs.length ? store.putTombstonesBulk?.(tombs)'));
+check('worker truyền waitUntil cho member-sync',
+  worker.includes('memberSync(request, ctx)'));
 
 if (fail) process.exit(1);
 console.log('Tất cả test đồng bộ tất cả trường đạt.');
