@@ -1,6 +1,6 @@
-// Lệnh 013 bản 2 (mục 5.4): "Nối theo nhà" — chọn 1 ông bố, tích các con
+// Lệnh 013 bản 2 (mục 5.4): "Nối theo nhà" — chọn 1 ông Cha, tích các con
 // đang chưa nối, chọn mẹ, rồi mở màn hình So sánh để lưu một lần (cùng một
-// đợt ghi trong nhật ký). Người có "Tên bố" khớp được tích sẵn.
+// đợt ghi trong nhật ký). Người có "Tên Cha" khớp được tích sẵn.
 import React, { useMemo, useRef, useState } from 'react';
 import { Home, X } from 'lucide-react';
 import type { Member } from '../../types/genealogy';
@@ -11,7 +11,7 @@ import { boDau, isUnlinked, PersonIndex, readTenBoMarker, removeTenBoMarker, ten
 interface Props {
   members: Member[];
   index: PersonIndex;
-  /** Mở sẵn với ông bố này (vd bấm từ gợi ý). */
+  /** Mở sẵn với ông Cha này (vd bấm từ gợi ý). */
   initialFatherId?: string;
   onClose: () => void;
   onSubmit: (rows: Member[], label: string) => void;
@@ -68,7 +68,7 @@ export const BatchLinkModal: React.FC<Props> = ({
       .sort((a, b) => a.ho_ten.localeCompare(b.ho_ten, 'vi'));
   }, [father, members, index, filter, onlySameDoi]);
 
-  // Tích sẵn người có "Tên bố" khớp tên ông bố vừa chọn.
+  // Tích sẵn người có "Tên Cha" khớp tên ông Cha vừa chọn.
   const [autoTickedFor, setAutoTickedFor] = useState('');
   if (father && autoTickedFor !== father.id) {
     const fname = boDau(father.ho_ten);
@@ -143,8 +143,8 @@ export const BatchLinkModal: React.FC<Props> = ({
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[15px]">
           <div>
-            <div className="font-bold mb-1">Bước 1. Chọn ông bố</div>
-            <PersonPicker index={index} value={fatherId} onChange={setFatherId} title="Chọn ông bố" vaiTro={['xuat_dinh']} />
+            <div className="font-bold mb-1">Bước 1. Chọn ông Cha</div>
+            <PersonPicker index={index} value={fatherId} onChange={setFatherId} title="Chọn ông Cha" vaiTro={['xuat_dinh']} />
           </div>
 
           {father ? (
@@ -199,7 +199,7 @@ export const BatchLinkModal: React.FC<Props> = ({
                             {m.biet_danh ? <span className="text-stone-600"> ({m.biet_danh})</span> : null}
                             {m.nam_sinh ? <span className="text-stone-500"> · s. {m.nam_sinh}</span> : null}
                             <span className="text-stone-500"> · Đời {m.doi}</span>
-                            {tb ? <span className="block text-[14px] text-amber-800">Tên bố đã ghi: {tb}</span> : null}
+                            {tb ? <span className="block text-[14px] text-amber-800">Tên Cha đã ghi: {tb}</span> : null}
                           </span>
                         </label>
                       );

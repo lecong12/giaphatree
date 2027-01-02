@@ -12,7 +12,7 @@ export interface BuocHuongDan {
 export const HUONG_DAN_LAN_DAU: BuocHuongDan[] = [
   {
     tieuDe: '1. Tìm mình trên cây',
-    noiDung: 'Gõ tên mình hoặc tên bố vào ô tìm ở trên cùng. Gõ không dấu cũng được.',
+    noiDung: 'Gõ tên mình hoặc tên Cha vào ô tìm ở trên cùng. Gõ không dấu cũng được.',
     viDu: 'Ví dụ: gõ "nguyen van an" là ra NGUYỄN VĂN AN.',
   },
   {
@@ -34,7 +34,7 @@ export const HUONG_DAN_LAN_DAU: BuocHuongDan[] = [
 export const AI_DIEN_PHAN_NAO: BuocHuongDan[] = [
   {
     tieuDe: 'Bước 1. Trưởng họ và các bô lão',
-    noiDung: 'Điền các đời đã mất trước: tên, đời, bố là ai, ngày giỗ. Lấy từ gia phả cũ, bia mộ, lời các cụ. Người giữ máy Admin nhập bằng file Excel mẫu.',
+    noiDung: 'Điền các đời đã mất trước: tên, đời, Cha là ai, ngày giỗ. Lấy từ gia phả cũ, bia mộ, lời các cụ. Người giữ máy Admin nhập bằng file Excel mẫu.',
   },
   {
     tieuDe: 'Bước 2. Admin chia việc theo chi',
@@ -77,9 +77,9 @@ export const TRO_GIUP = {
   chua_noi: {
     tieuDe: 'Hàng "Chưa nối"',
     noiDung: [
-      'Là những người chưa biết bố là ai trên cây.',
-      'Bấm tên bố gợi ý, hoặc chọn bố rồi bấm "Gắn".',
-      'Nhiều con cùng một bố thì bấm "Nối theo nhà" cho nhanh.',
+      'Là những người chưa biết Cha là ai trên cây.',
+      'Bấm tên Cha gợi ý, hoặc chọn Cha rồi bấm "Gắn".',
+      'Nhiều con cùng một Cha thì bấm "Nối theo nhà" cho nhanh.',
     ],
   },
   nhap_excel: {
@@ -87,21 +87,21 @@ export const TRO_GIUP = {
     noiDung: [
       'Bấm "Tải file mẫu", đọc sheet Huong_dan trong file trước.',
       'Điền ô Đời bắt đầu nhánh (B1) trước: trưởng họ điền 1, trưởng chi điền đời đầu chi.',
-      'Chỉ điền cột vàng ở sheet Dien_gia_pha; cột xanh ID/Giới tính/Đời/Tên bố mẹ tự nhảy (NGÀI ĐẦU HỌ/Con trai Nam, Con gái/Vợ/Con dâu Nữ). Ô đỏ khóa không điền. Mã bố/mẹ/chồng bấm chọn trong danh sách.',
-      'Vợ/con dâu để trống Mã bố và Mã mẹ; con trai/con gái để trống Mã chồng; NGÀI ĐẦU HỌ để trống cả ba.',
+      'Chỉ điền cột vàng ở sheet Dien_gia_pha; cột xanh ID/Giới tính/Đời/Tên Cha mẹ tự nhảy (NGÀI ĐẦU HỌ/Con trai Nam, Con gái/Vợ/Con dâu Nữ). Ô đỏ khóa không điền. Mã Cha/mẹ/chồng bấm chọn trong danh sách.',
+      'Vợ/con dâu để trống Mã Cha và Mã mẹ; con trai/con gái để trống Mã chồng; NGÀI ĐẦU HỌ để trống cả ba.',
       'Cột Kiểm tra trống là đạt; có chữ thì sửa theo chữ đó rồi nhập lại.',
     ],
   },
   chon_bo: {
-    tieuDe: 'Chọn bố',
+    tieuDe: 'Chọn Cha',
     noiDung: [
-      'Gõ tên bố. Gõ không dấu cũng được.',
+      'Gõ tên Cha. Gõ không dấu cũng được.',
       'Nếu có 2 người trùng tên, xem dòng "con ông…" để chọn đúng.',
     ],
   },
   chon_me: {
     tieuDe: 'Chọn mẹ',
-    noiDung: ['Chọn bố trước. Bố có một vợ thì app tự chọn mẹ. Bố nhiều vợ thì chọn đúng bà.'],
+    noiDung: ['Chọn Cha trước. Cha có một vợ thì app tự chọn mẹ. Cha nhiều vợ thì chọn đúng bà.'],
   },
   nam_sinh: {
     tieuDe: 'Năm sinh',

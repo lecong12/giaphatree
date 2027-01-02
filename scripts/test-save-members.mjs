@@ -112,10 +112,10 @@ async function getMember(id) {
   return rows[0] ?? null;
 }
 
-// Mục 3: gieo bố D5_001 + mẹ D5_002 để qua kiểm tra R2/R3 phía máy chủ.
+// Mục 3: gieo Cha D5_001 + mẹ D5_002 để qua kiểm tra R2/R3 phía máy chủ.
 await db.exec(`
   insert into public.members (id, ho_ten, vai_tro, gioi_tinh, doi, trang_thai)
-  values ('D5_001', 'MẪU VĂN BỐ', 'xuat_dinh', 'Nam', 5, 'da_mat'),
+  values ('D5_001', 'MẪU VĂN Cha', 'xuat_dinh', 'Nam', 5, 'da_mat'),
          ('D5_002', 'MẪU THỊ MẸ', 'vo_dau', 'Nu', 5, 'da_mat');
   update public.members set id_chong = 'D5_001' where id = 'D5_002';
 `);
@@ -240,7 +240,7 @@ check('(i) trùng id insert bị chặn (exists), không ghi đè',
   res[0].ok === true && res[1].ok === false && res[1].reason === 'exists',
   JSON.stringify(res));
 res = await save([person({ id: 'D6_012', id_bo: 'D6_012', id_me: '' })]);
-check('(i) tự làm bố của mình bị chặn R7',
+check('(i) tự làm Cha của mình bị chặn R7',
   res[0].ok === false && res[0].rule === 'R7', JSON.stringify(res));
 
 await db.close();

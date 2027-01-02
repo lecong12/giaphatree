@@ -98,7 +98,7 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
   };
 
   // Tìm trên toàn bộ thành viên, bấm kết quả nhảy tới trang suất của
-  // chính người đó, không có thì trang của bố / chồng của mẹ / chồng.
+  // chính người đó, không có thì trang của Cha / chồng của mẹ / chồng.
   const ketQuaTim = useMemo(() => {
     const q = boDau(tim.trim());
     if (!q) return [];

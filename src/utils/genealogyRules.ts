@@ -271,7 +271,7 @@ export function applyGioStatus<T extends { ngay_gio_am?: string | null; trang_th
 
 /**
  * Con dâu chưa rõ chồng (chốt 13/12/2026): vai_tro vo_dau, không có
- * id_chong nhưng có id_bo (bố/mẹ đời trước). Hiển thị ô gia đình, nối nhánh
+ * id_chong nhưng có id_bo (Cha/mẹ đời trước). Hiển thị ô gia đình, nối nhánh
  * từ đời trước theo id_bo, xếp cuối trong anh chị em — không phải thẻ đứt
  * nhánh. Khi rõ chồng thì điền id_chong, tự về ô chồng.
  */
@@ -295,7 +295,7 @@ export function motherWifeOrder(members: Member[]): MotherWifeOrder {
   return order;
 }
 
-/** Hạng mẹ của một người con; chưa gán mẹ / mẹ không phải vợ của bố = chưa rõ. */
+/** Hạng mẹ của một người con; chưa gán mẹ / mẹ không phải vợ của Cha = chưa rõ. */
 function motherRank(m: Member, order?: MotherWifeOrder): number {
   // Bản sao hiển thị khi mẹ bị ẩn: hang_me giữ thứ tự vợ của mẹ (mẹ không
   // còn trong danh sách hiển thị nên motherWifeOrder không thấy mẹ).
@@ -309,11 +309,11 @@ function motherRank(m: Member, order?: MotherWifeOrder): number {
 }
 
 /**
- * Sắp anh chị em (cùng bố) theo order chung từ bố (chốt 02/01/2027 08:21,
+ * Sắp anh chị em (cùng Cha) theo order chung từ Cha (chốt 02/01/2027 08:21,
  * thay quy tắc sắp theo tuổi cũ): gom theo thứ tự vợ của mẹ (con vợ cả
  * trước, con vợ hai sau), trong cùng mẹ tăng dần thu_tu (cột order của
- * Data/dData). Không sắp lại theo năm sinh, không đánh số gộp cả bố.
- * Chưa gán mẹ / mẹ không phải vợ của bố: xếp sau các nhóm mẹ đã rõ,
+ * Data/dData). Không sắp lại theo năm sinh, không đánh số gộp cả Cha.
+ * Chưa gán mẹ / mẹ không phải vợ của Cha: xếp sau các nhóm mẹ đã rõ,
  * trong nhóm chưa rõ mẹ theo thu_tu. Con dâu chưa rõ chồng cuối cùng.
  * Không truyền `order` thì mọi người cùng hạng mẹ (chỉ so thu_tu) —
  * nơi hiển thị cây/in phải truyền qua siblingComparator(members).
@@ -324,7 +324,7 @@ export function compareSiblings(a: Member, b: Member, order?: MotherWifeOrder): 
   if (da !== db) return da - db;
   const ma = motherRank(a, order);
   const mb = motherRank(b, order);
-  // Còn người chưa gán mẹ: order đang lưu là dãy giấy gộp cả bố, xếp
+  // Còn người chưa gán mẹ: order đang lưu là dãy giấy gộp cả Cha, xếp
   // theo thu_tu để người đã gán mẹ không nhảy lên đầu hàng (nhà ông
   // Ngọ). Gán đủ mẹ cho cả nhà thì tự trở lại gom theo từng mẹ.
   if (order && (ma === Number.MAX_SAFE_INTEGER || mb === Number.MAX_SAFE_INTEGER)) {
@@ -344,13 +344,13 @@ const byThuTu = (a: Member, b: Member): number =>
 
 /**
  * Thứ tự gốc (cột `order` của Data/dData, lưu vào thu_tu): order đánh
- * theo từng mẹ (con vợ cả 1..N, con vợ hai 1..M), không đánh gộp cả bố
+ * theo từng mẹ (con vợ cả 1..N, con vợ hai 1..M), không đánh gộp cả Cha
  * và không sắp lại theo tuổi. Chi tiết người căn cứ đúng order này:
  * gom theo thứ tự vợ của mẹ, trong mẹ tăng dần order.
  */
 export function originalOrderComparator(members: Member[]): (a: Member, b: Member) => number {
   const order = motherWifeOrder(members);
-  // Nhà còn người chưa gán mẹ: thu_tu là dãy giấy gộp cả bố (xếp theo
+  // Nhà còn người chưa gán mẹ: thu_tu là dãy giấy gộp cả Cha (xếp theo
   // thu_tu); nhà gán đủ mẹ: gom theo thứ tự vợ, order từng mẹ riêng.
   const nhaChuaDuMe = new Set<string>();
   for (const m of members) {
@@ -400,7 +400,7 @@ function orderedKids(kids: Member[], order: MotherWifeOrder): Member[] {
 function kidsByFather(members: Member[]): Map<string, Member[]> {
   const byFather = new Map<string, Member[]>();
   for (const m of members) {
-    if (m.vai_tro === 'con_re') continue; // con rể nối theo vợ, không theo bố
+    if (m.vai_tro === 'con_re') continue; // con rể nối theo vợ, không theo Cha
     const fatherId = String(m.id_bo || '').trim();
     if (!fatherId) continue;
     const list = byFather.get(fatherId) ?? [];
@@ -433,12 +433,12 @@ export function siblingComparator(members: Member[]): (a: Member, b: Member) => 
 
 /**
  * Chuẩn hoá nhãn Thứ cho bản sao hiển thị cây/in theo chốt 02/01/2027
- * 08:21: thứ tự con tính CHUNG theo bố — gộp các mẹ theo thứ tự vợ,
+ * 08:21: thứ tự con tính CHUNG theo Cha — gộp các mẹ theo thứ tự vợ,
  * trong từng mẹ theo order gốc, đánh số liên tục 1..N cả nhà (vd nhà
  * Lê Công Biên: con vợ cả 1..8, Thanh 9, Nhàn 10, Thuý 11, Kỷ 12).
  * Không sửa dữ liệu gốc. Tính trên toàn bộ danh sách nên người bị ẩn
- * vẫn giữ chỗ. Vợ giữ thứ vợ, người không có bố giữ nguyên; con dâu
- * chưa rõ chồng xếp sau dãy con của bố.
+ * vẫn giữ chỗ. Vợ giữ thứ vợ, người không có Cha giữ nguyên; con dâu
+ * chưa rõ chồng xếp sau dãy con của Cha.
  */
 export function normalizeSiblingThuTu(members: Member[]): Member[] {
   const order = motherWifeOrder(members);
@@ -454,7 +454,7 @@ export function normalizeSiblingThuTu(members: Member[]): Member[] {
         thuTu.set(m.id, numberedCount + dauRank);
         continue;
       }
-      const key = ''; // order chung từ bố: một dãy liên tục cả nhà
+      const key = ''; // order chung từ Cha: một dãy liên tục cả nhà
       const n = (count.get(key) ?? 0) + 1;
       count.set(key, n);
       thuTu.set(m.id, n);
@@ -518,7 +518,7 @@ export function applySiblingOrderShift(
   }
 
   // Các nhóm bị ảnh hưởng: id_bo cũ + mới của hàng sắp ghi/xoá.
-  // Order tính chung theo bố (chốt 02/01/2027 08:21): một dãy liên tục
+  // Order tính chung theo Cha (chốt 02/01/2027 08:21): một dãy liên tục
   // gộp các mẹ theo thứ tự vợ, dịch thứ tự trong cả nhà.
   const groupKey = (m: Member): string =>
     `${String(m.id_bo).trim()}|${isStandaloneDaughterInLaw(m) ? '__dau__' : ''}`;
@@ -526,7 +526,7 @@ export function applySiblingOrderShift(
   const noteFather = (m: Member | undefined) => {
     if (m && (isNumberedChild(m) || isStandaloneDaughterInLaw(m))) {
       affectedFathers.add(groupKey(m));
-      // Dãy con đổi thì con dâu chưa rõ chồng cùng bố cũng dịch theo cuối dãy.
+      // Dãy con đổi thì con dâu chưa rõ chồng cùng Cha cũng dịch theo cuối dãy.
       affectedFathers.add(`${String(m.id_bo).trim()}|__dau__`);
     }
   };
@@ -579,9 +579,9 @@ export function applySiblingOrderShift(
       const prev = prevById.get(id);
       return prev && (isNumberedChild(prev) || isStandaloneDaughterInLaw(prev)) && groupKey(prev) === fatherId;
     });
-    // Người rời nhóm (đổi bố/mẹ/vai trò) cũng là biến động: nhà cũ phải
+    // Người rời nhóm (đổi Cha/mẹ/vai trò) cũng là biến động: nhà cũ phải
     // đóng hở như khi xoá. Nhóm con dâu chưa rõ chồng dịch theo khi dãy
-    // con cùng bố thêm/bớt người.
+    // con cùng Cha thêm/bớt người.
     const coRoiNhom = updatedRows.some((row) => {
       const prev = prevById.get(row.id);
       return prev && (isNumberedChild(prev) || isStandaloneDaughterInLaw(prev)) &&
@@ -636,7 +636,7 @@ export function applySiblingOrderShift(
       .sort(bySiblingOrder)) {
       ordered.push(kid);
     }
-    // Con dâu chưa rõ chồng xếp sau dãy con của cùng bố.
+    // Con dâu chưa rõ chồng xếp sau dãy con của cùng Cha.
     const dauOffset = ordered.some((m) => isStandaloneDaughterInLaw(m))
       ? [...nextById.values()].filter(
           (m) => isNumberedChild(m) && String(m.id_bo).trim() === String(ordered[0]?.id_bo || '').trim(),
@@ -752,8 +752,8 @@ export function applyWifeOrderShift(
 // hoa con gái đổi trắng → xanh):
 //   M  = đã mất (mọi người đã mất, 74 người)
 //   ✿ đỏ  = con dâu (vo_dau, 92 người)   |   ✿ xanh = con gái (con_gai, 135 người)
-//   ★ đỏ  = con trưởng (con trai có thu_tu nhỏ nhất trong các con trai của bố, 79 người)
-//   ★ viền vàng = đích tôn (con trưởng mà bố cũng là con trưởng, 32 người)
+//   ★ đỏ  = con trưởng (con trai có thu_tu nhỏ nhất trong các con trai của Cha, 79 người)
+//   ★ viền vàng = đích tôn (con trưởng mà Cha cũng là con trưởng, 32 người)
 //   ?  = chưa xác minh (cột chua_xac_minh; mặc định đời 1–3)
 // M / hoa / sao tính tự động từ dữ liệu sẵn có; chỉ "?" là cờ nhập tay.
 // ---------------------------------------------------------------------------
@@ -763,7 +763,7 @@ export interface PersonSymbols {
   isDeceased: boolean;
   /** 'red' = con dâu (vo_dau), 'blue' = con gái (con_gai), null = không phải. */
   flower: 'red' | 'blue' | null;
-  /** Con trưởng (con trai đầu của bố). */
+  /** Con trưởng (con trai đầu của Cha). */
   isEldestSon: boolean;
   /** Đích tôn (con trưởng của một con trưởng). */
   isDirectGrandson: boolean;
@@ -901,7 +901,7 @@ export function detectDataWarnings(members: Member[]): DataWarning[] {
     }
 
     if (m.vai_tro === 'con_re') {
-      // Con rể: id_chong = mã vợ (con_gai cùng đời); không cần bố/mẹ.
+      // Con rể: id_chong = mã vợ (con_gai cùng đời); không cần Cha/mẹ.
       if (!m.id_chong) {
         warnings.push({
           id: `missing-wife-${m.id}`,
@@ -979,14 +979,14 @@ export function detectDataWarnings(members: Member[]): DataWarning[] {
             memberName: m.ho_ten,
             doi: m.doi,
             vaiTro: m.vai_tro,
-            message: `Đời con (Đời ${m.doi}) ≠ Đời bố ${father.ho_ten} + 1 (chuẩn là Đời ${father.doi + 1}).`,
+            message: `Đời con (Đời ${m.doi}) ≠ Đời Cha ${father.ho_ten} + 1 (chuẩn là Đời ${father.doi + 1}).`,
           });
         }
       }
     }
 
     // 1b. Mẹ (id_me): sai mã / sai vai trò / lệch đời = cảnh báo đứt đường dẫn;
-    // mẹ không phải vợ của bố chỉ cảnh báo (không chặn lưu).
+    // mẹ không phải vợ của Cha chỉ cảnh báo (không chặn lưu).
     if (m.id_me && m.vai_tro !== 'con_re') {
       const mother = byId.get(m.id_me);
       if (!mother) {
@@ -1018,7 +1018,7 @@ export function detectDataWarnings(members: Member[]): DataWarning[] {
             memberName: m.ho_ten,
             doi: m.doi,
             vaiTro: m.vai_tro,
-            message: `Mẹ ${mother.ho_ten} không phải vợ của bố — kiểm tra lại gán mẹ.`,
+            message: `Mẹ ${mother.ho_ten} không phải vợ của Cha — kiểm tra lại gán mẹ.`,
           });
         }
       } else if (!(mother.vai_tro === 'con_gai' && m.id_bo === mother.id)) {
@@ -1066,17 +1066,17 @@ export function validateNewMember(
   const byId = new Map(members.map((m) => [m.id, m]));
   if (!data.ho_ten.trim()) return { ok: false, error: 'Họ và tên không được để trống.' };
   if (data.vai_tro === 'vo_dau' && !data.id_chong.trim() && data.id_bo.trim()) {
-    // Con dâu chưa rõ chồng: nối theo bố/mẹ đời trước (id_bo), đời = đời bố + 1.
+    // Con dâu chưa rõ chồng: nối theo Cha/mẹ đời trước (id_bo), đời = đời Cha + 1.
     const father = byId.get(data.id_bo.trim());
     if (!father) return { ok: false, error: `Người thân đã chọn không tồn tại.` };
     if (father.vai_tro !== 'xuat_dinh' && !isMotherLink(father)) {
-      return { ok: false, error: 'Bố của con dâu phải là người Suất đinh (hoặc mẹ nối theo mẹ).' };
+      return { ok: false, error: 'Cha của con dâu phải là người Suất đinh (hoặc mẹ nối theo mẹ).' };
     }
     if (father.doi !== data.doi - 1) {
-      return { ok: false, error: `Đời con dâu phải bằng Đời bố + 1 (${father.ho_ten}, Đời ${father.doi} → Đời ${father.doi + 1}).` };
+      return { ok: false, error: `Đời con dâu phải bằng Đời Cha + 1 (${father.ho_ten}, Đời ${father.doi} → Đời ${father.doi + 1}).` };
     }
   } else if (data.vai_tro === 'con_re') {
-    // Con rể: id_chong lưu mã vợ (con_gai cùng đời), không cần bố.
+    // Con rể: id_chong lưu mã vợ (con_gai cùng đời), không cần Cha.
     if (!data.id_chong.trim()) {
       return { ok: false, error: 'Con rể bắt buộc phải chọn vợ (con gái trong họ).' };
     }
@@ -1090,7 +1090,7 @@ export function validateNewMember(
     }
   } else if (data.vai_tro === 'vo_dau') {
     if (!data.id_chong.trim()) {
-      return { ok: false, error: 'Vợ / Con dâu bắt buộc phải chọn chồng, hoặc chọn bố chồng nếu chưa rõ chồng.' };
+      return { ok: false, error: 'Vợ / Con dâu bắt buộc phải chọn chồng, hoặc chọn Cha chồng nếu chưa rõ chồng.' };
     }
     const husband = byId.get(data.id_chong.trim());
     if (!husband) {
@@ -1107,19 +1107,19 @@ export function validateNewMember(
     }
   } else {
     if (!data.id_bo.trim()) {
-      return { ok: false, error: 'Suất đinh / Con gái bắt buộc phải nối bố/mẹ.' };
+      return { ok: false, error: 'Suất đinh / Con gái bắt buộc phải nối Cha/mẹ.' };
     }
     const father = byId.get(data.id_bo.trim());
     if (!father) {
       return { ok: false, error: `Người thân đã chọn không tồn tại.` };
     }
     if (father.vai_tro !== 'xuat_dinh' && !isMotherLink(father)) {
-      return { ok: false, error: 'Bố phải là suất đinh (hoặc mẹ, trong trường hợp nối theo mẹ đã xác nhận).' };
+      return { ok: false, error: 'Cha phải là suất đinh (hoặc mẹ, trong trường hợp nối theo mẹ đã xác nhận).' };
     }
     if (father.doi !== data.doi - 1) {
       return {
         ok: false,
-        error: `Đời của con phải bằng Đời bố + 1 (${father.ho_ten}, Đời ${father.doi} → con phải là Đời ${father.doi + 1}).`,
+        error: `Đời của con phải bằng Đời Cha + 1 (${father.ho_ten}, Đời ${father.doi} → con phải là Đời ${father.doi + 1}).`,
       };
     }
   }
@@ -1146,7 +1146,7 @@ export function canAddMember(
   void members;
   if (targetType === 'vo_dau') return current.vai_tro === 'xuat_dinh';
   if (targetType === 'con_re') return current.vai_tro === 'con_gai';
-  // Con nối theo bố suất đinh hoặc theo mẹ con_gai.
+  // Con nối theo Cha suất đinh hoặc theo mẹ con_gai.
   return current.vai_tro === 'xuat_dinh' || current.vai_tro === 'con_gai';
 }
 
@@ -1210,13 +1210,13 @@ export function reassignThuTuByAge(members: Member[]): Member[] {
 }
 
 export interface FamilyRelations {
-  /** Bố suất đinh (id_bo). Null nếu nối theo mẹ / chưa nối. */
+  /** Cha suất đinh (id_bo). Null nếu nối theo mẹ / chưa nối. */
   father: Member | null;
   /** Mẹ theo id_me; trường hợp nối theo mẹ thì là mẹ con_gai ở id_bo. */
   mother: Member | null;
-  /** Hàng id_bo thô (bố suất đinh hoặc mẹ con_gai nối theo mẹ). */
+  /** Hàng id_bo thô (Cha suất đinh hoặc mẹ con_gai nối theo mẹ). */
   parentLink: Member | null;
-  /** Các vợ của bố (để Admin chọn mẹ khi id_me còn trống). */
+  /** Các vợ của Cha (để Admin chọn mẹ khi id_me còn trống). */
   fatherWives: Member[];
   spouse: Member | null;
   children: Member[];
@@ -1245,7 +1245,7 @@ export function getFamilyRelations(members: Member[], memberId: string): FamilyR
   const parentLink = member.id_bo ? (byId.get(member.id_bo) ?? null) : null;
   const father = parentLink && parentLink.vai_tro === 'xuat_dinh' ? parentLink : null;
   // Mẹ: ưu tiên id_me; nối theo mẹ (id_bo trỏ về mẹ con_gai) thì mẹ chính là
-  // hàng id_bo — không hiện trùng một người ở cả dòng Bố lẫn dòng Mẹ.
+  // hàng id_bo — không hiện trùng một người ở cả dòng Cha lẫn dòng Mẹ.
   const mother =
     (member.id_me ? (byId.get(member.id_me) ?? null) : null) ??
     (parentLink && isMotherLink(parentLink) ? parentLink : null);
@@ -1255,11 +1255,11 @@ export function getFamilyRelations(members: Member[], memberId: string): FamilyR
         .sort((a, b) => (a.thu_tu ?? 999) - (b.thu_tu ?? 999))
     : [];
   const spouse: Member | null = getSpouses(members, member)[0] ?? null;
-  // Con của một người: suất đinh/con_gai theo bố/mẹ (cây vẫn nhóm theo bố);
+  // Con của một người: suất đinh/con_gai theo Cha/mẹ (cây vẫn nhóm theo Cha);
   // vợ/con dâu theo id_me (các con đã gán mẹ là người này).
   const bySiblingOrder = originalOrderComparator(members);
   // Chỉ suất đinh/con gái mới là con/anh chị em trong dãy order; vợ và
-  // con dâu chưa rõ chồng (id_bo trỏ bố chồng) không lẫn vào danh sách.
+  // con dâu chưa rõ chồng (id_bo trỏ Cha chồng) không lẫn vào danh sách.
   const laCon = (m: Member) => m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai';
   const children = members
     .filter((m) =>
@@ -1277,7 +1277,7 @@ export function getFamilyRelations(members: Member[], memberId: string): FamilyR
         .filter((m) => laCon(m) && m.id !== member.id && m.id_bo === parentLink.id)
         .sort(bySiblingOrder)
     : [];
-  // Hiển thị order chung từ bố (chốt 02/01/2027 08:21): đánh lại 1..N
+  // Hiển thị order chung từ Cha (chốt 02/01/2027 08:21): đánh lại 1..N
   // liên tục cả nhà theo thứ tự đã sắp (gộp mẹ theo thứ tự vợ, trong
   // mẹ theo order gốc), không tin thu_tu tuyệt đối đang lưu trong DB.
   const rankChung = (list: Member[], self?: Member): Member[] => {
@@ -1286,7 +1286,7 @@ export function getFamilyRelations(members: Member[], memberId: string): FamilyR
     full.forEach((m, i) => rank.set(m.id, i + 1));
     return list.map((m) => ({ ...m, thu_tu: rank.get(m.id) ?? m.thu_tu }));
   };
-  // Con của một người vợ vẫn mang số chung từ bố (vd con vợ hai nhà
+  // Con của một người vợ vẫn mang số chung từ Cha (vd con vợ hai nhà
   // Biên là 9..12), nên hạng tính trên toàn bộ con của chồng.
   const rankedChildren = (() => {
     const fatherId =
@@ -1449,7 +1449,7 @@ export function buildLunarAnniversaryCalendar(members: Member[]): {
     }
     if (m.id_bo) {
       const p = byId.get(m.id_bo);
-      if (p) return `${p.vai_tro === 'con_gai' ? 'Mẹ' : 'Bố'}: ${p.ho_ten}`;
+      if (p) return `${p.vai_tro === 'con_gai' ? 'Mẹ' : 'Cha'}: ${p.ho_ten}`;
     }
     return '';
   };
@@ -1479,7 +1479,7 @@ export function buildLunarAnniversaryCalendar(members: Member[]): {
 
 /**
  * Tự nối con rể từ ghi chú khi nhập dữ liệu: người ghi tạm Con trai,
- * không có bố, ghi chú "Con rể..., chồng của X (mã)" thì đổi thành
+ * không có Cha, ghi chú "Con rể..., chồng của X (mã)" thì đổi thành
  * con_re, id_chong = mã vợ, cùng đời vợ. Chỉ nối khi nhận diện chắc
  * chắn một vợ con_gai; còn lại giữ nguyên.
  */

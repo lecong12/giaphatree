@@ -3,7 +3,7 @@
 // HUSB/WIFE/CHIL, FAMS/FAMC) kèm thẻ riêng _ID/_VAI_TRO/_GENERATION…
 // để nhập lại giaphatree không mất mã, vai trò, đời, thứ tự.
 // Nhập: đọc GEDCOM chuẩn của app khác (không thẻ riêng) vẫn được —
-// suy vai trò vợ theo FAM, đời theo quan hệ bố/chồng, chỉ THÊM người mới.
+// suy vai trò vợ theo FAM, đời theo quan hệ Cha/chồng, chỉ THÊM người mới.
 import type { Member } from '../types/genealogy';
 import type { ExcelImportResult, ExcelIssue } from './excelImport';
 import { locNguoiTrungLap } from './chongTrungNhap';
@@ -246,7 +246,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
       const chil = idOf.get(c.trim());
       if (!chil) continue;
       // Con có thể xuất hiện ở nhiều FAM (nuôi/con riêng): giữ FAM đầu
-      // tiên, không để FAM sau ghi đè bố/mẹ/order của FAM gốc.
+      // tiên, không để FAM sau ghi đè Cha/mẹ/order của FAM gốc.
       if (conThuTu.has(chil)) continue;
       if (husb) boOf.set(chil, husb);
       if (wife) meOf.set(chil, wife);
@@ -283,8 +283,8 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
     };
   });
   const rawById = new Map(raw.map((x) => [x.id, x]));
-  // Suy con rể từ FAM chuẩn (file app khác, không _VAI_TRO): vợ có bố mẹ
-  // trong file (con gái trong họ) còn chồng không có bố mẹ trong file
+  // Suy con rể từ FAM chuẩn (file app khác, không _VAI_TRO): vợ có Cha mẹ
+  // trong file (con gái trong họ) còn chồng không có Cha mẹ trong file
   // (người họ khác) -> chồng là con rể, vợ là con gái. _VAI_TRO tường
   // minh luôn thắng; một phía tường minh thì phía kia theo.
   for (const { husb, wife } of famPairs) {
@@ -313,7 +313,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
     }
   }
 
-  // Đời: thẻ riêng nếu có; không thì suy: vợ = đời chồng, con = đời bố + 1, gốc = 1.
+  // Đời: thẻ riêng nếu có; không thì suy: vợ = đời chồng, con = đời Cha + 1, gốc = 1.
   const doiOf = new Map<string, number>();
   const tinhDoi = (id: string, depth = 0): number => {
     if (doiOf.has(id)) return doiOf.get(id)!;
@@ -381,7 +381,7 @@ export function parseGedcom(text: string, existing: Member[], opts: { replaceAll
     });
   }
   // _ORDER/CHIL đánh theo từng FAM (từng mẹ); thu_tu lưu order chung
-  // từ bố, gộp các FAM cùng chồng theo thứ tự vợ, liên tục cả nhà.
+  // từ Cha, gộp các FAM cùng chồng theo thứ tự vợ, liên tục cả nhà.
   const addedChung = normalizeSiblingThuTu(added);
   added.length = 0;
   added.push(...addedChung);

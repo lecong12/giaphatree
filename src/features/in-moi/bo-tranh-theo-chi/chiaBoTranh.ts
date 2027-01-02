@@ -187,7 +187,7 @@ const doiCua = (ms: Member[]) => ms.reduce((a, m) => Math.max(a, m.doi), 0);
 const tenFileTu = (s: string) => boDau(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /**
- * Các cụ trực hệ từ Đời 1 xuống tới bố của gốc (theo id_bo), KÈM vợ của
+ * Các cụ trực hệ từ Đời 1 xuống tới Cha của gốc (theo id_bo), KÈM vợ của
  * từng cụ (29/12/2026: đời 1–4 ở tờ phái chưa có tên vợ — chuỗi Mao,
  * Nên, Hạnh, Tống chỉ tên chồng; vợ hiện trong ô ngang của chồng, tên
  * rút gọn 3 âm tiết cuối, màu tím nhạt như các đời khác). Không kèm
@@ -282,7 +282,7 @@ export function chiaBoTranh(allMembers: Member[], tuyChon: TuyChonChia = {}): Bo
   }
   // Theo phái: tờ tổng dựng sau khi có chi/vo (mọi người trừ con cháu phái).
 
-  // Tờ của một nhóm chi anh em (cùng bố R): đường lên tổ + R + vợ R + các chi.
+  // Tờ của một nhóm chi anh em (cùng Cha R): đường lên tổ + R + vợ R + các chi.
   const toNhom = (r: Member, nhom: Member[], kemConLe: Member[] = []): Member[] => {
     const ids = new Set<string>();
     for (const s of nhom) for (const m of chi(s.id)) ids.add(m.id);

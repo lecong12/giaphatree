@@ -179,7 +179,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
   );
 
   const [transform, setTransform] = useState({ x: 40, y: 30, scale: 1 });
-  // Neo thẻ vừa bấm thu/xổ: giữ thẻ đứng yên trên màn hình sau khi bố
+  // Neo thẻ vừa bấm thu/xổ: giữ thẻ đứng yên trên màn hình sau khi Cha
   // cục co/dãn, để cha/ông không bị dịch trôi khỏi khung nhìn (trông
   // như bị thu luôn — lỗi 28/12/2026).
   const neoTheRef = useRef<{ id: string; tamX: number; tamY: number } | null>(null);
@@ -782,7 +782,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
           <Link2 className="w-4 h-4 text-amber-300 shrink-0" />
           <span className="truncate-vn">
             Đang chọn nhánh nối cho <strong>{connectingSource.ho_ten}</strong> (
-            {connectingSource.vai_tro === 'vo_dau' ? 'chạm vào thẻ Chồng màu Đỏ' : 'chạm vào thẻ Bố màu Đỏ'})
+            {connectingSource.vai_tro === 'vo_dau' ? 'chạm vào thẻ Chồng màu Đỏ' : 'chạm vào thẻ Cha màu Đỏ'})
           </span>
           <button
             type="button"
@@ -831,7 +831,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
           {showUnlinkedTray && (
             <div className="mt-1.5 bg-white/95 backdrop-blur border border-amber-300 rounded-xl shadow-xl p-2.5 max-h-52 overflow-y-auto space-y-1.5">
               <div className="text-[11px] text-stone-500 font-medium">
-                Các thẻ thiếu mã bố / mã chồng (Admin có thể nối lại trong Tab 🛠️ Sửa & Nối nhánh):
+                Các thẻ thiếu mã Cha / mã chồng (Admin có thể nối lại trong Tab 🛠️ Sửa & Nối nhánh):
               </div>
               {layout.unlinkedMembers.map((u) => (
                 <div
@@ -843,7 +843,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                     <div className="font-bold text-stone-900">{u.ho_ten}</div>
                     <div className="text-[10px] text-stone-500">
                       Đời {u.doi} •{' '}
-                      {u.vai_tro === 'vo_dau' ? 'Vợ/Dâu chưa rõ chồng' : u.vai_tro === 'con_re' ? 'Con rể chưa nối vợ' : 'Chưa nối bố/mẹ'}
+                      {u.vai_tro === 'vo_dau' ? 'Vợ/Dâu chưa rõ chồng' : u.vai_tro === 'con_re' ? 'Con rể chưa nối vợ' : 'Chưa nối Cha/mẹ'}
                     </div>
                   </div>
                   {editableMode && onStartConnect && (
@@ -1673,7 +1673,7 @@ const OrgMemberCard: React.FC<OrgMemberCardProps> = React.memo(
                   type="button"
                   onClick={() => onCutMemberLink?.(member)}
                   className="px-1.5 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold flex items-center gap-0.5 cursor-pointer"
-                  title="Ngắt liên kết bố/chồng hiện tại"
+                  title="Ngắt liên kết Cha/chồng hiện tại"
                 >
                   <Scissors className="w-2.5 h-2.5" />
                 </button>

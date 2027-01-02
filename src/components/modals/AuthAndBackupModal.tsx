@@ -200,7 +200,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     historyAvailable: boolean;
     notice?: string;
     conflictCount?: number;
-    /** Lệnh 013: id người mới nhập Excel chưa có bố (R2 điền sẵn lý do). */
+    /** Lệnh 013: id người mới nhập Excel chưa có Cha (R2 điền sẵn lý do). */
     unlinkedNewIds?: string[];
     /** File gốc để đọc lại + cấp lại mã khi bấm Tải bản mới nhất, áp lại. */
     sourceFile?: { kind: 'excel' | 'gedcom'; file: File };
@@ -516,7 +516,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
         fileName: 'go-ban-sao-nhap-lap',
         history: [],
         historyAvailable: false,
-        notice: `Tìm thấy ${kq.removeIds.length} bản sao của ${kq.groupCount} người (cùng tên, đời, vai trò và quan hệ bố/mẹ/chồng). Chỉ xóa bản sao, giữ bản đầy đủ/mã gốc hơn và nối lại quan hệ sang bản giữ. Nên sao lưu trước khi lưu.`,
+        notice: `Tìm thấy ${kq.removeIds.length} bản sao của ${kq.groupCount} người (cùng tên, đời, vai trò và quan hệ Cha/mẹ/chồng). Chỉ xóa bản sao, giữ bản đầy đủ/mã gốc hơn và nối lại quan hệ sang bản giữ. Nên sao lưu trước khi lưu.`,
         mode: 'replaceAll',
         cleanup: true,
         nonce: Date.now(),
@@ -553,7 +553,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
         history: [],
         historyAvailable: false,
         notice:
-          'Chỉ đổi cột Thứ tự về order chung từ bố (gộp mẹ theo thứ tự vợ, con gái gộp chung con trai), ' +
+          'Chỉ đổi cột Thứ tự về order chung từ Cha (gộp mẹ theo thứ tự vợ, con gái gộp chung con trai), ' +
           'không đụng tên, quan hệ hay ảnh. File gốc đã qua kiểm tra tổng 992 người. ' +
           'Soát các dòng rồi bấm Lưu, hoặc Hủy để không ghi gì.',
         mode: 'partial',
@@ -728,8 +728,8 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
           defaultBypassReason={
             compareState.unlinkedNewIds?.length
               ? (issue) =>
-                  issue.rule === 'R2' && compareState.unlinkedNewIds!.includes(issue.memberId) && /chưa nối bố/.test(issue.message)
-                    ? 'Nhập Excel: chưa biết bố, để ở hàng Chưa nối'
+                  issue.rule === 'R2' && compareState.unlinkedNewIds!.includes(issue.memberId) && /chưa nối Cha/.test(issue.message)
+                    ? 'Nhập Excel: chưa biết Cha, để ở hàng Chưa nối'
                     : ''
               : undefined
           }

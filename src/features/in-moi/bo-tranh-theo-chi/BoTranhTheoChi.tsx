@@ -197,7 +197,7 @@ export function BoTranhTheoChi({ members, settings, calligraphyLeft, calligraphy
             {bo.to.length} tờ cho {bo.tong} người.{' '}
             {bo.sot.length === 0
               ? 'Ai cũng có mặt trên ít nhất một tờ.'
-              : `${bo.sot.length} người chưa có trên tờ nào (thường do chưa nối bố): ${bo.sot.slice(0, 20).map((m) => `${tenDep(m)} (Đời ${m.doi})`).join(', ')}${bo.sot.length > 20 ? '…' : ''}`}
+              : `${bo.sot.length} người chưa có trên tờ nào (thường do chưa nối Cha): ${bo.sot.slice(0, 20).map((m) => `${tenDep(m)} (Đời ${m.doi})`).join(', ')}${bo.sot.length > 20 ? '…' : ''}`}
           </div>
           {bo.phai.length > 0 && (
             <div className="text-sm text-stone-800">

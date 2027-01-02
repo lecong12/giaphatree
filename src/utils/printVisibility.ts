@@ -35,7 +35,7 @@ export function membersForDisplay(input: Member[]): Member[] {
       next = { ...next, id_bo: nearestVisibleAncestor(m.id_bo) };
     }
     if (m.id_me && !visible.has(m.id_me)) {
-      // Mẹ ẩn: giữ quan hệ id_me; nếu mẹ là vợ của bố thì giữ luôn hạng
+      // Mẹ ẩn: giữ quan hệ id_me; nếu mẹ là vợ của Cha thì giữ luôn hạng
       // vợ của mẹ để sắp anh chị em như khi mẹ còn hiện.
       const mother = byId.get(m.id_me);
       if (mother?.vai_tro === 'vo_dau' && String(mother.id_chong || '').trim() === String(m.id_bo || '').trim()) {
@@ -50,7 +50,7 @@ export function membersForDisplay(input: Member[]): Member[] {
         : { ...next, vai_tro: 'con_gai', id_chong: '', id_bo: '' };
     }
     if (m.vai_tro === 'con_re' && m.id_chong && !visible.has(m.id_chong)) {
-      // Vợ bị ẩn: neo con rể vào bố vợ gần nhất còn hiện để không mất người.
+      // Vợ bị ẩn: neo con rể vào Cha vợ gần nhất còn hiện để không mất người.
       const wife = byId.get(m.id_chong);
       const anchor = wife?.id_bo ? nearestVisibleAncestor(wife.id_bo) : '';
       next = anchor

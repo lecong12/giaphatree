@@ -90,7 +90,7 @@ const lech = nhap.added.filter((a) => {
   const m = byId.get(a.id);
   return !m || m.ho_ten !== a.ho_ten || m.doi !== a.doi || (m.id_bo || '') !== (a.id_bo || '') || (m.id_chong || '') !== (a.id_chong || '') || m.vai_tro !== a.vai_tro;
 });
-check('CSV nhập lại: giữ mã, tên, đời, bố, chồng, vai trò', lech.length === 0, lech.slice(0, 3).map((x) => x.id).join());
+check('CSV nhập lại: giữ mã, tên, đời, Cha, chồng, vai trò', lech.length === 0, lech.slice(0, 3).map((x) => x.id).join());
 check('CSV hàm riêng khớp gói', taoCsvMauDonGian(members).replace(/^\uFEFF/, '') === csv.replace(/^\uFEFF/, ''));
 
 // 3. Đọc gói

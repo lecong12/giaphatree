@@ -65,7 +65,7 @@ export function ToiLaAiTrongChiTiet({
           Người này gọi bạn là: <b className="text-sky-800">{xh.bCallsA}</b>
         </div>
       ) : (
-        <div className="text-sky-900">Chưa tính được xưng hô với bạn (thiếu bố mẹ hoặc chồng trên cây).</div>
+        <div className="text-sky-900">Chưa tính được xưng hô với bạn (thiếu Cha mẹ hoặc chồng trên cây).</div>
       )}
       <div className="text-xs text-sky-800 mt-1">
         Bạn là: {toi.ho_ten} (Đời {toi.doi})

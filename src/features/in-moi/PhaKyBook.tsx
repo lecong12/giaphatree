@@ -72,7 +72,7 @@ function Muc({ m }: { m: PhaKyMuc }) {
           {m.me && <>bà <Ten lk={m.me} /></>}
         </div>
       )}
-      {m.chuaNoiBo && <div className="pha-ky-thieu">Chưa nối được với bố trong gia phả</div>}
+      {m.chuaNoiBo && <div className="pha-ky-thieu">Chưa nối được với Cha trong gia phả</div>}
       {m.vo.map((v) => (
         <div key={v.id} className="pha-ky-vo">
           <span className="pha-ky-nhan">{v.nhan}:</span> {v.hoTen}

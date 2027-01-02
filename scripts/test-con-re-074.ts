@@ -56,7 +56,7 @@ check('validate lệch đời vợ bị chặn', !validateNewMember(members, { .
 check('validate con_re Nữ bị chặn', !validateNewMember(members, { ...base, gioi_tinh: 'Nu' }).ok);
 check('canAdd con_re từ con_gai', canAddMember(members, vo, 'con_re') && !canAddMember(members, members[2], 'con_re'));
 
-// Cảnh báo + R2/R3: con rể đúng không sinh lỗi bố/mẹ
+// Cảnh báo + R2/R3: con rể đúng không sinh lỗi Cha/mẹ
 check('detectDataWarnings sạch', detectDataWarnings(members).length === 0, JSON.stringify(detectDataWarnings(members)));
 const r = checkDataRules(members, { nowYear: 2026 });
 check('dataRules R2=0 R3=0 R4 không tính con rể', r.counts.R2 === 0 && r.counts.R3 === 0 && !r.issues.some((i: { memberId: string }) => i.memberId === 'D3_002'), JSON.stringify(r.issues));
@@ -118,7 +118,7 @@ check('không gợi ý khi ghi chú thường', goiYVoConRe(members, members[2])
 const excelRows: unknown[][] = [
   ['Đời bắt đầu nhánh', 1],
   [],
-  ['Mã người (tự sinh)', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã bố', 'Tên bố', 'Mã mẹ', 'Tên mẹ', 'Mã chồng', 'Tên chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Kiểm tra'],
+  ['Mã người (tự sinh)', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã Cha', 'Tên Cha', 'Mã mẹ', 'Tên mẹ', 'Mã chồng', 'Tên chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Kiểm tra'],
   ['D1_001', 'LÊ CÔNG TỔ', 'NGÀI ĐẦU HỌ', 'Nam', 1, 1, '', '', '', '', '', '', '', '1900', '', '', ''],
   ['D1_001_V1', 'VỢ TỔ', 'Vợ', 'Nữ', 1, 1, '', '', '', '', 'D1_001', '', '', '1901', '', '', ''],
   ['D2_001', 'LÊ THỊ THÔNG', 'Con gái', 'Nữ', 2, 1, 'D1_001', '', 'D1_001_V1', '', '', '', '1925', '2000', '', '', ''],
@@ -127,7 +127,7 @@ const excelRows: unknown[][] = [
 const impXl = parseGiaPhaRows(excelRows, []);
 check('Excel đơn giản: 0 lỗi, đủ 4 người', impXl.errors.length === 0 && impXl.added.length === 4, JSON.stringify(impXl.errors));
 const reXl = impXl.added.find((m) => m.id === 'D2_002');
-check('Excel đơn giản: con rể nối vợ, đời theo vợ, không bố', reXl?.vai_tro === 'con_re' && reXl?.id_chong === 'D2_001' && reXl?.doi === 2 && reXl?.id_bo === '' && reXl?.gioi_tinh === 'Nam');
+check('Excel đơn giản: con rể nối vợ, đời theo vợ, không Cha', reXl?.vai_tro === 'con_re' && reXl?.id_chong === 'D2_001' && reXl?.doi === 2 && reXl?.id_bo === '' && reXl?.gioi_tinh === 'Nam');
 check('Excel đơn giản: con rể không tính Chưa nối', impXl.unlinkedCount === 0);
 
 // Xuất Excel tổng -> dòng con rể giữ nhãn + mã vợ; nhập lại vòng tròn
@@ -139,7 +139,7 @@ check('dòng Excel con rể: nhãn/Nam/mã vợ', rowRe[2] === 'Con rể' && row
 
 // Excel STT: Nam ghi cột Chồng = STT vợ con gái
 const sttRows: unknown[][] = [
-  ['STT', 'Họ và tên', 'Giới tính', 'Đời', 'Bố (STT)', 'Mẹ (STT)', 'Chồng (STT)'],
+  ['STT', 'Họ và tên', 'Giới tính', 'Đời', 'Cha (STT)', 'Mẹ (STT)', 'Chồng (STT)'],
   [1, 'LÊ CÔNG TỔ', 'Nam', 1, '', '', ''],
   [2, 'VỢ TỔ', 'Nữ', 1, '', '', 1],
   [3, 'LÊ THỊ THÔNG', 'Nữ', '', 1, 2, ''],
@@ -157,7 +157,7 @@ const back = parseGedcom(ged, []);
 const reBack = back.added.find((m) => m.id === 'D3_002');
 check('GEDCOM nhập lại giữ con rể/vợ/đời', back.errors.length === 0 && reBack?.vai_tro === 'con_re' && reBack?.id_chong === 'D3_001' && reBack?.doi === 3 && reBack?.id_bo === '', JSON.stringify(back.errors));
 
-// GEDCOM chuẩn không thẻ riêng: vợ có bố mẹ trong file, chồng không -> con rể
+// GEDCOM chuẩn không thẻ riêng: vợ có Cha mẹ trong file, chồng không -> con rể
 const std = [
   '0 HEAD', '1 CHAR UTF-8',
   '0 @I1@ INDI', '1 NAME Lê Công Cha', '1 SEX M',
@@ -185,11 +185,11 @@ check('CSV giữ con_re/mã vợ/Nam', csvBack.errors.length === 0 && reCsv?.vai
 // Nhập lại file chuẩn: Con trai tạm + ghi chú con rể -> tự nối vợ, hết Chưa nối
 const chuanRows: unknown[][] = [
   [], [],
-  ['Mã người (tự sinh)', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã bố', 'Tên bố', 'Mã mẹ', 'Tên mẹ', 'Mã chồng', 'Tên chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Kiểm tra'],
+  ['Mã người (tự sinh)', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã Cha', 'Tên Cha', 'Mã mẹ', 'Tên mẹ', 'Mã chồng', 'Tên chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Kiểm tra'],
   ['D1_001', 'LÊ CÔNG TỔ', 'NGÀI ĐẦU HỌ', 'Nam', 1, 1, '', '', '', '', '', '', '', '1900', '', '', ''],
   ['D1_001_V1', 'VỢ TỔ', 'Vợ', 'Nữ', 1, 1, '', '', '', '', 'D1_001', '', '', '1901', '', '', ''],
   ['D2_001', 'LÊ THỊ TÌNH(BA)', 'Con gái', 'Nữ', 2, 1, 'D1_001', '', 'D1_001_V1', '', '', '', '1925', '', '', '', ''],
-  ['D2_002', 'NGUYỄN VĂN SƠN', 'Con trai', 'Nam', 2, 1, '', '', '', '', '', '', '', '', '', 'Con rể của họ Lê Công, chồng của Lê Thị Tình(Ba) (D2_001). Mẫu Excel không có vai trò “Con rể” nên tạm ghi “Con trai”.', 'Thiếu Mã bố.'],
+  ['D2_002', 'NGUYỄN VĂN SƠN', 'Con trai', 'Nam', 2, 1, '', '', '', '', '', '', '', '', '', 'Con rể của họ Lê Công, chồng của Lê Thị Tình(Ba) (D2_001). Mẫu Excel không có vai trò “Con rể” nên tạm ghi “Con trai”.', 'Thiếu Mã Cha.'],
 ];
 const impChuan = parseGiaPhaRows(chuanRows, []);
 const reChuan = impChuan.added.find((m) => m.id === 'D2_002');

@@ -2,7 +2,7 @@
 //
 // Quy tắc anh Hán (15/12/2026): "gia phả chỉ quan tâm năm sinh, năm mất và
 // ngày giỗ thôi" — sách chỉ ghi năm (không ngày tháng dương), ngày giỗ âm,
-// quan hệ bố mẹ / vợ / con. Không in nghề nghiệp, địa chỉ, số điện thoại.
+// quan hệ Cha mẹ / vợ / con. Không in nghề nghiệp, địa chỉ, số điện thoại.
 // Người thiếu thông tin có dòng "Còn thiếu: …" để con cháu bổ sung.
 // Ý tưởng học từ giapha-os (homielab, MIT); mã viết lại cho app này.
 //
@@ -50,7 +50,7 @@ export interface PhaKyMuc extends PhaKyNguoi {
   vo: PhaKyVo[];
   conTrai: PhaKyLienKet[];
   conGai: PhaKyLienKet[];
-  /** Chưa nối được bố (không phải NGÀI ĐẦU HỌ). */
+  /** Chưa nối được Cha (không phải NGÀI ĐẦU HỌ). */
   chuaNoiBo: boolean;
 }
 
@@ -126,7 +126,7 @@ export function tenHoPhaKy(members: Member[], tenHoCaiDat?: string): string {
  * Dựng sách Phả ký từ toàn bộ danh sách. Chỉ lấy người hiện trên bản in
  * (membersForPrint: bỏ tích "hiển thị in" thì không có trong sách). Trong mỗi
  * đời, người xếp theo cành (duyệt cây từ NGÀI ĐẦU HỌ, anh chị em theo thứ tự cây)
- * để con cùng một nhà đứng liền nhau; người chưa nối bố xếp cuối đời.
+ * để con cùng một nhà đứng liền nhau; người chưa nối Cha xếp cuối đời.
  */
 export function buildPhaKy(allMembers: Member[], opts?: { tenHo?: string }): PhaKy {
   const members = membersForPrint(allMembers);

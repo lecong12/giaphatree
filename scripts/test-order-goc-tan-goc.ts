@@ -10,7 +10,7 @@ import { buildMemberDiff, applySelectedDiff } from '../src/utils/diffCompare';
 import { applySiblingOrderShift, applyWifeOrderShift } from '../src/utils/genealogyRules';
 import type { Member } from '../src/types/genealogy';
 
-const HEAD_SIMPLE = ['Mã người', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã bố', 'Mã mẹ', 'Mã chồng'];
+const HEAD_SIMPLE = ['Mã người', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã Cha', 'Mã mẹ', 'Mã chồng'];
 // Nhà mẫu: mẹ 1 có 4 con (2 HVVD trùng tên + con gái ở giữa), mẹ 2 có 2 con.
 const rows = [
   HEAD_SIMPLE,
@@ -99,7 +99,7 @@ assert.deepEqual(
 
 // Excel mẫu STT: thứ tự dòng theo từng mẹ là order; nhập Thêm sửa được
 // order sai sẵn, con gái gộp chung con trai trong cùng dãy.
-const HEAD_STT = ['STT *', 'Họ và tên *', 'Giới tính *', 'Đời', 'Bố (STT)', 'Tên bố (nếu không biết STT)', 'Mẹ (STT)', 'Chồng (STT)', 'Năm sinh', 'Trạng thái', 'Năm mất', 'Ngày giỗ âm', 'Biệt danh', 'Nơi an táng', 'Ghi chú'];
+const HEAD_STT = ['STT *', 'Họ và tên *', 'Giới tính *', 'Đời', 'Cha (STT)', 'Tên Cha (nếu không biết STT)', 'Mẹ (STT)', 'Chồng (STT)', 'Năm sinh', 'Trạng thái', 'Năm mất', 'Ngày giỗ âm', 'Biệt danh', 'Nơi an táng', 'Ghi chú'];
 const rowsStt = [
   HEAD_STT,
   [1, 'Ông STT', 'Nam', 1, '', '', '', '', '', 'Đã mất'],

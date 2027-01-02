@@ -77,7 +77,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
 
   if (!open || !draft) return null;
 
-  // Ứng viên Mẹ: các vợ của bố hiện tại; nối theo mẹ thì chính mẹ con_gai đó.
+  // Ứng viên Mẹ: các vợ của Cha hiện tại; nối theo mẹ thì chính mẹ con_gai đó.
   const draftFather = draft.id_bo ? allMembers.find((m) => m.id === draft.id_bo) : undefined;
   const motherCandidates =
     draftFather?.vai_tro === 'con_gai'
@@ -258,7 +258,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       <option value="">-- Chưa rõ / chưa gán mẹ --</option>
                       {currentMother && (
                         <option value={currentMother.id}>
-                          {currentMother.ho_ten} — hiện tại, không phải vợ của bố
+                          {currentMother.ho_ten} — hiện tại, không phải vợ của Cha
                         </option>
                       )}
                       {motherCandidates.map((c) => (
@@ -271,8 +271,8 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       {draft.vai_tro === 'vo_dau' || draft.vai_tro === 'con_re'
                         ? 'Vợ/con dâu/con rể không ghi mẹ (để trống).'
                         : motherCandidates.length === 0
-                          ? 'Bố chưa có vợ trong dữ liệu nên chưa chọn được mẹ.'
-                          : 'Chọn trong các vợ của bố; bố nhiều vợ cần chọn đúng mẹ.'}
+                          ? 'Cha chưa có vợ trong dữ liệu nên chưa chọn được mẹ.'
+                          : 'Chọn trong các vợ của Cha; Cha nhiều vợ cần chọn đúng mẹ.'}
                     </p>
                   </div>
                 );
@@ -288,9 +288,9 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       next.doi = col === 'id_bo' ? refMember.doi + 1 : refMember.doi;
                     }
                     if (col === 'id_bo' && prev.vai_tro !== 'vo_dau') {
-                      // Đổi bố thì gán lại mẹ: nối theo mẹ -> chính mẹ;
-                      // bố đúng 1 vợ -> vợ đó; nhiều vợ/chưa có vợ -> trống
-                      // (trừ khi mẹ hiện tại vẫn là vợ của bố mới).
+                      // Đổi Cha thì gán lại mẹ: nối theo mẹ -> chính mẹ;
+                      // Cha đúng 1 vợ -> vợ đó; nhiều vợ/chưa có vợ -> trống
+                      // (trừ khi mẹ hiện tại vẫn là vợ của Cha mới).
                       if (refMember?.vai_tro === 'con_gai') {
                         next.id_me = refMember.id;
                       } else if (refMember) {
@@ -306,7 +306,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       } else {
                         next.id_me = '';
                       }
-                      // Lệnh 013: đã nối bố thì bỏ "Tên bố (chưa nối)" tạm.
+                      // Lệnh 013: đã nối Cha thì bỏ "Tên Cha (chưa nối)" tạm.
                       if (refMember) next.ghi_chu = removeTenBoMarker(prev.ghi_chu);
                     }
                     return next;
@@ -320,7 +320,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                   <div key={col} className="sm:col-span-3">
                     <label className="block font-bold text-stone-700 mb-1">
                       {col === 'id_bo'
-                        ? 'Bố (con ông nào?)'
+                        ? 'Cha (con ông nào?)'
                         : draft.vai_tro === 'con_re'
                           ? 'Vợ (con gái trong họ nào?)'
                           : 'Chồng (vợ của ông nào?)'}
@@ -331,7 +331,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       onChange={onPick}
                       title={
                         col === 'id_bo'
-                          ? `Chọn bố cho ${draft.ho_ten || 'người này'}`
+                          ? `Chọn Cha cho ${draft.ho_ten || 'người này'}`
                           : draft.vai_tro === 'con_re'
                             ? `Chọn vợ (con gái trong họ) cho con rể ${draft.ho_ten || 'này'}`
                             : `Chọn chồng cho ${draft.ho_ten || 'người này'}`
@@ -349,7 +349,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       disabled={disabledPick && !draft[col]}
                     />
                     {col === 'id_bo' && tenBoTam && !draft.id_bo ? (
-                      <p className="mt-1 text-amber-800">Tên bố đã ghi tạm: {tenBoTam} — chọn đúng ông trong danh sách để nối.</p>
+                      <p className="mt-1 text-amber-800">Tên Cha đã ghi tạm: {tenBoTam} — chọn đúng ông trong danh sách để nối.</p>
                     ) : null}
                   </div>
                 );

@@ -49,7 +49,7 @@ function compareOrder(x: Member, y: Member): -1 | 0 | 1 {
   return a < b ? -1 : 1;
 }
 
-/** Chuỗi đường máu [người, cha/mẹ trong họ, ông/bà, ...] theo bố/mẹ. */
+/** Chuỗi đường máu [người, cha/mẹ trong họ, ông/bà, ...] theo Cha/mẹ. */
 function bloodChain(m: Member, ctx: Ctx): { chain: Member[]; brokenAt: Member | null } {
   const chain: Member[] = [m];
   const seen = new Set([m.id]);
@@ -115,7 +115,7 @@ function bloodTerm(p: Member, q: Member, ctx: Ctx): Term {
     return {
       name: N.notConnected,
       why: broken
-        ? `đường nối bị đứt ở ${broken.ho_ten} (mã bố/mẹ "${broken.id_bo}" không có trong gia phả), cần Admin nối lại.`
+        ? `đường nối bị đứt ở ${broken.ho_ten} (mã Cha/mẹ "${broken.id_bo}" không có trong gia phả), cần Admin nối lại.`
         : 'chưa tìm thấy tổ chung của hai người.',
     };
   }
@@ -187,7 +187,7 @@ function bloodTerm(p: Member, q: Member, ctx: Ctx): Term {
 /** Người được gọi là vợ của người PB trong họ: đổi tên gọi theo chồng. */
 function forTargetWife(t: Term, pa: Member, b: Member, pb: Member, ctx: Ctx): Term {
   if (t.name === N.father) {
-    // b là vợ của bố của pa
+    // b là vợ của Cha của pa
     const wives = ctx.wivesOf.get(pb.id) ?? [];
     if (pa.id_me === b.id) return { name: N.mother, why: `${b.ho_ten} là mẹ đẻ.` };
     const own = pa.id_me ? ctx.byId.get(pa.id_me) : undefined;
@@ -198,13 +198,13 @@ function forTargetWife(t: Term, pa: Member, b: Member, pb: Member, ctx: Ctx): Te
       const order = Number(b.thu_tu);
       return {
         name: Number.isFinite(order) && order > 0 ? N.wifeByOrder(order, cmp > 0) : cmp < 0 ? N.seniorWife : N.juniorWife,
-        why: `${b.ho_ten} là vợ ${cmp < 0 ? 'trước' : 'sau'} của bố ${pb.ho_ten}; mẹ đẻ là ${own.ho_ten}.`,
+        why: `${b.ho_ten} là vợ ${cmp < 0 ? 'trước' : 'sau'} của Cha ${pb.ho_ten}; mẹ đẻ là ${own.ho_ten}.`,
       };
     }
-    if (wives.length <= 1) return { name: N.mother, why: `${b.ho_ten} là vợ duy nhất của bố ${pb.ho_ten}.` };
+    if (wives.length <= 1) return { name: N.mother, why: `${b.ho_ten} là vợ duy nhất của Cha ${pb.ho_ten}.` };
     return {
       name: N.unknown,
-      why: `bố ${pb.ho_ten} có ${wives.length} vợ nhưng chưa ghi mẹ đẻ: có thể gọi ${N.mother}, ${N.seniorWife} hoặc ${N.juniorWife}.`,
+      why: `Cha ${pb.ho_ten} có ${wives.length} vợ nhưng chưa ghi mẹ đẻ: có thể gọi ${N.mother}, ${N.seniorWife} hoặc ${N.juniorWife}.`,
     };
   }
   const mapped = N.wifeOf[t.name];
@@ -215,10 +215,10 @@ function forTargetWife(t: Term, pa: Member, b: Member, pb: Member, ctx: Ctx): Te
 /** Người gọi là vợ (con dâu): gọi theo chồng, trừ vài vai riêng. */
 function forSelfWife(t: Term, a: Member, pa: Member, b: Member, pb: Member, bIsWife: boolean, ctx: Ctx): Term {
   const via = `${a.ho_ten} gọi theo chồng ${pa.ho_ten}`;
-  // Bố mẹ chồng
+  // Cha mẹ chồng
   if (pa.id_bo && pa.id_bo === pb.id) {
-    if (bIsWife) return { name: N.motherInLaw, why: `${b.ho_ten} là vợ của bố chồng.` };
-    return { name: genderOf(pb) === 'female' ? N.motherInLaw : N.fatherInLaw, why: `${b.ho_ten} là bố/mẹ của chồng.` };
+    if (bIsWife) return { name: N.motherInLaw, why: `${b.ho_ten} là vợ của Cha chồng.` };
+    return { name: genderOf(pb) === 'female' ? N.motherInLaw : N.fatherInLaw, why: `${b.ho_ten} là Cha/mẹ của chồng.` };
   }
   if (!bIsWife) {
     const siblingMap: Record<string, string> = {
@@ -260,7 +260,7 @@ function callTerm(a: Member, b: Member, ctx: Ctx): Term {
   let t = bloodTerm(pa, pb, ctx);
   if (t.name === N.notConnected) return t;
   if (aWife) {
-    // Con dâu gọi vợ của bố chồng / gọi bố chồng: xử lý trong forSelfWife trước khi đổi theo vợ.
+    // Con dâu gọi vợ của Cha chồng / gọi Cha chồng: xử lý trong forSelfWife trước khi đổi theo vợ.
     if (pa.id_bo && pa.id_bo === pb.id) return forSelfWife(t, a, pa, b, pb, bWife, ctx);
   }
   if (bWife) t = forTargetWife(t, pa, b, pb, ctx);

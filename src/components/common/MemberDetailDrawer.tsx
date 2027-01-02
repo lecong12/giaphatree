@@ -174,7 +174,7 @@ export function MemberDetailDrawer({
   const confirmTime = member.xac_nhan_luc ? new Date(member.xac_nhan_luc).toLocaleString('vi-VN') : '';
 
 
-  // Thứ tự anh chị em theo order chung từ bố (gộp mẹ theo thứ tự vợ,
+  // Thứ tự anh chị em theo order chung từ Cha (gộp mẹ theo thứ tự vợ,
   // liên tục cả nhà), không sắp lại theo tuổi.
   const displayMembers = allMembers;
   const displayMember = displayMembers.find((m) => m.id === member.id) ?? member;
@@ -526,7 +526,7 @@ export function MemberDetailDrawer({
             </h3>
             {father && (
               <div className="flex items-center gap-2 py-1">
-                <span className="text-stone-500 w-14 shrink-0">Bố:</span>
+                <span className="text-stone-500 w-14 shrink-0">Cha:</span>
                 <button
                   type="button"
                   className={`${roleColors(father.vai_tro).linkTextClass} hover:underline font-semibold cursor-pointer text-left`}
@@ -563,7 +563,7 @@ export function MemberDetailDrawer({
                     }}
                     className="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-base font-semibold cursor-pointer disabled:opacity-50"
                   >
-                    <option value="">— Chọn mẹ trong các vợ của bố —</option>
+                    <option value="">— Chọn mẹ trong các vợ của Cha —</option>
                     {fatherWives.map((w) => (
                       <option key={w.id} value={w.id}>
                         {w.ho_ten}
@@ -659,7 +659,7 @@ export function MemberDetailDrawer({
             {family.siblings.length > 0 && (
               <div className="mt-2">
                 <p className="text-stone-600">
-                  {isMotherLink ? 'Anh chị em cùng mẹ' : 'Anh chị em cùng bố'} ({family.siblings.length}):
+                  {isMotherLink ? 'Anh chị em cùng mẹ' : 'Anh chị em cùng Cha'} ({family.siblings.length}):
                 </p>
                 <div className={`mt-1 grid gap-1.5 justify-items-start ${family.siblings.length >= 5 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   {family.siblings.map((s) => (

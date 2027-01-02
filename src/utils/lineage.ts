@@ -1,5 +1,5 @@
 // Lệnh 013 bản 2 (15/12/2026): nhận diện người theo DÒNG DÕI thay vì
-// "[Đời N] Tên". Dùng chung cho ô chọn bố/chồng/mẹ (PersonPicker), hàng chờ
+// "[Đời N] Tên". Dùng chung cho ô chọn Cha/chồng/mẹ (PersonPicker), hàng chờ
 // "Chưa nối", nối theo nhà và cảnh báo trùng tên.
 import type { Member } from '../types/genealogy';
 import { branchProgress } from './confirmation';
@@ -40,7 +40,7 @@ export interface PersonInfo {
   lineage: string;
   /** Có người khác cùng đời trùng tên (bỏ dấu so sánh). */
   trungTen: boolean;
-  /** Chuỗi đã bỏ dấu để tìm: tên + biệt danh + tên bố + tên ông + mã. */
+  /** Chuỗi đã bỏ dấu để tìm: tên + biệt danh + tên Cha + tên ông + mã. */
   searchText: string;
 }
 
@@ -66,7 +66,7 @@ export function lineageText(m: Member, byId: Map<string, Member>): string {
     return `con rể, chồng bà ${tenDep(w)}${wf ? `, rể ${goi(wf)} ${tenDep(wf)}` : ''}`;
   }
   const f = m.id_bo ? byId.get(m.id_bo) : undefined;
-  if (!f) return m.doi <= 1 ? 'Thủy tổ' : 'Chưa nối bố';
+  if (!f) return m.doi <= 1 ? 'Thủy tổ' : 'Chưa nối Cha';
   const gf = f.id_bo ? byId.get(f.id_bo) : undefined;
   return `con ${goi(f)} ${tenDep(f)}${gf ? `, cháu ${goi(gf)} ${tenDep(gf)}` : ''}`;
 }
@@ -116,7 +116,7 @@ export interface PickerFilter {
   chiId?: string;
   /** Đời cụ thể, null = mọi đời. */
   doi?: number | null;
-  /** Lọc vai trò (vd chỉ xuất đinh khi chọn bố). */
+  /** Lọc vai trò (vd chỉ xuất đinh khi chọn Cha). */
   vaiTro?: Member['vai_tro'][];
   /** Bỏ các id này (chính mình, con cháu mình…). */
   excludeIds?: Set<string>;
@@ -124,7 +124,7 @@ export interface PickerFilter {
 }
 
 /**
- * Tìm người cho ô chọn: không phân biệt dấu, khớp tên, biệt danh, tên bố,
+ * Tìm người cho ô chọn: không phân biệt dấu, khớp tên, biệt danh, tên Cha,
  * tên ông, mã. Trả về tối đa `limit` (mặc định 30) người, người khớp đầu
  * tên xếp trước.
  */
@@ -201,17 +201,17 @@ export function unlinkedSummary(members: Member[]): UnlinkedSummary {
   };
 }
 
-// --- "Tên bố (chữ)" từ Excel: lưu tạm trong ghi_chu, xóa khi đã nối ---------
+// --- "Tên Cha (chữ)" từ Excel: lưu tạm trong ghi_chu, xóa khi đã nối ---------
 
-export const TEN_BO_MARKER = 'Tên bố (chưa nối):';
+export const TEN_BO_MARKER = 'Tên Cha (chưa nối):';
 
-/** Đọc tên bố tạm từ ghi chú, '' nếu không có. */
+/** Đọc tên Cha tạm từ ghi chú, '' nếu không có. */
 export function readTenBoMarker(ghiChu: string): string {
-  const m = String(ghiChu ?? '').match(/Tên bố \(chưa nối\):\s*([^;\n]+)/);
+  const m = String(ghiChu ?? '').match(/Tên (?:Cha|bố) \(chưa nối\):\s*([^;\n]+)/) // ghi chú cũ \"Tên bố\" vẫn đọc được;
   return m ? m[1].trim() : '';
 }
 
-/** Ghi/thay tên bố tạm vào ghi chú (giữ phần còn lại). */
+/** Ghi/thay tên Cha tạm vào ghi chú (giữ phần còn lại). */
 export function writeTenBoMarker(ghiChu: string, tenBo: string): string {
   const rest = removeTenBoMarker(ghiChu);
   const t = tenBo.trim();
@@ -221,14 +221,14 @@ export function writeTenBoMarker(ghiChu: string, tenBo: string): string {
 
 export function removeTenBoMarker(ghiChu: string): string {
   return String(ghiChu ?? '')
-    .replace(/;?\s*Tên bố \(chưa nối\):\s*[^;\n]*/g, '')
+    .replace(/;?\s*Tên (?:Cha|bố) \(chưa nối\):\s*[^;\n]*/g, '')
     .replace(/^\s*;\s*/, '')
     .trim();
 }
 
 /**
- * Gợi ý bố cho người chưa nối: xuất đinh ở đời trước (hoặc mọi đời nếu chưa
- * rõ đời) có tên khớp "Tên bố" (bỏ dấu). Khớp đủ tên trước, khớp tên gọi
+ * Gợi ý Cha cho người chưa nối: xuất đinh ở đời trước (hoặc mọi đời nếu chưa
+ * rõ đời) có tên khớp "Tên Cha" (bỏ dấu). Khớp đủ tên trước, khớp tên gọi
  * (chữ cuối) sau. Tối đa 5 gợi ý.
  */
 export function suggestFathers(m: Member, members: Member[], tenBo?: string): Member[] {

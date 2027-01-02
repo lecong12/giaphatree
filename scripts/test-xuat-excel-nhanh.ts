@@ -34,7 +34,7 @@ const check = (cond: boolean, msg: string) => {
 };
 
 /** So khớp vòng tròn: nhập vào cây trống phải giữ ID/đời/thứ tự/quan hệ
- *  (trừ bố/mẹ của đầu nhánh trỏ ra ngoài file thì để trống). */
+ *  (trừ Cha/mẹ của đầu nhánh trỏ ra ngoài file thì để trống). */
 function roundTrip(label: string, all: Member[], sel: BranchSelection) {
   const inBranch = new Map(sel.members.map((m) => [m.id, m]));
   const rows: unknown[][] = [
@@ -163,7 +163,7 @@ check(workbookXml.includes('name="DS_Bo"') && workbookXml.includes('name="DS_Cho
 check(strFromU8(zip['xl/styles.xml']).includes('FFF8696B'), 'thiếu fill đỏ ô khóa');
 check(guide.includes('ĐỎ: ô đã khóa') && guide.includes('Chọn Vai trò trước'), 'Huong_dan thiếu giải thích ô đỏ khóa');
 check(guide.includes('Giới tính tự nhảy theo Vai trò') && guide.includes('trùng thứ tự vợ'), 'Huong_dan thiếu tự kiểm giới tính/thứ tự');
-check(sheet2Xml.includes('Giới tính lệch Vai trò') && sheet2Xml.includes('Trùng thứ tự con cùng bố') && sheet2Xml.includes('Năm mất trước năm sinh'), 'Kiểm tra Excel thiếu logic tự kiểm mới');
+check(sheet2Xml.includes('Giới tính lệch Vai trò') && sheet2Xml.includes('Trùng thứ tự con cùng Cha') && sheet2Xml.includes('Năm mất trước năm sinh'), 'Kiểm tra Excel thiếu logic tự kiểm mới');
 check(!sheet2Xml.includes('sqref="D'), 'Giới tính còn dropdown sửa tay');
 check(sheet2Xml.includes('<f>IF(B'), 'thiếu công thức xanh form mới');
 check(sheet1Xml.includes('orientation="portrait"') && sheet1Xml.includes('fitToPage="1"'), 'Huong_dan chưa A4 dọc');
@@ -206,12 +206,12 @@ console.log(`File thật ${outPath}: ${sel.members.length} người, nhập lạ
   check(guide.includes('Đời bắt đầu nhánh') && !guide.includes('số thứ tự (STT)'), 'hướng dẫn trong app còn form STT cũ');
 }
 
-// Vợ/con dâu: Bố/Mẹ để trống, không chữ chưa gán (anh dặn 19/12).
+// Vợ/con dâu: Cha/Mẹ để trống, không chữ chưa gán (anh dặn 19/12).
 {
   const tabPath = existsSync('src/components/AdminBranchEditorTab.tsx') ? 'src/components/AdminBranchEditorTab.tsx' : 'src/components/admin/AdminBranchEditorTab.tsx';
   const tab = readFileSync(tabPath, 'utf8');
   check(tab.includes("col === 'id_me' && (merged.vai_tro === 'vo_dau' || Number(merged.doi) <= 1)"), 'Bảng Excel nhanh: ô Mẹ của vợ/con dâu/NGÀI ĐẦU HỌ chưa để trống');
-  check(tab.includes("col === 'id_bo' && (merged.vai_tro === 'vo_dau' || Number(merged.doi) <= 1)"), 'Bảng Excel nhanh: ô Bố của con dâu/NGÀI ĐẦU HỌ chưa để trống');
+  check(tab.includes("col === 'id_bo' && (merged.vai_tro === 'vo_dau' || Number(merged.doi) <= 1)"), 'Bảng Excel nhanh: ô Cha của con dâu/NGÀI ĐẦU HỌ chưa để trống');
   check(tab.includes("col === 'id_chong' && merged.vai_tro !== 'vo_dau'"), 'Bảng Excel nhanh: ô Chồng của con trai/con gái/NGÀI ĐẦU HỌ chưa để trống');
   check(tab.includes('bg-[#F8696B]') && tab.includes('Ô đỏ đã khóa theo vai trò'), 'Bảng Excel nhanh: ô quan hệ không thuộc vai trò chưa đỏ khóa');
   check(!tab.includes('-- Chưa nối --') && !tab.includes('-- Chưa gán mẹ --'), 'Bảng Excel nhanh: còn chữ Chưa nối/Chưa gán mẹ');
@@ -227,15 +227,15 @@ console.log(`File thật ${outPath}: ${sel.members.length} người, nhập lạ
   const neo = { ...base, id: 'NEO', ho_ten: 'NGƯỜI NEO', vai_tro: 'xuat_dinh', gioi_tinh: 'Nam', doi: 2, id_bo: '', id_me: '' } as Member;
   const inBranch = new Map([[dau.id, dau], [neo.id, neo]]);
   const values = branchRowValues(dau, inBranch);
-  check(values[6] === '' && values[7] === '' && values[8] === '' && values[9] === '', 'xuất Excel: Bố/Mẹ con dâu chưa trống');
+  check(values[6] === '' && values[7] === '' && values[8] === '' && values[9] === '', 'xuất Excel: Cha/Mẹ con dâu chưa trống');
   const guideText = branchGuideLines([neo, dau], { members: [neo, dau], roots: [neo], startDoi: 2 }, { title: 'Mẫu', exportedAt: new Date() }).join('\n');
-  check(guideText.includes('để trống cả Mã bố, Mã mẹ và Mã chồng'), 'guide xuất chưa dặn con dâu trống Bố/Mẹ/Chồng');
+  check(guideText.includes('để trống cả Mã Cha, Mã mẹ và Mã chồng'), 'guide xuất chưa dặn con dâu trống Cha/Mẹ/Chồng');
   check(!guideText.includes('chưa gán'), 'guide xuất còn chữ chưa gán');
   const wb = buildBranchWorkbook([neo, dau], { members: [neo, dau], roots: [neo], startDoi: 2 }, { title: 'Mẫu', exportedAt: new Date() });
   const data = wb.find((x: any) => x.sheet === 'Dien_gia_pha')!.data as any[][];
   const dauRow = data[4];
   check(dauRow[4].value === 3 && dauRow[4].type === Number, 'con dâu chưa rõ chồng: đời ghi sẵn, không mất khi Excel tính lại');
-  check(String(dauRow[16].value).includes('C5<>"Con dâu chưa rõ chồng"'), 'Kiểm tra còn báo Thiếu Mã bố cho con dâu');
+  check(String(dauRow[16].value).includes('C5<>"Con dâu chưa rõ chồng"'), 'Kiểm tra còn báo Thiếu Mã Cha cho con dâu');
 }
 
 if (failures) {

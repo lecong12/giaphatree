@@ -2,13 +2,13 @@
  * Bảng tên gọi xưng hô (lối miền Bắc).
  *
  * Chỉ chứa CHỮ. Logic tính quan hệ nằm ở kinship.ts.
- * Họ nào gọi khác (ví dụ chị gái bố gọi "Cô" thay vì "Bác") thì sửa ở đây,
+ * Họ nào gọi khác (ví dụ chị gái Cha gọi "Cô" thay vì "Bác") thì sửa ở đây,
  * không phải sửa logic. Nguồn: tài liệu "Bảng xưng hô họ hàng miền Bắc cho app gia phả",
  * cột "Họ mình gọi" do trưởng họ điền ngày 12/12/2026 (lệnh 003).
  */
 export const KINSHIP_NAMES = {
   // Trực hệ, đi lên (theo số đời)
-  father: 'Bố',
+  father: 'Cha',
   mother: 'Mẹ',
   grandfather: { noi: 'Ông nội', ngoai: 'Ông ngoại' },
   grandmother: { noi: 'Bà nội', ngoai: 'Bà ngoại' },
@@ -37,7 +37,7 @@ export const KINSHIP_NAMES = {
   elderCousin: { male: 'Anh họ', female: 'Chị họ', unknown: 'Anh/Chị họ (chưa rõ giới tính)' },
   youngerCousin: 'Em họ',
 
-  // Hàng bố mẹ (anh chị em của bố/mẹ, kể cả họ)
+  // Hàng Cha mẹ (anh chị em của Cha/mẹ, kể cả họ)
   paternal: { elderMale: 'Bác', elderFemale: 'Cô', youngerMale: 'Chú', youngerFemale: 'Cô' },
   maternal: { elderMale: 'Bác', elderFemale: 'Già', youngerMale: 'Cậu', youngerFemale: 'Dì' },
   nephew: 'Cháu',
@@ -49,9 +49,9 @@ export const KINSHIP_NAMES = {
   // Vợ chồng, nhiều vợ
   husband: 'Chồng',
   wife: 'Vợ',
-  seniorWife: 'Mẹ cả', // con của vợ sau gọi vợ trước của bố (khi thiếu thứ tự vợ)
-  juniorWife: 'Mẹ hai / Dì', // con của vợ trước gọi vợ sau của bố (khi thiếu thứ tự vợ)
-  // Gọi vợ khác của bố theo thứ tự vợ: 1 Mẹ cả, 2 Mẹ hai, 3 Mẹ ba... Vợ sau mẹ đẻ thì thêm "/ Dì".
+  seniorWife: 'Mẹ cả', // con của vợ sau gọi vợ trước của Cha (khi thiếu thứ tự vợ)
+  juniorWife: 'Mẹ hai / Dì', // con của vợ trước gọi vợ sau của Cha (khi thiếu thứ tự vợ)
+  // Gọi vợ khác của Cha theo thứ tự vợ: 1 Mẹ cả, 2 Mẹ hai, 3 Mẹ ba... Vợ sau mẹ đẻ thì thêm "/ Dì".
   wifeByOrder: (order: number, later: boolean) => {
     const so = ['', 'cả', 'hai', 'ba', 'tư', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười'][order] ?? String(order);
     return `Mẹ ${so}${later ? ' / Dì' : ''}`;
@@ -61,7 +61,7 @@ export const KINSHIP_NAMES = {
   stepChild: 'Con', // vợ gọi con chồng do vợ khác sinh
 
   // Con dâu gọi nhà chồng (khác với cách chồng gọi)
-  fatherInLaw: 'Bố chồng',
+  fatherInLaw: 'Cha chồng',
   motherInLaw: 'Mẹ chồng',
   husbandElderBrother: 'Anh',
   husbandElderSister: 'Chị',

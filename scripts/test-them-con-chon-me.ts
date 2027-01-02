@@ -24,12 +24,12 @@ const boChuaVo = mk('BO3', 'xuat_dinh');
 const meConGai = mk('ME1', 'con_gai');
 const all = [bo1Vo, vo1, boNhieuVo, voHai, voCa, boChuaVo, meConGai] as never[];
 
-// Bố 1 vợ: tự chọn sẵn.
+// Cha 1 vợ: tự chọn sẵn.
 ok(defaultMotherForNewChild(all, bo1Vo, 'xuat_dinh') === 'BO1_V1', '1 vo tu chon');
-// Bố nhiều vợ: để trống bắt chọn; danh sách vợ đúng thứ tự vợ cả -> vợ hai.
+// Cha nhiều vợ: để trống bắt chọn; danh sách vợ đúng thứ tự vợ cả -> vợ hai.
 ok(defaultMotherForNewChild(all, boNhieuVo, 'con_gai') === '', 'nhieu vo de trong');
 ok(wivesOfFather(all, boNhieuVo).map((w) => w.id).join(',') === 'BO2_V1,BO2_V2', 'thu tu vo');
-// Bố chưa có vợ: để trống, không tự bịa mẹ.
+// Cha chưa có vợ: để trống, không tự bịa mẹ.
 ok(defaultMotherForNewChild(all, boChuaVo, 'xuat_dinh') === '', 'chua vo de trong');
 // Nối theo mẹ: mẹ là chính người con gái đời trước.
 ok(defaultMotherForNewChild(all, meConGai, 'xuat_dinh') === 'ME1', 'noi theo me');
@@ -37,7 +37,7 @@ ok(defaultMotherForNewChild(all, meConGai, 'xuat_dinh') === 'ME1', 'noi theo me'
 ok(defaultMotherForNewChild(all, boNhieuVo, 'vo_dau') === '', 'con dau khong me');
 ok(motherChoiceError(all, boNhieuVo, 'vo_dau', '') === '', 'con dau khong bat chon');
 
-// Chưa chọn mẹ thì chặn gửi; chọn đúng vợ của bố thì qua.
+// Chưa chọn mẹ thì chặn gửi; chọn đúng vợ của Cha thì qua.
 ok(motherChoiceError(all, boNhieuVo, 'xuat_dinh', '') !== '', 'chua chon chan gui');
 ok(motherChoiceError(all, boNhieuVo, 'xuat_dinh', 'BO2_V2') === '', 'chon vo hai qua');
 ok(motherChoiceError(all, boNhieuVo, 'xuat_dinh', 'BO1_V1') !== '', 'me khong phai vo cua bo chan');

@@ -67,9 +67,9 @@ export const ROW_GAPS = {
   // phía con ngắn cho line gọn; 17:39 anh phản hồi các đường ngang sát
   // nhau quá nên nới bước tầng 5mm, 17:54 anh chọn giãn thêm nữa nên
   // bước tầng 7mm, tầng thấp nhất cách nóc ô con 5mm — vẫn gom dưới
-  // khe, phần thừa dồn lên đoạn dọc phía bố mẹ.
+  // khe, phần thừa dồn lên đoạn dọc phía Cha mẹ.
   tierStep: 5, // tầng line cách tầng (thoáng, hàng đời phân biệt rõ)
-  tierMargin: 4, // tầng cao nhất cách đáy hàng bố mẹ tối thiểu
+  tierMargin: 4, // tầng cao nhất cách đáy hàng Cha mẹ tối thiểu
   tierMarginBottom: 4, // tầng thấp nhất cách nóc hàng con
   // Nhận xét CL 012 mục 0b: đầu mút cách line nhà khác ≥3mm nên khoảng
   // cách đoạn dọc / đầu đường ngang cùng tầng lấy 3,2mm (lệnh 012 gốc ≥2).
@@ -1084,7 +1084,7 @@ function layoutOnce(members: Member[], o: RowLayoutOptions): RowLayout {
       // Vr5 (anh Hán 16/12 17:24, nới thoáng 17:39 + 17:54): các tầng bus gom
       // phía dưới khe — tầng cuối cách nóc ô con tierMarginBottom, tầng
       // trên cách nhau tierStep; đoạn dọc phía con vẫn ngắn, khe thừa
-      // nằm ở đoạn dọc phía bố mẹ. Thứ tự tầng giữ nguyên nên 0 chỗ cắt.
+      // nằm ở đoạn dọc phía Cha mẹ. Thứ tự tầng giữ nguyên nên 0 chỗ cắt.
       const busY = childTop - ROW_GAPS.tierMarginBottom
         - Math.max(0, tiers - 1 - h.tier) * ROW_GAPS.tierStep;
       const childBusX0 = Math.min(...h.childDropXs);

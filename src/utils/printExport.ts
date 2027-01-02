@@ -151,7 +151,7 @@ export function filterMembersForScope(allMembers: Member[], scope: PrintScope): 
   if (scope.kind === 'recent3') return members.filter((m) => m.doi >= maxDoi - 2);
   if (scope.kind === 'recent5') return members.filter((m) => m.doi >= maxDoi - 4);
   if (scope.kind === 'oneGen') return members.filter((m) => m.doi === scope.doi);
-  // Theo chi: tổ nhánh + toàn bộ con cháu của tổ (đi theo bố/mẹ) + vợ của họ.
+  // Theo chi: tổ nhánh + toàn bộ con cháu của tổ (đi theo Cha/mẹ) + vợ của họ.
   const rootId = scope.branchRootId;
   if (!rootId) return members;
   const kidsByFather = new Map<string, Member[]>();

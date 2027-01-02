@@ -64,7 +64,7 @@ check('vợ có chồng không có mục riêng', voCoChong.every((v) => !idMuc.
 check('vợ hiện trong mục chồng', voCoChong.every((v) =>
   sach.cacDoi.some((d) => d.muc.some((m) => m.id === v.id_chong && m.vo.some((w) => w.id === v.id)))));
 
-// 3. Con cùng một bố đứng liền nhau trong đời sau (xếp theo cành).
+// 3. Con cùng một Cha đứng liền nhau trong đời sau (xếp theo cành).
 let lienNhau = true;
 for (const d of sach.cacDoi) {
   const thuTuBo = d.muc.map((m) => m.bo?.id ?? '');
@@ -76,7 +76,7 @@ for (const d of sach.cacDoi) {
     daQua.add(b);
   }
 }
-check('con cùng bố đứng liền nhau', lienNhau);
+check('con cùng Cha đứng liền nhau', lienNhau);
 check('NGÀI ĐẦU HỌ là mục 1 đời đầu', sach.cacDoi[0].muc[0].bo === null && sach.cacDoi[0].muc[0].stt === 1);
 check('con có liên kết tới mục của con', sach.cacDoi.every((d) => d.muc.every((m) =>
   [...m.conTrai, ...m.conGai].every((c) => !c.coMuc || idMuc.has(c.id)))));
@@ -112,7 +112,7 @@ check('dòng năm', dongNam({ namSinh: '1937', namMat: '2005', daMat: true }) ==
 check('tên họ từ cài đặt', tenHoPhaKy(mau, 'Nguyễn') === 'NGUYỄN');
 check('không có cài đặt thì lấy họ NGÀI ĐẦU HỌ', tenHoPhaKy(mau) === 'MẪU');
 
-// 8. Vòng bố con không làm treo.
+// 8. Vòng Cha con không làm treo.
 const vong = mau.map((m) => (m.id === mau[0].id ? { ...m, id_bo: mau[2].id } : m));
 const sachVong = buildPhaKy(vong);
 check('nối vòng vẫn dựng được sách', sachVong.tong === mau.length);

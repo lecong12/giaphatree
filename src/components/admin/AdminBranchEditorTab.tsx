@@ -279,7 +279,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
   // Lệnh 013: tải danh sách người chưa nối để gửi trưởng chi/bô lão hỏi.
   const exportUnlinkedList = () => {
     const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-    const head = ['Đời', 'Họ và tên', 'Biệt danh', 'Năm sinh', 'Vai trò', 'Tên bố đã ghi', 'Ghi chú', 'Mã'];
+    const head = ['Đời', 'Họ và tên', 'Biệt danh', 'Năm sinh', 'Vai trò', 'Tên Cha đã ghi', 'Ghi chú', 'Mã'];
     const lines = unlinkedMembers
       .slice()
       .sort((a, b) => a.doi - b.doi || a.ho_ten.localeCompare(b.ho_ten, 'vi'))
@@ -289,7 +289,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
           tenDep(m),
           m.biet_danh ?? '',
           m.nam_sinh,
-          m.vai_tro === 'vo_dau' ? 'Vợ/dâu - cần tên chồng' : 'Cần tên bố',
+          m.vai_tro === 'vo_dau' ? 'Vợ/dâu - cần tên chồng' : 'Cần tên Cha',
           readTenBoMarker(m.ghi_chu),
           removeTenBoMarker(m.ghi_chu),
           m.id,
@@ -792,7 +792,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
         </div>
       )}
 
-      {/* 2A. Nối chi đơn giản: danh sách đầu chi chưa nối bố/mẹ, chọn bố
+      {/* 2A. Nối chi đơn giản: danh sách đầu chi chưa nối Cha/mẹ, chọn Cha
           theo tên, chọn mẹ, xem trước, Nối qua màn So sánh, Hoàn tác. */}
       {subMode === 'NOI_CHI' ? (
         <div className="flex-1 flex flex-col min-h-0">
@@ -808,7 +808,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                 type="button"
                 onClick={() => setBatchLinkFather('')}
                 className="px-2.5 py-1 rounded-lg bg-stone-700 hover:bg-stone-800 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
-                title="Chọn một ông bố rồi tích nhiều con chưa nối cùng lúc"
+                title="Chọn một ông Cha rồi tích nhiều con chưa nối cùng lúc"
               >
                 <Home className="w-3.5 h-3.5" /> Nối theo nhà
               </button>
@@ -1048,8 +1048,8 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                         // Quan hệ không thuộc vai trò: ô đỏ khóa hẳn,
                         // không bấm chọn/gán được, không hiện chữ
                         // "Chưa nối/Chưa gán" gây confuse:
-                        // vợ/con dâu không Bố/Mẹ (mẹ đẻ ở ngoại), NGÀI ĐẦU HỌ
-                        // đời 1 không Bố/Mẹ/Chồng, con trai/con gái không
+                        // vợ/con dâu không Cha/Mẹ (mẹ đẻ ở ngoại), NGÀI ĐẦU HỌ
+                        // đời 1 không Cha/Mẹ/Chồng, con trai/con gái không
                         // Chồng trong gia phả nhà nội.
                         if (
                           (col === 'id_bo' && (merged.vai_tro === 'vo_dau' || Number(merged.doi) <= 1)) ||
@@ -1066,7 +1066,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                                   index={personIndex}
                                   value={String(val ?? '')}
                                   onChange={(id) => updateExcelCell(row.id, col, id)}
-                                  title={col === 'id_chong' ? `Chọn chồng cho ${tenDep(merged)}` : `Chọn bố/mẹ nối cho ${tenDep(merged)}`}
+                                  title={col === 'id_chong' ? `Chọn chồng cho ${tenDep(merged)}` : `Chọn Cha/mẹ nối cho ${tenDep(merged)}`}
                                   placeholder=""
                                   vaiTro={col === 'id_chong' ? ['xuat_dinh'] : ['xuat_dinh', 'con_gai']}
                                   defaultDoi={col === 'id_chong' ? Number(merged.doi) || null : Number(merged.doi) > 1 ? Number(merged.doi) - 1 : null}
@@ -1102,7 +1102,7 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
                                 value={String(val ?? '')}
                                 onChange={(e) => updateExcelCell(row.id, col, e.target.value)}
                                 className="w-44 px-1.5 py-1 rounded bg-transparent focus:bg-white focus:outline-none focus:ring-1 focus:ring-red-700 disabled:text-stone-400"
-                                title="Mẹ — chọn trong các vợ của bố"
+                                title="Mẹ — chọn trong các vợ của Cha"
                               >
                                 <option value=""></option>
                                 {current && (

@@ -225,7 +225,7 @@ function parseFullCsvRows(rows: string[][], header: string[]): ReturnType<typeof
     } as Member);
   }
   // Cột order Data/dData đánh theo từng mẹ; thu_tu lưu order chung từ
-  // bố (gộp mẹ theo thứ tự vợ, liên tục cả nhà — chốt 02/01/2027 08:21).
+  // Cha (gộp mẹ theo thứ tự vợ, liên tục cả nhà — chốt 02/01/2027 08:21).
   // File app xuất ra order đã chung thì đổi lại vẫn nguyên (tương đối
   // trong từng mẹ không đổi).
   return { members: normalizeSiblingThuTu(members), errors, hasIdMeColumn: true, present013Columns: ['biet_danh','noi_an_tang','link_ban_do'].filter(c=>idx.has(c)) };

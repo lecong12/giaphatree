@@ -194,7 +194,7 @@ export interface DuLieuSo {
       đời tăng dần > phái Nhất→Bốn > gia đình > thứ tự anh em. Gần 800 trang. */
   trangSuot: MucSo[];
   /** Suất sổ Phục lục Phụ ý như getSortedBookPages family-app: chỉ nam
-      huyết thống (xuat_dinh, Nam, đời 1 hoặc có bố/mẹ; con rể/vợ/con gái
+      huyết thống (xuat_dinh, Nam, đời 1 hoặc có Cha/mẹ; con rể/vợ/con gái
       không có trang riêng), sắp Đời > Phái > chuỗi thứ tự tổ tiên.
       Dữ liệu 999 người: 464 suất + bìa + bìa sau = 466 trang như video. */
   trangSuat: MucSo[];

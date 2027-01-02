@@ -14,7 +14,7 @@ export { boDauHoSo as boDau };
 // ---------- Khôi phục từng giá trị lịch sử ----------
 export const NHAN_TRUONG: Record<string, string> = {
   ho_ten: 'Họ tên', vai_tro: 'Vai trò', gioi_tinh: 'Giới tính', doi: 'Đời',
-  id_bo: 'Mã bố', id_chong: 'Mã chồng', thu_tu: 'Thứ tự', trang_thai: 'Trạng thái',
+  id_bo: 'Mã Cha', id_chong: 'Mã chồng', thu_tu: 'Thứ tự', trang_thai: 'Trạng thái',
   nam_sinh: 'Năm sinh', ngay_mat: 'Ngày mất', ngay_gio_am: 'Ngày giỗ âm',
   thong_tin_chong: 'Thông tin chồng', nghe_nghiep: 'Nghề nghiệp',
   noi_cong_tac: 'Nơi công tác', hoc_vi: 'Học vị', hoc_ham: 'Học hàm',

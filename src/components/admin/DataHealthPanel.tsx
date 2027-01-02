@@ -10,7 +10,7 @@ import {
 /**
  * Bảng Kiểm tra gia phả (mục 3): đếm theo từng quy tắc, bấm vào một
  * quy tắc ra danh sách người + nút mở thẻ. R4 là danh sách cảnh báo
- * chưa gán đủ bố mẹ (trừ NGÀI ĐẦU HỌ), kèm gợi ý mẹ chỉ để hỏi, không tự điền.
+ * chưa gán đủ Cha mẹ (trừ NGÀI ĐẦU HỌ), kèm gợi ý mẹ chỉ để hỏi, không tự điền.
  */
 export const DataHealthPanel: React.FC<{
   members: Member[];

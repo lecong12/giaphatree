@@ -28,8 +28,8 @@ export function UpdateGuide({ defaultOpen = false }: { defaultOpen?: boolean }) 
             chữ đỏ ở trên, vợ chữ tím nhạt ở dưới. Đừng điền thông tin vợ vào ô chồng.
           </p>
           <p>
-            <strong>3. Thêm người mới:</strong> chọn đúng cách — Thêm con (chọn bố/mẹ đời trước),
-            Thêm vợ (chọn chồng), hoặc Con dâu chưa rõ chồng (chọn bố/mẹ đời trước, xếp
+            <strong>3. Thêm người mới:</strong> chọn đúng cách — Thêm con (chọn Cha/mẹ đời trước),
+            Thêm vợ (chọn chồng), hoặc Con dâu chưa rõ chồng (chọn Cha/mẹ đời trước, xếp
             cuối).
           </p>
           <p>

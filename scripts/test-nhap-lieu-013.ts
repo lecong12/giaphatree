@@ -24,7 +24,7 @@ const check = (name: string, got: unknown, want: unknown) => {
 const has = (name: string, list: string[], needle: string) =>
   check(name, list.some((x) => x.includes(needle)), true);
 
-const HEAD = ['STT *', 'Họ và tên *', 'Giới tính *', 'Đời', 'Bố (STT)', 'Tên bố (nếu không biết STT)', 'Mẹ (STT)', 'Chồng (STT)', 'Năm sinh', 'Trạng thái', 'Năm mất', 'Ngày giỗ âm', 'Biệt danh', 'Nơi an táng', 'Ghi chú'];
+const HEAD = ['STT *', 'Họ và tên *', 'Giới tính *', 'Đời', 'Cha (STT)', 'Tên Cha (nếu không biết STT)', 'Mẹ (STT)', 'Chồng (STT)', 'Năm sinh', 'Trạng thái', 'Năm mất', 'Ngày giỗ âm', 'Biệt danh', 'Nơi an táng', 'Ghi chú'];
 
 // 1. File mẫu thật: trang ViDu nhập vào cây trống.
 const sheets = await readXlsxFile(readFileSync('public/mau/mau-nhap-gia-pha.xlsx'));
@@ -36,7 +36,7 @@ check('file mẫu mới: không lỗi đỏ', rMauMoi.errors.map(formatIssue), [
 check('file mẫu mới: thêm 9 người ví dụ', rMauMoi.added.length, 9);
 // Parser STT cũ vẫn phải đọc được file người dùng cũ.
 const vidu = [
-  ['STT *', 'Họ và tên *', 'Giới tính *', 'Đời', 'Bố (STT)', 'Tên bố (nếu không biết STT)', 'Mẹ (STT)', 'Chồng (STT)', 'Năm sinh', 'Trạng thái', 'Năm mất', 'Ngày giỗ âm', 'Biệt danh', 'Nơi an táng', 'Ghi chú'],
+  ['STT *', 'Họ và tên *', 'Giới tính *', 'Đời', 'Cha (STT)', 'Tên Cha (nếu không biết STT)', 'Mẹ (STT)', 'Chồng (STT)', 'Năm sinh', 'Trạng thái', 'Năm mất', 'Ngày giỗ âm', 'Biệt danh', 'Nơi an táng', 'Ghi chú'],
   [1, 'MẪU VĂN TỔ', 'Nam', 1, '', '', '', '', '', 'Đã mất', '', '15/01', '', 'Nghĩa trang thôn Mẫu, khu A', 'Thủy tổ (ví dụ)'],
   [2, 'TRẦN THỊ HIỀN', 'Nữ', '', '', '', '', 1, '', 'Đã mất', '', '20/08', '', 'Nghĩa trang thôn Mẫu, khu A', 'Vợ ông Tổ: ghi cột Chồng'],
   [3, 'MẪU VĂN AN', 'Nam', '', 1, '', 2, '', 1880, 'Đã mất', 1950, '24/01', '', 'Nghĩa trang thôn Mẫu, khu B, hàng 3', ''],
@@ -44,9 +44,9 @@ const vidu = [
   [5, 'MẪU THỊ CÚC', 'Nữ', '', 1, '', 2, '', 1888, 'Đã mất', 1970, '', '', '', 'Lấy chồng thôn Đông, chồng: Lê Văn Đức'],
   [6, 'LÊ THỊ DUNG', 'Nữ', '', '', '', '', 3, 1884, 'Đã mất', 1955, '', '', '', 'Vợ ông An'],
   [7, 'MẪU VĂN HÙNG', 'Nam', '', 3, '', 6, '', 1910, 'Đã mất', 1985, '', 'Hùng béo', '', 'Con ông An'],
-  [8, 'MẪU VĂN HÙNG', 'Nam', '', 4, '', '', '', 1912, 'Đã mất', 1990, '', '', '', 'Trùng tên với dòng 7 nhưng khác bố: vẫn đúng'],
-  [9, 'MẪU VĂN KHANG', 'Nam', '', '', 'Mẫu Văn Bình', '', '', 1915, 'Đã mất', 1995, '', '', '', 'Không nhớ STT của bố: ghi Tên bố'],
-  [10, 'MẪU VĂN LỘC', 'Nam', 4, '', '', '', '', 1980, 'Còn sống', '', '', '', '', 'Chưa biết bố: chỉ ghi Đời, nối sau'],
+  [8, 'MẪU VĂN HÙNG', 'Nam', '', 4, '', '', '', 1912, 'Đã mất', 1990, '', '', '', 'Trùng tên với dòng 7 nhưng khác Cha: vẫn đúng'],
+  [9, 'MẪU VĂN KHANG', 'Nam', '', '', 'Mẫu Văn Bình', '', '', 1915, 'Đã mất', 1995, '', '', '', 'Không nhớ STT của Cha: ghi Tên Cha'],
+  [10, 'MẪU VĂN LỘC', 'Nam', 4, '', '', '', '', 1980, 'Còn sống', '', '', '', '', 'Chưa biết Cha: chỉ ghi Đời, nối sau'],
 ];
 const r1 = parseGiaPhaRows(vidu, []);
 check('ViDu STT cũ: không lỗi đỏ', r1.errors.map(formatIssue), []);
@@ -58,15 +58,15 @@ const dung = r1.added.find((m) => m.ho_ten === 'LÊ THỊ DUNG')!;
 const hien = r1.added.find((m) => m.ho_ten === 'TRẦN THỊ HIỀN')!;
 check('Thủy tổ D1_001 đời 1', [to.id, to.doi, to.vai_tro], ['D1_001', 1, 'xuat_dinh']);
 check('vợ thủy tổ D1_001_V1', [hien.id, hien.vai_tro, hien.id_chong, hien.doi], ['D1_001_V1', 'vo_dau', 'D1_001', 1]);
-check('An: đời 2, bố Tổ, mẹ Hiền, mất 1990', [an.doi, an.id_bo, an.id_me, an.trang_thai, an.ngay_mat, an.ngay_gio_am], [2, 'D1_001', 'D1_001_V1', 'da_mat', '1950', '24/01']);
+check('An: đời 2, Cha Tổ, mẹ Hiền, mất 1990', [an.doi, an.id_bo, an.id_me, an.trang_thai, an.ngay_mat, an.ngay_gio_am], [2, 'D1_001', 'D1_001_V1', 'da_mat', '1950', '24/01']);
 check('Dung là vợ An', [dung.vai_tro, dung.id_chong, dung.doi], ['vo_dau', an.id, 2]);
 const cuc = r1.added.find((m) => m.ho_ten === 'MẪU THỊ CÚC')!;
 check('Cúc là con gái, thứ 3', [cuc.vai_tro, cuc.thu_tu], ['con_gai', 3]);
 const hung7 = by.get('MẪU VĂN HÙNG|1910')!, hung8 = by.get('MẪU VĂN HÙNG|1912')!;
-check('2 Hùng khác bố, cùng đời 3', [hung7.doi, hung8.doi, hung7.id_bo !== hung8.id_bo], [3, 3, true]);
+check('2 Hùng khác Cha, cùng đời 3', [hung7.doi, hung8.doi, hung7.id_bo !== hung8.id_bo], [3, 3, true]);
 check('Hùng 1910 mẹ Dung', hung7.id_me, dung.id);
 const khang = r1.added.find((m) => m.ho_ten === 'MẪU VĂN KHANG')!;
-check('Khang: đời theo Tên bố, chưa nối', [khang.doi, khang.id_bo, readTenBoMarker(khang.ghi_chu)], [3, '', 'Mẫu Văn Bình']);
+check('Khang: đời theo Tên Cha, chưa nối', [khang.doi, khang.id_bo, readTenBoMarker(khang.ghi_chu)], [3, '', 'Mẫu Văn Bình']);
 const loc = r1.added.find((m) => m.ho_ten === 'MẪU VĂN LỘC')!;
 check('Lộc: chỉ có đời 4', [loc.doi, loc.id_bo], [4, '']);
 check('2 người chưa nối', r1.unlinkedCount, 2);
@@ -75,16 +75,16 @@ check('biệt danh + nơi an táng', [by.get('MẪU VĂN BÌNH|1885')!.biet_danh
 const ids = r1.added.map((m) => m.id);
 check('không trùng id', new Set(ids).size, ids.length);
 const ruleErrors = (checkDataRules(r1.added).issues as { level: string; rule: string; message: string }[]).filter((i) => i.level === 'block');
-check('luật dữ liệu chung: chỉ còn 2 lỗi "chưa nối bố" (được điền sẵn lý do)', ruleErrors.map((i) => `${i.rule}: ${i.message}`), ['R2: Đời 3 chưa nối bố/mẹ.', 'R2: Đời 4 chưa nối bố/mẹ.']);
+check('luật dữ liệu chung: chỉ còn 2 lỗi "chưa nối Cha" (được điền sẵn lý do)', ruleErrors.map((i) => `${i.rule}: ${i.message}`), ['R2: Đời 3 chưa nối Cha/mẹ.', 'R2: Đời 4 chưa nối Cha/mẹ.']);
 
 // 2. Trang NhapGiaPha còn trống.
 const empty = parseGiaPhaRows([mauMoi[2]], []);
 has('trang trống báo chưa có người', empty.errors.map(formatIssue), 'chưa có người');
 
-// 3. Thêm vào cây có sẵn: id nối tiếp, Bố ghi Mã, thứ tự con nối tiếp.
+// 3. Thêm vào cây có sẵn: id nối tiếp, Cha ghi Mã, thứ tự con nối tiếp.
 const r2 = parseGiaPhaRows([HEAD, [1, 'MẪU VĂN MỚI', 'Nam', '', 'D2_002', '', '', '', 1960]], r1.added.map((m, i) => ({ ...m })));
 const binh = r1.added.find((m) => m.ho_ten === 'MẪU VĂN BÌNH')!;
-check('Bố ghi Mã có sẵn', [r2.errors.length, r2.added[0]?.id_bo, r2.added[0]?.doi], [0, binh.id, 3]);
+check('Cha ghi Mã có sẵn', [r2.errors.length, r2.added[0]?.id_bo, r2.added[0]?.doi], [0, binh.id, 3]);
 check('id nối tiếp đời 3', r2.added[0]?.id, 'D3_004');
 check('thứ tự sau con đã có của Bình', r2.added[0]?.thu_tu, 2);
 
@@ -111,11 +111,11 @@ const bad2 = parseGiaPhaRows([
   [4, 'E', 'Nữ', 2],
   [5, 'F', 'Nam', '', 1, '', 4],
 ], []).errors.map(formatIssue);
-has('Bố STT không có', bad2, 'Không có ai mang STT 9');
+has('Cha STT không có', bad2, 'Không có ai mang STT 9');
 has('Chồng là Nữ', bad2, 'cột Chồng là Nữ');
-has('Mẹ không phải vợ của Bố', bad2, 'không phải vợ của Bố');
+has('Mẹ không phải vợ của Cha', bad2, 'không phải vợ của Cha');
 const bad3 = parseGiaPhaRows([HEAD, [1, 'A', 'Nam'], [2, 'B', 'Nam', '', 3], [3, 'C', 'Nam', '', 2]], []).errors.map(formatIssue);
-has('trống cả Bố, Chồng, Đời', bad3, 'Trống cả Bố, Chồng và Đời');
+has('trống cả Cha, Chồng, Đời', bad3, 'Trống cả Cha, Chồng và Đời');
 has('trỏ vòng tròn', bad3, 'vòng tròn');
 check('thiếu cột bắt buộc', parseGiaPhaRows([['STT', 'Họ và tên']], []).errors.map(formatIssue).some((x) => x.includes('Giới tính')), true);
 
@@ -127,13 +127,13 @@ const dateCell = parseGiaPhaRows([
 check('giỗ bị đổi thành ngày → 24/01, năm sinh số → chữ', [dateCell.added[0]?.ngay_gio_am, dateCell.added[0]?.nam_sinh, dateCell.added[0]?.ghi_chu], ['24/01', '1940', 'x']);
 has('cảnh báo Excel đổi ngày', dateCell.warnings.map(formatIssue), 'Excel đã tự đổi');
 
-// 6. Nối người: tìm không dấu, dòng "con ông…", gợi ý bố, marker.
+// 6. Nối người: tìm không dấu, dòng "con ông…", gợi ý Cha, marker.
 const idx = buildPersonIndex(r1.added);
 const found = searchPeople(idx, { query: 'mau van hung' }).items.map((p) => p.member.nam_sinh);
 check('tìm không dấu ra 2 Hùng', found.sort(), ['1910', '1912']);
 check('tìm theo biệt danh', searchPeople(idx, { query: 'cu do' }).items.map((p) => p.member.ho_ten), ['MẪU VĂN BÌNH']);
 check('dòng dòng dõi', lineageText(hung7, idx.byId).startsWith('con ông'), true);
-check('gợi ý bố cho Khang', suggestFathers(khang, r1.added, 'Mẫu Văn Bình').map((m) => m.ho_ten)[0], 'MẪU VĂN BÌNH');
+check('gợi ý Cha cho Khang', suggestFathers(khang, r1.added, 'Mẫu Văn Bình').map((m) => m.ho_ten)[0], 'MẪU VĂN BÌNH');
 check('marker ghi/đọc/xoá', [readTenBoMarker(writeTenBoMarker('Ghi chú cũ', 'Ông X')), removeTenBoMarker(writeTenBoMarker('Ghi chú cũ', 'Ông X'))], ['Ông X', 'Ghi chú cũ']);
 const sum = unlinkedSummary(r1.added);
 check('tiến độ chưa nối', [sum.total, sum.people], [2, 10]);
@@ -168,7 +168,7 @@ for (const needle of ['add column if not exists biet_danh', 'add_grave_photo', '
 const noCache = parseGiaPhaRows([
   ['Đời bắt đầu nhánh', 1],
   [],
-  ['Mã người (tự sinh)', 'Họ tên', 'Vai trò', 'Giới tính\n(tự nhảy)', 'Đời\n(tự nhảy)', 'Thứ tự\n(con thứ / vợ thứ)', 'Mã bố\n(bấm chọn)', 'Tên bố\n(tự hiện)', 'Mã mẹ\n(bấm chọn)', 'Tên mẹ\n(tự hiện)', 'Mã chồng\n(bấm chọn)', 'Tên chồng\n(tự hiện)', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm\n(ngày/tháng)', 'Ghi chú', 'Kiểm tra'],
+  ['Mã người (tự sinh)', 'Họ tên', 'Vai trò', 'Giới tính\n(tự nhảy)', 'Đời\n(tự nhảy)', 'Thứ tự\n(con thứ / vợ thứ)', 'Mã Cha\n(bấm chọn)', 'Tên Cha\n(tự hiện)', 'Mã mẹ\n(bấm chọn)', 'Tên mẹ\n(tự hiện)', 'Mã chồng\n(bấm chọn)', 'Tên chồng\n(tự hiện)', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm\n(ngày/tháng)', 'Ghi chú', 'Kiểm tra'],
   ['', 'Lê Công Mao', 'Cụ Tổ', '', '', 1],
   ['', 'Tịnh Bà', 'Vợ', '', '', 1, '', '', '', '', 'D1_001'],
   ['', 'Lê Công Nên', 'Con trai', '', '', 1, 'D1_001', '', 'D1_001_V1'],
@@ -179,7 +179,7 @@ check('công thức chưa tính: mã/đời tự suy', noCache.added.map((m) => 
 
 
 // 11. Ánh xạ is_live (0=đã mất, 1=còn sống) + cột Trạng thái vào trang_thai.
-const simpleHead = ['Mã người (tự sinh)', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã bố', 'Tên bố', 'Mã mẹ', 'Tên mẹ', 'Mã chồng', 'Tên chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Kiểm tra', 'Trạng thái', 'is_live'];
+const simpleHead = ['Mã người (tự sinh)', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã Cha', 'Tên Cha', 'Mã mẹ', 'Tên mẹ', 'Mã chồng', 'Tên chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Kiểm tra', 'Trạng thái', 'is_live'];
 const rLive = parseGiaPhaRows([
   ['Đời bắt đầu nhánh', 1], [], simpleHead,
   ['D1_001', 'Tổ', 'Cụ Tổ', 'Nam', 1, 1, '', '', '', '', '', '', '', '', '', '', '', 'Đã mất', 0],

@@ -1,5 +1,5 @@
 // Lệnh 046 — "Kiểu in mới": các lựa chọn in THÊM, đứng riêng bên cạnh 2 lựa
-// chọn in hiện có (bản in gia phả, phả đồ trực quan 120×240). Không đổi bố
+// chọn in hiện có (bản in gia phả, phả đồ trực quan 120×240). Không đổi Cha
 // cục, cách vẽ hay nút của 2 lựa chọn cũ (lời anh 24/12: "ra bản mới theo
 // hướng học hỏi thôi. còn 2 option in hiện tại ko động gì cả", "các hướng in
 // mới thì ra option thêm"). Hộp In ấn chỉ thêm một dòng gắn module này.
@@ -155,7 +155,7 @@ export function CacKieuInMoi({ members, settings, scope, calligraphyLeft, callig
           <div className="font-bold text-sm text-stone-800">Phả ký theo đời (sách A4)</div>
           <p className="text-xs text-stone-600 mt-1 flex-1">
             Cả gia phả thành sách khổ A4: bìa, mục lục, mỗi đời một trang. Mỗi người ghi năm sinh, năm mất, ngày
-            giỗ âm, bố mẹ, vợ và các con; người thiếu thông tin có dòng “Còn thiếu”. Bấm In để in hoặc lưu PDF.
+            giỗ âm, Cha mẹ, vợ và các con; người thiếu thông tin có dòng “Còn thiếu”. Bấm In để in hoặc lưu PDF.
           </p>
           <button
             type="button"

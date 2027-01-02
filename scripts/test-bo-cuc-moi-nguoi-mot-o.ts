@@ -27,7 +27,7 @@ const members: Member[] = [
   wife('B1W2', 2, 'B1', 2), wife('B1W1', 2, 'B1', 1), wife('B2W1', 2, 'B2', 1),
   p('C2A', 3, 'B2', 1, { id_me: 'B2W1' }),
   p('C1B', 3, 'B1', 2, { id_me: 'B1W1' }), p('C1A', 3, 'B1', 1, { id_me: 'B1W1' }),
-  // Con dâu chưa rõ chồng, nối theo bố B2.
+  // Con dâu chưa rõ chồng, nối theo Cha B2.
   p('D1', 3, 'B2', 2, { vai_tro: 'vo_dau', gioi_tinh: 'Nữ' }),
 ];
 const layout = buildOrgTreeLayout(members, new Set(), null, false, undefined, undefined, null, 1, true);

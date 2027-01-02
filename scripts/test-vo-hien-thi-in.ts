@@ -94,7 +94,7 @@ const wifeOrder = (rows: Member[]) => rows.filter((m) => m.id_chong === 'CHONG')
 // không bị đẩy xuống cuối như "chưa rõ mẹ" — cả cây online lẫn bản in.
 {
   const rows = [
-    M('BO', 'MẪU VĂN BỐ', 'xuat_dinh', 1, { doi: 5 }),
+    M('BO', 'MẪU VĂN Cha', 'xuat_dinh', 1, { doi: 5 }),
     M('BO_V1', 'VỢ CẢ ẨN', 'vo_dau', 1, { doi: 5, id_chong: 'BO', hien_thi_in: false }),
     M('BO_V2', 'VỢ HAI', 'vo_dau', 2, { doi: 5, id_chong: 'BO' }),
     M('CON1', 'CON MỘT', 'xuat_dinh', 1, { doi: 6, id_bo: 'BO', id_me: 'BO_V1', nam_sinh: '1984' }),
@@ -160,7 +160,7 @@ const wifeOrder = (rows: Member[]) => rows.filter((m) => m.id_chong === 'CHONG')
 // (sau em Thứ 2/3) thì hiển thị đúng dãy đã lưu, không tự sắp tuổi.
 {
   const rows = [
-    M('BO2', 'MẪU VĂN BỐ', 'xuat_dinh', 5, { doi: 5, nam_sinh: '1961' }),
+    M('BO2', 'MẪU VĂN Cha', 'xuat_dinh', 5, { doi: 5, nam_sinh: '1961' }),
     M('BO2_V1', 'VỢ CẢ ẨN', 'vo_dau', 1, { doi: 5, id_chong: 'BO2', hien_thi_in: false }),
     M('BO2_V2', 'VỢ HAI', 'vo_dau', 2, { doi: 5, id_chong: 'BO2', nam_sinh: '1964' }),
     M('C1', 'CON 1984', 'xuat_dinh', 1, { doi: 6, id_bo: 'BO2', id_me: 'BO2_V1', nam_sinh: '1984' }),

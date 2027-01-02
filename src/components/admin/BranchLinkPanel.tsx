@@ -1,7 +1,7 @@
 // Nối chi đơn giản: thay lối vào sơ đồ "Kéo – Ngắt – Nối" khó hiểu.
 // Một danh sách dọc, 3 bước rõ ràng:
-//   1. Chọn đầu chi chưa nối bố/mẹ (thấy số người trong chi)
-//   2. Chọn bố (gõ tìm theo tên) rồi chọn mẹ trong các vợ của bố
+//   1. Chọn đầu chi chưa nối Cha/mẹ (thấy số người trong chi)
+//   2. Chọn Cha (gõ tìm theo tên) rồi chọn mẹ trong các vợ của Cha
 //   3. Xem trước (số người, đời mới)
 //   4. Điền Bạn là ai + Người xác nhận/nguồn ngay trong thẻ, trước nút Nối
 //      (có cảnh báo trùng thì tích xác nhận tại đây) -> bấm Nối -> màn So sánh.
@@ -52,7 +52,7 @@ export const BranchLinkPanel: React.FC<Props> = ({
   const [filter, setFilter] = useState('');
   const [headId, setHeadId] = useState('');
   const [fatherId, setFatherId] = useState('');
-  // null = chưa chọn mẹ; '' = đã chọn "Chưa rõ mẹ"; còn lại là id vợ của bố.
+  // null = chưa chọn mẹ; '' = đã chọn "Chưa rõ mẹ"; còn lại là id vợ của Cha.
   const [motherChoice, setMotherChoice] = useState<string | null>(null);
   // Có cảnh báo trùng lặp thì phải điền người xác nhận + tích đã kiểm tra
   // ngay trước nút Nối mới nối được.
@@ -103,8 +103,8 @@ export const BranchLinkPanel: React.FC<Props> = ({
     setFatherId(id);
     resetAck();
     const ws = id ? wivesOfHusband(members, id) : [];
-    // Bố đúng 1 vợ thì chọn sẵn mẹ là vợ đó; nhiều vợ phải tự chọn,
-    // không đoán vợ cả. Bố chưa có vợ thì mẹ để trống.
+    // Cha đúng 1 vợ thì chọn sẵn mẹ là vợ đó; nhiều vợ phải tự chọn,
+    // không đoán vợ cả. Cha chưa có vợ thì mẹ để trống.
     setMotherChoice(ws.length === 1 ? ws[0].id : ws.length === 0 ? '' : null);
   };
 
@@ -114,8 +114,8 @@ export const BranchLinkPanel: React.FC<Props> = ({
       : null;
 
   // Cảnh báo trùng lặp hiện ngay khi mở đầu chi (trùng tên+năm với người đã
-  // có trên app) và cập nhật theo bố/mẹ sắp chọn (trùng ID bố/mẹ, trùng
-  // bố/mẹ) — luôn trước khi bấm Nối.
+  // có trên app) và cập nhật theo Cha/mẹ sắp chọn (trùng ID Cha/mẹ, trùng
+  // Cha/mẹ) — luôn trước khi bấm Nối.
   const duplicateWarnings = useMemo(
     () =>
       info
@@ -140,7 +140,7 @@ export const BranchLinkPanel: React.FC<Props> = ({
               <Link2 className="w-5 h-5" /> Nối chi
             </h2>
             <p className="text-sm text-stone-600">
-              Đầu chi chưa nối bố/mẹ: <strong>{heads.length} chi</strong>. Chọn một chi, chọn bố,
+              Đầu chi chưa nối Cha/mẹ: <strong>{heads.length} chi</strong>. Chọn một chi, chọn Cha,
               chọn mẹ, xem trước rồi bấm <strong>Nối</strong>. Cả chi theo đầu chi vào cây.
             </p>
           </div>
@@ -170,7 +170,7 @@ export const BranchLinkPanel: React.FC<Props> = ({
         {heads.length === 0 ? (
           <div className="bg-white rounded-2xl border border-emerald-200 px-4 py-8 text-center text-emerald-800 font-semibold flex flex-col items-center gap-2">
             <CheckCircle2 className="w-6 h-6" />
-            Không còn đầu chi chưa nối bố/mẹ. Mọi chi đã vào cây.
+            Không còn đầu chi chưa nối Cha/mẹ. Mọi chi đã vào cây.
           </div>
         ) : visible.length === 0 ? (
           <p className="text-sm text-stone-600 bg-white rounded-xl border border-stone-200 px-4 py-4">
@@ -196,14 +196,14 @@ export const BranchLinkPanel: React.FC<Props> = ({
                     <span className="font-extrabold text-[17px] text-stone-900">{tenDep(head)}</span>
                     {head.biet_danh ? <span className="text-stone-600">({head.biet_danh})</span> : null}
                     <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
-                      Chưa nối bố/mẹ
+                      Chưa nối Cha/mẹ
                     </span>
                   </span>
                   <span className="block text-sm text-stone-600 mt-0.5">
                     Đời {head.doi}
                     {head.nam_sinh ? ` · s. ${head.nam_sinh}` : ''} · Chi này có{' '}
                     <strong>{h.count} người</strong> (gồm vợ và con cháu)
-                    {tenBo ? ` · Tên bố đã ghi: ${tenBo}` : ''}
+                    {tenBo ? ` · Tên Cha đã ghi: ${tenBo}` : ''}
                   </span>
                 </button>
 
@@ -235,14 +235,14 @@ export const BranchLinkPanel: React.FC<Props> = ({
                     ) : null}
                     <div>
                       <div className="font-bold text-[15px] mb-1.5">
-                        1. Chọn bố của {tenDep(head)}
+                        1. Chọn Cha của {tenDep(head)}
                       </div>
                       <PersonPicker
                         index={index}
                         value={fatherId}
                         onChange={pickFather}
-                        title={`Chọn bố của ${tenDep(head)}`}
-                        placeholder="Bấm để gõ tìm tên bố"
+                        title={`Chọn Cha của ${tenDep(head)}`}
+                        placeholder="Bấm để gõ tìm tên Cha"
                         vaiTro={['xuat_dinh']}
                         defaultDoi={head.doi > 1 ? head.doi - 1 : null}
                         excludeIds={h.branchIds}

@@ -1,6 +1,6 @@
 // Chống nhập trùng Excel/GEDCOM + gỡ bản sao do nhập lặp.
 // Nhận diện "cùng một người" theo chữ ký cấu trúc: tên (không dấu/hoa thường),
-// đời, vai trò, giới tính và chữ ký đệ quy của bố/mẹ/chồng. Nhờ vậy nhập lại
+// đời, vai trò, giới tính và chữ ký đệ quy của Cha/mẹ/chồng. Nhờ vậy nhập lại
 // cùng file (dù mã người khác nhau do lần nhập trước cấp lại) vẫn nhận ra
 // người đã có để BỎ QUA, không cấp mã mới tạo bản sao.
 import type { Member } from '../types/genealogy';
@@ -20,7 +20,7 @@ export function chuKyNguoi(m: Member, byId: Map<string, Member>, cache = new Map
   const bo = m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? '' : sigOf(m.id_bo);
   const me = m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? '' : sigOf(m.id_me);
   const chong = m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re' ? sigOf(m.id_chong) : '';
-  // Người chưa nối (không bố/mẹ/chồng, đời > 1): thêm năm sinh/mất + ghi chú
+  // Người chưa nối (không Cha/mẹ/chồng, đời > 1): thêm năm sinh/mất + ghi chú
   // để tránh gộp nhầm hai người trùng tên chưa nối khác nhau.
   const chuaNoi = !bo && !me && !chong && m.doi > 1;
   const them = chuaNoi ? `|${m.nam_sinh}|${m.ngay_mat}|${tenChuan(m.ghi_chu)}` : '';
@@ -112,7 +112,7 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
     const queues = [ungVien.get(khoa(m)) ?? [], ...(khoaAlt ? [ungVien.get(khoaAlt) ?? []] : [])];
     let found: Member | undefined;
     // Cùng mã người là cùng một người, thắng mọi chữ ký tên/quan hệ:
-    // anh em ruột trùng tên (vd nhiều Lê HVVD cùng bố mẹ) mà thu_tu trên
+    // anh em ruột trùng tên (vd nhiều Lê HVVD cùng Cha mẹ) mà thu_tu trên
     // cây đang sai thì khớp theo thu_tu sẽ gán order của người này cho
     // người kia, nhập lại file nguồn vẫn không sửa được tận gốc.
     const cungMaRaw = existingById.get(m.id);
@@ -184,7 +184,7 @@ export function locNguoiTrungLap(added: Member[], existing: Member[]): LocTrungR
         doi = true;
       }
     } else {
-      // Bố/mẹ/chồng trong file đã khớp tên người thân trên cây
+      // Cha/mẹ/chồng trong file đã khớp tên người thân trên cây
       // (quanHeKhop) nên cập nhật cả khi cây đang ghi sai/thiếu, miễn
       // mã sau khi map thật sự tồn tại trên cây hoặc trong người mới.
       const tonTai = (id: string) => Boolean(id) && (existingById.has(id) || keep.has(id));
@@ -219,15 +219,15 @@ const soThuTuMa = (id: string) => {
 };
 
 /** Tìm bản sao do nhập lặp để gỡ an toàn: chỉ gộp nhóm cùng chữ ký cấu trúc
- *  VÀ có quan hệ (bố/mẹ/chồng) hoặc là người đời 1 — người chưa nối trùng tên
+ *  VÀ có quan hệ (Cha/mẹ/chồng) hoặc là người đời 1 — người chưa nối trùng tên
  *  không tự gỡ. Bản giữ: đầy đủ thông tin hơn, mã gốc nhỏ hơn. Quan hệ của
- *  bản giữ được nối lại sang bản giữ của bố/mẹ/chồng, không đứt cây. */
+ *  bản giữ được nối lại sang bản giữ của Cha/mẹ/chồng, không đứt cây. */
 export function timBanSaoNhapLap(members: Member[]): BanSaoResult {
   const byId = new Map(members.map((m) => [m.id, m]));
   const cache = new Map<string, string>();
   const groups = new Map<string, Member[]>();
   for (const m of members) {
-    // Thứ tự phân biệt anh chị em ruột trùng tên/cùng bố mẹ (vd nhiều
+    // Thứ tự phân biệt anh chị em ruột trùng tên/cùng Cha mẹ (vd nhiều
     // "Lê HVVD" khác Thứ) với bản sao nhập lặp (cùng Thứ như bản gốc).
     const sig = `${chuKyNguoi(m, byId, cache)}|thu(${m.thu_tu})`;
     const g = groups.get(sig) ?? [];

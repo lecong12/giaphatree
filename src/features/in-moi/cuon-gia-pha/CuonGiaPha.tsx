@@ -190,7 +190,7 @@ function SachCuon({ mau, bia, chuong, duLieu, phaiTheoDoi, ngayIn, dayDu }: Sach
               <p className="cgp-doan">
                 Cuốn gia phả này ghi lại {tk.tong} người qua {tk.soDoi} đời của dòng tộc, từ NGÀI ĐẦU HỌ
                 {sach.cacDoi[0]?.muc[0] ? ` ${sach.cacDoi[0].muc[0].hoTen}` : ''} đến con cháu hôm nay.
-                Mỗi người ghi năm sinh, năm mất, ngày giỗ âm lịch cùng quan hệ bố mẹ, vợ chồng và con cái theo dữ liệu gia phả hiện có.
+                Mỗi người ghi năm sinh, năm mất, ngày giỗ âm lịch cùng quan hệ Cha mẹ, vợ chồng và con cái theo dữ liệu gia phả hiện có.
               </p>
               <p className="cgp-doan">
                 Thông tin còn thiếu được đánh dấu trong sách để con cháu các chi, các phái bổ sung cho các ấn bản sau.

@@ -48,7 +48,7 @@ const mau = parseMembersCsv(readFileSync('data/gia-pha-mau.csv', 'utf8'));
 compareWithTree('họ Mẫu', mau);
 for (const seed of [7, 42, 2026]) compareWithTree(`họ Mẫu xáo ${seed}`, scramble(mau, seed));
 
-// 2. Trường hợp anh báo: bố nhập sau nhưng vai vế lớn hơn.
+// 2. Trường hợp anh báo: Cha nhập sau nhưng vai vế lớn hơn.
 const base: Omit<Member, 'id' | 'ho_ten' | 'doi' | 'id_bo' | 'thu_tu'> = {
   ...mau[0], vai_tro: 'xuat_dinh', gioi_tinh: 'Nam', id_chong: '', trang_thai: 'con_song',
 };

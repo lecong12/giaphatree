@@ -49,7 +49,7 @@ interface ProposalModalProps {
     changes: Record<string, FieldDelta>;
   }) => Promise<unknown>;
   onClose: () => void;
-  /** Gửi xong: quay về chi tiết người vừa sửa (thêm con/vợ: về bố/chồng). */
+  /** Gửi xong: quay về chi tiết người vừa sửa (thêm con/vợ: về Cha/chồng). */
   onSubmitted?: (member: Member) => void;
   /** Nút "Thêm người" trên màn chính: mở thẳng phần chọn cách thêm người mới. */
   startWithAdd?: boolean;
@@ -176,7 +176,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
         so_dien_thoai: '',
         dia_chi: '',
         ghi_chu: '',
-        // 24/12/2026: thêm con cho bố phải chọn mẹ — bố 1 vợ tự chọn sẵn,
+        // 24/12/2026: thêm con cho Cha phải chọn mẹ — Cha 1 vợ tự chọn sẵn,
         // nhiều vợ/chưa có vợ để trống bắt chọn (kể cả chọn rõ Chưa rõ mẹ).
         id_me: meMacDinh,
         biet_danh: '',
@@ -569,7 +569,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                     Thêm con mới (con trai / con gái)
                   </span>
                   <span className="block text-sm text-red-100">
-                    Chọn bố/mẹ đời trước trước, rồi điền tên con
+                    Chọn Cha/mẹ đời trước trước, rồi điền tên con
                   </span>
                 </button>
                 <button
@@ -602,7 +602,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                   </span>
                   <span className="block text-sm text-stone-600">
                     Ô đỏ “- CHƯA RÕ CHỒNG”, con dâu chữ tím nhạt, xếp cuối; chọn
-                    bố/mẹ đời trước trước
+                    Cha/mẹ đời trước trước
                   </span>
                 </button>
               </div>
@@ -622,10 +622,10 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                   'Tìm người cần sửa / bổ sung thông tin'}
                 {pickIntent === 'add_child' &&
                   presetChildRole !== 'vo_dau' &&
-                  'Thêm con mới — chọn bố/mẹ đời trước'}
+                  'Thêm con mới — chọn Cha/mẹ đời trước'}
                 {pickIntent === 'add_child' &&
                   presetChildRole === 'vo_dau' &&
-                  'Thêm con dâu chưa rõ chồng — chọn bố/mẹ đời trước'}
+                  'Thêm con dâu chưa rõ chồng — chọn Cha/mẹ đời trước'}
                 {pickIntent === 'add_spouse' &&
                   'Thêm vợ — chọn chồng'}
               </div>
@@ -661,7 +661,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                   pickIntent === 'add_spouse'
                     ? 'Tìm chồng: gõ tên, vd: van binh'
                     : pickIntent === 'add_child'
-                      ? 'Tìm bố/mẹ: gõ tên, vd: van thu'
+                      ? 'Tìm Cha/mẹ: gõ tên, vd: van thu'
                       : 'Tìm họ tên hoặc biệt danh, vd: van an'
                 }
                 className="w-full min-h-[52px] pl-10 pr-3 py-3 border-2 border-amber-300 rounded-xl bg-white text-base focus:outline-none focus:border-red-800"
@@ -731,7 +731,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                     Thêm con mới (con trai / con gái)
                   </span>
                   <span className="block text-sm text-red-100">
-                    Chọn bố/mẹ đời trước trước, rồi điền tên con
+                    Chọn Cha/mẹ đời trước trước, rồi điền tên con
                   </span>
                 </button>
                 <button
@@ -764,7 +764,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                   </span>
                   <span className="block text-sm text-stone-600">
                     Ô đỏ “- CHƯA RÕ CHỒNG”, con dâu chữ tím nhạt, xếp cuối; chọn
-                    bố/mẹ đời trước trước
+                    Cha/mẹ đời trước trước
                   </span>
                 </button>
               </div>
@@ -970,7 +970,7 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                             }}
                             className="w-full min-h-[44px] px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white font-semibold"
                           >
-                            <option value="">-- Chọn mẹ (vợ của bố) --</option>
+                            <option value="">-- Chọn mẹ (vợ của Cha) --</option>
                             {wivesOfFather(allMembers, activeMember).map((w, i) => (
                               <option key={w.id} value={w.id}>
                                 Vợ thứ {i + 1}: {w.ho_ten}
@@ -982,10 +982,10 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({
                           </select>
                           <p className="mt-1 text-[11px] text-stone-600">
                             {wivesOfFather(allMembers, activeMember).length === 0
-                              ? 'Bố chưa có vợ trong gia phả: thêm vợ cho bố trước, hoặc chọn "Chưa rõ mẹ" — con sẽ vào danh sách cảnh báo chưa gán đủ bố mẹ.'
+                              ? 'Cha chưa có vợ trong gia phả: thêm vợ cho Cha trước, hoặc chọn "Chưa rõ mẹ" — con sẽ vào danh sách cảnh báo chưa gán đủ Cha mẹ.'
                               : wivesOfFather(allMembers, activeMember).length === 1
-                                ? 'Bố có 1 vợ nên đã chọn sẵn; chưa đúng thì chọn "Chưa rõ mẹ".'
-                                : 'Bố có nhiều vợ: chọn đúng mẹ để con xếp đúng thứ tự anh chị em.'}
+                                ? 'Cha có 1 vợ nên đã chọn sẵn; chưa đúng thì chọn "Chưa rõ mẹ".'
+                                : 'Cha có nhiều vợ: chọn đúng mẹ để con xếp đúng thứ tự anh chị em.'}
                           </p>
                         </>
                       )}

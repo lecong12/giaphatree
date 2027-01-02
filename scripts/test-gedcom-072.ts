@@ -57,7 +57,7 @@ const std = [
 ].join('\n');
 const imp = parseGedcom(std, []);
 const con = imp.added.find((m) => m.id === 'GEDCOM_I3');
-check('GEDCOM chuẩn: con nối bố mẹ, đời 2', con?.id_bo === 'GEDCOM_I1' && con?.id_me === 'GEDCOM_I2' && con?.doi === 2);
+check('GEDCOM chuẩn: con nối Cha mẹ, đời 2', con?.id_bo === 'GEDCOM_I1' && con?.id_me === 'GEDCOM_I2' && con?.doi === 2);
 const me = imp.added.find((m) => m.id === 'GEDCOM_I2');
 check('GEDCOM chuẩn: vợ theo FAM, đời 1', me?.vai_tro === 'vo_dau' && me?.id_chong === 'GEDCOM_I1' && me?.doi === 1);
 check('GEDCOM chuẩn: năm sinh', imp.added.find((m) => m.id === 'GEDCOM_I1')?.nam_sinh === '01/01/1970');
@@ -85,7 +85,7 @@ check('cổng lỗi có sửa tất cả + lý do chung', gateSrc.includes('Đ�
 
 
 // Nhập hàng loạt 1002 người kiểu GEDCOM họ Lê Công: đời xưa ghi còn sống,
-// vợ chưa rõ chồng/lệch đời 1, con chưa nối bố, thiếu mẹ/ngày — phải nhập
+// vợ chưa rõ chồng/lệch đời 1, con chưa nối Cha, thiếu mẹ/ngày — phải nhập
 // được (chỉ cảnh báo), lỗi nguy hiểm thật mới chặn.
 {
   const bulk: Member[] = [];

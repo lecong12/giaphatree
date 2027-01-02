@@ -1,5 +1,5 @@
 -- SỬA TẬN GỐC thu_tu HỌ LÊ CÔNG — chạy MỘT lần trong Supabase SQL Editor.
--- Chốt 02/01/2027 08:21: thứ tự con tính CHUNG theo bố, gộp các mẹ theo
+-- Chốt 02/01/2027 08:21: thứ tự con tính CHUNG theo Cha, gộp các mẹ theo
 -- thứ tự vợ, trong từng mẹ theo order gốc Data/dData, đánh số liên tục
 -- (vd nhà Lê Công Biên: con vợ cả 1..8, Thanh 9, Nhàn 10, Thuý 11, Kỷ 12).
 -- Vợ giữ thứ vợ theo chồng; NGÀI ĐẦU HỌ giữ nguyên. Con gái gộp chung.
@@ -1023,7 +1023,7 @@ upd as (
       updated_at = now(),
       last_changed_by = 'Admin',
       last_change_source = 'sua-order-goc',
-      last_change_note = 'Khôi phục thu_tu theo order chung từ bố (gộp mẹ theo thứ tự vợ, order gốc từng mẹ)',
+      last_change_note = 'Khôi phục thu_tu theo order chung từ Cha (gộp mẹ theo thứ tự vợ, order gốc từng mẹ)',
       last_batch_id = 'order-chung-bo-2027-01-02'
   from src s
   where m.id = s.id

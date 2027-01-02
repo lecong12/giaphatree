@@ -26,7 +26,7 @@ export interface CompareChangesModalProps {
   /** Lệnh 024: kiểm thật mật khẩu Admin trên Supabase Auth khi bấm Lưu. */
   onCheckAdminPassword?: (password?: string) => Promise<boolean>;
   /** Lệnh 013: lý do bỏ qua điền sẵn cho lỗi Chặn đã biết trước
-   *  (vd người mới nhập Excel chưa có bố → hàng Chưa nối). Admin vẫn sửa được. */
+   *  (vd người mới nhập Excel chưa có Cha → hàng Chưa nối). Admin vẫn sửa được. */
   defaultBypassReason?: (issue: DataRuleIssue) => string;
   /** Nhập hàng loạt GEDCOM/Excel: lỗi thiếu thông tin hạ thành cảnh báo,
    *  chỉ lỗi nguy hiểm thật (trùng mã, nối vòng, sai đời nghiêm trọng) khóa lưu. */
@@ -194,7 +194,7 @@ export const CompareChangesModal: React.FC<CompareChangesModalProps> = ({
         // lỗi R2/R3 đã có sẵn trên cây (không phải lỗi mới nên gateIssues
         // trống) — thiếu dấu này RPC save_members chặn ghi, xóa không chạy.
         const chung = bulkImport
-          ? '[Bỏ qua R2 nhập hàng loạt: chưa nối đủ bố/mẹ/chồng khi nhập file] [Bỏ qua R3 nhập hàng loạt: lệch đời khi nhập file]'
+          ? '[Bỏ qua R2 nhập hàng loạt: chưa nối đủ Cha/mẹ/chồng khi nhập file] [Bỏ qua R3 nhập hàng loạt: lệch đời khi nhập file]'
           : '';
         plan.bypassNote = [bypassNoteFromReasons(gateIssues, effectiveReasons), chung]
           .filter(Boolean)

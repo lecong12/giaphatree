@@ -24,7 +24,7 @@ const connectorById = new Map<string, DuongToLine>(layout.connectors.map((l) => 
 const cards = layout.cards;
 const maxDoi = Math.max(...cards.map((c) => c.member.doi));
 
-// 1. Ô gốc không có ô cha; mọi ô khác có ô cha đúng là bố (hoặc chồng của bố… theo cây).
+// 1. Ô gốc không có ô cha; mọi ô khác có ô cha đúng là Cha (hoặc chồng của Cha… theo cây).
 const roots = cards.filter((c) => !c.parentCardId);
 check('có đúng 1 ô gốc (NGÀI ĐẦU HỌ) trên cây mẫu', roots.length === 1, `có ${roots.length}`);
 check('ô gốc là đời 1', roots[0]?.member.doi === 1);
@@ -35,7 +35,7 @@ for (const c of cards) {
   if (!p || p.member.id !== c.parentCardId) badParent += 1;
   else if (c.member.id_bo && byId.has(c.member.id_bo) && p.member.id !== c.member.id_bo) badParent += 1;
 }
-check('ô cha của mỗi ô trùng người bố trong dữ liệu', badParent === 0, `${badParent} ô lệch`);
+check('ô cha của mỗi ô trùng người Cha trong dữ liệu', badParent === 0, `${badParent} ô lệch`);
 
 // 2. Đường từ ô sâu nhất: bắt đầu ở NGÀI ĐẦU HỌ, mỗi bước xuống đúng 1 ô cha → con.
 const deepest = cards.filter((c) => c.member.doi === maxDoi)[0];

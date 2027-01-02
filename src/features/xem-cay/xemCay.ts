@@ -61,7 +61,7 @@ export function nguoiDungO(members: Member[], memberId: string | null | undefine
 
 /**
  * Dòng trực hệ từ NGÀI ĐẦU HỌ xuống tới người đó (theo id_bo), người đó đứng cuối.
- * Không có bố trên cây thì chỉ một người. Nối vòng thì dừng, không treo.
+ * Không có Cha trên cây thì chỉ một người. Nối vòng thì dừng, không treo.
  */
 export function dongTrucHe(members: Member[], memberId: string): Member[] {
   const byId = new Map(members.map((m) => [m.id, m]));

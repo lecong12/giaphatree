@@ -76,7 +76,7 @@ export const CAC_CHUONG: { id: ChuongId; ten: string; moTa: string }[] = [
   { id: 'loi-tua', ten: 'Lời tựa / Giới thiệu', moTa: 'Giới thiệu cuốn sách và mục lục các chương đã bật.' },
   { id: 'thong-ke', ten: 'Thống kê dòng tộc', moTa: 'Tổng số người, các đời, từng phái, người trường thọ (tính từ dữ liệu).' },
   { id: 'danh-sach', ten: 'Danh sách theo đời / phái', moTa: 'Bảng danh mục toàn bộ người trong sách.' },
-  { id: 'chi-tiet', ten: 'Chi tiết thành viên', moTa: 'Từng người theo đời: bố mẹ, vợ/chồng, con, năm sinh/mất, ngày giỗ.' },
+  { id: 'chi-tiet', ten: 'Chi tiết thành viên', moTa: 'Từng người theo đời: Cha mẹ, vợ/chồng, con, năm sinh/mất, ngày giỗ.' },
   { id: 'lich-gio', ten: 'Lịch giỗ / Phụ lục', moTa: 'Ngày giỗ âm lịch xếp theo tháng và danh sách thông tin còn thiếu.' },
 ];
 export type ChonChuong = Record<ChuongId, boolean>;

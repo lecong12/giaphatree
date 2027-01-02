@@ -1,6 +1,6 @@
 // Nối chi đơn giản (thay lối vào sơ đồ Kéo–Ngắt–Nối khó dùng):
-// danh sách "Đầu chi chưa nối bố/mẹ" -> Chọn bố (tìm theo tên) -> chọn mẹ
-// trong các vợ của bố -> xem trước (số người trong chi, đời mới) -> Nối.
+// danh sách "Đầu chi chưa nối Cha/mẹ" -> Chọn Cha (tìm theo tên) -> chọn mẹ
+// trong các vợ của Cha -> xem trước (số người trong chi, đời mới) -> Nối.
 // Logic thuần ở đây để test được; giao diện ở BranchLinkPanel, ghi dữ liệu
 // vẫn qua màn So sánh + commitComparedChanges như mọi thao tác Admin khác.
 import type { Member } from '../types/genealogy';
@@ -17,14 +17,14 @@ export interface BranchHeadInfo {
   maxDoi: number;
 }
 
-/** Bố/mẹ nối hợp lệ: suất đinh hoặc con gái (nối theo mẹ). */
+/** Cha/mẹ nối hợp lệ: suất đinh hoặc con gái (nối theo mẹ). */
 function hasValidParent(m: Member, byId: Map<string, Member>): boolean {
   const parent = m.id_bo ? byId.get(m.id_bo) : undefined;
   return !!parent && parent.id !== m.id && parent.vai_tro !== 'vo_dau' && parent.vai_tro !== 'con_re';
 }
 
 /**
- * Các đầu chi chưa nối bố/mẹ: người không phải vợ/dâu, không có bố/mẹ hợp
+ * Các đầu chi chưa nối Cha/mẹ: người không phải vợ/dâu, không có Cha/mẹ hợp
  * lệ, và không phải NGÀI ĐẦU HỌ của cây chính. NGÀI ĐẦU HỌ = gốc đời 1 có chi lớn nhất
  * (nhiều gốc đời 1 thì các gốc còn lại là đầu chi nhập riêng, vẫn liệt kê).
  * Con cháu của một đầu chi không liệt kê riêng — nối đầu chi là cả chi theo.
@@ -67,7 +67,7 @@ export type BranchLinkPreview =
       /** Số đời cả chi dịch (+/-), 0 = giữ nguyên đời. */
       delta: number;
       maxDoiAfter: number;
-      /** Thứ tự đầu chi trong nhà bố mới (xếp cuối anh chị em hiện có). */
+      /** Thứ tự đầu chi trong nhà Cha mới (xếp cuối anh chị em hiện có). */
       thuTu: number;
       father: Member;
       mother: Member | null;
@@ -75,9 +75,9 @@ export type BranchLinkPreview =
   | { ok: false; error: string };
 
 /**
- * Dựng bản nối một đầu chi vào bố (+ mẹ là vợ của bố, '' = chưa rõ mẹ).
- * Cả chi dịch đời theo bố mới (đời đầu chi = đời bố + 1, vợ/con cháu dịch
- * cùng một lượng nên quan hệ trong chi không đổi). Chặn nối vòng: bố không
+ * Dựng bản nối một đầu chi vào Cha (+ mẹ là vợ của Cha, '' = chưa rõ mẹ).
+ * Cả chi dịch đời theo Cha mới (đời đầu chi = đời Cha + 1, vợ/con cháu dịch
+ * cùng một lượng nên quan hệ trong chi không đổi). Chặn nối vòng: Cha không
  * được nằm trong chính chi sắp nối.
  */
 export function previewBranchLink(
@@ -89,12 +89,12 @@ export function previewBranchLink(
   const byId = new Map(members.map((m) => [m.id, m]));
   const info = branchHeads(members).find((i) => i.head.id === headId);
   if (!info) {
-    return { ok: false, error: 'Người này không còn là đầu chi chưa nối bố/mẹ.' };
+    return { ok: false, error: 'Người này không còn là đầu chi chưa nối Cha/mẹ.' };
   }
   const father = fatherId ? byId.get(fatherId) : undefined;
-  if (!father) return { ok: false, error: 'Chưa chọn bố.' };
+  if (!father) return { ok: false, error: 'Chưa chọn Cha.' };
   if (father.vai_tro !== 'xuat_dinh') {
-    return { ok: false, error: 'Bố phải là suất đinh trong gia phả.' };
+    return { ok: false, error: 'Cha phải là suất đinh trong gia phả.' };
   }
   if (info.branchIds.has(father.id)) {
     return {
@@ -106,7 +106,7 @@ export function previewBranchLink(
   if (motherId) {
     mother = wivesOfHusband(members, father.id).find((w) => w.id === motherId) ?? null;
     if (!mother) {
-      return { ok: false, error: 'Mẹ đã chọn không phải vợ của bố đã chọn. Chọn lại mẹ.' };
+      return { ok: false, error: 'Mẹ đã chọn không phải vợ của Cha đã chọn. Chọn lại mẹ.' };
     }
     if (info.branchIds.has(mother.id)) {
       return {
@@ -180,14 +180,14 @@ const yearsText = (m: Member): string =>
 
 /**
  * Cảnh báo trùng lặp trước khi nối một chi (hiển thị, không tự chặn — Admin
- * kiểm tra rồi xác nhận vẫn nối; riêng bố/mẹ nằm trong chi thì preview chặn):
+ * kiểm tra rồi xác nhận vẫn nối; riêng Cha/mẹ nằm trong chi thì preview chặn):
  * 1. Trùng ID: một ID xuất hiện từ 2 hồ sơ trong dữ liệu (người trong chi,
- *    bố hoặc mẹ sắp chọn); ID bố trùng ID mẹ; ID bố/mẹ trùng người trong chi;
- *    đầu chi đang ghi ID bố/mẹ cũ không hợp lệ sẽ bị ghi đè khi nối.
+ *    Cha hoặc mẹ sắp chọn); ID Cha trùng ID mẹ; ID Cha/mẹ trùng người trong chi;
+ *    đầu chi đang ghi ID Cha/mẹ cũ không hợp lệ sẽ bị ghi đè khi nối.
  * 2. Trùng tên + năm sinh + năm mất: người trong chi (kể cả đầu chi) giống
  *    hệt một người đã có trên app ngoài chi — nghi nhập trùng một người.
- *    Nếu người trùng đó đã là con của đúng bố/mẹ sắp chọn thì nêu rõ
- *    "trùng bố/mẹ" vì nối vào sẽ thành hai anh em giống hệt nhau.
+ *    Nếu người trùng đó đã là con của đúng Cha/mẹ sắp chọn thì nêu rõ
+ *    "trùng Cha/mẹ" vì nối vào sẽ thành hai anh em giống hệt nhau.
  * Không hiện ID thô trong câu cảnh báo (chuẩn UI không hiển thị ID).
  */
 export function branchLinkDuplicateWarnings(
@@ -213,34 +213,34 @@ export function branchLinkDuplicateWarnings(
     const isParent = id === fatherId || id === motherId;
     warnings.push({
       kind: isParent ? 'trung_id_bo_me' : 'trung_id',
-      title: isParent ? 'Trùng ID bố/mẹ' : 'Trùng ID trong chi',
+      title: isParent ? 'Trùng ID Cha/mẹ' : 'Trùng ID trong chi',
       detail: `ID của ${person ? tenDep(person) : 'một người'} đang có ${n} hồ sơ trùng nhau trong dữ liệu. Kiểm tra/xóa hồ sơ trùng trước khi nối.`,
     });
   }
   if (fatherId && motherId && fatherId === motherId) {
     warnings.push({
       kind: 'trung_id_bo_me',
-      title: 'Trùng ID bố/mẹ',
-      detail: 'Bố và mẹ sắp chọn đang là cùng một hồ sơ. Chọn lại mẹ là vợ của bố.',
+      title: 'Trùng ID Cha/mẹ',
+      detail: 'Cha và mẹ sắp chọn đang là cùng một hồ sơ. Chọn lại mẹ là vợ của Cha.',
     });
   }
-  for (const [label, id] of [['Bố', fatherId], ['Mẹ', motherId]] as const) {
+  for (const [label, id] of [['Cha', fatherId], ['Mẹ', motherId]] as const) {
     if (id && info.branchIds.has(id)) {
       const person = byId.get(id);
       warnings.push({
         kind: 'trung_id_bo_me',
-        title: 'Trùng ID bố/mẹ với người trong chi',
+        title: 'Trùng ID Cha/mẹ với người trong chi',
         detail: `${label} sắp chọn (${person ? tenDep(person) : ''}) đang nằm trong chính chi sắp nối. Chọn người ngoài chi.`,
       });
     }
   }
-  // ID bố/mẹ cũ ghi sẵn ở đầu chi nhưng không hợp lệ (không tìm thấy hoặc
+  // ID Cha/mẹ cũ ghi sẵn ở đầu chi nhưng không hợp lệ (không tìm thấy hoặc
   // trỏ sai vai) — nối sẽ ghi đè, nhắc để Admin biết không phải nối trùng.
   if (fatherId && head.id_bo && head.id_bo !== fatherId && !hasValidParent(head, byId)) {
     warnings.push({
       kind: 'trung_id_bo_me',
-      title: 'ID bố đã ghi sẵn không khớp',
-      detail: `Hồ sơ ${tenDep(head)} đang ghi sẵn một ID bố không tìm thấy/không hợp lệ trên app. Nối sẽ ghi đè bằng bố vừa chọn.`,
+      title: 'ID Cha đã ghi sẵn không khớp',
+      detail: `Hồ sơ ${tenDep(head)} đang ghi sẵn một ID Cha không tìm thấy/không hợp lệ trên app. Nối sẽ ghi đè bằng Cha vừa chọn.`,
     });
   }
   if (motherId && head.id_me && head.id_me !== motherId) {
@@ -249,7 +249,7 @@ export function branchLinkDuplicateWarnings(
       warnings.push({
         kind: 'trung_id_bo_me',
         title: 'ID mẹ đã ghi sẵn không khớp',
-        detail: `Hồ sơ ${tenDep(head)} đang ghi sẵn một ID mẹ không phải vợ của bố vừa chọn. Nối sẽ ghi đè bằng mẹ vừa chọn.`,
+        detail: `Hồ sơ ${tenDep(head)} đang ghi sẵn một ID mẹ không phải vợ của Cha vừa chọn. Nối sẽ ghi đè bằng mẹ vừa chọn.`,
       });
     }
   }
@@ -281,12 +281,12 @@ export function branchLinkDuplicateWarnings(
       kind: sameParents.length > 0 ? 'trung_bo_me' : 'trung_ten_nam',
       title:
         sameParents.length > 0
-          ? 'Trùng bố/mẹ và tên + năm sinh + năm mất'
+          ? 'Trùng Cha/mẹ và tên + năm sinh + năm mất'
           : 'Trùng tên + năm sinh + năm mất với người đã có trên app',
       detail:
         `${tenDep(m)} (${yearsText(m)}) trong chi trùng với ${matchText} đã có trên app.` +
         (sameParents.length > 0
-          ? ' Người trùng đó đã là con của đúng bố/mẹ sắp chọn — nối vào sẽ thành hai người giống hệt nhau trong cùng nhà.'
+          ? ' Người trùng đó đã là con của đúng Cha/mẹ sắp chọn — nối vào sẽ thành hai người giống hệt nhau trong cùng nhà.'
           : ' Có thể là cùng một người bị nhập hai lần — kiểm tra trước khi nối.'),
     });
   }

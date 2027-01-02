@@ -1,6 +1,6 @@
 // Lệnh 013 bản 2: ô chọn người theo dòng dõi, thay cho <select> "[Đời N] Tên".
 // Mỗi dòng 2 tầng: tên (+ biệt danh, năm sinh) / "con ông X, cháu ông Y — chi".
-// Tìm không dấu theo tên, biệt danh, tên bố, tên ông. Lọc theo chi, đời.
+// Tìm không dấu theo tên, biệt danh, tên Cha, tên ông. Lọc theo chi, đời.
 // Mở thành khung toàn màn hình trên điện thoại (375px dùng được).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
@@ -11,7 +11,7 @@ export interface PersonPickerProps {
   index: PersonIndex;
   value: string;
   onChange: (id: string) => void;
-  /** Tiêu đề khung chọn, vd "Chọn bố". */
+  /** Tiêu đề khung chọn, vd "Chọn Cha". */
   title: string;
   placeholder?: string;
   vaiTro?: Member['vai_tro'][];
@@ -147,7 +147,7 @@ export const PersonPicker: React.FC<PersonPickerProps> = ({
                   ref={inputRef}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Gõ tên, tên bố hoặc tên ông (không cần dấu)"
+                  placeholder="Gõ tên, tên Cha hoặc tên ông (không cần dấu)"
                   className="flex-1 min-w-0 outline-none text-[16px]"
                 />
               </label>
@@ -202,7 +202,7 @@ export const PersonPicker: React.FC<PersonPickerProps> = ({
               ))}
               {result.items.length === 0 ? (
                 <p className="px-4 py-6 text-[15px] text-stone-500">
-                  Không thấy ai khớp. Thử bỏ lọc đời hoặc chi, hoặc gõ tên bố của người cần tìm.
+                  Không thấy ai khớp. Thử bỏ lọc đời hoặc chi, hoặc gõ tên Cha của người cần tìm.
                 </p>
               ) : null}
               {result.total > result.items.length ? (

@@ -46,7 +46,7 @@ export const members = [
 // [mã, nhóm, A, B, A gọi B (chấp nhận), B gọi A (chấp nhận)]. Cách gọi miền Bắc theo bảng tra
 // "Bảng xưng hô họ hàng miền Bắc cho app gia phả" (cột Họ mình gọi, bảng mẫu miền Bắc).
 const cases = [
-  ['X01', 'Trực hệ', 'A1', 'A', ['Bố'], ['Con trai', 'Con']],
+  ['X01', 'Trực hệ', 'A1', 'A', ['Cha'], ['Con trai', 'Con']],
   ['X02', 'Trực hệ', 'A1', 'A_V1', ['Mẹ'], ['Con trai', 'Con']],
   ['X03', 'Trực hệ', 'A_V1', 'A2', ['Con gái', 'Con'], ['Mẹ']],
   ['X04', 'Trực hệ', 'A1', 'T1', ['Ông nội'], ['Cháu nội', 'Cháu nội (trai)']],
@@ -54,7 +54,7 @@ const cases = [
   ['X06', 'Trực hệ', 'A11', 'T1', ['Cụ', 'Cụ ông', 'Cụ nội'], ['Chắt', 'Chắt nội']],
   ['X07', 'Trực hệ', 'A111', 'T1', ['Kỵ', 'Cụ kỵ', 'Kỵ ông'], ['Chút', 'Chút nội']],
   ['X08', 'Vợ chồng', 'A1', 'A1_V1', ['Vợ'], ['Chồng']],
-  ['X09', 'Dâu', 'A1_V1', 'A', ['Bố chồng', 'Bố'], ['Con dâu']],
+  ['X09', 'Dâu', 'A1_V1', 'A', ['Cha chồng', 'Cha'], ['Con dâu']],
   ['X10', 'Dâu', 'A1_V1', 'A_V1', ['Mẹ chồng', 'Mẹ'], ['Con dâu']],
   ['X11', 'Anh chị em ruột', 'A1', 'A3', ['Em trai', 'Em'], ['Anh trai', 'Anh']],
   ['X12', 'Anh chị em ruột', 'A1', 'A2', ['Em gái', 'Em'], ['Anh trai', 'Anh']],

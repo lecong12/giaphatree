@@ -85,7 +85,7 @@ export interface Member {
   ghi_chu: string;
   /** Chưa xác minh (hiện dấu "?" — mặc định cho đời 1–3, Admin tắt khi đã xác nhận). */
   chua_xac_minh: boolean;
-  /** Mã mẹ (id_me): vợ của bố, hoặc mẹ con_gai trong trường hợp nối theo mẹ. Trống = chưa gán/chưa rõ. */
+  /** Mã mẹ (id_me): vợ của Cha, hoặc mẹ con_gai trong trường hợp nối theo mẹ. Trống = chưa gán/chưa rõ. */
   id_me: string;
   /** Lệnh 013: tên thường gọi / tên tự / tên ở nhà. Tìm kiếm được. */
   biet_danh: string;
@@ -268,7 +268,7 @@ export const FIELD_LABELS: Record<CsvColumnKey, string> = {
   vai_tro: 'Vai trò',
   gioi_tinh: 'Giới tính',
   doi: 'Đời thứ',
-  id_bo: 'Bố',
+  id_bo: 'Cha',
   id_chong: 'Chồng / Vợ (con rể)',
   thu_tu: 'Thứ tự',
   trang_thai: 'Trạng thái',

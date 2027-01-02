@@ -127,20 +127,20 @@ for (const m of members) {
         // Ngoại lệ phả đồ: con nối theo mẹ (con nối theo mẹ), ghi chú trong ghi_chu.
         warnings.push(`Nối theo mẹ (con_gai): ${m.ho_ten} (${m.id}) -> mẹ ${dad.ho_ten} (${dad.id}).`);
       } else if (dad.vai_tro !== 'xuat_dinh') errors.push(`Dòng ${m._line} (${m.id}): id_bo "${m.id_bo}" không phải xuat_dinh.`);
-      if (Number(dad.doi) !== doi - 1) errors.push(`Dòng ${m._line} (${m.id}): Lệch đời con (${doi}) - bố (${dad.doi}).`);
+      if (Number(dad.doi) !== doi - 1) errors.push(`Dòng ${m._line} (${m.id}): Lệch đời con (${doi}) - Cha (${dad.doi}).`);
       const k = `${m.id_bo}::${m.thu_tu}`;
-      if (childOrderSet.has(k)) errors.push(`Dòng ${m._line} (${m.id}): Trùng thu_tu con (${m.thu_tu}) của bố ${m.id_bo}.`);
+      if (childOrderSet.has(k)) errors.push(`Dòng ${m._line} (${m.id}): Trùng thu_tu con (${m.thu_tu}) của Cha ${m.id_bo}.`);
       childOrderSet.add(k);
 
       const yD = extractYear(dad.nam_sinh), yC = extractYear(m.nam_sinh);
       if (yD && yC && (yC - yD < 15 || yC - yD > 75)) {
-        warnings.push(`Tuổi bố-con cần lưu ý (${yC - yD} tuổi): bố ${dad.ho_ten} (${yD}) → con ${m.ho_ten} (${yC}).`);
+        warnings.push(`Tuổi Cha-con cần lưu ý (${yC - yD} tuổi): Cha ${dad.ho_ten} (${yD}) → con ${m.ho_ten} (${yC}).`);
       }
     }
   }
 
   // Mẹ (id_me): nếu có phải là vợ (vo_dau) hoặc mẹ con_gai nối theo mẹ.
-  // Mẹ không phải vợ của bố chỉ cảnh báo, không chặn build.
+  // Mẹ không phải vợ của Cha chỉ cảnh báo, không chặn build.
   if (m.id_me) {
     const mother = byId.get(m.id_me);
     if (!mother) {
@@ -152,7 +152,7 @@ for (const m of members) {
         errors.push(`Dòng ${m._line} (${m.id}): Lệch đời con (${doi}) - mẹ ${mother.ho_ten} (${mother.doi}).`);
       }
       if (!m.id_bo || mother.id_chong !== m.id_bo) {
-        warnings.push(`Mẹ không phải vợ của bố: con ${m.ho_ten} (${m.id}), mẹ ${mother.ho_ten} (${mother.id}), id_bo "${m.id_bo || '(trống)'}".`);
+        warnings.push(`Mẹ không phải vợ của Cha: con ${m.ho_ten} (${m.id}), mẹ ${mother.ho_ten} (${mother.id}), id_bo "${m.id_bo || '(trống)'}".`);
       }
     } else if (mother.vai_tro === 'con_gai' && m.id_bo === mother.id) {
       if (Number(mother.doi) !== doi - 1) {
@@ -178,7 +178,7 @@ for (const m of members) {
     cur = byId.get(cur.id_bo);
     steps++;
     if (cur && cur.id === m.id) {
-      errors.push(`Dòng ${m._line} (${m.id}): Phát hiện vòng lặp bố-con!`);
+      errors.push(`Dòng ${m._line} (${m.id}): Phát hiện vòng lặp Cha-con!`);
       break;
     }
   }

@@ -1,10 +1,10 @@
 import type { Member } from '../types/genealogy';
 
 /**
- * 24/12/2026 (anh Hán): thêm con cho bố phải có mục chọn mẹ.
- * - Bố 1 vợ: tự chọn sẵn vợ đó.
- * - Bố nhiều vợ: để trống, người thêm phải chọn đúng mẹ.
- * - Bố chưa có vợ / chưa rõ mẹ: phải chọn rõ "Chưa rõ mẹ" (giá trị tạm
+ * 24/12/2026 (anh Hán): thêm con cho Cha phải có mục chọn mẹ.
+ * - Cha 1 vợ: tự chọn sẵn vợ đó.
+ * - Cha nhiều vợ: để trống, người thêm phải chọn đúng mẹ.
+ * - Cha chưa có vợ / chưa rõ mẹ: phải chọn rõ "Chưa rõ mẹ" (giá trị tạm
  *   CHUA_RO_ME, không lưu vào dữ liệu) mới gửi được, tránh quên gán mẹ.
  * - Nối theo mẹ (người đời trước là con gái): mẹ chính là người đó.
  * - Con dâu chưa rõ chồng: không ghi mẹ.
@@ -38,7 +38,7 @@ export function motherChoiceError(
 ): string {
   if (childRole === 'vo_dau') return '';
   if (!motherChoice) {
-    return 'Vui lòng chọn mẹ của con (trong các vợ của bố), hoặc chọn "Chưa rõ mẹ" nếu chưa biết.';
+    return 'Vui lòng chọn mẹ của con (trong các vợ của Cha), hoặc chọn "Chưa rõ mẹ" nếu chưa biết.';
   }
   if (motherChoice === CHUA_RO_ME) return '';
   if (father.vai_tro === 'con_gai') {
@@ -46,7 +46,7 @@ export function motherChoiceError(
   }
   return wivesOfFather(allMembers, father).some((w) => w.id === motherChoice)
     ? ''
-    : 'Mẹ đã chọn không phải vợ của bố. Vui lòng chọn lại.';
+    : 'Mẹ đã chọn không phải vợ của Cha. Vui lòng chọn lại.';
 }
 
 /** Giá trị lưu thật: "chưa rõ" -> trống (vào danh sách cảnh báo chưa gán mẹ). */

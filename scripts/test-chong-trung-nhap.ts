@@ -7,7 +7,7 @@ import { timBanSaoNhapLap } from '../src/utils/chongTrungNhap';
 import type { Member } from '../src/types/genealogy';
 
 const rows = [
-  ['Mã người', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã bố', 'Mã mẹ', 'Mã chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú'],
+  ['Mã người', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã Cha', 'Mã mẹ', 'Mã chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú'],
   ['D1_001', 'Lê Công Mao', 'Cụ Tổ', 'Nam', 1, 1, '', '', '', '', '', '', ''],
   ['D1_001_V1', 'Tịnh Bà', 'Vợ', 'Nữ', 1, 1, '', '', 'D1_001', '', '', '', ''],
   ['D2_001', 'Lê Công Nên', 'Con trai', 'Nam', 2, 1, 'D1_001', 'D1_001_V1', '', '', '', '', ''],
@@ -21,7 +21,7 @@ const lan2 = parseGiaPhaRows(rows, lan1.added);
 assert.equal(lan2.added.length, 0, 'nhập lại cùng Excel phải thêm 0, không cấp mã mới');
 assert.equal(lan2.skippedCount, 5, 'báo bỏ qua đủ 5 người đã có');
 
-// Thêm 1 người mới vào file cũ: chỉ thêm người đó, bố nối sang người đã có.
+// Thêm 1 người mới vào file cũ: chỉ thêm người đó, Cha nối sang người đã có.
 const rowsMoi = [...rows, ['D4_001', 'Lê Công Tống', 'Con trai', 'Nam', 4, 1, 'D3_001', '', '', '', '', '', '']];
 const lan3 = parseGiaPhaRows(rowsMoi, lan1.added);
 assert.equal(lan3.added.length, 1);
@@ -66,7 +66,7 @@ assert.equal(timBanSaoNhapLap(chuaNoi).removeIds.length, 0);
 console.log('test-chong-trung-nhap: đạt');
 
 // Thay thế toàn bộ: không bỏ qua người trong cùng file, kể cả anh em ruột
-// trùng tên/cùng bố mẹ khác Thứ tự (vd nhiều "Lê HVVD"), và không chống
+// trùng tên/cùng Cha mẹ khác Thứ tự (vd nhiều "Lê HVVD"), và không chống
 // trùng với cây cũ sắp bị xóa.
 const rowsTrungTen = [
   ...rows,
@@ -91,7 +91,7 @@ assert.equal(goLap.keepers.filter((m) => m.ho_ten === 'Lê HVVD').length, 3);
 // Chế độ Thêm: người trùng cập nhật trạng thái/thông tin bổ sung từ file
 // (is_live 0 = đã mất), không bỏ qua hẳn. Quy tắc chung, không hardcode tên.
 const rowsTrangThai = [
-  ['Mã người', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã bố', 'Mã mẹ', 'Mã chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Trạng thái', 'is_live'],
+  ['Mã người', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã Cha', 'Mã mẹ', 'Mã chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Trạng thái', 'is_live'],
   ['D1_001', 'Lê Công Mao', 'Cụ Tổ', 'Nam', 1, 1, '', '', '', '', '', '', '', 'Đã mất', 0],
   ['D1_001_V1', 'Tịnh Bà', 'Vợ', 'Nữ', 1, 1, '', '', 'D1_001', '', '', '', '', 'Đã mất', 0],
   ['D2_001', 'Lê Công Nên', 'Con trai', 'Nam', 2, 1, 'D1_001', 'D1_001_V1', '', 1900, '', '', 'ghi chú bổ sung', '', 0],
@@ -112,7 +112,7 @@ assert.equal(sauCapNhat.find((m) => m.id === 'D3_001')?.trang_thai, 'con_song', 
 // trong họ; nhập lại file có ghi chú "Con rể, chồng của X (mã)" ở chế độ
 // Thêm phải cập nhật thành con_re nối vợ, không tạo bản sao, hết Chưa nối.
 const rowsConRe = [
-  ['Mã người', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã bố', 'Mã mẹ', 'Mã chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Trạng thái'],
+  ['Mã người', 'Họ tên', 'Vai trò', 'Giới tính', 'Đời', 'Thứ tự', 'Mã Cha', 'Mã mẹ', 'Mã chồng', 'Năm sinh', 'Năm mất', 'Ngày giỗ âm', 'Ghi chú', 'Trạng thái'],
   ['D1_001', 'Ông Tổ Mẫu', 'Cụ Tổ', 'Nam', 1, 1, '', '', '', '', '', '', '', 'Đã mất'],
   ['D1_001_V1', 'Bà Tổ Mẫu', 'Vợ', 'Nữ', 1, 1, '', '', 'D1_001', '', '', '', '', 'Đã mất'],
   ['D2_001', 'Con Trai Mẫu', 'Con trai', 'Nam', 2, 1, 'D1_001', 'D1_001_V1', '', '', '', '', '', 'Đã mất'],

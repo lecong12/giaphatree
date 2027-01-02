@@ -78,43 +78,43 @@ assert(
   'bypassNoteFor tiền tố [Bỏ qua R3 ...]',
 );
 
-// R4 danh sách cảnh báo chưa gán đủ bố mẹ (trừ NGÀI ĐẦU HỌ, chốt 24/12/2026).
+// R4 danh sách cảnh báo chưa gán đủ Cha mẹ (trừ NGÀI ĐẦU HỌ, chốt 24/12/2026).
 {
   const base = { doi: 2, thu_tu: 1, trang_thai: 'da_mat', nam_sinh: '1900', ngay_mat: '1950', id_bo: '', id_me: '', id_chong: '', ghi_chu: '' };
   const fam = [
     { ...base, id: 'TO', ho_ten: 'NGÀI ĐẦU HỌ', vai_tro: 'xuat_dinh', doi: 1 },
     { ...base, id: 'TO_V1', ho_ten: 'VỢ NGÀI ĐẦU HỌ', vai_tro: 'vo_dau', doi: 1, id_chong: 'TO' },
-    { ...base, id: 'DU', ho_ten: 'ĐỦ BỐ MẸ', vai_tro: 'xuat_dinh', id_bo: 'TO', id_me: 'TO_V1' },
+    { ...base, id: 'DU', ho_ten: 'ĐỦ Cha MẸ', vai_tro: 'xuat_dinh', id_bo: 'TO', id_me: 'TO_V1' },
     { ...base, id: 'THIEU_ME', ho_ten: 'THIẾU MẸ', vai_tro: 'con_gai', id_bo: 'TO' },
-    { ...base, id: 'THIEU_BO', ho_ten: 'THIẾU BỐ', vai_tro: 'xuat_dinh', id_me: 'TO_V1' },
+    { ...base, id: 'THIEU_BO', ho_ten: 'THIẾU Cha', vai_tro: 'xuat_dinh', id_me: 'TO_V1' },
     { ...base, id: 'THIEU_CA', ho_ten: 'THIẾU CẢ', vai_tro: 'con_gai', doi: 3 },
     { ...base, id: 'ME_GAI', ho_ten: 'MẸ CON GÁI', vai_tro: 'con_gai', id_bo: 'TO', id_me: 'TO_V1' },
     { ...base, id: 'NOI_ME', ho_ten: 'NỐI THEO MẸ', vai_tro: 'xuat_dinh', doi: 3, id_bo: 'ME_GAI', id_me: 'ME_GAI' },
-    { ...base, id: 'VO', ho_ten: 'VỢ KHÔNG XÉT BỐ MẸ', vai_tro: 'vo_dau', id_chong: 'DU' },
+    { ...base, id: 'VO', ho_ten: 'VỢ KHÔNG XÉT Cha MẸ', vai_tro: 'vo_dau', id_chong: 'DU' },
   ];
   const r4 = checkDataRules(fam, { nowYear: 2026 }).issues.filter((i) => i.rule === 'R4');
   assert(
     r4.map((i) => i.memberId).sort().join(',') === 'THIEU_BO,THIEU_CA,THIEU_ME',
-    `R4 chỉ báo thiếu bố/mẹ, trừ NGÀI ĐẦU HỌ/vợ/nối theo mẹ (thực tế ${r4.map((i) => i.memberId).join(',')})`,
+    `R4 chỉ báo thiếu Cha/mẹ, trừ NGÀI ĐẦU HỌ/vợ/nối theo mẹ (thực tế ${r4.map((i) => i.memberId).join(',')})`,
   );
   assert(r4.every((i) => i.level === 'warn'), 'R4 mức cảnh báo, không chặn lưu');
   const thieuMe = r4.find((i) => i.memberId === 'THIEU_ME');
-  assert(Boolean(thieuMe?.suggestion?.includes('VỢ NGÀI ĐẦU HỌ')), 'R4 thiếu mẹ kèm gợi ý vợ duy nhất của bố');
+  assert(Boolean(thieuMe?.suggestion?.includes('VỢ NGÀI ĐẦU HỌ')), 'R4 thiếu mẹ kèm gợi ý vợ duy nhất của Cha');
 }
 
-// Khôi phục 31/12/2026: vợ họ khác không cần nối bố mẹ; cảnh báo hiện ở cổng.
+// Khôi phục 31/12/2026: vợ họ khác không cần nối Cha mẹ; cảnh báo hiện ở cổng.
 {
   const base = { thu_tu: 1, trang_thai: 'da_mat', nam_sinh: '1900', ngay_mat: '1950', id_bo: '', id_me: '', id_chong: '', ghi_chu: '' };
   const fam = [
     { ...base, id: 'TO', ho_ten: 'NGÀI ĐẦU HỌ', vai_tro: 'xuat_dinh', doi: 1 },
     { ...base, id: 'VO_CHUA_CHONG', ho_ten: 'VỢ CHƯA RÕ CHỒNG', vai_tro: 'vo_dau', doi: 2 },
-    { ...base, id: 'VO_BO_LA', ho_ten: 'VỢ CÓ BỐ HỌ KHÁC', vai_tro: 'vo_dau', doi: 2, id_bo: 'KHONG_CO', id_me: 'KHONG_CO' },
+    { ...base, id: 'VO_BO_LA', ho_ten: 'VỢ CÓ Cha HỌ KHÁC', vai_tro: 'vo_dau', doi: 2, id_bo: 'KHONG_CO', id_me: 'KHONG_CO' },
     { ...base, id: 'CON', ho_ten: 'CON THIẾU MẸ', vai_tro: 'xuat_dinh', doi: 2, id_bo: 'TO' },
   ];
   const res = checkDataRules(fam, { nowYear: 2026 });
   const wifeIssues = res.issues.filter((i) => i.memberId.startsWith('VO_'));
-  assert(wifeIssues.every((i) => i.level === 'warn'), 'Vợ không bị lỗi Chặn vì bố mẹ/chưa rõ chồng');
-  assert(!wifeIssues.some((i) => /bố|mẹ/.test(i.message) && i.level === 'block'), 'Vợ không báo lỗi thiếu bố mẹ');
+  assert(wifeIssues.every((i) => i.level === 'warn'), 'Vợ không bị lỗi Chặn vì Cha mẹ/chưa rõ chồng');
+  assert(!wifeIssues.some((i) => /Cha|mẹ/.test(i.message) && i.level === 'block'), 'Vợ không báo lỗi thiếu Cha mẹ');
   assert(res.counts.R4 === 1, 'R4 chỉ báo con thiếu mẹ, không báo vợ');
   const ni = newIssues(fam.slice(0, 1), fam, { nowYear: 2026 });
   assert(ni.some((i) => i.rule === 'R4' && i.level === 'warn'), 'newIssues gồm cảnh báo R4 cho cổng soát lỗi');

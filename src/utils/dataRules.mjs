@@ -13,13 +13,13 @@
 
 export const DATA_RULES = [
   { code: 'R1', level: 'block', label: 'Hai người đang trùng mã, cần kiểm tra lại', shortLabel: 'Trùng người' },
-  { code: 'R2', level: 'block', label: 'Bố, mẹ, chồng hoặc vợ (con rể) chưa nối đúng người', shortLabel: 'Chưa nối đúng người thân' },
-  { code: 'R3', level: 'block', label: 'Đời con và đời vợ chưa khớp bố mẹ/chồng', shortLabel: 'Sai đời' },
-  { code: 'R4', level: 'warn', label: 'Chưa gán đủ bố mẹ (trừ NGÀI ĐẦU HỌ)', shortLabel: 'Chưa đủ bố mẹ' },
+  { code: 'R2', level: 'block', label: 'Cha, mẹ, chồng hoặc vợ (con rể) chưa nối đúng người', shortLabel: 'Chưa nối đúng người thân' },
+  { code: 'R3', level: 'block', label: 'Đời con và đời vợ chưa khớp Cha mẹ/chồng', shortLabel: 'Sai đời' },
+  { code: 'R4', level: 'warn', label: 'Chưa gán đủ Cha mẹ (trừ NGÀI ĐẦU HỌ)', shortLabel: 'Chưa đủ Cha mẹ' },
   { code: 'R5a', level: 'block', label: 'Người đời 1–3 đang ghi còn sống, cần sửa', shortLabel: 'Đời đầu ghi còn sống' },
   { code: 'R5b', level: 'warn', label: 'Người còn sống quá lâu, cần xác nhận lại', shortLabel: 'Tuổi thọ cần xác nhận' },
-  { code: 'R6', level: 'warn', label: 'Năm sinh, năm mất của con và bố chưa hợp lý', shortLabel: 'Năm sinh/mất chưa hợp lý' },
-  { code: 'R7', level: 'block', label: 'Quan hệ bố con đang nối vòng, cần sửa', shortLabel: 'Nối vòng bố con' },
+  { code: 'R6', level: 'warn', label: 'Năm sinh, năm mất của con và Cha chưa hợp lý', shortLabel: 'Năm sinh/mất chưa hợp lý' },
+  { code: 'R7', level: 'block', label: 'Quan hệ Cha con đang nối vòng, cần sửa', shortLabel: 'Nối vòng Cha con' },
   { code: 'R8', level: 'block', label: 'Số người sắp in chưa khớp danh sách hiện tại', shortLabel: 'Số liệu in chưa khớp' },
   { code: 'R9', level: 'warn', label: 'Ghi chú “vợ của …” chưa khớp tên chồng', shortLabel: 'Ghi chú vợ chưa khớp chồng' },
 ];
@@ -78,7 +78,7 @@ export function checkStatsConsistency(members, stats, scopeMembers) {
 
 /**
  * Gợi ý mẹ cho R4 theo năm sinh — CHỈ để hỏi, không tự điền.
- * Chọn vợ của bố có tuổi khi sinh con hợp lý nhất (15–50), gần 25 nhất.
+ * Chọn vợ của Cha có tuổi khi sinh con hợp lý nhất (15–50), gần 25 nhất.
  */
 function suggestMother(child, wives) {
   const childYear = extractYear(child.nam_sinh);
@@ -141,14 +141,14 @@ export function checkDataRules(members, opts = {}) {
   for (const m of members) {
     const doi = num(m.doi);
 
-    // --- R2 + R3: quan hệ bố/chồng/mẹ ---
+    // --- R2 + R3: quan hệ Cha/chồng/mẹ ---
     if (m.vai_tro === 'vo_dau') {
       // Vợ/phối ngẫu thuộc họ khác (anh chốt 31/12/2026): không cần nối
-      // bố mẹ, không xét id_bo/id_me của vợ. Chưa rõ chồng chỉ cảnh báo.
+      // Cha mẹ, không xét id_bo/id_me của vợ. Chưa rõ chồng chỉ cảnh báo.
       if (!m.id_chong) {
         issues.push({
           rule: 'R2', level: 'warn', memberId: m.id, memberName: m.ho_ten,
-          message: 'Vợ/con dâu chưa rõ chồng — bổ sung khi biết, không cần nối bố mẹ.',
+          message: 'Vợ/con dâu chưa rõ chồng — bổ sung khi biết, không cần nối Cha mẹ.',
         });
       } else {
         const husband = byId.get(m.id_chong);
@@ -172,7 +172,7 @@ export function checkDataRules(members, opts = {}) {
         }
       }
     } else if (m.vai_tro === 'con_re') {
-      // Con rể họ khác: id_chong = mã vợ (con_gai cùng đời), không cần bố mẹ.
+      // Con rể họ khác: id_chong = mã vợ (con_gai cùng đời), không cần Cha mẹ.
       if (!m.id_chong) {
         push('R2', m, 'Con rể chưa nối vợ (con gái trong họ).');
       } else {
@@ -185,18 +185,18 @@ export function checkDataRules(members, opts = {}) {
       }
     } else if (doi > 1) {
       if (!m.id_bo) {
-        push('R2', m, `Đời ${doi} chưa nối bố/mẹ.`);
+        push('R2', m, `Đời ${doi} chưa nối Cha/mẹ.`);
       } else {
         const father = byId.get(m.id_bo);
         if (!father) push('R2', m, 'Người thân đã nối không tồn tại.');
         else if (father.vai_tro === 'vo_dau' || father.vai_tro === 'con_re')
-          push('R2', m, `Bố ${father.ho_ten} là ${father.vai_tro === 'con_re' ? 'con rể' : 'vợ/con dâu'}, sai vai trò.`);
+          push('R2', m, `Cha ${father.ho_ten} là ${father.vai_tro === 'con_re' ? 'con rể' : 'vợ/con dâu'}, sai vai trò.`);
         // father con_gai = nối theo mẹ (ngoại lệ nối theo mẹ): hợp lệ, không báo.
         else if (num(father.doi) !== doi - 1)
           push(
             'R3',
             m,
-            `Đời con (${doi}) ≠ đời ${father.vai_tro === 'con_gai' ? 'mẹ' : 'bố'} ${father.ho_ten} + 1 (chuẩn Đời ${num(father.doi) + 1}).`,
+            `Đời con (${doi}) ≠ đời ${father.vai_tro === 'con_gai' ? 'mẹ' : 'Cha'} ${father.ho_ten} + 1 (chuẩn Đời ${num(father.doi) + 1}).`,
             { genDiff: Math.abs(doi - (num(father.doi) + 1)) },
           );
       }
@@ -210,14 +210,14 @@ export function checkDataRules(members, opts = {}) {
         if (num(mother.doi) !== doi - 1)
           push('R3', m, `Đời con (${doi}) không bằng đời mẹ ${mother.ho_ten} + 1 (chuẩn Đời ${num(mother.doi) + 1}).`, { genDiff: Math.abs(doi - (num(mother.doi) + 1)) });
         else if (!m.id_bo || mother.id_chong !== m.id_bo)
-          // Mẹ không phải vợ của bố: cảnh báo mức R2 nhưng không chặn lưu
+          // Mẹ không phải vợ của Cha: cảnh báo mức R2 nhưng không chặn lưu
           // (giữ đúng chuẩn cũ: chỉ cảnh báo để kiểm tra lại gán mẹ).
           issues.push({
             rule: 'R2',
             level: 'warn',
             memberId: m.id,
             memberName: m.ho_ten,
-            message: `Mẹ ${mother.ho_ten} không phải vợ của bố — kiểm tra lại gán mẹ.`,
+            message: `Mẹ ${mother.ho_ten} không phải vợ của Cha — kiểm tra lại gán mẹ.`,
           });
       } else if (mother.vai_tro === 'con_gai' && m.id_bo === mother.id) {
         if (num(mother.doi) !== doi - 1)
@@ -227,9 +227,9 @@ export function checkDataRules(members, opts = {}) {
       }
     }
 
-    // --- R4: chưa gán đủ bố mẹ (trừ NGÀI ĐẦU HỌ; vợ/con dâu không xét bố mẹ
-    // vì bố mẹ vợ không nằm trong cây; con nối theo mẹ thì mẹ là người ở
-    // id_bo, bố ngoài họ nên không cảnh báo thiếu bố) ---
+    // --- R4: chưa gán đủ Cha mẹ (trừ NGÀI ĐẦU HỌ; vợ/con dâu không xét Cha mẹ
+    // vì Cha mẹ vợ không nằm trong cây; con nối theo mẹ thì mẹ là người ở
+    // id_bo, Cha ngoài họ nên không cảnh báo thiếu Cha) ---
     if (m.vai_tro === 'xuat_dinh' || m.vai_tro === 'con_gai') {
       const isCuTo = m.vai_tro === 'xuat_dinh' && doi === 1;
       const parentLink = m.id_bo ? byId.get(m.id_bo) : null;
@@ -240,20 +240,20 @@ export function checkDataRules(members, opts = {}) {
         const father = parentLink?.vai_tro === 'xuat_dinh' ? parentLink : null;
         const wives = father ? wivesByHusband.get(m.id_bo) ?? [] : [];
         const missing = missingFather && missingMother
-          ? 'chưa gán bố và mẹ'
+          ? 'chưa gán Cha và mẹ'
           : missingFather
-            ? 'chưa gán bố'
+            ? 'chưa gán Cha'
             : 'chưa gán mẹ';
         let suggestion;
         if (missingMother && wives.length >= 2) {
           const sug = suggestMother(m, wives);
           suggestion = sug
-            ? `Bố ${father.ho_ten} có ${wives.length} vợ. Gợi ý để hỏi (chưa chắc): ${sug.wife.ho_ten} (sinh ${sug.wife.nam_sinh}, khoảng ${sug.age} tuổi khi sinh con) — cần người trong họ xác nhận, không tự điền.`
-            : `Bố ${father.ho_ten} có ${wives.length} vợ, chưa đủ năm sinh để gợi ý mẹ — hỏi người trong họ.`;
+            ? `Cha ${father.ho_ten} có ${wives.length} vợ. Gợi ý để hỏi (chưa chắc): ${sug.wife.ho_ten} (sinh ${sug.wife.nam_sinh}, khoảng ${sug.age} tuổi khi sinh con) — cần người trong họ xác nhận, không tự điền.`
+            : `Cha ${father.ho_ten} có ${wives.length} vợ, chưa đủ năm sinh để gợi ý mẹ — hỏi người trong họ.`;
         } else if (missingMother && wives.length === 1) {
-          suggestion = `Bố ${father.ho_ten} chỉ ghi 1 vợ là ${wives[0].ho_ten} — nếu đúng là mẹ thì gán vào, chưa chắc thì hỏi người trong họ, không tự điền.`;
+          suggestion = `Cha ${father.ho_ten} chỉ ghi 1 vợ là ${wives[0].ho_ten} — nếu đúng là mẹ thì gán vào, chưa chắc thì hỏi người trong họ, không tự điền.`;
         } else if (missingMother && father) {
-          suggestion = `Chưa ghi vợ của bố ${father.ho_ten} — bổ sung mẹ rồi gán cho con.`;
+          suggestion = `Chưa ghi vợ của Cha ${father.ho_ten} — bổ sung mẹ rồi gán cho con.`;
         }
         push('R4', m, `Đời ${doi} ${missing}.`, suggestion ? { suggestion } : {});
       }
@@ -278,7 +278,7 @@ export function checkDataRules(members, opts = {}) {
       }
     }
 
-    // --- R6: năm sinh/mất + tuổi bố ---
+    // --- R6: năm sinh/mất + tuổi Cha ---
     const birthYear = extractYear(m.nam_sinh);
     const deathYear = extractYear(m.ngay_mat);
     if (birthYear && deathYear && deathYear < birthYear) {
@@ -289,23 +289,23 @@ export function checkDataRules(members, opts = {}) {
       if (father && father.vai_tro === 'xuat_dinh') {
         const fy = extractYear(father.nam_sinh);
         if (fy && birthYear - fy < 15) {
-          push('R6', m, `Con sinh khi bố ${father.ho_ten} mới ${birthYear - fy} tuổi (bố sinh ${fy}, con sinh ${birthYear}).`);
+          push('R6', m, `Con sinh khi Cha ${father.ho_ten} mới ${birthYear - fy} tuổi (Cha sinh ${fy}, con sinh ${birthYear}).`);
         }
         const fd = extractYear(father.ngay_mat);
         if (fd && birthYear > fd + 1) {
-          push('R6', m, `Con sinh năm ${birthYear}, quá 1 năm sau khi bố ${father.ho_ten} mất (${fd}).`);
+          push('R6', m, `Con sinh năm ${birthYear}, quá 1 năm sau khi Cha ${father.ho_ten} mất (${fd}).`);
         }
       }
     }
 
-    // --- R7: vòng lặp bố–con ---
+    // --- R7: vòng lặp Cha–con ---
     if (m.id_bo && m.vai_tro !== 'vo_dau' && m.vai_tro !== 'con_re') {
       const seen = new Set([m.id]);
       let cur = byId.get(m.id_bo);
       let guard = 0;
       while (cur && guard++ < members.length + 1) {
         if (seen.has(cur.id)) {
-          push('R7', m, `Vòng lặp bố–con qua ${cur.ho_ten}.`);
+          push('R7', m, `Vòng lặp Cha–con qua ${cur.ho_ten}.`);
           break;
         }
         seen.add(cur.id);

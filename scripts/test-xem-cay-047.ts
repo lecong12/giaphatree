@@ -70,7 +70,7 @@ check('hash rỗng khi bỏ chọn', hashChoNguoi(null) === '' && hashChoNguoi('
 const sau = mau.filter((m) => m.vai_tro === 'xuat_dinh' && m.doi >= 4 && mau.filter((c) => c.id_bo === m.id).length >= 2)[0];
 const dong = dongTrucHe(mau, sau.id);
 check('dòng trực hệ bắt đầu ở NGÀI ĐẦU HỌ, kết thúc ở người đó', dong[0].doi === 1 && !dong[0].id_bo && dong[dong.length - 1].id === sau.id);
-check('dòng trực hệ đi đúng theo bố', dong.every((m, i) => i === 0 || m.id_bo === dong[i - 1].id));
+check('dòng trực hệ đi đúng theo Cha', dong.every((m, i) => i === 0 || m.id_bo === dong[i - 1].id));
 const anhEm = mau.filter((m) => m.id_bo === sau.id_bo && m.id !== sau.id);
 check('dòng trực hệ không có anh chị em', anhEm.every((m) => !dong.some((d) => d.id === m.id)));
 const con = conCua(mau, sau.id);
@@ -95,7 +95,7 @@ const layout = buildOrgTreeLayout(mau, new Set(), null, false);
 const connectorById = new Map<string, DuongToLine>(layout.connectors.map((l) => [l.id, l]));
 const laCon = (m: Member) => m.vai_tro === 'xuat_dinh' && m.doi >= 3;
 const capKhacBo = mau.filter((m) => laCon(m) && layout.cardById.has(m.id)).flatMap((x) => mau.filter((y) => laCon(y) && y.doi === x.doi && y.id_bo && x.id_bo && y.id_bo !== x.id_bo && layout.cardById.has(y.id)).map((y) => [x, y] as const));
-const [a, b] = capKhacBo[0]; // anh em họ, khác bố
+const [a, b] = capKhacBo[0]; // anh em họ, khác Cha
 const noi = duongNoiHaiNguoi(layout.cardById, a.id, b.id);
 check('có đường nối hai người khác nhánh', noi.ids.length >= 3 && noi.toChungId !== null);
 check('đường nối bắt đầu ở tổ chung, kết thúc ở hai người',
@@ -106,7 +106,7 @@ const lines = [...duongToLines(noi.chuoiA, connectorById), ...duongToLines(noi.c
 check('có đoạn đường nối để tô', lines.length >= 2);
 const boA = byId.get(a.id_bo)!;
 const noiBo = duongNoiHaiNguoi(layout.cardById, boA.id, a.id);
-check('bố – con: tổ chung là bố, 2 ô', noiBo.toChungId === boA.id && noiBo.ids.length === 2);
+check('Cha – con: tổ chung là Cha, 2 ô', noiBo.toChungId === boA.id && noiBo.ids.length === 2);
 const voA = mau.find((m) => m.vai_tro === 'vo_dau' && m.id_chong === a.id);
 if (voA) check('vợ lấy ô của chồng', duongNoiHaiNguoi(layout.cardById, voA.id, b.id).ids.join() === noi.ids.join());
 check('thiếu người thì rỗng', duongNoiHaiNguoi(layout.cardById, a.id, null).ids.length === 0 && duongNoiHaiNguoi(layout.cardById, 'X', b.id).ids.length === 0);
@@ -171,7 +171,7 @@ check('Cây làm mờ ô ngoài đường nối', canvas.includes('duongTo.noi &
 const xem = docF('src/features/xem-cay/XemTheoNguoi.tsx');
 check('Xem theo nhánh: có độ sâu 2/3/4 đời, mặc định 4', xem.includes('([2, 3, 4] as const)') && xem.includes('DO_SAU_TOI_DA = 4') && xem.includes('useState<2 | 3 | 4>(DO_SAU_TOI_DA)'));
 check('Xem theo nhánh: bấm ai người đó lên trên cùng, có quay lại, về cây đầy đủ', ['onClick={() => chon(c.id)}', 'onClick={() => chon(g.id)}', 'onClick={() => chon(t.id)}', 'Quay lại người vừa xem', 'Về cây đầy đủ'].every((x) => xem.includes(x)));
-check('Xem theo nhánh: lăn lên / vuốt / phím lên thì đẩy bố lên', xem.includes('onWheel={onWheel}') && xem.includes('onTouchEnd={onTouchEnd}') && xem.includes("e.key === 'ArrowUp'"));
+check('Xem theo nhánh: lăn lên / vuốt / phím lên thì đẩy Cha lên', xem.includes('onWheel={onWheel}') && xem.includes('onTouchEnd={onTouchEnd}') && xem.includes("e.key === 'ArrowUp'"));
 check('Xem theo nhánh: vợ/con rể cùng ô người phối ngẫu', xem.includes('voCua(members, top.id)') && docF('src/features/xem-cay/xemCay.ts').includes("(m.vai_tro === 'vo_dau' || m.vai_tro === 'con_re') && m.id_chong === memberId"));
 const hook = docF('src/features/xem-cay/useXemCay.tsx');
 check('Link mở thẳng Xem theo nhánh', hook.includes('docNguoiTuHash(window.location.hash)') && hook.includes("addEventListener('hashchange'") && hook.includes('moTheoNhanh(id)'));

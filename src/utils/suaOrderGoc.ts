@@ -1,4 +1,4 @@
-// Khôi phục thu_tu theo order chung từ bố họ Lê Công mà không chép SQL tay qua
+// Khôi phục thu_tu theo order chung từ Cha họ Lê Công mà không chép SQL tay qua
 // trình duyệt (chép tay từng làm dãy order dịch một vị trí trong SQL
 // Editor, SQL vẫn tự báo lech_sau=0 theo bản src đã lệch — 02/01/2027).
 // App tự nạp file SQL gốc từ repo, phân tích chặt từng cặp (mã, order),
@@ -16,7 +16,7 @@ export const ORDER_GOC_CHOT = {
 } as const;
 
 export interface OrderGoc {
-  /** Mã người -> order chung từ bố. */
+  /** Mã người -> order chung từ Cha. */
   theoMa: Map<string, number>;
   tongThuTu: number;
   tongMaNhanThuTu: number;

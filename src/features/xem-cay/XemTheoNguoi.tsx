@@ -1,5 +1,5 @@
 // Lệnh 047 — chế độ "Xem theo nhánh": một người ở trên cùng, hàng con ở dưới
-// (kiểu sơ đồ tổ chức). Bấm bất kỳ ai thì người đó lên trên cùng. Đi lên bố
+// (kiểu sơ đồ tổ chức). Bấm bất kỳ ai thì người đó lên trên cùng. Đi lên Cha
 // bằng nút ^, lăn chuột lên / vuốt xuống ở đầu trang, hoặc phím mũi tên lên.
 // Dòng trực hệ (NGÀI ĐẦU HỌ → người đang xem) nằm ở thanh trên cùng.
 // Nam: vợ nằm cùng ô ngay dưới tên. Con xếp từ lớn đến bé. Con gái liên tiếp
@@ -102,7 +102,7 @@ export function XemTheoNguoi({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [top?.id]);
 
-  // Phím: mũi tên lên = lên bố; Esc = đóng.
+  // Phím: mũi tên lên = lên Cha; Esc = đóng.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -117,7 +117,7 @@ export function XemTheoNguoi({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bo?.id, topId]);
 
-  // Lăn chuột lên khi đã ở đầu trang thì đẩy người cấp trên (bố) lên trên cùng.
+  // Lăn chuột lên khi đã ở đầu trang thì đẩy người cấp trên (Cha) lên trên cùng.
   const onWheel = (e: WheelEvent<HTMLDivElement>) => {
     const el = cuonRef.current;
     if (!el || el.scrollTop > 0 || e.deltaY >= 0 || !bo) {
@@ -225,8 +225,8 @@ export function XemTheoNguoi({
                   type="button"
                   onClick={lenBo}
                   className="absolute -top-5 left-1/2 -translate-x-1/2 w-10 h-10 rounded-full bg-white border border-stone-300 shadow flex items-center justify-center hover:bg-amber-50 cursor-pointer"
-                  aria-label={`Lên bố: ${bo.ho_ten}`}
-                  title={`Lên bố: ${bo.ho_ten}`}
+                  aria-label={`Lên Cha: ${bo.ho_ten}`}
+                  title={`Lên Cha: ${bo.ho_ten}`}
                 >
                   <ChevronUp className="w-5 h-5" />
                 </button>

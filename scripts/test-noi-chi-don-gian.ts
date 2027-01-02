@@ -35,12 +35,12 @@ const M = (id: string, ho_ten: string, vai_tro: string, extra: Record<string, un
 const members = [
   M('TO', 'MẪU VĂN TỔ', 'xuat_dinh', { doi: 1 }),
   M('TO_V1', 'VỢ TỔ', 'vo_dau', { doi: 1, id_chong: 'TO' }),
-  M('BO', 'MẪU VĂN BỐ', 'xuat_dinh', { doi: 2, id_bo: 'TO', id_me: 'TO_V1' }),
+  M('BO', 'MẪU VĂN Cha', 'xuat_dinh', { doi: 2, id_bo: 'TO', id_me: 'TO_V1' }),
   M('BO_V1', 'VỢ CẢ', 'vo_dau', { doi: 2, id_chong: 'BO', thu_tu: 1 }),
   M('BO_V2', 'VỢ HAI', 'vo_dau', { doi: 2, id_chong: 'BO', thu_tu: 2 }),
   M('CON1', 'CON VỢ CẢ', 'xuat_dinh', { doi: 3, id_bo: 'BO', id_me: 'BO_V1', thu_tu: 1, nam_sinh: '1960' }),
-  // Đầu chi nhập riêng, ghi tạm tên bố trong ghi chú.
-  M('DAU', 'MẪU VĂN ĐẦU CHI', 'xuat_dinh', { doi: 4, thu_tu: 1, ghi_chu: 'Tên bố (chưa nối): Bố; ghi khác' }),
+  // Đầu chi nhập riêng, ghi tạm tên Cha trong ghi chú.
+  M('DAU', 'MẪU VĂN ĐẦU CHI', 'xuat_dinh', { doi: 4, thu_tu: 1, ghi_chu: 'Tên Cha (chưa nối): Cha; ghi khác' }),
   M('DAU_V1', 'VỢ ĐẦU CHI', 'vo_dau', { doi: 4, id_chong: 'DAU' }),
   M('CHAU', 'CON ĐẦU CHI', 'xuat_dinh', { doi: 5, id_bo: 'DAU', id_me: 'DAU_V1' }),
   M('CHAU_V1', 'VỢ CON ĐẦU CHI', 'vo_dau', { doi: 5, id_chong: 'CHAU' }),
@@ -58,7 +58,7 @@ const members = [
   eq(dau.maxDoi, 5, 'đời sâu nhất trong chi');
 }
 
-// --- Xem trước nối: dịch đời cả chi, gán bố/mẹ, xếp cuối anh chị em ---
+// --- Xem trước nối: dịch đời cả chi, gán Cha/mẹ, xếp cuối anh chị em ---
 {
   const pv = previewBranchLink(members, 'DAU', 'BO', 'BO_V2');
   ok(pv.ok, 'preview nối được');
@@ -66,19 +66,19 @@ const members = [
     eq([pv.count, pv.oldDoi, pv.newDoi, pv.delta, pv.maxDoiAfter, pv.thuTu], [4, 4, 3, -1, 4, 1], 'số người/đời mới/dịch đời/thứ tự');
     eq(pv.rows.map((r) => r.id).sort(), ['CHAU', 'CHAU_V1', 'DAU', 'DAU_V1'], 'dịch đời thì ghi cả chi');
     const head = pv.rows.find((r) => r.id === 'DAU')!;
-    eq([head.id_bo, head.id_me, head.doi, head.thu_tu], ['BO', 'BO_V2', 3, 1], 'đầu chi gắn bố + mẹ vợ hai');
-    eq(head.ghi_chu, 'ghi khác', 'bỏ marker Tên bố, giữ ghi chú khác');
+    eq([head.id_bo, head.id_me, head.doi, head.thu_tu], ['BO', 'BO_V2', 3, 1], 'đầu chi gắn Cha + mẹ vợ hai');
+    eq(head.ghi_chu, 'ghi khác', 'bỏ marker Tên Cha, giữ ghi chú khác');
     eq(pv.rows.find((r) => r.id === 'CHAU')!.doi, 4, 'con cháu dịch cùng lượng');
     eq(pv.rows.find((r) => r.id === 'DAU_V1')!.doi, 3, 'vợ đầu chi dịch theo chồng');
   }
   // Chưa rõ mẹ vẫn nối được.
   const pv2 = previewBranchLink(members, 'DAU', 'BO', '');
   ok(pv2.ok && pv2.mother === null, 'chưa rõ mẹ để trống');
-  // Mẹ không phải vợ của bố / bố trong chính chi / bố là con gái / chưa chọn bố.
+  // Mẹ không phải vợ của Cha / Cha trong chính chi / Cha là con gái / chưa chọn Cha.
   ok(!previewBranchLink(members, 'DAU', 'BO', 'TO_V1').ok, 'mẹ sai nhà bị chặn');
   ok(!previewBranchLink(members, 'DAU', 'CHAU', '').ok, 'nối vòng vào con cháu bị chặn');
-  ok(!previewBranchLink(members, 'DAU', '', '').ok, 'chưa chọn bố bị chặn');
-  ok(!previewBranchLink(members, 'CON1', 'BO', 'BO_V1').ok, 'người đã có bố không phải đầu chi');
+  ok(!previewBranchLink(members, 'DAU', '', '').ok, 'chưa chọn Cha bị chặn');
+  ok(!previewBranchLink(members, 'CON1', 'BO', 'BO_V1').ok, 'người đã có Cha không phải đầu chi');
 }
 // Delta 0: chỉ ghi đầu chi.
 {
@@ -177,17 +177,17 @@ const family = [
   ok(tab.includes('await requestCompare(rows, label)'), 'Nối đi qua màn So sánh như luồng lưu chung');
   ok(tab.includes('onUndo={handleUndoCompare}'), 'Hoàn tác dùng ngăn xếp chung');
   const panel = readFileSync('src/components/admin/BranchLinkPanel.tsx', 'utf8');
-  for (const text of ['Đầu chi chưa nối bố/mẹ', 'Chọn bố', 'Chọn mẹ', 'Xem trước khi nối', 'Hoàn tác', 'Chưa rõ mẹ']) {
+  for (const text of ['Đầu chi chưa nối Cha/mẹ', 'Chọn Cha', 'Chọn mẹ', 'Xem trước khi nối', 'Hoàn tác', 'Chưa rõ mẹ']) {
     ok(panel.includes(text), `panel có "${text}"`);
   }
-  ok(panel.includes('PersonPicker'), 'chọn bố bằng ô gõ tìm theo tên');
-  ok(panel.includes('wivesOfHusband'), 'mẹ chọn trong các vợ của bố');
+  ok(panel.includes('PersonPicker'), 'chọn Cha bằng ô gõ tìm theo tên');
+  ok(panel.includes('wivesOfHusband'), 'mẹ chọn trong các vợ của Cha');
 }
 
 
 // --- Cảnh báo trùng lặp trước khi nối ---
 {
-  // Chi sạch, chưa chọn bố/mẹ: không cảnh báo oan.
+  // Chi sạch, chưa chọn Cha/mẹ: không cảnh báo oan.
   eq(branchLinkDuplicateWarnings(members, 'DAU'), [], 'chi sạch không cảnh báo');
   // Trùng tên + năm sinh + năm mất với người đã có trên app (ngoài chi),
   // kể cả khác dấu/hoa thường; khác năm mất thì không cảnh báo.
@@ -201,9 +201,9 @@ const family = [
   const w1 = branchLinkDuplicateWarnings(withYears, 'DAU');
   ok(w1.some((w) => w.kind === 'trung_ten_nam'), 'trùng tên+năm sinh+năm mất cảnh báo ngay khi mở đầu chi');
   ok(!w1.some((w) => /DAU2|D\d/.test(w.detail)), 'cảnh báo không hiện ID thô');
-  // Chọn đúng bố/mẹ của người trùng -> nâng thành trùng bố/mẹ.
+  // Chọn đúng Cha/mẹ của người trùng -> nâng thành trùng Cha/mẹ.
   const w2 = branchLinkDuplicateWarnings(withYears, 'DAU', 'BO', 'BO_V1');
-  ok(w2.some((w) => w.kind === 'trung_bo_me'), 'người trùng đã là con của bố/mẹ sắp chọn');
+  ok(w2.some((w) => w.kind === 'trung_bo_me'), 'người trùng đã là con của Cha/mẹ sắp chọn');
   // Khác năm mất -> không còn trùng nhận diện.
   const diffDeath = (withYears as { id: string }[]).map((m) =>
     m.id === 'DAU2' ? { ...m, ngay_mat: '2021' } : m,
@@ -230,21 +230,21 @@ const family = [
     branchLinkDuplicateWarnings(dupChildYears, 'DAU').some((w) => w.kind === 'trung_ten_nam'),
     'con cháu trong chi trùng người ngoài chi cũng cảnh báo',
   );
-  // Trùng ID: hai hồ sơ cùng ID bố sắp chọn / cùng ID người trong chi.
-  const dupFatherId = [...members, M('BO', 'MẪU VĂN BỐ TRÙNG', 'xuat_dinh', { doi: 2, id_bo: 'TO' })] as never[];
+  // Trùng ID: hai hồ sơ cùng ID Cha sắp chọn / cùng ID người trong chi.
+  const dupFatherId = [...members, M('BO', 'MẪU VĂN Cha TRÙNG', 'xuat_dinh', { doi: 2, id_bo: 'TO' })] as never[];
   ok(
     branchLinkDuplicateWarnings(dupFatherId, 'DAU', 'BO', 'BO_V1').some((w) => w.kind === 'trung_id_bo_me'),
-    'trùng ID bố cảnh báo',
+    'trùng ID Cha cảnh báo',
   );
   const dupBranchId = [...members, M('CHAU', 'CON TRÙNG ID', 'xuat_dinh', { doi: 5, id_bo: 'DAU' })] as never[];
   ok(
     branchLinkDuplicateWarnings(dupBranchId, 'DAU').some((w) => w.kind === 'trung_id'),
     'trùng ID người trong chi cảnh báo',
   );
-  // ID bố trùng ID mẹ; mẹ nằm trong chi (preview cũng chặn).
+  // ID Cha trùng ID mẹ; mẹ nằm trong chi (preview cũng chặn).
   ok(
     branchLinkDuplicateWarnings(members, 'DAU', 'BO', 'BO').some((w) => w.kind === 'trung_id_bo_me'),
-    'ID bố trùng ID mẹ cảnh báo',
+    'ID Cha trùng ID mẹ cảnh báo',
   );
   const motherInBranch = [
     ...members,
@@ -252,15 +252,15 @@ const family = [
   ] as never[];
   ok(
     branchLinkDuplicateWarnings(motherInBranch, 'DAU', 'BO', 'BO_V3').some((w) => w.kind === 'trung_id_bo_me'),
-    'mẹ nằm trong chi cảnh báo trùng ID bố/mẹ',
+    'mẹ nằm trong chi cảnh báo trùng ID Cha/mẹ',
   );
   ok(!previewBranchLink(motherInBranch, 'DAU', 'BO', 'BO_V3').ok, 'mẹ trong chi bị chặn nối');
-  // ID bố/mẹ cũ ghi sẵn không khớp bố/mẹ sắp chọn.
+  // ID Cha/mẹ cũ ghi sẵn không khớp Cha/mẹ sắp chọn.
   const staleParents = (members as { id: string }[]).map((m) =>
     m.id === 'DAU' ? { ...m, id_bo: 'KHONG_CO', id_me: 'CUNG_KHONG_CO' } : m,
   ) as never[];
   const wStale = branchLinkDuplicateWarnings(staleParents, 'DAU', 'BO', 'BO_V1');
-  eq(wStale.filter((w) => w.kind === 'trung_id_bo_me').length, 2, 'ID bố/mẹ cũ không khớp đều cảnh báo');
+  eq(wStale.filter((w) => w.kind === 'trung_id_bo_me').length, 2, 'ID Cha/mẹ cũ không khớp đều cảnh báo');
   // Giao diện hiện cảnh báo + tích xác nhận mới nối được.
   const panel = readFileSync('src/components/admin/BranchLinkPanel.tsx', 'utf8');
   ok(panel.includes('Cảnh báo trùng lặp'), 'panel hiện cảnh báo trùng lặp');
@@ -269,7 +269,7 @@ const family = [
   ok(panel.includes('duplicateWarnings.length > 0 && !ackDuplicate'), 'chưa tích thì không nối');
 }
 
-// --- Ca anh báo 19/12: bỏ bố/mẹ, nối nhánh, điền bố/mẹ, cảnh báo trùng,
+// --- Ca anh báo 19/12: bỏ Cha/mẹ, nối nhánh, điền Cha/mẹ, cảnh báo trùng,
 // alert "Chưa lưu được cần điền Người xác nhận/nguồn" mà ô nằm trên cùng
 // ngoài panel. Chuẩn mới: ô Người xác nhận + tích xác nhận ngay trong thẻ
 // đầu chi, bước 4 trước nút Nối; thiếu thì cuộn/focus tới ô, không alert cụt.
@@ -301,8 +301,8 @@ const family = [
   }
   ok(!panel.includes('alert('), 'panel không alert cụt');
   ok(!panel.includes('disabled={!preview?.ok ||'), 'nút Nối bấm được để cuộn tới ô thiếu, chỉ nối khi đủ');
-  // Đổi đầu chi/bố/mẹ thì tích xác nhận cũ không áp cho ca mới.
-  ok((panel.match(/resetAck\(\)/g) ?? []).length >= 5, 'đổi đầu chi/bố/mẹ reset tích xác nhận');
+  // Đổi đầu chi/Cha/mẹ thì tích xác nhận cũ không áp cho ca mới.
+  ok((panel.match(/resetAck\(\)/g) ?? []).length >= 5, 'đổi đầu chi/Cha/mẹ reset tích xác nhận');
   // Tab: chế độ Nối chi không còn ô xác nhận trên cùng ngoài panel;
   // state truyền xuống panel, onLink không còn guard alert.
   ok(tab.includes("subMode === 'EXCEL_TABLE' ? ("), 'ô trên cùng chỉ còn ở bảng Excel');

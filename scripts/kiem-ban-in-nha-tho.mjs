@@ -335,7 +335,7 @@ for (const l of L.lines) {
 check('Mọi bus cách đáy hàng trên ≥6mm, nóc hàng con ≥5mm (Vr5 thoáng)', busEdgeBad === 0,
   `${busEdgeBad} đường vi phạm, khoảng hở nhỏ nhất ${minBusEdge.toFixed(2)}mm`);
 
-// 11. Đoạn thả phía bố mẹ ≥6mm; phía con ngắn theo Vr5 nhưng ≥5mm.
+// 11. Đoạn thả phía Cha mẹ ≥6mm; phía con ngắn theo Vr5 nhưng ≥5mm.
 let dropBad = 0, minDrop = Infinity;
 // Đoạn thả = đoạn đầu (cha xuống) + các đoạn từ thứ 3 (xuống con); đoạn
 // ngang điểm (cha-con thẳng hàng, 1 con) không phải đoạn thả.
@@ -345,7 +345,7 @@ for (const l of L.lines) l.segments.forEach((s, i) => {
   minDrop = Math.min(minDrop, len);
   if (len < (i === 0 ? 6 : 5) - 0.01) dropBad++;
 });
-check('Đoạn thả bố mẹ ≥6mm, phía con ≥5mm (Vr5 thoáng)', dropBad === 0,
+check('Đoạn thả Cha mẹ ≥6mm, phía con ≥5mm (Vr5 thoáng)', dropBad === 0,
   `${dropBad} đoạn vi phạm, đoạn ngắn nhất ${minDrop.toFixed(2)}mm`);
 
 // 12. Đầu mút line cách line nhà khác ≥3mm (chuẩn 0b; bước tầng bus 7mm) (chỗ cắt

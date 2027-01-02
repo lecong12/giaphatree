@@ -82,8 +82,8 @@ create table if not exists public.members (
 );
 
 -- Project cũ đã có members thì bổ sung cột mẹ + backfill (chạy lại vẫn an toàn,
--- không ghi đè id_me Admin đã gán): bố đúng 1 vợ -> mẹ là vợ đó; con nối theo
--- mẹ con_gai (id_bo trỏ về mẹ) -> id_me = mẹ; bố nhiều vợ để trống cho Admin chọn.
+-- không ghi đè id_me Admin đã gán): Cha đúng 1 vợ -> mẹ là vợ đó; con nối theo
+-- mẹ con_gai (id_bo trỏ về mẹ) -> id_me = mẹ; Cha nhiều vợ để trống cho Admin chọn.
 alter table public.members add column if not exists id_me text not null default '';
 alter table public.members add column if not exists hien_thi_in boolean not null default true;
 -- Project cũ: bổ sung 5 cột ngữ cảnh nhật ký sửa (last_change_note = người xác nhận):
@@ -468,11 +468,11 @@ begin
     if r_id = '' then
       v_rule := 'R1'; v_msg := 'Thiếu id.';
     elsif v_id_bo = r_id and r_id <> '' then
-      v_rule := 'R7'; v_msg := 'Tự làm bố/mẹ của chính mình (vòng lặp bố-con).';
+      v_rule := 'R7'; v_msg := 'Tự làm Cha/mẹ của chính mình (vòng lặp Cha-con).';
     end if;
 
-    -- R2/R3: chồng (vợ) hoặc bố (con). Tra người tham chiếu trong đợt
-    -- ghi trước (nhập CSV thêm cả bố lẫn con), không có mới tra bảng.
+    -- R2/R3: chồng (vợ) hoặc Cha (con). Tra người tham chiếu trong đợt
+    -- ghi trước (nhập CSV thêm cả Cha lẫn con), không có mới tra bảng.
     if v_rule is null and v_vai_tro = 'vo_dau' then
       if v_id_chong = '' then
         v_rule := 'R2'; v_msg := 'Vợ/con dâu chưa gắn id_chong.';
@@ -508,16 +508,16 @@ begin
         if ref_vai_tro is null then
           v_rule := 'R2'; v_msg := 'id_bo "' || v_id_bo || '" không tồn tại.';
         elsif ref_vai_tro = 'vo_dau' then
-          v_rule := 'R2'; v_msg := 'Bố "' || v_id_bo || '" là vo_dau, sai vai trò.';
+          v_rule := 'R2'; v_msg := 'Cha "' || v_id_bo || '" là vo_dau, sai vai trò.';
         elsif ref_doi <> v_doi - 1 then
-          -- bố con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
+          -- Cha con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
           v_rule := 'R3';
-          v_msg := 'Đời con (' || v_doi || ') khác đời bố/mẹ + 1 (' || (ref_doi + 1) || ').';
+          v_msg := 'Đời con (' || v_doi || ') khác đời Cha/mẹ + 1 (' || (ref_doi + 1) || ').';
         end if;
       end if;
     end if;
 
-    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của bố chỉ cảnh báo phía app,
+    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của Cha chỉ cảnh báo phía app,
     -- máy chủ không chặn.
     if v_rule is null and v_id_me <> '' then
       if v_id_me = r_id then
@@ -545,7 +545,7 @@ begin
       end if;
     end if;
 
-    -- R7: vòng lặp bố-con (đi theo id_bo trong đợt ghi + bảng).
+    -- R7: vòng lặp Cha-con (đi theo id_bo trong đợt ghi + bảng).
     if v_rule is null and v_id_bo <> '' then
       v_seen := array[r_id];
       v_cur := v_id_bo;
@@ -554,7 +554,7 @@ begin
         v_guard := v_guard + 1;
         if v_cur = any(v_seen) then
           v_rule := 'R7';
-          v_msg := 'Vòng lặp bố-con qua "' || v_cur || '".';
+          v_msg := 'Vòng lặp Cha-con qua "' || v_cur || '".';
           exit;
         end if;
         v_seen := v_seen || v_cur;
@@ -1096,11 +1096,11 @@ begin
     if r_id = '' then
       v_rule := 'R1'; v_msg := 'Thiếu id.';
     elsif v_id_bo = r_id and r_id <> '' then
-      v_rule := 'R7'; v_msg := 'Tự làm bố/mẹ của chính mình (vòng lặp bố-con).';
+      v_rule := 'R7'; v_msg := 'Tự làm Cha/mẹ của chính mình (vòng lặp Cha-con).';
     end if;
 
-    -- R2/R3: chồng (vợ) hoặc bố (con). Tra người tham chiếu trong đợt
-    -- ghi trước (nhập CSV thêm cả bố lẫn con), không có mới tra bảng.
+    -- R2/R3: chồng (vợ) hoặc Cha (con). Tra người tham chiếu trong đợt
+    -- ghi trước (nhập CSV thêm cả Cha lẫn con), không có mới tra bảng.
     if v_rule is null and v_vai_tro = 'vo_dau' then
       if v_id_chong = '' then
         v_rule := 'R2'; v_msg := 'Vợ/con dâu chưa gắn id_chong.';
@@ -1136,16 +1136,16 @@ begin
         if ref_vai_tro is null then
           v_rule := 'R2'; v_msg := 'id_bo "' || v_id_bo || '" không tồn tại.';
         elsif ref_vai_tro = 'vo_dau' then
-          v_rule := 'R2'; v_msg := 'Bố "' || v_id_bo || '" là vo_dau, sai vai trò.';
+          v_rule := 'R2'; v_msg := 'Cha "' || v_id_bo || '" là vo_dau, sai vai trò.';
         elsif ref_doi <> v_doi - 1 then
-          -- bố con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
+          -- Cha con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
           v_rule := 'R3';
-          v_msg := 'Đời con (' || v_doi || ') khác đời bố/mẹ + 1 (' || (ref_doi + 1) || ').';
+          v_msg := 'Đời con (' || v_doi || ') khác đời Cha/mẹ + 1 (' || (ref_doi + 1) || ').';
         end if;
       end if;
     end if;
 
-    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của bố chỉ cảnh báo phía app,
+    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của Cha chỉ cảnh báo phía app,
     -- máy chủ không chặn.
     if v_rule is null and v_id_me <> '' then
       if v_id_me = r_id then
@@ -1173,7 +1173,7 @@ begin
       end if;
     end if;
 
-    -- R7: vòng lặp bố-con (đi theo id_bo trong đợt ghi + bảng).
+    -- R7: vòng lặp Cha-con (đi theo id_bo trong đợt ghi + bảng).
     if v_rule is null and v_id_bo <> '' then
       v_seen := array[r_id];
       v_cur := v_id_bo;
@@ -1182,7 +1182,7 @@ begin
         v_guard := v_guard + 1;
         if v_cur = any(v_seen) then
           v_rule := 'R7';
-          v_msg := 'Vòng lặp bố-con qua "' || v_cur || '".';
+          v_msg := 'Vòng lặp Cha-con qua "' || v_cur || '".';
           exit;
         end if;
         v_seen := v_seen || v_cur;
@@ -2057,11 +2057,11 @@ begin
     if r_id = '' then
       v_rule := 'R1'; v_msg := 'Thiếu id.';
     elsif v_id_bo = r_id and r_id <> '' then
-      v_rule := 'R7'; v_msg := 'Tự làm bố/mẹ của chính mình (vòng lặp bố-con).';
+      v_rule := 'R7'; v_msg := 'Tự làm Cha/mẹ của chính mình (vòng lặp Cha-con).';
     end if;
 
-    -- R2/R3: chồng (vợ) hoặc bố (con). Tra người tham chiếu trong đợt
-    -- ghi trước (nhập CSV thêm cả bố lẫn con), không có mới tra bảng.
+    -- R2/R3: chồng (vợ) hoặc Cha (con). Tra người tham chiếu trong đợt
+    -- ghi trước (nhập CSV thêm cả Cha lẫn con), không có mới tra bảng.
     -- R5a: đời 1-3 không được ghi còn sống (khôi phục 31/12/2026).
     if v_rule is null and v_doi between 1 and 3
        and coalesce(r ->> 'trang_thai', '') = 'con_song' then
@@ -2069,7 +2069,7 @@ begin
     end if;
 
     if v_rule is null and v_vai_tro = 'vo_dau' then
-      -- Vợ họ khác: không cần nối bố mẹ; chưa rõ chồng không chặn lưu.
+      -- Vợ họ khác: không cần nối Cha mẹ; chưa rõ chồng không chặn lưu.
       if v_id_chong = '' then
         null;
       else
@@ -2104,16 +2104,16 @@ begin
         if ref_vai_tro is null then
           v_rule := 'R2'; v_msg := 'id_bo "' || v_id_bo || '" không tồn tại.';
         elsif ref_vai_tro = 'vo_dau' then
-          v_rule := 'R2'; v_msg := 'Bố "' || v_id_bo || '" là vo_dau, sai vai trò.';
+          v_rule := 'R2'; v_msg := 'Cha "' || v_id_bo || '" là vo_dau, sai vai trò.';
         elsif ref_doi <> v_doi - 1 then
-          -- bố con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
+          -- Cha con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
           v_rule := 'R3';
-          v_msg := 'Đời con (' || v_doi || ') khác đời bố/mẹ + 1 (' || (ref_doi + 1) || ').';
+          v_msg := 'Đời con (' || v_doi || ') khác đời Cha/mẹ + 1 (' || (ref_doi + 1) || ').';
         end if;
       end if;
     end if;
 
-    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của bố chỉ cảnh báo phía app,
+    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của Cha chỉ cảnh báo phía app,
     -- máy chủ không chặn.
     if v_rule is null and v_id_me <> '' and v_vai_tro <> 'vo_dau' then
       if v_id_me = r_id then
@@ -2141,7 +2141,7 @@ begin
       end if;
     end if;
 
-    -- R7: vòng lặp bố-con (đi theo id_bo trong đợt ghi + bảng).
+    -- R7: vòng lặp Cha-con (đi theo id_bo trong đợt ghi + bảng).
     if v_rule is null and v_id_bo <> '' and v_vai_tro <> 'vo_dau' then
       v_seen := array[r_id];
       v_cur := v_id_bo;
@@ -2150,7 +2150,7 @@ begin
         v_guard := v_guard + 1;
         if v_cur = any(v_seen) then
           v_rule := 'R7';
-          v_msg := 'Vòng lặp bố-con qua "' || v_cur || '".';
+          v_msg := 'Vòng lặp Cha-con qua "' || v_cur || '".';
           exit;
         end if;
         v_seen := v_seen || v_cur;
@@ -2691,7 +2691,7 @@ grant execute on function public._sl_bo_khoa(text, jsonb), public._sl_md5_khoa(t
 -- id_chong lưu mã VỢ (con_gai cùng đời), không cần id_bo/id_me.
 -- Tạo lại save_members nguyên trạng 0009 + nhánh kiểm tra con_re
 -- (R2 chưa nối vợ / vợ không phải con_gai, R3 lệch đời vợ) và loại
--- con_re khỏi kiểm tra mẹ (id_me) + vòng lặp bố-con (R7).
+-- con_re khỏi kiểm tra mẹ (id_me) + vòng lặp Cha-con (R7).
 -- Chạy sau 0009. Không sửa dữ liệu. BẮT BUỘC chạy trước khi lưu
 -- người con rể đầu tiên: RPC 0009 sẽ chặn con_re đời > 1 chưa có
 -- id_bo bằng lỗi R2.
@@ -2760,11 +2760,11 @@ begin
     if r_id = '' then
       v_rule := 'R1'; v_msg := 'Thiếu id.';
     elsif v_id_bo = r_id and r_id <> '' then
-      v_rule := 'R7'; v_msg := 'Tự làm bố/mẹ của chính mình (vòng lặp bố-con).';
+      v_rule := 'R7'; v_msg := 'Tự làm Cha/mẹ của chính mình (vòng lặp Cha-con).';
     end if;
 
-    -- R2/R3: chồng (vợ) hoặc bố (con). Tra người tham chiếu trong đợt
-    -- ghi trước (nhập CSV thêm cả bố lẫn con), không có mới tra bảng.
+    -- R2/R3: chồng (vợ) hoặc Cha (con). Tra người tham chiếu trong đợt
+    -- ghi trước (nhập CSV thêm cả Cha lẫn con), không có mới tra bảng.
     -- R5a: đời 1-3 không được ghi còn sống (khôi phục 31/12/2026).
     if v_rule is null and v_doi between 1 and 3
        and coalesce(r ->> 'trang_thai', '') = 'con_song' then
@@ -2772,7 +2772,7 @@ begin
     end if;
 
     if v_rule is null and v_vai_tro = 'vo_dau' then
-      -- Vợ họ khác: không cần nối bố mẹ; chưa rõ chồng không chặn lưu.
+      -- Vợ họ khác: không cần nối Cha mẹ; chưa rõ chồng không chặn lưu.
       if v_id_chong = '' then
         null;
       else
@@ -2793,7 +2793,7 @@ begin
         end if;
       end if;
     elsif v_rule is null and v_vai_tro = 'con_re' then
-      -- Con rể: id_chong = mã vợ (con_gai cùng đời), không cần bố mẹ.
+      -- Con rể: id_chong = mã vợ (con_gai cùng đời), không cần Cha mẹ.
       if v_id_chong = '' then
         v_rule := 'R2'; v_msg := 'Con rể chưa gắn mã vợ (id_chong).';
       else
@@ -2828,16 +2828,16 @@ begin
         if ref_vai_tro is null then
           v_rule := 'R2'; v_msg := 'id_bo "' || v_id_bo || '" không tồn tại.';
         elsif ref_vai_tro = 'vo_dau' or ref_vai_tro = 'con_re' then
-          v_rule := 'R2'; v_msg := 'Bố "' || v_id_bo || '" là ' || ref_vai_tro || ', sai vai trò.';
+          v_rule := 'R2'; v_msg := 'Cha "' || v_id_bo || '" là ' || ref_vai_tro || ', sai vai trò.';
         elsif ref_doi <> v_doi - 1 then
-          -- bố con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
+          -- Cha con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
           v_rule := 'R3';
-          v_msg := 'Đời con (' || v_doi || ') khác đời bố/mẹ + 1 (' || (ref_doi + 1) || ').';
+          v_msg := 'Đời con (' || v_doi || ') khác đời Cha/mẹ + 1 (' || (ref_doi + 1) || ').';
         end if;
       end if;
     end if;
 
-    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của bố chỉ cảnh báo phía app,
+    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của Cha chỉ cảnh báo phía app,
     -- máy chủ không chặn.
     if v_rule is null and v_id_me <> '' and v_vai_tro <> 'vo_dau' and v_vai_tro <> 'con_re' then
       if v_id_me = r_id then
@@ -2865,7 +2865,7 @@ begin
       end if;
     end if;
 
-    -- R7: vòng lặp bố-con (đi theo id_bo trong đợt ghi + bảng).
+    -- R7: vòng lặp Cha-con (đi theo id_bo trong đợt ghi + bảng).
     if v_rule is null and v_id_bo <> '' and v_vai_tro <> 'vo_dau' and v_vai_tro <> 'con_re' then
       v_seen := array[r_id];
       v_cur := v_id_bo;
@@ -2874,7 +2874,7 @@ begin
         v_guard := v_guard + 1;
         if v_cur = any(v_seen) then
           v_rule := 'R7';
-          v_msg := 'Vòng lặp bố-con qua "' || v_cur || '".';
+          v_msg := 'Vòng lặp Cha-con qua "' || v_cur || '".';
           exit;
         end if;
         v_seen := v_seen || v_cur;
@@ -3553,11 +3553,11 @@ begin
     if r_id = '' then
       v_rule := 'R1'; v_msg := 'Thiếu id.';
     elsif v_id_bo = r_id and r_id <> '' then
-      v_rule := 'R7'; v_msg := 'Tự làm bố/mẹ của chính mình (vòng lặp bố-con).';
+      v_rule := 'R7'; v_msg := 'Tự làm Cha/mẹ của chính mình (vòng lặp Cha-con).';
     end if;
 
-    -- R2/R3: chồng (vợ) hoặc bố (con). Tra người tham chiếu trong đợt
-    -- ghi trước (nhập CSV thêm cả bố lẫn con), không có mới tra bảng.
+    -- R2/R3: chồng (vợ) hoặc Cha (con). Tra người tham chiếu trong đợt
+    -- ghi trước (nhập CSV thêm cả Cha lẫn con), không có mới tra bảng.
     -- R5a: đời 1-3 không được ghi còn sống (khôi phục 31/12/2026).
     if v_rule is null and v_doi between 1 and 3
        and coalesce(r ->> 'trang_thai', '') = 'con_song' then
@@ -3565,7 +3565,7 @@ begin
     end if;
 
     if v_rule is null and v_vai_tro = 'vo_dau' then
-      -- Vợ họ khác: không cần nối bố mẹ; chưa rõ chồng không chặn lưu.
+      -- Vợ họ khác: không cần nối Cha mẹ; chưa rõ chồng không chặn lưu.
       if v_id_chong = '' then
         null;
       else
@@ -3586,7 +3586,7 @@ begin
         end if;
       end if;
     elsif v_rule is null and v_vai_tro = 'con_re' then
-      -- Con rể: id_chong = mã vợ (con_gai cùng đời), không cần bố mẹ.
+      -- Con rể: id_chong = mã vợ (con_gai cùng đời), không cần Cha mẹ.
       if v_id_chong = '' then
         v_rule := 'R2'; v_msg := 'Con rể chưa gắn mã vợ (id_chong).';
       else
@@ -3621,16 +3621,16 @@ begin
         if ref_vai_tro is null then
           v_rule := 'R2'; v_msg := 'id_bo "' || v_id_bo || '" không tồn tại.';
         elsif ref_vai_tro = 'vo_dau' or ref_vai_tro = 'con_re' then
-          v_rule := 'R2'; v_msg := 'Bố "' || v_id_bo || '" là ' || ref_vai_tro || ', sai vai trò.';
+          v_rule := 'R2'; v_msg := 'Cha "' || v_id_bo || '" là ' || ref_vai_tro || ', sai vai trò.';
         elsif ref_doi <> v_doi - 1 then
-          -- bố con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
+          -- Cha con_gai = nối theo mẹ (HỢI-HOA): hợp lệ, vẫn kiểm đời.
           v_rule := 'R3';
-          v_msg := 'Đời con (' || v_doi || ') khác đời bố/mẹ + 1 (' || (ref_doi + 1) || ').';
+          v_msg := 'Đời con (' || v_doi || ') khác đời Cha/mẹ + 1 (' || (ref_doi + 1) || ').';
         end if;
       end if;
     end if;
 
-    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của bố chỉ cảnh báo phía app,
+    -- R2/R3: mẹ (id_me). Mẹ không phải vợ của Cha chỉ cảnh báo phía app,
     -- máy chủ không chặn.
     if v_rule is null and v_id_me <> '' and v_vai_tro <> 'vo_dau' and v_vai_tro <> 'con_re' then
       if v_id_me = r_id then
@@ -3658,7 +3658,7 @@ begin
       end if;
     end if;
 
-    -- R7: vòng lặp bố-con (đi theo id_bo trong đợt ghi + bảng).
+    -- R7: vòng lặp Cha-con (đi theo id_bo trong đợt ghi + bảng).
     if v_rule is null and v_id_bo <> '' and v_vai_tro <> 'vo_dau' and v_vai_tro <> 'con_re' then
       v_seen := array[r_id];
       v_cur := v_id_bo;
@@ -3667,7 +3667,7 @@ begin
         v_guard := v_guard + 1;
         if v_cur = any(v_seen) then
           v_rule := 'R7';
-          v_msg := 'Vòng lặp bố-con qua "' || v_cur || '".';
+          v_msg := 'Vòng lặp Cha-con qua "' || v_cur || '".';
           exit;
         end if;
         v_seen := v_seen || v_cur;

@@ -164,7 +164,7 @@ export function familyCardHeight(
 }
 /**
  * Gộp tối đa 3 con gái vào 1 ô (chốt 13/12): chị em
- * gái LIÊN TIẾP cùng bố, không có con nối theo mình thì gộp thành 1 ô tối
+ * gái LIÊN TIẾP cùng Cha, không có con nối theo mình thì gộp thành 1 ô tối
  * đa 3 dòng (có thông tin chồng vẫn gộp, xem chi tiết; chỉ người có con
  * nối riêng mới giữ ô riêng). Trả danh sách nhóm con theo thu_tu.
  * Lệnh 047: `toiDa` đổi được; phả đồ online truyền Infinity (gộp hết, lời anh
@@ -423,7 +423,7 @@ export function buildOrgTreeLayout(
   if (onlyDoi) {
     // Chỉ 1 đời: gốc = mọi ô chính của đời đó, xếp ĐÚNG thứ tự trái → phải
     // như trên cây (lệnh 026): theo nhánh tổ tiên rồi thứ tự anh chị em,
-    // vai vế lớn bên trái. Trước đây xếp theo vị trí của bố trong dữ liệu
+    // vai vế lớn bên trái. Trước đây xếp theo vị trí của Cha trong dữ liệu
     // nên lộn xộn. Đang xem riêng nhánh thì chỉ lấy trong nhánh đó.
     const treeOrder = treeLeftToRightOrder(primaryCandidates, roots, childrenByFather);
     let pool = primaryCandidates.filter((m) => m.doi === onlyDoi);
@@ -622,7 +622,7 @@ export function buildOrgTreeLayout(
   };
 
   const rootTrees = onlyDoi
-    ? // Gộp tối đa 3 chị em gái liên tiếp cùng bố một ô như trên cây.
+    ? // Gộp tối đa 3 chị em gái liên tiếp cùng Cha một ô như trên cây.
       (() => {
         const trees: InternalTreeNode[] = [];
         let i = 0;

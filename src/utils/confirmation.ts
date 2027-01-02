@@ -110,7 +110,7 @@ export function evaluateConfirmationState(params: {
 }
 
 /**
- * Con cháu của một người theo bố/mẹ (gồm chính người đó + vợ của họ và vợ
+ * Con cháu của một người theo Cha/mẹ (gồm chính người đó + vợ của họ và vợ
  * của mọi con cháu xuat_dinh/con_gai trong nhánh). Dùng cho link theo chi
  * /xac-nhan/<id> và đếm tiến độ theo chi.
  */
@@ -180,7 +180,7 @@ export interface BranchProgress {
 export function branchProgress(members: Member[]): BranchProgress {
   // Chỉ đếm người hiển thị (22/12/2026), khớp thống kê/phả đồ.
   // Đầu chi ẩn thì không lập chi riêng; con cháu hiển thị vẫn gom theo
-  // đường bố/mẹ đi qua người ẩn vào chi tổ tiên còn hiển thị gần nhất
+  // đường Cha/mẹ đi qua người ẩn vào chi tổ tiên còn hiển thị gần nhất
   // qua descendantIds trên toàn bộ dữ liệu rồi lọc người hiển thị.
   const visible = members.filter(isPrintVisible);
   const doi2Heads = visible
@@ -212,8 +212,8 @@ export function branchProgress(members: Member[]): BranchProgress {
   ).length;
   const note =
     headDoi === 2
-      ? `Chi = nhánh con của NGÀI ĐẦU HỌ: lấy ${heads.length} người đời 2 làm đầu chi (gồm vợ của họ và toàn bộ con cháu theo bố/mẹ).`
-      : `Đời 2 chỉ có ${doi2Heads.length} chi nên chia nhỏ theo đời 3: lấy ${heads.length} người đời 3 (không phải vợ) làm đầu chi, gồm vợ của họ và toàn bộ con cháu theo bố/mẹ. NGÀI ĐẦU HỌ và đời trên đầu chi gom riêng ở dòng đầu bảng.`;
+      ? `Chi = nhánh con của NGÀI ĐẦU HỌ: lấy ${heads.length} người đời 2 làm đầu chi (gồm vợ của họ và toàn bộ con cháu theo Cha/mẹ).`
+      : `Đời 2 chỉ có ${doi2Heads.length} chi nên chia nhỏ theo đời 3: lấy ${heads.length} người đời 3 (không phải vợ) làm đầu chi, gồm vợ của họ và toàn bộ con cháu theo Cha/mẹ. NGÀI ĐẦU HỌ và đời trên đầu chi gom riêng ở dòng đầu bảng.`;
   return {
     headDoi,
     note,

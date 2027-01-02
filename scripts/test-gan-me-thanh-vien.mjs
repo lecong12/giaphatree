@@ -37,7 +37,7 @@ await db.exec(schema);
 await db.exec(schema); // chạy lại lần 2: phải không lỗi
 await db.exec(`
 insert into public.members(id, ho_ten, vai_tro, gioi_tinh, doi, id_bo, id_chong) values
- ('B','BỐ','xuat_dinh','Nam',5,'',''),
+ ('B','Cha','xuat_dinh','Nam',5,'',''),
  ('V1','VỢ CẢ','vo_dau','Nữ',5,'','B'),
  ('V2','VỢ HAI','vo_dau','Nữ',5,'','B'),
  ('C1','CON 1','xuat_dinh','Nam',6,'B',''),

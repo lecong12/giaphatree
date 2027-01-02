@@ -6,7 +6,7 @@ import type { Member } from '../types/genealogy';
  * - Vợ / Con dâu: tím nhạt
  * - Con gái: xanh
  * - Con rể: xanh ngọc (emerald)
- * Dùng chung cho thẻ phả đồ và khung chi tiết người (đầu khung, tên bố/mẹ/
+ * Dùng chung cho thẻ phả đồ và khung chi tiết người (đầu khung, tên Cha/mẹ/
  * vợ/chồng, ô con và anh chị em) để hai chỗ không bao giờ lệch màu nhau.
  */
 /** Màu tím nhạt duy nhất cho vợ/dâu ở mọi logic hiển thị (28/12/2026). */
@@ -23,7 +23,7 @@ export interface RoleColors {
   bgClass: string;
   /** Màu chữ tên người. */
   nameTextClass: string;
-  /** Màu chữ khi tên là liên kết (bố/mẹ/vợ/chồng trong chi tiết). */
+  /** Màu chữ khi tên là liên kết (Cha/mẹ/vợ/chồng trong chi tiết). */
   linkTextClass: string;
   /** Ô tên bấm được (con, anh chị em) trong chi tiết. */
   chipClass: string;

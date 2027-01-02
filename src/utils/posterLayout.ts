@@ -1077,7 +1077,7 @@ function layoutOnce(members: Member[], o: PosterLayoutOptions): PosterLayout {
     return node;
   };
 
-  // Gốc: thường chỉ NGÀI ĐẦU HỌ; gốc phụ (con dâu chưa rõ chồng bố ngoài phạm vi…)
+  // Gốc: thường chỉ NGÀI ĐẦU HỌ; gốc phụ (con dâu chưa rõ chồng Cha ngoài phạm vi…)
   // xếp cạnh nhau bằng contour như anh em.
   const rootNodes = roots.map((r) => buildNode([r], null, 0));
   const rootOffsets: number[] = [0];
