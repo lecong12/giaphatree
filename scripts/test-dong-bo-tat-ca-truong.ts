@@ -4,7 +4,11 @@
 import { readFileSync } from 'node:fs';
 import {
   applyIncomingSync,
+  buildChunkedPayloads,
   buildOutgoingMembers,
+  BULK_WRITE_CHUNK,
+  chunkArray,
+  SYNC_CHUNK_SIZE,
   canonicalToMemberRow,
   decideLww,
   coalesceOutbox,
@@ -246,6 +250,87 @@ check('có full thì gộp thành full', mergedFull.full && mergedFull.rowIds.le
 }
 check('migration 0013 có sync_outbox', migration.includes('sync_outbox'));
 check('worker cron thử lại 5 phút', worker.includes("'*/5 * * * *'"));
+
+// --- Chia lô 992 người: không vượt 50 subrequest Workers Free ---
+{
+  const rows992: MemberRow[] = Array.from({ length: 992 }, (_, i) => ({
+    id: String(1000 + i),
+    ho_ten: `NGƯỜI GIẢ ${i + 1}`,
+    vai_tro: 'xuat_dinh',
+    gioi_tinh: 'Nam',
+    doi: 5,
+    thu_tu: 1,
+    trang_thai: 'con_song',
+    updated_at: '2027-01-02T00:00:00.000Z',
+    sync_updated_at: '',
+  }));
+  const outgoing = buildOutgoingMembers(rows992);
+  check('outgoing 992 người lấy mốc updated_at khi chưa đóng dấu',
+    outgoing.length === 992 && outgoing[0].updatedAt === '2027-01-02T00:00:00.000Z');
+  const payloads = buildChunkedPayloads(outgoing, [], 'full', 'evt-992', '2027-01-02T01:00:00.000Z');
+  check('992 người chia 5 lô, mỗi lô tối đa 200',
+    payloads.length === 5 &&
+    payloads.every((pl) => (pl.members as unknown[]).length <= SYNC_CHUNK_SIZE) &&
+    payloads.reduce((n, pl) => n + (pl.members as unknown[]).length, 0) === 992);
+  // Ước lượng subrequest nút Đồng bộ toàn bộ: auth 1 + xếp hàng 1 +
+  // đọc members/tombstones 2 + gửi 5 lô + pull 1 + áp dụng về (đọc theo
+  // lô 200 = 5, tombstones 1, ghi hàng loạt 100/lô = 10) + xóa hàng đợi
+  // 1 + đếm pending 1 = 28 < 50.
+  const estimate = 1 + 1 + 2 + payloads.length + 1 +
+    Math.ceil(992 / SYNC_CHUNK_SIZE) + 1 + Math.ceil(992 / BULK_WRITE_CHUNK) + 1 + 1;
+  check(`ước lượng subrequest đồng bộ toàn bộ 992 người = ${estimate} < 50`, estimate < 50);
+  check('chunkArray giữ đủ phần tử', chunkArray(rows992, BULK_WRITE_CHUNK).flat().length === 992);
+
+  // Áp dụng 992 người qua đường bulk: writeMembersBulk gọi 1 lần với đủ
+  // 992 (store thật tự chia 100/lô), không ghi từng người.
+  const bulkStore = fakeStore();
+  let bulkCalls = 0;
+  let bulkTotal = 0;
+  let singleWrites = 0;
+  const origWrite = bulkStore.writeMember.bind(bulkStore);
+  bulkStore.writeMember = async (...args) => { singleWrites += 1; return origWrite(...args); };
+  bulkStore.writeMembersBulk = async (entries) => {
+    bulkCalls += 1;
+    bulkTotal += entries.length;
+    for (const e of entries) await origWrite(e.id, e.patch, e.existing);
+  };
+  const counts992 = await applyIncomingSync(
+    { eventId: 'evt-992', members: outgoing, deleted: [] },
+    bulkStore,
+  );
+  check('áp dụng 992 người bằng 1 lần ghi hàng loạt, không ghi lẻ',
+    counts992.applied === 992 && bulkCalls === 1 && bulkTotal === 992 && singleWrites === 0);
+  const again = await applyIncomingSync(
+    { eventId: 'evt-992', members: outgoing, deleted: [] },
+    bulkStore,
+  );
+  check('gửi lại 992 người cùng event -> idempotent toàn bộ',
+    again.idempotent === 992 && again.applied === 0);
+}
+check('api không còn đóng dấu sync từng người trong full push',
+  !api.includes('Không đóng dấu đồng bộ cho') && api.includes('sendChunkedToPeer') &&
+  api.includes('buildChunkedPayloads') && api.includes('writeMembersBulk'));
+check('full xếp hàng trước khi gửi, pending không báo 0 khi đã xếp',
+  api.includes('queuedFirst') && api.includes('Math.max(1, await countPendingOutbox())'));
+check('báo cáo đồng bộ có số người/số lô hiện dưới nút',
+  modal.includes('syncReport.people') && modal.includes('syncReport.chunks') &&
+  storeSrc.includes('people?: number'));
+
+{
+  // Đếm pending hụt (hết subrequest) mà hàng đã xếp: pending >= 1.
+  const rows = [
+    { id: 'r9', event_id: 'e9', kind: 'full' as const, payload: {}, attempts: 0, next_attempt_at: '' },
+  ];
+  const r = await processOutboxWithDeps({
+    listDue: async () => rows,
+    remove: async () => undefined,
+    fail: async () => undefined,
+    deliver: async () => { throw new Error('Too many subrequests by single Worker invocation'); },
+    countPending: async () => -1,
+    now: () => Date.parse('2027-01-02T00:00:00.000Z'),
+  });
+  check('xếp hàng rồi gửi hụt + đếm pending hụt -> pending vẫn >= 1', !r.delivered && r.pending >= 1);
+}
 
 if (fail) process.exit(1);
 console.log('Tất cả test đồng bộ tất cả trường đạt.');

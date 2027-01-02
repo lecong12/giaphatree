@@ -753,7 +753,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
                   <div>{syncError.message}</div>
                   {syncError.peer ? <div>Đầu mối: <strong>{syncError.peer}</strong></div> : null}
                   {typeof syncError.pending === 'number' ? (
-                    <div>Hàng đợi chờ đồng bộ: <strong>{syncError.pending}</strong> sự kiện{syncError.pending > 0 ? ' — app tự thử lại mỗi 5 phút, không mất dữ liệu' : ''}</div>
+                    <div>Hàng đợi chờ đồng bộ: <strong>{syncError.queued ? Math.max(1, syncError.pending) : syncError.pending}</strong> sự kiện{syncError.queued || syncError.pending > 0 ? ' — app tự thử lại mỗi 5 phút, không mất dữ liệu' : ''}</div>
                   ) : null}
                 </div>
               )}
@@ -761,6 +761,9 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
                 <div ref={syncResultRef} role="status" className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-950 space-y-1">
                   <div className="font-bold">{syncReport.pending > 0 ? '⏳ Đã đồng bộ, còn sự kiện chờ thử lại' : '✅ Đã đồng bộ toàn bộ với family-app'}</div>
                   <div>Đầu mối: <strong>{syncReport.peer}</strong></div>
+                  {typeof syncReport.people === 'number' ? (
+                    <div>Đã gửi sang family-app: <strong>{syncReport.people}</strong> người{typeof syncReport.chunks === 'number' ? <> theo <strong>{syncReport.chunks}</strong> lô</> : null}</div>
+                  ) : null}
                   <div>Khớp cả hai bên: <strong>{syncReport.matched}</strong> người</div>
                   <div>Chỉ có ở giaphatree: <strong>{syncReport.onlyGiaphatree}</strong> · Chỉ có ở family-app: <strong>{syncReport.onlyFamilyApp}</strong></div>
                   <div>Đã áp dụng bản mới từ family-app: <strong>{syncReport.applied}</strong> · Xung đột (bản cũ bị bỏ qua): <strong>{syncReport.conflicts}</strong></div>

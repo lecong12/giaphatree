@@ -1,5 +1,10 @@
 # Nhật ký cập nhật
 
+## Cập nhật — 02/01/2027 (đồng bộ toàn bộ chia lô, hết lỗi Too many subrequests)
+- Bấm **Đồng bộ toàn bộ với family-app** với 992 người từng bị Cloudflare Workers Free chặn "Too many subrequests by single Worker invocation" (giới hạn 50 subrequest/lần gọi) vì máy chủ đóng dấu đồng bộ từng người một, và báo "đã xếp hàng" mà hàng đợi 0 sự kiện.
+- Nay gửi sang family-app theo **lô 200 người** (992 người = 5 lô), ghi/xóa/avatar/bia mộ trên Supabase **hàng loạt theo lô**, đóng dấu push hàng loạt theo lô id; ước lượng toàn bộ nút đồng bộ ~28 subrequest, dưới giới hạn 50. Hụt giữa chừng báo tiến độ đã gửi mấy người/mấy lô.
+- Nút đồng bộ toàn bộ **xếp hàng `sync_outbox` trước khi gửi**; đã xếp hàng thì `pending` không bao giờ báo 0, xếp hàng hụt (chưa chạy schema `0013`) báo rõ chưa xếp hàng được. Báo cáo dưới nút thêm số người/số lô đã gửi.
+
 ## Cập nhật — 02/01/2027 (báo cáo đồng bộ toàn bộ hiện ngay dưới nút)
 - Nút **Đồng bộ toàn bộ với family-app**: kết quả thành công/chờ thử lại/lỗi nay hiện cố định ngay dưới nút kèm số sự kiện `pending` trong hàng đợi và tự cuộn tới báo cáo; trước đây lỗi chỉ hiện ở thông báo phía trên hộp Xuất file, báo cáo thành công nằm khuất dưới màn hình nên bấm xong trông như không có gì xảy ra.
 

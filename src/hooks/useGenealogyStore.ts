@@ -266,6 +266,9 @@ export class VersionConflictError extends Error {
 /** Báo cáo nút "Đồng bộ toàn bộ với family-app" (POST /api/member-sync). */
 export interface FamilyAppSyncReport {
   peer: string;
+  /** Số người đã gửi sang family-app và số lô đã chia (200 người/lô). */
+  people?: number;
+  chunks?: number;
   matched: number;
   onlyGiaphatree: number;
   onlyFamilyApp: number;

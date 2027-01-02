@@ -39,6 +39,12 @@
 // Biến phía server: IMAGE_SYNC_SECRET (bắt buộc, cùng giá trị ở
 // Cloudflare/Render/Vercel), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY;
 // FAMILY_APP_SYNC_URL / SYNC_PEERS tùy chọn đổi đầu mối chính.
+//
+// Giới hạn Cloudflare Workers Free: 50 subrequest / invocation. Đồng bộ
+// toàn bộ ~992 người PHẢI chia lô gửi peer (200 người/lô) và ghi Supabase
+// hàng loạt (upsert/delete theo lô), tuyệt đối không PATCH từng người
+// để đóng dấu sync — bản cũ làm vậy nên bấm Đồng bộ toàn bộ bị
+// "Too many subrequests by single Worker invocation" (02/01/2027).
 
 import { isSyncableImage } from './member-image-sync.js';
 
@@ -84,6 +90,17 @@ export interface Tombstone {
   deleted_at: string;
   source: string;
   event_id: string;
+}
+
+/** Người tối đa trong một lô gửi sang family-app. */
+export const SYNC_CHUNK_SIZE = 200;
+/** Dòng tối đa trong một request ghi hàng loạt lên Supabase. */
+export const BULK_WRITE_CHUNK = 100;
+
+export function chunkArray<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
 }
 
 const MEMBER_ID_RE = /^[A-Za-z0-9_.-]{1,64}$/;
@@ -426,6 +443,12 @@ export interface SyncStore {
   putTombstone(t: Tombstone): Promise<void>;
   /** Thay avatar member_media khi image đổi (rỗng = gỡ). */
   replaceAvatar(id: string, image: string): Promise<void>;
+  // Đường ghi hàng loạt (1 subrequest/lô) — bắt buộc dùng khi có, kẻo
+  // đồng bộ toàn bộ 992 người vượt 50 subrequest của Workers Free.
+  writeMembersBulk?(entries: { id: string; patch: Record<string, unknown>; existing: MemberRow | null }[]): Promise<void>;
+  deleteMembersBulk?(ids: string[]): Promise<void>;
+  putTombstonesBulk?(tombs: Tombstone[]): Promise<void>;
+  replaceAvatarsBulk?(entries: { id: string; image: string }[]): Promise<void>;
 }
 
 export interface ApplyCounts {
@@ -458,6 +481,12 @@ export async function applyIncomingSync(
   const existingRows = await store.getMembersByIds([...new Set([...memberIds, ...deletedIds])]);
   const existingById = new Map(existingRows.map((r) => [r.id, r]));
   const tombById = new Map((await store.getTombstones()).map((t) => [t.member_id, t]));
+  // Gom ghi/xóa/avatar/bia mộ để ghi hàng loạt theo lô ở cuối (không ghi
+  // từng người: 992 người = 992 subrequest, vượt giới hạn Workers Free).
+  const writes = new Map<string, { id: string; patch: Record<string, unknown>; existing: MemberRow | null }>();
+  const avatarWrites = new Map<string, string>();
+  const deletes = new Set<string>();
+  const tombWrites = new Map<string, Tombstone>();
 
   for (const m of payload.members) {
     const eventId = s(m.eventId) || payload.eventId;
@@ -490,11 +519,11 @@ export async function applyIncomingSync(
     patch.last_change_note = `Đồng bộ từ family-app (event ${eventId})`;
     patch.last_batch_id = eventId;
     if (existing) patch.version = (toIntOrNull(existing.version) ?? 1) + 1;
-    await store.writeMember(m.id, patch, existing);
+    writes.set(m.id, { id: m.id, patch, existing });
     counts.applied += 1;
     const newImage = 'image' in patch ? s(patch.image) : null;
     if (newImage !== null && newImage !== s(existing?.image)) {
-      await store.replaceAvatar(m.id, newImage);
+      avatarWrites.set(m.id, newImage);
     }
     existingById.set(m.id, { ...(existing ?? { id: m.id }), ...patch, id: m.id });
   }
@@ -519,7 +548,7 @@ export async function applyIncomingSync(
       continue;
     }
     if (existing) {
-      await store.deleteMember(d.id);
+      deletes.add(d.id);
       existingById.delete(d.id);
     }
     const tombstone: Tombstone = {
@@ -528,20 +557,78 @@ export async function applyIncomingSync(
       source: 'family-app',
       event_id: eventId,
     };
-    await store.putTombstone(tombstone);
+    tombWrites.set(d.id, tombstone);
     tombById.set(d.id, tombstone);
     counts.deleted += 1;
+  }
+  // Ghi hàng loạt: ưu tiên đường bulk (1 subrequest/lô), store giả trong
+  // test không có bulk thì ghi từng người như cũ.
+  const writeList = [...writes.values()];
+  if (writeList.length) {
+    if (store.writeMembersBulk) await store.writeMembersBulk(writeList);
+    else for (const w of writeList) await store.writeMember(w.id, w.patch, w.existing);
+  }
+  const avatarList = [...avatarWrites.entries()].map(([id, image]) => ({ id, image }));
+  if (avatarList.length) {
+    if (store.replaceAvatarsBulk) await store.replaceAvatarsBulk(avatarList);
+    else for (const a of avatarList) await store.replaceAvatar(a.id, a.image);
+  }
+  if (deletes.size) {
+    const ids = [...deletes];
+    if (store.deleteMembersBulk) await store.deleteMembersBulk(ids);
+    else for (const id of ids) await store.deleteMember(id);
+  }
+  if (tombWrites.size) {
+    const tombs = [...tombWrites.values()];
+    if (store.putTombstonesBulk) await store.putTombstonesBulk(tombs);
+    else for (const tb of tombs) await store.putTombstone(tb);
   }
   return counts;
 }
 
 /** Đóng gói payload gửi đi từ các dòng members + tombstones. */
 export function buildOutgoingMembers(rows: MemberRow[]): SyncMemberIn[] {
-  return rows.map((row) => ({
-    id: row.id,
-    updatedAt: s(row.sync_updated_at) || s(row.updated_at) || new Date().toISOString(),
-    eventId: s(row.sync_event_id) || undefined,
-    fields: memberRowToCanonical(row),
+  return rows.map((row) => {
+    // Mốc LWW gửi đi = mốc mới nhất giữa lần sửa ở giaphatree (updated_at)
+    // và lần đồng bộ trước (sync_updated_at). Không đóng dấu DB từng
+    // người trước khi gửi (tốn subrequest); bản kéo về sau full sẽ đóng
+    // dấu hàng loạt qua applyIncomingSync.
+    const syncAt = s(row.sync_updated_at);
+    const updAt = s(row.updated_at);
+    const updatedAt =
+      syncAt && updAt
+        ? (Date.parse(updAt) > Date.parse(syncAt) ? updAt : syncAt)
+        : syncAt || updAt || new Date().toISOString();
+    return {
+      id: row.id,
+      updatedAt,
+      eventId: s(row.sync_event_id) || undefined,
+      fields: memberRowToCanonical(row),
+    };
+  });
+}
+
+/**
+ * Chia payload gửi peer thành lô tối đa SYNC_CHUNK_SIZE người (deleted
+ * chia đều theo lô). 992 người -> 5 lô, mỗi lô 1 subrequest.
+ */
+export function buildChunkedPayloads(
+  members: SyncMemberIn[],
+  deleted: SyncDeletedIn[],
+  mode: 'upsert' | 'delete' | 'full',
+  eventId: string,
+  sentAt: string,
+): Record<string, unknown>[] {
+  const memberChunks = chunkArray(members, SYNC_CHUNK_SIZE);
+  const deletedChunks = chunkArray(deleted, SYNC_CHUNK_SIZE);
+  const total = Math.max(memberChunks.length, deletedChunks.length, 1);
+  return Array.from({ length: total }, (_, i) => ({
+    source: 'giaphatree',
+    eventId,
+    sentAt,
+    mode,
+    members: memberChunks[i] ?? [],
+    deleted: deletedChunks[i] ?? [],
   }));
 }
 export function buildOutgoingDeleted(tombs: Tombstone[]): SyncDeletedIn[] {
@@ -663,7 +750,10 @@ export async function processOutboxWithDeps(
     const maxAttempts = Math.max(...rows.map((r) => r.attempts || 0));
     const next = new Date((deps.now?.() ?? Date.now()) + retryDelayMs(maxAttempts)).toISOString();
     await deps.fail(rows, message, next).catch(() => undefined);
-    return { delivered: false, pending: await deps.countPending(), error: message };
+    // Hàng đã xếp mà đếm pending hụt (vd hết subrequest) thì pending vẫn
+    // phải >= số hàng đang chờ, không bao giờ báo 0 khi đã xếp hàng.
+    const counted = await deps.countPending().catch(() => 0);
+    return { delivered: false, pending: Math.max(counted, rows.length), error: message };
   }
 }
 
@@ -778,6 +868,87 @@ function makeSupabaseStore(): SyncStore {
         if (!ins.ok) throw new Error(`Chưa ghi được avatar của ${id} (${ins.status})`);
       }
     },
+    // Ghi hàng loạt: upsert mảng theo lô BULK_WRITE_CHUNK dòng, 1
+    // subrequest/lô (992 người = 10 subrequest thay vì 992).
+    async writeMembersBulk(entries) {
+      const existingEntries = entries.filter((e) => e.existing);
+      const newEntries = entries.filter((e) => !e.existing);
+      // Người đã có: gửi nguyên dòng hiện tại + patch (đủ mọi cột, không
+      // cột nào bị null hóa); người mới: chỉ patch + version 1, cột còn
+      // lại lấy mặc định của bảng.
+      const groups: Record<string, unknown>[][] = [
+        existingEntries.map((e) => ({ ...(e.existing as MemberRow), ...e.patch, id: e.id })),
+        newEntries.map((e) => ({ id: e.id, version: 1, ...e.patch })),
+      ];
+      for (const group of groups) {
+        for (const chunk of chunkArray(group, BULK_WRITE_CHUNK)) {
+          // PostgREST bulk insert cần mọi object cùng tập khóa: bổ khóa
+          // thiếu bằng giá trị rỗng đúng kiểu của dòng mẫu.
+          const keys = [...new Set(chunk.flatMap((r) => Object.keys(r)))];
+          const normalized = chunk.map((r) => {
+            const out: Record<string, unknown> = {};
+            for (const k of keys) {
+              if (k in r) out[k] = r[k];
+              else {
+                const sample = chunk.find((x) => k in x)?.[k];
+                out[k] = typeof sample === 'number' ? 0 : typeof sample === 'boolean' ? false : '';
+              }
+            }
+            return out;
+          });
+          const res = await sbFetch('members?on_conflict=id', {
+            method: 'POST',
+            headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+            body: JSON.stringify(normalized),
+          });
+          if (!res.ok) {
+            const detail = await res.text().catch(() => '');
+            throw new Error(`Không ghi hàng loạt được ${chunk.length} người (${res.status}) ${detail.slice(0, 200)}`);
+          }
+        }
+      }
+    },
+    async deleteMembersBulk(ids) {
+      for (const chunk of chunkArray(ids, SYNC_CHUNK_SIZE)) {
+        const inList = chunk.map((id) => `"${id.replace(/"/g, '')}"`).join(',');
+        const res = await sbFetch(`members?id=in.(${encodeURIComponent(inList)})`, { method: 'DELETE' });
+        if (!res.ok) throw new Error(`Không xóa hàng loạt được (${res.status})`);
+        await sbFetch(
+          `member_media?member_id=in.(${encodeURIComponent(inList)})&kind=eq.avatar`,
+          { method: 'DELETE' },
+        ).catch(() => undefined);
+      }
+    },
+    async putTombstonesBulk(tombs) {
+      for (const chunk of chunkArray(tombs, SYNC_CHUNK_SIZE)) {
+        const res = await sbFetch('member_sync_tombstones?on_conflict=member_id', {
+          method: 'POST',
+          headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(chunk),
+        });
+        if (!res.ok) throw new Error(`Không ghi hàng loạt bia mộ được (${res.status})`);
+      }
+    },
+    async replaceAvatarsBulk(entries) {
+      for (const chunk of chunkArray(entries, SYNC_CHUNK_SIZE)) {
+        const inList = chunk.map((e) => `"${e.id.replace(/"/g, '')}"`).join(',');
+        const del = await sbFetch(
+          `member_media?member_id=in.(${encodeURIComponent(inList)})&kind=eq.avatar`,
+          { method: 'DELETE' },
+        );
+        if (!del.ok) throw new Error(`Chưa thay hàng loạt avatar được (${del.status})`);
+        const withImage = chunk.filter((e) => e.image);
+        if (withImage.length) {
+          const ins = await sbFetch('member_media', {
+            method: 'POST',
+            body: JSON.stringify(
+              withImage.map((e) => ({ member_id: e.id, kind: 'avatar', url: e.image, caption: '' })),
+            ),
+          });
+          if (!ins.ok) throw new Error(`Chưa ghi hàng loạt avatar được (${ins.status})`);
+        }
+      }
+    },
   };
 }
 
@@ -818,6 +989,40 @@ async function sendToPeer(body: Record<string, unknown>): Promise<{ ok: boolean;
   return { ok: false, status: 0, data: { error: `Không gọi được family-app (${peer})` } };
 }
 
+/**
+ * Gửi members/deleted sang peer theo lô SYNC_CHUNK_SIZE, gộp counts các
+ * lô. Hụt giữa chừng thì lỗi kèm tiến độ đã gửi (lô đã nhận là
+ * idempotent, thử lại toàn bộ không sao).
+ */
+async function sendChunkedToPeer(
+  members: SyncMemberIn[],
+  deleted: SyncDeletedIn[],
+  mode: 'upsert' | 'delete' | 'full',
+  eventId: string,
+): Promise<{ chunks: number; people: number; counts: Record<string, unknown> }> {
+  const payloads = buildChunkedPayloads(members, deleted, mode, eventId, new Date().toISOString());
+  const counts: Record<string, unknown> = {};
+  let sentPeople = 0;
+  for (let i = 0; i < payloads.length; i++) {
+    const sent = await sendToPeer(payloads[i]);
+    if (!sent.ok) {
+      const base = s(sent.data.error) || `family-app chưa nhận đồng bộ (${sent.status || 'mất mạng'})`;
+      throw new Error(
+        payloads.length > 1
+          ? `Đã gửi ${sentPeople}/${members.length} người (${i}/${payloads.length} lô) thì hụt: ${base}`
+          : base,
+      );
+    }
+    sentPeople += (payloads[i].members as unknown[]).length;
+    const c = (sent.data.counts ?? {}) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(c)) {
+      if (typeof v === 'number') counts[k] = (typeof counts[k] === 'number' ? (counts[k] as number) : 0) + v;
+      else if (Array.isArray(v)) counts[k] = [...((counts[k] as unknown[]) ?? []), ...v].slice(0, 50);
+    }
+  }
+  return { chunks: payloads.length, people: members.length, counts };
+}
+
 
 // ---------- sync_outbox phía server (Supabase, service role) ----------
 
@@ -836,10 +1041,17 @@ async function enqueueOutbox(
 }
 
 async function countPendingOutbox(): Promise<number> {
-  const res = await sbFetch('sync_outbox?select=id', { method: 'GET' }).catch(() => null);
-  if (!res?.ok) return 0;
+  // Đếm chính xác bằng header count của PostgREST (1 subrequest, không
+  // tải hết hàng); hụt thì trả -1 để nơi gọi không báo nhầm 0.
+  const res = await sbFetch('sync_outbox?select=id', {
+    method: 'GET',
+    headers: { prefer: 'count=exact', range: '0-0' },
+  }).catch(() => null);
+  if (!res?.ok) return -1;
+  const total = Number((res.headers.get('content-range') || '').split('/')[1]);
+  if (Number.isFinite(total)) return total;
   const rows = (await res.json().catch(() => [])) as unknown[];
-  return Array.isArray(rows) ? rows.length : 0;
+  return Array.isArray(rows) ? rows.length : -1;
 }
 
 /** Gửi một đợt push đã gộp: đọc bản mới nhất từ DB, đóng dấu LWW, gửi peer. */
@@ -848,9 +1060,13 @@ async function deliverPush(ids: string[], deletedIds: string[], eventId: string)
   const nowIso = new Date().toISOString();
   const existing = await store.getMembersByIds([...new Set([...ids, ...deletedIds])]);
   const existingIds = new Set(existing.map((r) => r.id));
-  const rows = existing.filter((r) => ids.includes(r.id));
-  for (const row of rows) {
-    const res = await sbFetch(`members?id=eq.${encodeURIComponent(row.id)}`, {
+  const idSet = new Set(ids);
+  const rows = existing.filter((r) => idSet.has(r.id));
+  // Đóng dấu hàng loạt theo lô id (1 PATCH/lô 200 người, không PATCH
+  // từng người — vượt 50 subrequest Workers Free khi nhập hàng loạt).
+  for (const chunk of chunkArray(rows, SYNC_CHUNK_SIZE)) {
+    const inList = chunk.map((r) => `"${r.id.replace(/"/g, '')}"`).join(',');
+    const res = await sbFetch(`members?id=in.(${encodeURIComponent(inList)})`, {
       method: 'PATCH',
       headers: { prefer: 'return=minimal' },
       body: JSON.stringify({
@@ -859,76 +1075,49 @@ async function deliverPush(ids: string[], deletedIds: string[], eventId: string)
         sync_event_id: eventId,
       }),
     });
-    if (!res.ok) throw new Error(`Không đóng dấu đồng bộ cho ${row.id} (${res.status})`);
-    row.sync_updated_at = nowIso;
-    row.sync_source = 'giaphatree';
-    row.sync_event_id = eventId;
+    if (!res.ok) throw new Error(`Không đóng dấu đồng bộ hàng loạt được (${res.status})`);
+    for (const row of chunk) {
+      row.sync_updated_at = nowIso;
+      row.sync_source = 'giaphatree';
+      row.sync_event_id = eventId;
+    }
   }
   // Xóa chỉ áp cho người thật sự không còn trong DB (đã tạo lại thì thôi).
   const deleted: SyncDeletedIn[] = [];
+  const tombs: Tombstone[] = [];
   for (const id of deletedIds) {
     if (existingIds.has(id)) continue;
-    await store.putTombstone({
-      member_id: id, deleted_at: nowIso, source: 'giaphatree', event_id: eventId,
-    });
+    tombs.push({ member_id: id, deleted_at: nowIso, source: 'giaphatree', event_id: eventId });
     deleted.push({ id, updatedAt: nowIso, confirmed: true, eventId });
   }
+  if (tombs.length) await store.putTombstonesBulk?.(tombs);
   if (!rows.length && !deleted.length) return;
-  const sent = await sendToPeer({
-    source: 'giaphatree',
-    eventId,
-    sentAt: nowIso,
-    mode: deleted.length && !rows.length ? 'delete' : 'upsert',
-    members: buildOutgoingMembers(rows),
+  await sendChunkedToPeer(
+    buildOutgoingMembers(rows),
     deleted,
-  });
-  if (!sent.ok) {
-    throw new Error(
-      s(sent.data.error) || `family-app chưa nhận đồng bộ (${sent.status || 'mất mạng'})`,
-    );
-  }
+    deleted.length && !rows.length ? 'delete' : 'upsert',
+    eventId,
+  );
 }
 
-/** Gửi toàn bộ (full push) sang đầu mối chính; trả số người đã gửi. */
-async function deliverFullPush(eventId: string): Promise<{ people: number; pushCounts: unknown }> {
+/**
+ * Gửi toàn bộ (full push) sang đầu mối chính theo lô 200 người; trả số
+ * người/lô đã gửi + rows để nút đồng bộ khỏi đọc DB lại lần nữa.
+ * Không đóng dấu sync từng người ở đây: mốc LWW gửi đi lấy max(updated_at,
+ * sync_updated_at), bản kéo về sau đó đóng dấu hàng loạt.
+ */
+async function deliverFullPush(
+  eventId: string,
+): Promise<{ people: number; chunks: number; pushCounts: unknown; rows: MemberRow[] }> {
   const store = makeSupabaseStore();
   const [rows, tombs] = await Promise.all([store.getAllMembers(), store.getTombstones()]);
-  // Người sửa ở giaphatree mà chưa kịp đóng dấu (updated_at mới hơn
-  // sync_updated_at) thì lấy updated_at làm mốc LWW và đóng dấu lại.
-  for (const row of rows) {
-    const syncAt = s(row.sync_updated_at);
-    const updAt = s(row.updated_at);
-    if (updAt && (!syncAt || Date.parse(updAt) > Date.parse(syncAt) + 1000)) {
-      const res = await sbFetch(`members?id=eq.${encodeURIComponent(row.id)}`, {
-        method: 'PATCH',
-        headers: { prefer: 'return=minimal' },
-        body: JSON.stringify({
-          sync_updated_at: updAt,
-          sync_source: 'giaphatree',
-          sync_event_id: eventId,
-        }),
-      });
-      if (res.ok) {
-        row.sync_updated_at = updAt;
-        row.sync_source = 'giaphatree';
-        row.sync_event_id = eventId;
-      }
-    }
-  }
-  const sent = await sendToPeer({
-    source: 'giaphatree',
+  const sent = await sendChunkedToPeer(
+    buildOutgoingMembers(rows),
+    buildOutgoingDeleted(tombs),
+    'full',
     eventId,
-    sentAt: new Date().toISOString(),
-    mode: 'full',
-    members: buildOutgoingMembers(rows),
-    deleted: buildOutgoingDeleted(tombs),
-  });
-  if (!sent.ok) {
-    throw new Error(
-      s(sent.data.error) || `family-app chưa nhận đồng bộ toàn bộ (${sent.status || 'mất mạng'})`,
-    );
-  }
-  return { people: rows.length, pushCounts: sent.data.counts ?? null };
+  );
+  return { people: rows.length, chunks: sent.chunks, pushCounts: sent.counts, rows };
 }
 
 /** Thử gửi hàng đợi đến hạn (gộp sự kiện); dùng cho push/cron/receive. */
@@ -944,22 +1133,32 @@ async function processOutbox(): Promise<{ delivered: boolean; pending: number; e
       return ((await res.json().catch(() => [])) as OutboxRow[]) ?? [];
     },
     async remove(rowIds) {
-      for (const id of rowIds) {
-        await sbFetch(`sync_outbox?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+      for (const chunk of chunkArray(rowIds, SYNC_CHUNK_SIZE)) {
+        const inList = chunk.map((id) => `"${id.replace(/"/g, '')}"`).join(',');
+        await sbFetch(`sync_outbox?id=in.(${encodeURIComponent(inList)})`, { method: 'DELETE' });
       }
     },
     async fail(rows, error, nextAttemptAt) {
+      // Gộp theo attempts rồi PATCH hàng loạt theo lô id.
+      const byAttempts = new Map<number, string[]>();
       for (const r of rows) {
-        await sbFetch(`sync_outbox?id=eq.${encodeURIComponent(r.id)}`, {
-          method: 'PATCH',
-          headers: { prefer: 'return=minimal' },
-          body: JSON.stringify({
-            attempts: (r.attempts || 0) + 1,
-            next_attempt_at: nextAttemptAt,
-            last_error: error.slice(0, 500),
-            updated_at: new Date().toISOString(),
-          }),
-        });
+        const key = (r.attempts || 0) + 1;
+        byAttempts.set(key, [...(byAttempts.get(key) ?? []), r.id]);
+      }
+      for (const [attempts, ids] of byAttempts) {
+        for (const chunk of chunkArray(ids, SYNC_CHUNK_SIZE)) {
+          const inList = chunk.map((id) => `"${id.replace(/"/g, '')}"`).join(',');
+          await sbFetch(`sync_outbox?id=in.(${encodeURIComponent(inList)})`, {
+            method: 'PATCH',
+            headers: { prefer: 'return=minimal' },
+            body: JSON.stringify({
+              attempts,
+              next_attempt_at: nextAttemptAt,
+              last_error: error.slice(0, 500),
+              updated_at: new Date().toISOString(),
+            }),
+          });
+        }
       }
     },
     async deliver(merged) {
@@ -1093,7 +1292,7 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
         .map(s)
         .filter(isValidMemberId);
       if (!ids.length && !deletedIds.length) {
-        return json({ ok: true, synced: true, peer, pending: await countPendingOutbox() });
+        return json({ ok: true, synced: true, peer, pending: Math.max(0, await countPendingOutbox()) });
       }
       const eventId = newEventId();
       const queued = await enqueueOutbox('push', { ids, deletedIds }, eventId);
@@ -1139,18 +1338,51 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
       }
       const eventId = newEventId();
       const startedAt = new Date().toISOString();
+      // Xếp hàng TRƯỚC khi gửi (như push): hụt giữa chừng hàng đã nằm
+      // bền trong sync_outbox, pending báo đúng số thật, không còn cảnh
+      // "đã xếp hàng" mà hàng đợi 0 sự kiện vì xếp hàng sau khi đã hết
+      // subrequest. Xếp hàng hụt (chưa chạy schema 0013) thì vẫn gửi
+      // thẳng, nhưng lỗi phải nói rõ chưa xếp hàng được.
+      const queuedFirst = await enqueueOutbox('full', {}, eventId);
+      const queuedPending = async (): Promise<number> =>
+        queuedFirst ? Math.max(1, await countPendingOutbox()) : 0;
+      const markQueuedError = async (message: string): Promise<void> => {
+        if (!queuedFirst) return;
+        await sbFetch(`sync_outbox?event_id=eq.${encodeURIComponent(eventId)}`, {
+          method: 'PATCH',
+          headers: { prefer: 'return=minimal' },
+          body: JSON.stringify({
+            attempts: 1,
+            next_attempt_at: new Date(Date.now() + retryDelayMs(0)).toISOString(),
+            last_error: message.slice(0, 500),
+            updated_at: new Date().toISOString(),
+          }),
+        }).catch(() => undefined);
+      };
       let pushCounts: unknown = null;
+      let pushedPeople = 0;
+      let pushedChunks = 0;
+      let localRows: MemberRow[] = [];
       try {
-        pushCounts = (await deliverFullPush(eventId)).pushCounts;
+        const delivered = await deliverFullPush(eventId);
+        pushCounts = delivered.pushCounts;
+        pushedPeople = delivered.people;
+        pushedChunks = delivered.chunks;
+        localRows = delivered.rows;
       } catch (err) {
-        // Hụt (Render ngủ): xếp hàng full chờ thử lại, báo rõ trạng thái.
-        await enqueueOutbox('full', {}, eventId);
+        const raw = err instanceof Error ? err.message : 'Lỗi đồng bộ toàn bộ';
+        const message = /too many subrequests/i.test(raw)
+          ? `Vượt giới hạn 50 subrequest của Cloudflare Workers Free (${raw})`
+          : raw;
+        await markQueuedError(message);
         return json(
           {
-            error: `${err instanceof Error ? err.message : 'Lỗi đồng bộ toàn bộ'} — đã xếp hàng chờ thử lại tự động`,
+            error: queuedFirst
+              ? `${message} — đã xếp hàng chờ thử lại tự động`
+              : `${message} (chưa xếp hàng được: chạy lại supabase/schema.sql gom 0013 rồi bấm lại)`,
             synced: false,
-            queued: true,
-            pending: await countPendingOutbox(),
+            queued: queuedFirst,
+            pending: await queuedPending(),
             peer,
           },
           502,
@@ -1165,17 +1397,22 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
         deleted: [],
       });
       if (!pullRes.ok) {
+        const message =
+          s(pullRes.data.error) ||
+          `Đã gửi ${pushedPeople} người (${pushedChunks} lô) sang family-app nhưng chưa kéo về được (${pullRes.status || 'mất mạng'})`;
+        await markQueuedError(message);
         return json(
           {
-            error: s(pullRes.data.error) || `Đã gửi sang family-app nhưng chưa kéo về được (${pullRes.status || 'mất mạng'})`,
+            error: queuedFirst ? `${message} — đã xếp hàng chờ thử lại tự động` : message,
             synced: false,
+            queued: queuedFirst,
+            pending: await queuedPending(),
             peer,
             pushCounts,
           },
           502,
         );
       }
-      const rows = await store.getAllMembers();
       const peerMembers = (Array.isArray(pullRes.data.members) ? pullRes.data.members : []) as SyncMemberIn[];
       const peerDeleted = (Array.isArray(pullRes.data.deleted) ? pullRes.data.deleted : []) as SyncDeletedIn[];
       const validMembers: SyncMemberIn[] = [];
@@ -1184,14 +1421,15 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
         if (validateSyncMember(m).length) rejected += 1;
         else validMembers.push(m);
       }
-      const localIds = new Set(rows.map((r) => r.id));
+      const localIds = new Set(localRows.map((r) => r.id));
       const peerIds = new Set(validMembers.map((m) => m.id));
       const matched = [...localIds].filter((id) => peerIds.has(id)).length;
       const applied = await applyIncomingSync(
         { eventId: s(pullRes.data.eventId) || newEventId(), members: validMembers, deleted: peerDeleted },
         store,
       );
-      // Full thành công thay thế mọi sự kiện chờ tạo trước lúc bắt đầu.
+      // Full thành công thay thế mọi sự kiện chờ tạo trước lúc bắt đầu
+      // (gồm hàng full vừa xếp ở trên).
       await sbFetch(
         `sync_outbox?created_at=lte.${encodeURIComponent(startedAt)}`,
         { method: 'DELETE' },
@@ -1201,6 +1439,8 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
         synced: true,
         peer,
         report: {
+          people: pushedPeople,
+          chunks: pushedChunks,
           matched,
           onlyGiaphatree: localIds.size - matched,
           onlyFamilyApp: peerIds.size - matched,
@@ -1209,7 +1449,7 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
           idempotent: applied.idempotent,
           deleted: applied.deleted,
           rejected: rejected + applied.rejected,
-          pending: await countPendingOutbox(),
+          pending: Math.max(0, await countPendingOutbox()),
           pushCounts,
         },
       });
