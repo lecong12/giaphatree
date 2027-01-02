@@ -20,6 +20,14 @@
 // Nhận từ peer KHÔNG báo ngược (chống vòng lặp); xung đột giải quyết
 // last-writer-wins theo members.sync_updated_at: cũ hơn bỏ qua (conflict),
 // bằng + cùng sync_event_id là idempotent, mới hơn mới ghi.
+// Riêng trường image có mốc riêng imageUpdatedAt (ISO, tùy chọn) so với
+// members.image_updated_at: bản ghi cũ hơn toàn cục nhưng ảnh mới hơn
+// thì chỉ áp ảnh (+thay avatar member_media); bản ghi mới hơn toàn cục
+// nhưng ảnh cũ/không rõ mốc thì áp trường khác, giữ ảnh hiện tại.
+// imageUpdatedAt vắng mặt = mốc ảnh không rõ: chỉ áp ảnh khi ảnh hiện
+// tại rỗng/trùng, không đè ảnh khác đang có. (Ảnh up ở giaphatree mà
+// family-app vẫn ảnh cũ sau Đồng bộ toàn bộ là do trước đây image bị
+// LWW toàn bản ghi nuốt mất, 02/01/2027.)
 //
 // Hàng đợi thử lại bền vững: family-app Render miễn phí ngủ khi lâu
 // không mở nên lần gửi đầu có thể chậm/hụt. Mọi sự kiện push/full từ
@@ -65,6 +73,8 @@ export type CanonicalFields = Partial<Record<CanonicalField, unknown>>;
 export interface SyncMemberIn {
   id: string;
   updatedAt: string;
+  /** Mốc riêng của trường image (ISO, tùy chọn); vắng mặt = không rõ mốc ảnh. */
+  imageUpdatedAt?: string;
   /** eventId riêng của người này khi chuyển tiếp bản nhận từ peer (tùy chọn). */
   eventId?: string;
   fields: CanonicalFields;
@@ -340,6 +350,13 @@ export function validateSyncMember(m: unknown, now = Date.now()): string[] {
   const updatedAt = Date.parse(s(rec.updatedAt));
   if (!Number.isFinite(updatedAt)) errors.push('updatedAt không phải ISO hợp lệ');
   else if (updatedAt > now + 24 * 3600 * 1000) errors.push('updatedAt ở tương lai quá 1 ngày');
+  if (rec.imageUpdatedAt !== undefined && rec.imageUpdatedAt !== null && s(rec.imageUpdatedAt)) {
+    const imageUpdatedAt = typeof rec.imageUpdatedAt === 'string'
+      ? Date.parse(rec.imageUpdatedAt)
+      : NaN;
+    if (!Number.isFinite(imageUpdatedAt)) errors.push('imageUpdatedAt không phải ISO hợp lệ');
+    else if (imageUpdatedAt > now + 24 * 3600 * 1000) errors.push('imageUpdatedAt ở tương lai quá 1 ngày');
+  }
   const fields = rec.fields;
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
     errors.push('thiếu fields');
@@ -441,14 +458,18 @@ export interface SyncStore {
   writeMember(id: string, patch: Record<string, unknown>, existing: MemberRow | null): Promise<void>;
   deleteMember(id: string): Promise<void>;
   putTombstone(t: Tombstone): Promise<void>;
-  /** Thay avatar member_media khi image đổi (rỗng = gỡ). */
-  replaceAvatar(id: string, image: string): Promise<void>;
+  /**
+   * Thay avatar member_media khi áp image (rỗng = gỡ). createdAt = mốc
+   * ảnh để member_media.created_at khớp image_updated_at, tránh mốc
+   * ảnh leo thang mỗi lần Đồng bộ toàn bộ.
+   */
+  replaceAvatar(id: string, image: string, createdAt?: string): Promise<void>;
   // Đường ghi hàng loạt (1 subrequest/lô) — bắt buộc dùng khi có, kẻo
   // đồng bộ toàn bộ 992 người vượt 50 subrequest của Workers Free.
   writeMembersBulk?(entries: { id: string; patch: Record<string, unknown>; existing: MemberRow | null }[]): Promise<void>;
   deleteMembersBulk?(ids: string[]): Promise<void>;
   putTombstonesBulk?(tombs: Tombstone[]): Promise<void>;
-  replaceAvatarsBulk?(entries: { id: string; image: string }[]): Promise<void>;
+  replaceAvatarsBulk?(entries: { id: string; image: string; createdAt?: string }[]): Promise<void>;
 }
 
 export interface ApplyCounts {
@@ -484,7 +505,12 @@ export async function applyIncomingSync(
   // Gom ghi/xóa/avatar/bia mộ để ghi hàng loạt theo lô ở cuối (không ghi
   // từng người: 992 người = 992 subrequest, vượt giới hạn Workers Free).
   const writes = new Map<string, { id: string; patch: Record<string, unknown>; existing: MemberRow | null }>();
-  const avatarWrites = new Map<string, string>();
+  const avatarWrites = new Map<string, { id: string; image: string; createdAt?: string }>();
+  const queueWrite = (id: string, patch: Record<string, unknown>, existing: MemberRow | null) => {
+    const prev = writes.get(id);
+    if (prev) prev.patch = { ...prev.patch, ...patch };
+    else writes.set(id, { id, patch, existing });
+  };
   const deletes = new Set<string>();
   const tombWrites = new Map<string, Tombstone>();
 
@@ -502,30 +528,95 @@ export async function applyIncomingSync(
       m.updatedAt,
       eventId,
     );
-    if (decision === 'idempotent') { counts.idempotent += 1; continue; }
-    if (decision === 'conflict') { counts.conflicts += 1; continue; }
-    const patch = canonicalToMemberRow(m.fields, existing);
-    if (!existing && !s(patch.ho_ten)) {
-      counts.rejected += 1;
-      counts.errors.push({ id: m.id, error: 'người mới thiếu full_name' });
+    // Ảnh quyết định riêng theo imageUpdatedAt so image_updated_at đang
+    // lưu, tách khỏi LWW toàn bản ghi ở trên.
+    const hasImage = Object.prototype.hasOwnProperty.call(m.fields, 'image');
+    const incomingImage = hasImage ? s(m.fields.image) : null;
+    const imgStampT = s(m.imageUpdatedAt) ? Date.parse(s(m.imageUpdatedAt)) : NaN;
+    const hasImgStamp = Number.isFinite(imgStampT);
+    const curImage = s(existing?.image);
+    const curStampT = existing ? Date.parse(s(existing.image_updated_at)) : NaN;
+    let imageApply = false;
+    if (incomingImage !== null) {
+      if (!existing) {
+        // Người mới áp tất cả; ảnh rỗng không mốc thì không đóng dấu.
+        imageApply = hasImgStamp || incomingImage !== '';
+      } else if (hasImgStamp) {
+        // Mới hơn mốc đang lưu (chưa có mốc = 0) mới áp; bằng mốc là
+        // đã áp rồi, áp lại chỉ làm member_media bị thay vô ích mỗi
+        // lần đồng bộ toàn bộ.
+        imageApply = imgStampT > (Number.isFinite(curStampT) ? curStampT : 0);
+      } else if (curImage === '' && incomingImage !== '') {
+        imageApply = true;
+      } else if (curImage !== '' && curImage === incomingImage) {
+        // Trùng link, mốc không rõ: áp để thay avatar member_media cũ
+        // đang che link, trừ khi đã đóng dấu từ mốc này trở đi.
+        imageApply = !(Number.isFinite(curStampT) && curStampT >= Date.parse(m.updatedAt));
+      }
+      // Còn lại (mốc không rõ mà ảnh khác đang có, hoặc gỡ ảnh không
+      // mốc): không đè ảnh hiện tại.
+    }
+    const imageStampIso = imageApply
+      ? new Date(
+          hasImgStamp
+            ? imgStampT
+            : Math.max(Date.parse(m.updatedAt), Number.isFinite(curStampT) ? curStampT : 0),
+        ).toISOString()
+      : null;
+
+    if (!existing || decision === 'apply') {
+      const patch = canonicalToMemberRow(m.fields, existing);
+      if (!existing && !s(patch.ho_ten)) {
+        counts.rejected += 1;
+        counts.errors.push({ id: m.id, error: 'người mới thiếu full_name' });
+        continue;
+      }
+      if (imageApply && incomingImage !== null && imageStampIso) {
+        patch.image = incomingImage;
+        patch.image_updated_at = imageStampIso;
+      } else {
+        // Bản ghi mới hơn nhưng ảnh cũ/không rõ: giữ image +
+        // image_updated_at hiện tại, chỉ áp các trường khác.
+        delete patch.image;
+        if (!existing) patch.image_updated_at = null;
+      }
+      patch.sync_updated_at = new Date(m.updatedAt).toISOString();
+      patch.sync_source = 'family-app';
+      patch.sync_event_id = eventId;
+      patch.updated_at = new Date(m.updatedAt).toISOString();
+      patch.last_changed_by = 'family-app';
+      patch.last_change_source = 'sync_family_app';
+      patch.last_change_note = `Đồng bộ từ family-app (event ${eventId})`;
+      patch.last_batch_id = eventId;
+      if (existing) patch.version = (toIntOrNull(existing.version) ?? 1) + 1;
+      queueWrite(m.id, patch, existing);
+      counts.applied += 1;
+      if (imageApply && incomingImage !== null && imageStampIso) {
+        // LUÔN thay avatar member_media khi áp ảnh, kể cả members.image
+        // đã trùng link (avatar cũ trong member_media che link mới).
+        avatarWrites.set(m.id, { id: m.id, image: incomingImage, createdAt: imageStampIso });
+      }
+      existingById.set(m.id, { ...(existing ?? { id: m.id }), ...patch, id: m.id });
       continue;
     }
-    patch.sync_updated_at = new Date(m.updatedAt).toISOString();
-    patch.sync_source = 'family-app';
-    patch.sync_event_id = eventId;
-    patch.updated_at = new Date(m.updatedAt).toISOString();
-    patch.last_changed_by = 'family-app';
-    patch.last_change_source = 'sync_family_app';
-    patch.last_change_note = `Đồng bộ từ family-app (event ${eventId})`;
-    patch.last_batch_id = eventId;
-    if (existing) patch.version = (toIntOrNull(existing.version) ?? 1) + 1;
-    writes.set(m.id, { id: m.id, patch, existing });
-    counts.applied += 1;
-    const newImage = 'image' in patch ? s(patch.image) : null;
-    if (newImage !== null && newImage !== s(existing?.image)) {
-      avatarWrites.set(m.id, newImage);
+
+    if (imageApply && existing && incomingImage !== null && imageStampIso) {
+      // Bản ghi cũ hơn/bằng toàn cục nhưng ảnh mới hơn: chỉ áp image
+      // (+thay member_media), không đè trường khác, không lùi mốc
+      // sync_updated_at.
+      const patch: Record<string, unknown> = {
+        image: incomingImage,
+        image_updated_at: imageStampIso,
+        version: (toIntOrNull(existing.version) ?? 1) + 1,
+      };
+      queueWrite(m.id, patch, existing);
+      avatarWrites.set(m.id, { id: m.id, image: incomingImage, createdAt: imageStampIso });
+      existingById.set(m.id, { ...existing, ...patch, id: m.id });
+      counts.applied += 1;
+      continue;
     }
-    existingById.set(m.id, { ...(existing ?? { id: m.id }), ...patch, id: m.id });
+    if (decision === 'idempotent') counts.idempotent += 1;
+    else counts.conflicts += 1;
   }
 
   for (const d of payload.deleted) {
@@ -568,10 +659,10 @@ export async function applyIncomingSync(
     if (store.writeMembersBulk) await store.writeMembersBulk(writeList);
     else for (const w of writeList) await store.writeMember(w.id, w.patch, w.existing);
   }
-  const avatarList = [...avatarWrites.entries()].map(([id, image]) => ({ id, image }));
+  const avatarList = [...avatarWrites.values()];
   if (avatarList.length) {
     if (store.replaceAvatarsBulk) await store.replaceAvatarsBulk(avatarList);
-    else for (const a of avatarList) await store.replaceAvatar(a.id, a.image);
+    else for (const a of avatarList) await store.replaceAvatar(a.id, a.image, a.createdAt);
   }
   if (deletes.size) {
     const ids = [...deletes];
@@ -586,8 +677,17 @@ export async function applyIncomingSync(
   return counts;
 }
 
+/** Avatar member_media mới nhất của một người (để cứu mốc ảnh khi gửi). */
+export interface AvatarMediaInfo {
+  url: string;
+  created_at: string;
+}
+
 /** Đóng gói payload gửi đi từ các dòng members + tombstones. */
-export function buildOutgoingMembers(rows: MemberRow[]): SyncMemberIn[] {
+export function buildOutgoingMembers(
+  rows: MemberRow[],
+  avatars?: Map<string, AvatarMediaInfo>,
+): SyncMemberIn[] {
   return rows.map((row) => {
     // Mốc LWW gửi đi = mốc mới nhất giữa lần sửa ở giaphatree (updated_at)
     // và lần đồng bộ trước (sync_updated_at). Không đóng dấu DB từng
@@ -599,11 +699,34 @@ export function buildOutgoingMembers(rows: MemberRow[]): SyncMemberIn[] {
       syncAt && updAt
         ? (Date.parse(updAt) > Date.parse(syncAt) ? updAt : syncAt)
         : syncAt || updAt || new Date().toISOString();
+    const fields = memberRowToCanonical(row);
+    // Mốc riêng của ảnh: avatar member_media đồng bộ được và không cũ
+    // hơn image_updated_at thì lấy avatar + created_at làm mốc (đường
+    // cứu ảnh đã up trước khi có image_updated_at, vd ảnh quân phục up
+    // ở giaphatree mà members.image chưa có mốc); ngược lại lấy
+    // members.image + image_updated_at nếu có.
+    let imageUpdatedAt: string | undefined;
+    const stampT = Date.parse(s(row.image_updated_at));
+    const avatar = avatars?.get(row.id);
+    const avatarUrl = avatar ? s(avatar.url) : '';
+    const avatarT = avatar ? Date.parse(s(avatar.created_at)) : NaN;
+    if (
+      avatarUrl &&
+      isSyncableImage(avatarUrl) &&
+      Number.isFinite(avatarT) &&
+      avatarT >= (Number.isFinite(stampT) ? stampT : 0)
+    ) {
+      fields.image = avatarUrl;
+      imageUpdatedAt = new Date(avatarT).toISOString();
+    } else if (Number.isFinite(stampT)) {
+      imageUpdatedAt = new Date(stampT).toISOString();
+    }
     return {
       id: row.id,
       updatedAt,
+      ...(imageUpdatedAt ? { imageUpdatedAt } : {}),
       eventId: s(row.sync_event_id) || undefined,
-      fields: memberRowToCanonical(row),
+      fields,
     };
   });
 }
@@ -854,7 +977,7 @@ function makeSupabaseStore(): SyncStore {
       });
       if (!res.ok) throw new Error(`Không ghi được tombstone ${t.member_id} (${res.status})`);
     },
-    async replaceAvatar(id, image) {
+    async replaceAvatar(id, image, createdAt) {
       const del = await sbFetch(
         `member_media?member_id=eq.${encodeURIComponent(id)}&kind=eq.avatar`,
         { method: 'DELETE' },
@@ -863,7 +986,10 @@ function makeSupabaseStore(): SyncStore {
       if (image) {
         const ins = await sbFetch('member_media', {
           method: 'POST',
-          body: JSON.stringify({ member_id: id, kind: 'avatar', url: image, caption: '' }),
+          body: JSON.stringify({
+            member_id: id, kind: 'avatar', url: image, caption: '',
+            ...(createdAt ? { created_at: createdAt } : {}),
+          }),
         });
         if (!ins.ok) throw new Error(`Chưa ghi được avatar của ${id} (${ins.status})`);
       }
@@ -942,7 +1068,10 @@ function makeSupabaseStore(): SyncStore {
           const ins = await sbFetch('member_media', {
             method: 'POST',
             body: JSON.stringify(
-              withImage.map((e) => ({ member_id: e.id, kind: 'avatar', url: e.image, caption: '' })),
+              withImage.map((e) => ({
+                member_id: e.id, kind: 'avatar', url: e.image, caption: '',
+                ...(e.createdAt ? { created_at: e.createdAt } : {}),
+              })),
             ),
           });
           if (!ins.ok) throw new Error(`Chưa ghi hàng loạt avatar được (${ins.status})`);
@@ -1054,6 +1183,44 @@ async function countPendingOutbox(): Promise<number> {
   return Array.isArray(rows) ? rows.length : -1;
 }
 
+/**
+ * Đọc avatar member_media hàng loạt để buildOutgoingMembers cứu mốc
+ * ảnh: có ids thì 1 query/lô 200 người, không ids (full/pull) thì
+ * phân trang sbGetAll (member_media có thể quá 1000 dòng). Chỉ giữ
+ * avatar mới nhất của mỗi người.
+ */
+async function fetchAvatarMap(ids?: string[]): Promise<Map<string, AvatarMediaInfo>> {
+  const map = new Map<string, AvatarMediaInfo>();
+  const add = (rows: Record<string, unknown>[]) => {
+    for (const r of rows) {
+      const id = s(r.member_id);
+      const url = s(r.url);
+      const createdAt = s(r.created_at);
+      if (!id || !url) continue;
+      const prev = map.get(id);
+      if (!prev || Date.parse(createdAt) >= Date.parse(prev.created_at)) {
+        map.set(id, { url, created_at: createdAt });
+      }
+    }
+  };
+  if (ids) {
+    for (const chunk of chunkArray(ids, SYNC_CHUNK_SIZE)) {
+      const inList = chunk.map((id) => `"${id.replace(/"/g, '')}"`).join(',');
+      const res = await sbFetch(
+        `member_media?select=member_id,url,created_at&kind=eq.avatar&member_id=in.(${encodeURIComponent(inList)})&order=created_at.asc,member_id.asc`,
+        { method: 'GET' },
+      );
+      if (!res.ok) throw new Error(`Không đọc được avatar member_media (${res.status})`);
+      add((await res.json().catch(() => [])) as Record<string, unknown>[]);
+    }
+  } else {
+    add(await sbGetAll(
+      'member_media?select=member_id,url,created_at&kind=eq.avatar&order=created_at.asc,member_id.asc',
+    ));
+  }
+  return map;
+}
+
 /** Gửi một đợt push đã gộp: đọc bản mới nhất từ DB, đóng dấu LWW, gửi peer. */
 async function deliverPush(ids: string[], deletedIds: string[], eventId: string): Promise<void> {
   const store = makeSupabaseStore();
@@ -1092,8 +1259,9 @@ async function deliverPush(ids: string[], deletedIds: string[], eventId: string)
   }
   if (tombs.length) await store.putTombstonesBulk?.(tombs);
   if (!rows.length && !deleted.length) return;
+  const avatars = await fetchAvatarMap(rows.map((r) => r.id));
   await sendChunkedToPeer(
-    buildOutgoingMembers(rows),
+    buildOutgoingMembers(rows, avatars),
     deleted,
     deleted.length && !rows.length ? 'delete' : 'upsert',
     eventId,
@@ -1110,9 +1278,11 @@ async function deliverFullPush(
   eventId: string,
 ): Promise<{ people: number; chunks: number; pushCounts: unknown; rows: MemberRow[] }> {
   const store = makeSupabaseStore();
-  const [rows, tombs] = await Promise.all([store.getAllMembers(), store.getTombstones()]);
+  const [rows, tombs, avatars] = await Promise.all([
+    store.getAllMembers(), store.getTombstones(), fetchAvatarMap(),
+  ]);
   const sent = await sendChunkedToPeer(
-    buildOutgoingMembers(rows),
+    buildOutgoingMembers(rows, avatars),
     buildOutgoingDeleted(tombs),
     'full',
     eventId,
@@ -1186,14 +1356,16 @@ async function receive(body: SyncPayload): Promise<Response> {
   const store = makeSupabaseStore();
   try {
     if (mode === 'pull') {
-      const [rows, tombs] = await Promise.all([store.getAllMembers(), store.getTombstones()]);
+      const [rows, tombs, avatars] = await Promise.all([
+        store.getAllMembers(), store.getTombstones(), fetchAvatarMap(),
+      ]);
       return json({
         ok: true,
         source: 'giaphatree',
         eventId: newEventId(),
         sentAt: new Date().toISOString(),
         mode: 'full',
-        members: buildOutgoingMembers(rows),
+        members: buildOutgoingMembers(rows, avatars),
         deleted: buildOutgoingDeleted(tombs),
         counts: { members: rows.length, deleted: tombs.length },
       });
@@ -1305,7 +1477,7 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
         } catch (err) {
           return json(
             {
-              error: `${err instanceof Error ? err.message : 'Lỗi đồng bộ'} (chưa có hàng đợi chờ: chạy lại supabase/schema.sql gom 0013)`,
+              error: `${err instanceof Error ? err.message : 'Lỗi đồng bộ'} (chưa có hàng đợi chờ: chạy lại supabase/schema.sql gom 0014)`,
               synced: false,
               peer,
             },
@@ -1379,7 +1551,7 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
           {
             error: queuedFirst
               ? `${message} — đã xếp hàng chờ thử lại tự động`
-              : `${message} (chưa xếp hàng được: chạy lại supabase/schema.sql gom 0013 rồi bấm lại)`,
+              : `${message} (chưa xếp hàng được: chạy lại supabase/schema.sql gom 0014 rồi bấm lại)`,
             synced: false,
             queued: queuedFirst,
             pending: await queuedPending(),

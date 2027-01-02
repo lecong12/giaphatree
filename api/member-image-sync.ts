@@ -75,7 +75,9 @@ async function receive(memberId: string, image: string): Promise<Response> {
   const upd = await sbFetch(`members?id=eq.${encodeURIComponent(memberId)}`, {
     method: 'PATCH',
     headers: { prefer: 'return=representation' },
-    body: JSON.stringify({ image }),
+    // Đóng dấu mốc riêng của ảnh để Đồng bộ toàn bộ sau này không để
+    // bản ghi cũ hơn về ảnh đè mất link này (migration 0014).
+    body: JSON.stringify({ image, image_updated_at: new Date().toISOString() }),
   });
   if (!upd.ok) return json({ error: 'Không ghi được members.image' }, 502);
   const rows = (await upd.json().catch(() => [])) as unknown[];

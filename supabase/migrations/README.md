@@ -2,11 +2,11 @@
 
 **Cài mới / nâng cấp: chạy MỘT LẦN file chính thức
 `supabase/schema.sql`** (gom migration
-0001–0013 theo đúng thứ tự phụ thuộc, idempotent, chạy lại an toàn,
+0001–0014 theo đúng thứ tự phụ thuộc, idempotent, chạy lại an toàn,
 không xóa dữ liệu). Không chạy lẻ từng file nữa.
 
 Các file lẻ dưới đây chỉ giữ làm lịch sử. Migration phát sinh sau này:
-thêm file số tiếp theo (0014…) VÀ gộp luôn vào `supabase/schema.sql`, ghi
+thêm file số tiếp theo (0015…) VÀ gộp luôn vào `supabase/schema.sql`, ghi
 CHANGELOG, không sửa/đổi tên file cũ.
 
 | Thứ tự | File | Nội dung |
@@ -24,3 +24,4 @@ CHANGELOG, không sửa/đổi tên file cũ.
 | 0011 | `0011_csv_day_du_data_ddata.sql` | Cột Data/dData đầy đủ cho CSV 41 cột |
 | 0012 | `0012_dong_bo_anh_family_app.sql` | Thành viên tải ảnh Cloudinary, ghi `members.image` để đồng bộ family-app |
 | 0013 | `0013_dong_bo_tat_ca_truong.sql` | Đồng bộ tất cả trường với family-app: `sync_updated_at/source/event_id` + bảng `member_sync_tombstones` (RLS, chỉ service role) |
+| 0014 | `0014_moc_rieng_cua_anh.sql` | Mốc riêng của ảnh `members.image_updated_at` cho đồng bộ ảnh với family-app; `set_member_avatar` đóng dấu khi ghi Cloudinary |

@@ -1,5 +1,10 @@
 # Nhật ký cập nhật
 
+## Cập nhật — 02/01/2027 (mốc riêng của ảnh khi đồng bộ, migration `0014`)
+- Sửa lỗi up ảnh mới ở giaphatree mà family-app vẫn ảnh cũ sau **Đồng bộ toàn bộ**: trước đây `image` bị last-writer-wins theo toàn bản ghi (`sync_updated_at`) nên bản ghi family-app mới hơn về thời gian thắng cả ảnh cũ, kéo về còn đè mất ảnh mới; avatar `member_media` cũ cũng che link mới khi hiển thị.
+- Nay entry đồng bộ mang **`imageUpdatedAt`** riêng so với cột mới **`members.image_updated_at`**: bản ghi cũ hơn nhưng ảnh mới hơn thì chỉ áp ảnh (+thay avatar `member_media` kể cả khi `members.image` đã trùng link), bản ghi mới hơn nhưng ảnh cũ/không rõ mốc thì áp trường khác và giữ ảnh hiện tại. Khi gửi, avatar `member_media` không cũ hơn mốc thì `created_at` của avatar làm `imageUpdatedAt` nên ảnh đã up trước bản sửa tự được cứu ở lần đồng bộ sau. Up/gỡ ảnh (Admin, Thành viên qua RPC, nhận qua `/api/member-image-sync`) đều đóng dấu `image_updated_at`; hiển thị chọn ảnh mới hơn giữa `members.image` và avatar `member_media`.
+- Migration `0014_moc_rieng_cua_anh.sql` đã gộp vào `supabase/schema.sql` (nay gom `0001`–`0014`): **chạy lại toàn bộ `supabase/schema.sql` một lần trên Supabase** kèm lần deploy này, rồi bấm Đồng bộ toàn bộ để ảnh mới sang family-app.
+
 ## Cập nhật — 02/01/2027 (đồng bộ toàn bộ chia lô, hết lỗi Too many subrequests)
 - Bấm **Đồng bộ toàn bộ với family-app** với 992 người từng bị Cloudflare Workers Free chặn "Too many subrequests by single Worker invocation" (giới hạn 50 subrequest/lần gọi) vì máy chủ đóng dấu đồng bộ từng người một, và báo "đã xếp hàng" mà hàng đợi 0 sự kiện.
 - Nay gửi sang family-app theo **lô 200 người** (992 người = 5 lô), ghi/xóa/avatar/bia mộ trên Supabase **hàng loạt theo lô**, đóng dấu push hàng loạt theo lô id; ước lượng toàn bộ nút đồng bộ ~28 subrequest, dưới giới hạn 50. Hụt giữa chừng báo tiến độ đã gửi mấy người/mấy lô.

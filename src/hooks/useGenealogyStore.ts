@@ -368,6 +368,7 @@ function normalizeMemberRow(row: any): Member {
     updated_at: row.updated_at,
     branch: String(row.branch ?? '').trim(),
     image: String(row.image ?? '').trim(),
+    image_updated_at: row.image_updated_at ? String(row.image_updated_at) : null,
     biography: String(row.biography ?? '').trim(),
     user: String(row.user ?? '').trim(),
     timestamp: String(row.timestamp ?? '').trim(),
@@ -2829,14 +2830,41 @@ export function useGenealogyStore() {
   /** Map member_id → URL ảnh đại diện (mới nhất) cho ô cây + bản in. */
   const avatarUrls = useMemo(() => {
     const map = new Map<string, string>();
-    // Ảnh link ngoài (Cloudinary từ CSV Data/dData) hiện ngay; ảnh up trực
-    // tiếp Supabase/member_media ghi đè sau nên được ưu tiên.
+    // Chọn ảnh mới hơn giữa members.image (mốc image_updated_at) và
+    // avatar member_media mới nhất (created_at): trước đây member_media
+    // luôn thắng bất kể tuổi nên avatar cũ che link ảnh mới đồng bộ về.
+    // Bằng mốc/không rõ mốc thì giữ member_media như cũ.
+    const latestAvatar = new Map<string, MemberMedia>();
+    for (const item of media) {
+      if (item.kind !== 'avatar' || !item.url) continue;
+      const prev = latestAvatar.get(item.member_id);
+      if (!prev || Date.parse(item.created_at) >= Date.parse(prev.created_at)) {
+        latestAvatar.set(item.member_id, item);
+      }
+    }
     for (const m of members) {
       const link = String((m as any).image ?? '').trim();
-      if (/^https:\/\//i.test(link)) map.set(m.id, link);
+      const avatar = latestAvatar.get(m.id);
+      const imageT = Date.parse(String((m as any).image_updated_at ?? ''));
+      const avatarT = avatar ? Date.parse(avatar.created_at) : NaN;
+      if (
+        /^https:\/\//i.test(link) &&
+        (!avatar || (Number.isFinite(imageT) && imageT > (Number.isFinite(avatarT) ? avatarT : 0)))
+      ) {
+        map.set(m.id, link);
+      } else if (
+        avatar &&
+        // Đã gỡ ảnh (image rỗng, mốc gỡ mới hơn avatar) thì không hiện
+        // lại avatar cũ trong member_media.
+        !(!link && Number.isFinite(imageT) && imageT > (Number.isFinite(avatarT) ? avatarT : 0))
+      ) {
+        map.set(m.id, avatar.url);
+      }
     }
-    for (const item of media) {
-      if (item.kind === 'avatar' && item.url) map.set(item.member_id, item.url);
+    // Người không còn trong members (đang chờ nối...) vẫn hiện avatar.
+    const memberIds = new Set(members.map((m) => m.id));
+    for (const [memberId, avatar] of latestAvatar) {
+      if (!memberIds.has(memberId)) map.set(memberId, avatar.url);
     }
     return map;
   }, [media, members]);
@@ -2899,13 +2927,17 @@ export function useGenealogyStore() {
         if (r.ok) url = String((await r.json()).url || '');
       } catch { /* chưa cấu hình Cloudinary -> fallback Supabase */ }
       const isCloudinary = Boolean(url);
+      const imageStamp = new Date().toISOString();
       if (!url) url = await uploadMediaFile(memberId, 'avatar', blob);
       else if (role !== 'member') {
+        // Đóng dấu mốc riêng của ảnh cùng members.image (migration
+        // 0014) để đồng bộ với family-app quyết định ảnh theo mốc này.
         const { error: imageError } = await sb
           .from('members')
-          .update({ image: url })
+          .update({ image: url, image_updated_at: imageStamp })
           .eq('id', memberId);
         if (imageError) throw new Error(`Không lưu được link ảnh: ${imageError.message}`);
+        setMembers((prev) => prev.map((m) => (m.id === memberId ? { ...m, image: url, image_updated_at: imageStamp } : m)));
       }
       if (role === 'member') {
         // Lệnh 004: Thành viên qua RPC, bắt buộc tên người tải, ghi lịch sử.
@@ -2928,6 +2960,11 @@ export function useGenealogyStore() {
           throw new Error(
             /cho duyet xoa/i.test(rpcError.message) ? CHO_XOA_THONG_BAO : `Không lưu được ảnh đại diện: ${rpcError.message}`,
           );
+        }
+        if (isCloudinary) {
+          // RPC set_member_avatar đã ghi members.image + đóng dấu
+          // image_updated_at phía máy chủ; cập nhật bản local cho khớp.
+          setMembers((prev) => prev.map((m) => (m.id === memberId ? { ...m, image: url, image_updated_at: imageStamp } : m)));
         }
         const signedAvatar = await signedMediaUrl(url);
         // Lệnh 031: lấy đúng mã ảnh trên máy chủ (để bấm xóa ngay sau khi tải vẫn đúng ảnh).
@@ -2958,7 +2995,12 @@ export function useGenealogyStore() {
       }
       const { data, error } = await sb
         .from('member_media')
-        .insert({ member_id: memberId, kind: 'avatar', url, caption: '' })
+        .insert({
+          member_id: memberId, kind: 'avatar', url, caption: '',
+          // created_at khớp image_updated_at để mốc ảnh không leo
+          // thang qua mỗi lần Đồng bộ toàn bộ.
+          ...(isCloudinary ? { created_at: imageStamp } : {}),
+        })
         .select('*')
         .single();
       if (error) {
@@ -2995,11 +3037,13 @@ export function useGenealogyStore() {
         await sb.from('member_media').delete().eq('id', old.id);
         await deleteMediaFile(old.url);
       }
+      const imageStamp = new Date().toISOString();
       const { error: imageError } = await sb
         .from('members')
-        .update({ image: '' })
+        .update({ image: '', image_updated_at: imageStamp })
         .eq('id', memberId);
       if (imageError) throw new Error(`Không gỡ được link ảnh: ${imageError.message}`);
+      setMembers((prev) => prev.map((m) => (m.id === memberId ? { ...m, image: '', image_updated_at: imageStamp } : m)));
       const synced = await syncAvatarToFamilyApp(memberId, '');
       showToast(
         synced

@@ -95,6 +95,9 @@ check('validate mã xấu bị chặn', validateSyncMember({ ...base, id: '../et
 check('validate image ngoài Cloudinary bị chặn', validateSyncMember({ ...base, fields: { ...base.fields, image: 'https://example.com/a.jpg' } }).length > 0);
 check('validate gender sai bị chặn', validateSyncMember({ ...base, fields: { ...base.fields, gender: 'Khác' } }).length > 0);
 check('validate updatedAt tương lai bị chặn', validateSyncMember({ ...base, updatedAt: '2999-01-01T00:00:00.000Z' }).length > 0);
+check('validate imageUpdatedAt đúng', validateSyncMember({ ...base, imageUpdatedAt: '2027-01-02T00:00:00.000Z' }).length === 0);
+check('validate imageUpdatedAt sai ISO bị chặn', validateSyncMember({ ...base, imageUpdatedAt: 'hom-qua' }).length > 0);
+check('validate imageUpdatedAt tương lai quá 1 ngày bị chặn', validateSyncMember({ ...base, imageUpdatedAt: '2999-01-01T00:00:00.000Z' }).length > 0);
 
 // --- LWW ---
 check('LWW mới hơn -> apply', decideLww('2027-01-01T00:00:00Z', 'e1', '2027-01-02T00:00:00Z', 'e2') === 'apply');
@@ -190,6 +193,185 @@ check('full thiếu người không xóa', c8.deleted === 0 && store.rows.has('1
 const out = buildOutgoingMembers([...store.rows.values()]);
 check('outgoing giữ updatedAt/eventId gốc', out[0].updatedAt === '2027-01-02T04:00:00.000Z' && out[0].eventId === 'evt-4');
 
+// --- Mốc riêng của ảnh (imageUpdatedAt, migration 0014) ---
+// Ca thật 02/01/2027: up ảnh quân phục ở giaphatree, Đồng bộ toàn bộ
+// xong family-app vẫn ảnh cũ vì image bị LWW toàn bản ghi nuốt mất.
+{
+  const imgCu = 'https://res.cloudinary.com/x/image/upload/family-app/members/cu.jpg';
+  const imgMoi = 'https://res.cloudinary.com/x/image/upload/family-app/members/quan-phuc.jpg';
+  const imgStore = fakeStore();
+  const seed = (id: string, extra: Record<string, unknown>) => {
+    imgStore.rows.set(id, {
+      id, ho_ten: 'LÊ CÔNG SANG', vai_tro: 'xuat_dinh', gioi_tinh: 'Nam',
+      doi: 11, thu_tu: 1, trang_thai: 'con_song', version: 3,
+      sync_updated_at: '2027-01-02T00:00:00.000Z', sync_source: 'giaphatree',
+      sync_event_id: 'evt-goc', image: imgMoi,
+      image_updated_at: '2027-01-02T10:00:00.000Z', ...extra,
+    });
+    imgStore.avatars.set(id, imgMoi);
+  };
+
+  // Bản ghi family-app mới hơn toàn cục nhưng image cũ hơn: áp trường
+  // khác, giữ ảnh + mốc ảnh giaphatree, không thay avatar.
+  seed('300', {});
+  const ca1 = await applyIncomingSync({
+    eventId: 'evt-img-1',
+    members: [{
+      id: '300', updatedAt: '2027-01-03T00:00:00.000Z',
+      imageUpdatedAt: '2027-01-01T00:00:00.000Z',
+      fields: { full_name: 'LÊ CÔNG SANG (sửa ở family)', gender: 'Nam', sheet_source: 'Data', image: imgCu },
+    }],
+    deleted: [],
+  }, imgStore);
+  check('bản ghi mới hơn nhưng image cũ không đè ảnh giaphatree',
+    ca1.applied === 1 &&
+    imgStore.rows.get('300')?.ho_ten === 'LÊ CÔNG SANG (sửa ở family)' &&
+    imgStore.rows.get('300')?.image === imgMoi &&
+    imgStore.rows.get('300')?.image_updated_at === '2027-01-02T10:00:00.000Z' &&
+    imgStore.avatars.get('300') === imgMoi);
+
+  // Bản ghi mới hơn, image khác nhưng không rõ mốc (thiếu
+  // imageUpdatedAt): cũng không đè ảnh đang có.
+  seed('301', {});
+  const ca2 = await applyIncomingSync({
+    eventId: 'evt-img-2',
+    members: [{
+      id: '301', updatedAt: '2027-01-03T00:00:00.000Z',
+      fields: { full_name: 'LÊ CÔNG SANG 2', gender: 'Nam', sheet_source: 'Data', image: imgCu },
+    }],
+    deleted: [],
+  }, imgStore);
+  check('bản ghi mới hơn nhưng image không rõ mốc không đè ảnh giaphatree',
+    ca2.applied === 1 &&
+    imgStore.rows.get('301')?.ho_ten === 'LÊ CÔNG SANG 2' &&
+    imgStore.rows.get('301')?.image === imgMoi &&
+    imgStore.rows.get('301')?.image_updated_at === '2027-01-02T10:00:00.000Z');
+
+  // Bản ghi cũ hơn toàn cục nhưng imageUpdatedAt mới hơn: chỉ image
+  // sang (+thay avatar), trường khác và mốc sync giữ nguyên.
+  seed('302', { image: imgCu, image_updated_at: '2027-01-01T00:00:00.000Z' });
+  imgStore.avatars.set('302', imgCu);
+  const ca3 = await applyIncomingSync({
+    eventId: 'evt-img-3',
+    members: [{
+      id: '302', updatedAt: '2027-01-01T12:00:00.000Z',
+      imageUpdatedAt: '2027-01-04T00:00:00.000Z',
+      fields: { full_name: 'BẢN CŨ KHÔNG ĐƯỢC ĐÈ', gender: 'Nam', sheet_source: 'Data', image: imgMoi },
+    }],
+    deleted: [],
+  }, imgStore);
+  check('bản ghi cũ hơn nhưng image mới hơn thì chỉ image sang',
+    ca3.applied === 1 &&
+    imgStore.rows.get('302')?.ho_ten === 'LÊ CÔNG SANG' &&
+    imgStore.rows.get('302')?.image === imgMoi &&
+    imgStore.rows.get('302')?.image_updated_at === '2027-01-04T00:00:00.000Z' &&
+    imgStore.rows.get('302')?.sync_updated_at === '2027-01-02T00:00:00.000Z' &&
+    imgStore.avatars.get('302') === imgMoi);
+
+  // members.image đã trùng link mới nhưng avatar member_media vẫn cũ
+  // che: áp ảnh (mốc mới hơn) phải thay luôn member_media.
+  seed('303', { image_updated_at: '2027-01-01T00:00:00.000Z' });
+  imgStore.avatars.set('303', imgCu);
+  const ca4 = await applyIncomingSync({
+    eventId: 'evt-img-4',
+    members: [{
+      id: '303', updatedAt: '2027-01-01T12:00:00.000Z',
+      imageUpdatedAt: '2027-01-05T00:00:00.000Z',
+      fields: { full_name: 'LÊ CÔNG SANG', gender: 'Nam', sheet_source: 'Data', image: imgMoi },
+    }],
+    deleted: [],
+  }, imgStore);
+  check('media cũ bị thay dù members.image trùng link',
+    ca4.applied === 1 && imgStore.avatars.get('303') === imgMoi &&
+    imgStore.rows.get('303')?.image_updated_at === '2027-01-05T00:00:00.000Z');
+
+  // Gửi lại đúng mốc ảnh đã áp: không áp lại, không thay media vô ích.
+  imgStore.avatars.set('303', imgCu);
+  const ca5 = await applyIncomingSync({
+    eventId: 'evt-img-5',
+    members: [{
+      id: '303', updatedAt: '2027-01-01T12:00:00.000Z',
+      imageUpdatedAt: '2027-01-05T00:00:00.000Z',
+      fields: { full_name: 'LÊ CÔNG SANG', gender: 'Nam', sheet_source: 'Data', image: imgMoi },
+    }],
+    deleted: [],
+  }, imgStore);
+  check('mốc ảnh bằng mốc đang lưu thì không áp lại',
+    ca5.applied === 0 && ca5.conflicts === 1 && imgStore.avatars.get('303') === imgCu);
+
+  // Ảnh hiện tại rỗng + image không rõ mốc: áp, đóng dấu bằng updatedAt.
+  seed('304', { image: '', image_updated_at: null });
+  imgStore.avatars.delete('304');
+  const ca6 = await applyIncomingSync({
+    eventId: 'evt-img-6',
+    members: [{
+      id: '304', updatedAt: '2027-01-03T00:00:00.000Z',
+      fields: { full_name: 'LÊ CÔNG SANG', gender: 'Nam', sheet_source: 'Data', image: imgMoi },
+    }],
+    deleted: [],
+  }, imgStore);
+  check('ảnh rỗng + image không rõ mốc thì áp, mốc = updatedAt',
+    ca6.applied === 1 && imgStore.rows.get('304')?.image === imgMoi &&
+    imgStore.rows.get('304')?.image_updated_at === '2027-01-03T00:00:00.000Z' &&
+    imgStore.avatars.get('304') === imgMoi);
+
+  // Người mới: áp tất cả, ghi mốc ảnh từ imageUpdatedAt.
+  const ca7 = await applyIncomingSync({
+    eventId: 'evt-img-7',
+    members: [{
+      id: '305', updatedAt: '2027-01-03T00:00:00.000Z',
+      imageUpdatedAt: '2027-01-02T09:00:00.000Z',
+      fields: { full_name: 'NGƯỜI MỚI', gender: 'Nam', sheet_source: 'Data', generation: 11, order: 1, image: imgMoi },
+    }],
+    deleted: [],
+  }, imgStore);
+  check('người mới áp tất cả kèm mốc ảnh',
+    ca7.applied === 1 && imgStore.rows.get('305')?.image === imgMoi &&
+    imgStore.rows.get('305')?.image_updated_at === '2027-01-02T09:00:00.000Z' &&
+    imgStore.avatars.get('305') === imgMoi);
+
+  // Outgoing cứu ảnh up trước bản sửa: members.image chưa có mốc,
+  // avatar member_media created_at làm imageUpdatedAt.
+  const rescue = buildOutgoingMembers(
+    [{
+      id: '306', ho_ten: 'LÊ CÔNG SANG', vai_tro: 'xuat_dinh', gioi_tinh: 'Nam',
+      doi: 11, thu_tu: 1, trang_thai: 'con_song', image: imgMoi,
+      image_updated_at: null, updated_at: '2027-01-01T00:00:00.000Z',
+      sync_updated_at: '2027-01-03T00:00:00.000Z',
+    }],
+    new Map([['306', { url: imgMoi, created_at: '2027-01-02T09:30:00.000Z' }]]),
+  );
+  check('outgoing lấy avatar media created_at làm imageUpdatedAt (cứu ảnh cũ)',
+    rescue[0].imageUpdatedAt === '2027-01-02T09:30:00.000Z' && rescue[0].fields.image === imgMoi);
+
+  // Avatar mới hơn mốc members.image thì thắng; avatar cũ hơn mốc thì
+  // giữ members.image + image_updated_at.
+  const avatarThang = buildOutgoingMembers(
+    [{
+      id: '307', ho_ten: 'A', vai_tro: 'xuat_dinh', gioi_tinh: 'Nam', doi: 11,
+      thu_tu: 1, trang_thai: 'con_song', image: imgCu,
+      image_updated_at: '2027-01-01T00:00:00.000Z',
+      updated_at: '2027-01-03T00:00:00.000Z',
+    }],
+    new Map([['307', { url: imgMoi, created_at: '2027-01-02T00:00:00.000Z' }]]),
+  );
+  check('outgoing avatar media mới hơn mốc thì lấy avatar',
+    avatarThang[0].fields.image === imgMoi &&
+    avatarThang[0].imageUpdatedAt === '2027-01-02T00:00:00.000Z');
+  const avatarThua = buildOutgoingMembers(
+    [{
+      id: '308', ho_ten: 'A', vai_tro: 'xuat_dinh', gioi_tinh: 'Nam', doi: 11,
+      thu_tu: 1, trang_thai: 'con_song', image: imgMoi,
+      image_updated_at: '2027-01-03T00:00:00.000Z',
+      updated_at: '2027-01-03T00:00:00.000Z',
+    }],
+    new Map([['308', { url: imgCu, created_at: '2027-01-01T00:00:00.000Z' }]]),
+  );
+  check('outgoing avatar media cũ hơn mốc thì giữ members.image + mốc',
+    avatarThua[0].fields.image === imgMoi &&
+    avatarThua[0].imageUpdatedAt === '2027-01-03T00:00:00.000Z');
+}
+
 // --- Móc nối code thật ---
 const api = readFileSync('api/member-sync.ts', 'utf8');
 const worker = readFileSync('worker/index.ts', 'utf8');
@@ -249,6 +431,23 @@ check('có full thì gộp thành full', mergedFull.full && mergedFull.rowIds.le
   check('thử lại thành công xóa hàng đợi', r2.delivered && r2.pending === 0 && rows.length === 0);
 }
 check('migration 0013 có sync_outbox', migration.includes('sync_outbox'));
+{
+  const migration14 = readFileSync('supabase/migrations/0014_moc_rieng_cua_anh.sql', 'utf8');
+  const schema = readFileSync('supabase/schema.sql', 'utf8');
+  const imageApi = readFileSync('api/member-image-sync.ts', 'utf8');
+  check('migration 0014 thêm image_updated_at + set_member_avatar đóng dấu Cloudinary',
+    migration14.includes('add column if not exists image_updated_at') &&
+    migration14.includes('image_updated_at = now()'));
+  check('schema.sql gom 0001–0014, phần 9 là 0014',
+    schema.includes('gom 0001–0014') && schema.includes('PHẦN 9: migration 0014_moc_rieng_cua_anh.sql'));
+  check('api đồng bộ đọc avatar hàng loạt + gửi imageUpdatedAt',
+    api.includes('fetchAvatarMap') && api.includes('imageUpdatedAt'));
+  check('member-image-sync receive đóng dấu image_updated_at',
+    imageApi.includes('image_updated_at: new Date().toISOString()'));
+  check('store đóng dấu image_updated_at khi up/gỡ ảnh + avatarUrls so mốc',
+    storeSrc.includes('image_updated_at: imageStamp') &&
+    storeSrc.includes('latestAvatar'));
+}
 check('worker cron thử lại 5 phút', worker.includes("'*/5 * * * *'"));
 
 // --- Chia lô 992 người: không vượt 50 subrequest Workers Free ---
@@ -273,11 +472,13 @@ check('worker cron thử lại 5 phút', worker.includes("'*/5 * * * *'"));
     payloads.every((pl) => (pl.members as unknown[]).length <= SYNC_CHUNK_SIZE) &&
     payloads.reduce((n, pl) => n + (pl.members as unknown[]).length, 0) === 992);
   // Ước lượng subrequest nút Đồng bộ toàn bộ: auth 1 + xếp hàng 1 +
-  // đọc members/tombstones 2 + gửi 5 lô + pull 1 + áp dụng về (đọc theo
-  // lô 200 = 5, tombstones 1, ghi hàng loạt 100/lô = 10) + xóa hàng đợi
-  // 1 + đếm pending 1 = 28 < 50.
-  const estimate = 1 + 1 + 2 + payloads.length + 1 +
-    Math.ceil(992 / SYNC_CHUNK_SIZE) + 1 + Math.ceil(992 / BULK_WRITE_CHUNK) + 1 + 1;
+  // đọc members/tombstones/avatar member_media 3 + gửi 5 lô + pull 1 +
+  // áp dụng về (đọc theo lô 200 = 5, tombstones 1, ghi hàng loạt
+  // 100/lô = 10, thay avatar hàng loạt xóa+chèn theo lô 200 = 10) +
+  // xóa hàng đợi 1 + đếm pending 1 = 39 < 50.
+  const estimate = 1 + 1 + 3 + payloads.length + 1 +
+    Math.ceil(992 / SYNC_CHUNK_SIZE) + 1 + Math.ceil(992 / BULK_WRITE_CHUNK) +
+    2 * Math.ceil(992 / SYNC_CHUNK_SIZE) + 1 + 1;
   check(`ước lượng subrequest đồng bộ toàn bộ 992 người = ${estimate} < 50`, estimate < 50);
   check('chunkArray giữ đủ phần tử', chunkArray(rows992, BULK_WRITE_CHUNK).flat().length === 992);
 
