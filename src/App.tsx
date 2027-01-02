@@ -365,7 +365,7 @@ export function App() {
           setSearchQuery(e.target.value);
           setSearchDropdownOpen(true);
         }}
-        placeholder="Tìm họ tên, năm sinh, ngày giỗ..."
+        placeholder="Tìm họ tên, năm sinh..."
         className={
           variant === 'header'
             ? 'w-full pl-9 pr-8 py-1.5 rounded-xl bg-red-950/70 border border-amber-300/35 text-base text-white placeholder:text-amber-200/55 focus:outline-none focus:ring-2 focus:ring-amber-400'
