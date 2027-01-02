@@ -69,6 +69,18 @@ export function canSaveWithChangeContext(editorName: string, confirmedBy: string
   return changeContextLockReason(editorName, confirmedBy) === '';
 }
 
+/**
+ * Admin đã đăng nhập sửa trực tiếp: không bắt nhập "Người xác nhận / nguồn",
+ * nhật ký mặc định ghi Admin kèm tài khoản/tên người sửa. Ô nhập tay (nếu có
+ * ghi nguồn riêng) vẫn được ưu tiên giữ nguyên.
+ */
+export function resolveAdminConfirmedBy(confirmedBy: string, editorName: string): string {
+  const manual = confirmedBy.trim();
+  if (manual) return manual;
+  const editor = editorName.trim();
+  return editor ? `Admin (${editor})` : 'Admin';
+}
+
 /** 5 cột ngữ cảnh last_* ghi kèm hàng members; trigger chép sang member_changes. */
 export function changeContextColumns(ctx: ChangeContext): Record<string, string> {
   return {

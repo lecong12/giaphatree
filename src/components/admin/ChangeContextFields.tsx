@@ -16,6 +16,8 @@ interface Props {
   invalidField?: 'editor' | 'confirmed' | null;
   /** Caller tự hiện nhắc inline tại ô thiếu thì ẩn dòng nhắc chung, tránh trùng. */
   hideLockReason?: boolean;
+  /** Admin đã đăng nhập: ẩn ô Người xác nhận, nhật ký mặc định ghi Admin. */
+  adminAutoConfirm?: boolean;
 }
 
 /**
@@ -32,8 +34,12 @@ export const ChangeContextFields: React.FC<Props> = ({
   confirmedByInputRef,
   invalidField = null,
   hideLockReason = false,
+  adminAutoConfirm = false,
 }) => {
-  const lockReason = changeContextLockReason(editorName, confirmedBy);
+  const lockReason = changeContextLockReason(
+    editorName,
+    adminAutoConfirm ? 'Admin' : confirmedBy,
+  );
   const uid = useId();
   const inputClass = (invalid: boolean) =>
     `w-full px-3 py-2.5 min-h-[44px] border-2 rounded-lg bg-white text-[16px] outline-none ${
@@ -48,9 +54,11 @@ export const ChangeContextFields: React.FC<Props> = ({
       } space-y-2`}
     >
       <div className="font-bold text-amber-950">
-        Nhật ký sửa — ghi rõ ai sửa, ai xác nhận
+        {adminAutoConfirm
+          ? 'Nhật ký sửa — Admin đã đăng nhập, mặc định xác nhận là Admin'
+          : 'Nhật ký sửa — ghi rõ ai sửa, ai xác nhận'}
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div className={`grid grid-cols-1 ${adminAutoConfirm ? '' : 'sm:grid-cols-2'} gap-2.5`}>
         <div>
           <label htmlFor={`${uid}-editor`} className="block font-bold text-stone-700 mb-1">
             Bạn là ai? <span className="text-rose-700">*</span>
@@ -67,6 +75,7 @@ export const ChangeContextFields: React.FC<Props> = ({
             className={inputClass(invalidField === 'editor')}
           />
         </div>
+        {!adminAutoConfirm && (
         <div>
           <label htmlFor={`${uid}-confirmed`} className="block font-bold text-stone-700 mb-1">
             Người xác nhận / nguồn <span className="text-rose-700">*</span>
@@ -83,6 +92,7 @@ export const ChangeContextFields: React.FC<Props> = ({
             className={inputClass(invalidField === 'confirmed')}
           />
         </div>
+        )}
       </div>
       {lockReason && !hideLockReason && <p className="font-semibold text-rose-800">{lockReason}</p>}
     </div>

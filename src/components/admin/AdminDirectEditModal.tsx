@@ -18,7 +18,7 @@ const TIER2_COLUMNS: CsvColumnKey[] = CSV_COLUMNS.filter(
   (c) => c !== 'id' && !TIER1_COLUMNS.includes(c) && !isHiddenProfileField(c),
 );
 import { ChangeContextFields } from './ChangeContextFields';
-import { canSaveWithChangeContext } from '../../utils/changeLog';
+import { canSaveWithChangeContext, resolveAdminConfirmedBy } from '../../utils/changeLog';
 import { newIssues } from '../../utils/dataRules.mjs';
 import { DataRuleGate, allBypassed, bypassNoteFromReasons } from './DataRuleGate';
 import { NutDongTron } from '../../features/menu-truot/NutDongTron';
@@ -99,10 +99,12 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
     : allMembers.map((m) => (m.id === draft.id ? draft : m));
   const gateIssues = newIssues(allMembers, proposedMembers);
   const gateOk = allBypassed(gateIssues, bypassReasons);
+  // Admin đã đăng nhập: không bắt ký xác nhận, nhật ký mặc định ghi Admin.
+  const effectiveConfirmedBy = resolveAdminConfirmedBy(confirmedBy, editorName);
   const confirmedByWithBypass =
     gateIssues.length > 0
-      ? `${bypassNoteFromReasons(gateIssues, bypassReasons)} ${confirmedBy.trim()}`
-      : confirmedBy.trim();
+      ? `${bypassNoteFromReasons(gateIssues, bypassReasons)} ${effectiveConfirmedBy}`
+      : effectiveConfirmedBy;
 
   // Chốt chống nhầm danh tính: ghi thông tin vợ vào nhầm ô chồng (hoặc ngược lại).
   const identityWarnings =
@@ -121,7 +123,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.id.trim() || !draft.ho_ten.trim()) return;
-    if (!canSaveWithChangeContext(editorName, confirmedBy) || !gateOk || !identityOk || namLoi) return;
+    if (!canSaveWithChangeContext(editorName, effectiveConfirmedBy) || !gateOk || !identityOk || namLoi) return;
     setSaving(true);
     try {
       const normalizedDraft = applyHoTenUpper(draft);
@@ -502,6 +504,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
             onEditorNameChange={onEditorNameChange}
             confirmedBy={confirmedBy}
             onConfirmedByChange={setConfirmedBy}
+            adminAutoConfirm
           />
           <DataRuleGate
             issues={gateIssues}
@@ -574,15 +577,15 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                   <span className="text-rose-800 font-bold">Xác nhận xóa thẻ này?</span>
                   <button
                     type="button"
-                    disabled={!canSaveWithChangeContext(editorName, confirmedBy)}
+                    disabled={!canSaveWithChangeContext(editorName, effectiveConfirmedBy)}
                     title={
-                      canSaveWithChangeContext(editorName, confirmedBy)
+                      canSaveWithChangeContext(editorName, effectiveConfirmedBy)
                         ? undefined
-                        : 'Cần điền "Bạn là ai" và "Người xác nhận / nguồn" để ghi nhật ký xóa'
+                        : 'Cần điền "Bạn là ai" để ghi nhật ký xóa'
                     }
                     onClick={async () => {
                       await onDelete(draft.id, {
-                        confirmedBy: confirmedBy.trim(),
+                        confirmedBy: effectiveConfirmedBy,
                         changedBy: editorName.trim(),
                       });
                       onClose();
@@ -624,12 +627,12 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
               <button
                 type="submit"
                 disabled={
-                  saving || !canSaveWithChangeContext(editorName, confirmedBy) || !gateOk || !identityOk || Boolean(namLoi)
+                  saving || !canSaveWithChangeContext(editorName, effectiveConfirmedBy) || !gateOk || !identityOk || Boolean(namLoi)
                 }
                 title={
-                  canSaveWithChangeContext(editorName, confirmedBy)
+                  canSaveWithChangeContext(editorName, effectiveConfirmedBy)
                     ? undefined
-                    : 'Cần điền "Bạn là ai" và "Người xác nhận / nguồn" để ghi nhật ký sửa'
+                    : 'Cần điền "Bạn là ai" để ghi nhật ký sửa'
                 }
                 className="px-4 py-2 rounded-xl bg-red-800 hover:bg-red-900 disabled:opacity-40 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >

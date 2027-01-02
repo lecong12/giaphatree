@@ -49,6 +49,23 @@ check(
   cl.changeContextLockReason('Admin Mẫu', '').includes('Người xác nhận / nguồn'),
 );
 
+// Admin đã đăng nhập: không nhập Người xác nhận vẫn lưu, nhật ký ghi Admin
+check(
+  'Admin không nhập xác nhận -> mặc định Admin kèm tài khoản',
+  cl.resolveAdminConfirmedBy('  ', 'lecong12@gmail.com') === 'Admin (lecong12@gmail.com)',
+);
+check(
+  'Admin có ghi nguồn riêng -> giữ nguyên nguồn',
+  cl.resolveAdminConfirmedBy('Cụ X xác nhận', 'lecong12@gmail.com') === 'Cụ X xác nhận',
+);
+check(
+  'Admin mặc định xác nhận -> cho lưu',
+  cl.canSaveWithChangeContext(
+    'lecong12@gmail.com',
+    cl.resolveAdminConfirmedBy('', 'lecong12@gmail.com'),
+  ),
+);
+
 // Ngữ cảnh -> 5 cột last_*
 const ctx = cl.makeChangeContext({
   changedBy: ' Admin Mẫu ',
