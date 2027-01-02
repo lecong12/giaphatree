@@ -449,6 +449,19 @@ check('migration 0013 có sync_outbox', migration.includes('sync_outbox'));
     storeSrc.includes('latestAvatar'));
 }
 check('worker cron thử lại 5 phút', worker.includes("'*/5 * * * *'"));
+check('sửa thường gửi ngay, không chờ hàng đợi đến hạn/cron',
+  api.includes('Sửa thường phải gửi NGAY') &&
+  api.includes('const avatar = await deliverPush(ids, deletedIds, eventId);') &&
+  api.includes('await removeOutboxEvent(eventId);') &&
+  api.includes('await markOutboxEventFailed(eventId, message);') &&
+  !api.includes("const result = await processOutbox('browser');"));
+check('client giữ lần gửi khi chuyển tab + báo đã đồng bộ/chờ rõ',
+  storeSrc.includes('keepalive: true') &&
+  storeSrc.includes('Đã đồng bộ sang family-app.') &&
+  storeSrc.includes('phiên đăng nhập đã hết'));
+check('ảnh fallback Storage tự push chuyển Cloudinary, không chờ nút toàn bộ',
+  storeSrc.includes("if (!isCloudinary) syncMembersToFamilyApp({ action: 'push', ids: [memberId] });") &&
+  !storeSrc.includes('đồng bộ khi bấm Đồng bộ toàn bộ'));
 
 // --- Chia lô 992 người: không vượt 50 subrequest Workers Free ---
 {

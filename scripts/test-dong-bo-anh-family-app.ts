@@ -13,7 +13,7 @@ const checks: [string, boolean][] = [
   ['tu choi thu muc bai viet', !isSyncableImage('https://res.cloudinary.com/doqmshx5y/image/upload/family-app/posts/a.jpg')],
   ['client bao dong bo sau khi luu', store.includes("fetch('/api/member-image-sync'")],
   ['khong con ghi link khong cho', !store.includes("void sb.from('members').update({ image: url })")],
-  ['go anh xoa members.image', store.includes("update({ image: '' })")],
+  ['go anh xoa members.image kem moc anh', store.includes("update({ image: '', image_updated_at: imageStamp })")],
   ['api kiem khoa chung', api.includes('x-image-sync-secret') && api.includes('IMAGE_SYNC_SECRET')],
   ['khong con dia chi vercel cung', !api.includes('holecong.vercel.app')],
   ['mac dinh render family-app', api.includes('https://family-app-a02b.onrender.com/api/member-image-sync')],

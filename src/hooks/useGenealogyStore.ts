@@ -547,11 +547,19 @@ export function useGenealogyStore() {
         try {
           const { data: sess } = await supabase.auth.getSession();
           const token = sess.session?.access_token ?? '';
-          if (!token) return;
+          if (!token) {
+            if (!opts?.quiet) {
+              showToast('Đã lưu ở giaphatree nhưng chưa đồng bộ sang family-app: phiên đăng nhập đã hết, hãy đăng nhập lại.', 'error');
+            }
+            return;
+          }
           const r = await fetch('/api/member-sync', {
             method: 'POST',
             headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
             body: JSON.stringify(payload),
+            // Render thức dậy có thể mất ~1 phút: keepalive để đóng/
+            // chuyển tab ngay sau khi sửa không cắt mất lần gửi này.
+            keepalive: true,
           });
           const data = (await r.json().catch(() => ({}))) as {
             error?: string;
@@ -576,6 +584,8 @@ export function useGenealogyStore() {
               `family-app (Render) chưa nhận — có thể đang ngủ. Đã xếp hàng chờ đồng bộ (${data.pending ?? 1} sự kiện), app tự thử lại, sửa không mất.`,
               'info',
             );
+          } else if (r.ok && data.synced !== false && !opts?.quiet && payload.action === 'push') {
+            showToast('Đã đồng bộ sang family-app.', 'success');
           } else if ((!r.ok || data.synced === false) && !opts?.quiet) {
             showToast(
               `Đã lưu ở giaphatree nhưng chưa đồng bộ được sang family-app: ${data.error || `lỗi ${r.status}`}`,
@@ -3009,12 +3019,13 @@ export function useGenealogyStore() {
         // không báo đã đồng bộ. Máy chủ tự chuyển sang Cloudinary khi
         // đồng bộ nếu biến CLOUDINARY_* đã cấu hình.
         const synced = isCloudinary ? await syncAvatarToFamilyApp(memberId, url) : false;
+        if (!isCloudinary) syncMembersToFamilyApp({ action: 'push', ids: [memberId] });
         showToast(
           synced
             ? 'Đã cập nhật ảnh đại diện và đồng bộ sang family-app.'
             : isCloudinary
               ? 'Đã cập nhật ảnh ở giaphatree nhưng chưa đồng bộ được sang family-app.'
-              : 'Đã lưu ảnh đại diện ở giaphatree (kho Supabase), chưa đồng bộ sang family-app. Ảnh sẽ tự chuyển sang Cloudinary và đồng bộ khi bấm Đồng bộ toàn bộ, nếu Cloudinary đã cấu hình.',
+              : 'Đã lưu ảnh đại diện ở giaphatree (kho Supabase), chưa đồng bộ sang family-app. App đang tự chuyển sang Cloudinary và đồng bộ sang family-app, không cần bấm Đồng bộ toàn bộ.',
           synced ? 'success' : 'info',
         );
         return;
@@ -3045,16 +3056,17 @@ export function useGenealogyStore() {
       // Fallback Supabase Storage: chưa đồng bộ sang family-app, máy
       // chủ tự chuyển sang Cloudinary khi đồng bộ (xem nhánh Thành viên).
       const synced = isCloudinary ? await syncAvatarToFamilyApp(memberId, url) : false;
+      if (!isCloudinary) syncMembersToFamilyApp({ action: 'push', ids: [memberId] });
       showToast(
         synced
           ? 'Đã cập nhật ảnh đại diện và đồng bộ sang family-app.'
           : isCloudinary
             ? 'Đã cập nhật ảnh ở giaphatree nhưng chưa đồng bộ được sang family-app.'
-            : 'Đã lưu ảnh đại diện ở giaphatree (kho Supabase), chưa đồng bộ sang family-app. Ảnh sẽ tự chuyển sang Cloudinary và đồng bộ khi bấm Đồng bộ toàn bộ, nếu Cloudinary đã cấu hình.',
+            : 'Đã lưu ảnh đại diện ở giaphatree (kho Supabase), chưa đồng bộ sang family-app. App đang tự chuyển sang Cloudinary và đồng bộ sang family-app, không cần bấm Đồng bộ toàn bộ.',
         synced ? 'success' : 'info',
       );
     },
-    [editorName, media, requireMediaTables, role, setEditorName, showToast, syncAvatarToFamilyApp],
+    [editorName, media, requireMediaTables, role, setEditorName, showToast, syncAvatarToFamilyApp, syncMembersToFamilyApp],
   );
 
   /** Admin: gỡ ảnh đại diện. */
@@ -3258,9 +3270,15 @@ export function useGenealogyStore() {
       if (error) throw new Error(`Không xóa được: ${error.message}`);
       setMedia((prev) => prev.filter((x) => x.id !== item.id));
       await deleteMediaFile(item.url);
+      if (item.kind === 'avatar') {
+        const imageStamp = new Date().toISOString();
+        await sb.from('members').update({ image: '', image_updated_at: imageStamp }).eq('id', item.member_id);
+        setMembers((prev) => prev.map((m) => (m.id === item.member_id ? { ...m, image: '', image_updated_at: imageStamp } : m)));
+        await syncAvatarToFamilyApp(item.member_id, '');
+      }
       showToast('Đã xóa ảnh.', 'info');
     },
-    [requireMediaTables, showToast],
+    [requireMediaTables, showToast, syncAvatarToFamilyApp],
   );
 
   /**
@@ -3278,7 +3296,9 @@ export function useGenealogyStore() {
         await deleteMediaFile(item.url);
         if (item.kind === 'avatar') {
           // Gỡ luôn members.image + báo family-app, kẻo link cũ còn đồng bộ.
-          await sb.from('members').update({ image: '' }).eq('id', item.member_id);
+          const imageStamp = new Date().toISOString();
+          await sb.from('members').update({ image: '', image_updated_at: imageStamp }).eq('id', item.member_id);
+          setMembers((prev) => prev.map((m) => (m.id === item.member_id ? { ...m, image: '', image_updated_at: imageStamp } : m)));
           await syncAvatarToFamilyApp(item.member_id, '');
         }
         showToast('Đã xóa ảnh.', 'info');
@@ -3316,7 +3336,9 @@ export function useGenealogyStore() {
       setMedia((prev) => prev.filter((x) => x.id !== item.id));
       await deleteMediaFile(item.url);
       if (item.kind === 'avatar') {
-        await sb.from('members').update({ image: '' }).eq('id', item.member_id);
+        const imageStamp = new Date().toISOString();
+        await sb.from('members').update({ image: '', image_updated_at: imageStamp }).eq('id', item.member_id);
+        setMembers((prev) => prev.map((m) => (m.id === item.member_id ? { ...m, image: '', image_updated_at: imageStamp } : m)));
         await syncAvatarToFamilyApp(item.member_id, '');
       }
       showToast('Đã duyệt xóa ảnh. Ô ảnh đã trống để tải ảnh mới.', 'success');

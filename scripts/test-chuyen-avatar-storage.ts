@@ -328,9 +328,10 @@ check('báo cáo full có avatarConverted/avatarPending hiện dưới nút',
   modal.includes('syncReport.avatarConverted') &&
   modal.includes('syncReport.avatarPending') &&
   storeSrc.includes('avatarPending?: number'));
-check('uploadAvatar fallback Storage không báo đã đồng bộ',
+check('uploadAvatar fallback Storage không báo đã đồng bộ, tự push chuyển Cloudinary ngay',
   !storeSrc.includes('isCloudinary ? await syncAvatarToFamilyApp(memberId, url) : true') &&
-  storeSrc.includes('chưa đồng bộ sang family-app. Ảnh sẽ tự chuyển sang Cloudinary'));
+  storeSrc.includes('chưa đồng bộ sang family-app. App đang tự chuyển sang Cloudinary') &&
+  storeSrc.includes("if (!isCloudinary) syncMembersToFamilyApp({ action: 'push', ids: [memberId] });"));
 
 if (fail) process.exit(1);
 console.log('Tất cả test chuyển avatar Storage đạt.');

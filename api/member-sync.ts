@@ -1565,6 +1565,25 @@ async function enqueueOutbox(
   return Boolean(res?.ok);
 }
 
+async function removeOutboxEvent(eventId: string): Promise<void> {
+  await sbFetch(`sync_outbox?event_id=eq.${encodeURIComponent(eventId)}`, {
+    method: 'DELETE',
+  }).catch(() => undefined);
+}
+
+async function markOutboxEventFailed(eventId: string, error: string): Promise<void> {
+  await sbFetch(`sync_outbox?event_id=eq.${encodeURIComponent(eventId)}`, {
+    method: 'PATCH',
+    headers: { prefer: 'return=minimal' },
+    body: JSON.stringify({
+      attempts: 1,
+      next_attempt_at: new Date(Date.now() + retryDelayMs(0)).toISOString(),
+      last_error: error.slice(0, 500),
+      updated_at: new Date().toISOString(),
+    }),
+  }).catch(() => undefined);
+}
+
 async function countPendingOutbox(): Promise<number> {
   // Đếm chính xác bằng header count của PostgREST (1 subrequest, không
   // tải hết hàng); hụt thì trả -1 để nơi gọi không báo nhầm 0.
@@ -2075,26 +2094,39 @@ async function browserAction(req: Request, body: Record<string, unknown>): Promi
           );
         }
       }
-      const result = await processOutbox('browser');
-      if (result.delivered) {
+      // Sửa thường phải gửi NGAY trong chính request này, không đi qua
+      // processOutbox/listDue: hàng vừa xếp có next_attempt_at lấy giờ
+      // Supabase, lệch đồng hồ với Worker hoặc bị gộp với một hàng
+      // full cũ đang chờ là lần sửa bị nằm chờ cron 5 phút, trông như
+      // phải bấm Đồng bộ toàn bộ mới sang (anh Lê báo 16:17
+      // 02/01/2027). Hàng đợi chỉ là lưới an toàn: xếp trước để không
+      // mất sửa, gửi thẳng ngay, thành công xóa hàng, hụt mới hẹn
+      // backoff cho cron/lần push sau thử lại.
+      try {
+        const avatar = await deliverPush(ids, deletedIds, eventId);
+        await removeOutboxEvent(eventId);
         return json({
-          ok: true, synced: true, peer, pending: result.pending,
-          ...avatarFields(result.avatar),
+          ok: true, synced: true, peer,
+          pending: Math.max(0, await countPendingOutbox()),
+          ...avatarFields(avatar),
         });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'family-app chưa nhận đồng bộ';
+        await markOutboxEventFailed(eventId, message);
+        // Render có thể đang ngủ: sự kiện đã nằm bền trong sync_outbox,
+        // cron/lần push sau/family-app gọi về sẽ thử lại với backoff.
+        return json(
+          {
+            ok: true,
+            synced: false,
+            queued: true,
+            pending: Math.max(1, await countPendingOutbox()),
+            peer,
+            error: message,
+          },
+          202,
+        );
       }
-      // Render có thể đang ngủ: sự kiện đã nằm bền trong sync_outbox,
-      // cron/lần push sau/family-app gọi về sẽ thử lại với backoff.
-      return json(
-        {
-          ok: true,
-          synced: false,
-          queued: true,
-          pending: result.pending,
-          peer,
-          error: result.error || 'family-app chưa nhận, đã xếp hàng chờ thử lại',
-        },
-        202,
-      );
     }
 
     if (action === 'full') {
