@@ -691,3 +691,95 @@
     background-size: 100% 25px;
   }
 }
+
+/* ==== Đồng bộ khung sổ với giao diện app mới (02/01/2027 11:03) ====
+   Module sao y từ family-app còn thanh điều khiển đen/tối và nền xám
+   lạc tông. Khung hộp nay theo app mới: thanh tiêu đề đỏ sẫm viền
+   vàng như menu chính, nền sáng ấm, nút trắng viền hổ phách, nút
+   In sổ đỏ chính. Ruột sổ (bìa, giấy kem, viết tay, PageFlip) giữ nguyên. */
+@media screen {
+  .sgp { background: rgba(69, 10, 10, 0.55); color: #292524; }
+  .sgp-thanh {
+    align-items: center; gap: 10px 16px; padding: 14px 18px;
+    background: linear-gradient(to right, #450a0a, #7f1d1d, #450a0a);
+    border: 1px solid rgba(245, 158, 11, 0.45); border-bottom: 2px solid rgba(245, 158, 11, 0.6);
+    border-radius: 16px 16px 0 0; color: #fffbeb;
+  }
+  .sgp-thanh-ten { color: #fffbeb; font-size: 1.15rem; }
+  .sgp-thanh-ten svg { color: #fcd34d; }
+  .sgp-goi-y { color: rgba(254, 243, 199, 0.85); }
+  .sgp-thanh .sgp-nut {
+    background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(252, 211, 77, 0.55);
+    border-radius: 12px; font-weight: 700; min-height: 40px;
+  }
+  .sgp-thanh .sgp-nut:hover { background: rgba(255, 255, 255, 0.22); }
+  .sgp-thanh .sgp-nut svg { color: #fff; }
+  .sgp-than {
+    background: #fffaf0; border: 1px solid #fde68a; border-top: 0;
+    box-shadow: 0 24px 70px rgba(69, 10, 10, 0.35);
+  }
+  .sgp-xem-truoc { background: linear-gradient(180deg, #fff7ed, #fef3c7); border-radius: 0 0 16px 16px; }
+  .sgp-dieu-khien-so { color: #292524; }
+  .sgp-dieu-khien-so .sgp-nut,
+  .sgp-dieu-khien-so .sgp-tim,
+  .sgp-dieu-khien-so .sgp-o-so-trang input {
+    background: #fff; color: #292524; border: 1px solid #fcd34d; border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(69, 10, 10, 0.12); font-weight: 700;
+  }
+  .sgp-dieu-khien-so .sgp-nut { min-height: 40px; padding: 8px 14px; }
+  .sgp-dieu-khien-so .sgp-nut:hover:not(:disabled) { background: #fef2f2; border-color: #fca5a5; }
+  .sgp-dieu-khien-so .sgp-nut svg, .sgp-dieu-khien-so .sgp-tim svg { color: #991b1b; }
+  .sgp-dieu-khien-so .sgp-nut-chinh { background: #991b1b; border-color: #991b1b; color: #fff; }
+  .sgp-dieu-khien-so .sgp-nut-chinh:hover:not(:disabled) { background: #7f1d1d; border-color: #7f1d1d; }
+  .sgp-dieu-khien-so .sgp-nut-chinh svg { color: #fff; }
+  .sgp-dieu-khien-so .sgp-nut[aria-pressed="true"] { background: #fef3c7; border-color: #d97706; color: #92400e; }
+  .sgp-dieu-khien-so .sgp-nut:disabled { color: #78716c; opacity: .55; }
+  .sgp-tim:focus-within, .sgp-o-so-trang input:focus {
+    outline: 2px solid rgba(153, 27, 27, 0.45); outline-offset: 1px; border-color: #991b1b;
+  }
+  .sgp-dieu-khien-so .sgp-tim input, .sgp-dieu-khien-so .sgp-o-so-trang input { color: #1c1917; font-size: 16px; }
+  .sgp-dieu-khien-so .sgp-tim input::placeholder { color: #78716c; }
+  .sgp-dieu-khien-so .sgp-o-so-trang { color: #44403c; font-weight: 700; }
+  .sgp-ket-qua-tim { border-color: #fcd34d; border-radius: 12px; box-shadow: 0 12px 30px rgba(69, 10, 10, 0.2); }
+  .sgp-ket-qua-tim button { color: #292524; }
+  .sgp-ket-qua-tim button:hover { background: #fff7ed; }
+  .sgp-huong-dan-lat { color: #57534e; font-weight: 600; }
+}
+@media screen and (prefers-color-scheme: dark) {
+  /* App mới giao diện sáng/đỏ: khung sổ không theo chế độ tối của máy. */
+  .sgp-thanh, .sgp-than { color: #fffbeb; }
+  .sgp-than { background: #fffaf0; border-color: #fde68a; }
+  .sgp-goi-y { color: rgba(254, 243, 199, 0.85); }
+}
+@media screen and (max-width: 640px) {
+  .sgp { padding: 6px; }
+  .sgp-thanh { padding: 12px 14px; }
+  .sgp-thanh-ten { font-size: 1.05rem; }
+  .sgp-goi-y { min-width: 0; flex-basis: 100%; order: 3; }
+  .sgp-xem-truoc { padding: 12px 6px 28px; }
+  .sgp-dieu-khien-so .sgp-nut { padding: 8px 10px; }
+}
+
+/* ==== Kẻ lề dọc đỏ nhạt + gạch tên đỏ sát chữ (02/01/2027 11:05) ====
+   Trang giấy có đường kẻ lề dọc đỏ nhạt như lề vở; nét gạch ngang
+   dưới tên người màu đỏ, dời lên gần sát chữ. Áp cả xem trước và in. */
+.sgp-trang:not(.sgp-bia):not(.sgp-mat-sau-trang) {
+  background-image:
+    linear-gradient(to right, transparent 40px, rgba(220, 38, 38, 0.35) 40px, rgba(220, 38, 38, 0.35) 41.5px, transparent 41.5px),
+    linear-gradient(rgba(180, 150, 110, 0.22) 1px, transparent 1px);
+  background-size: auto, 100% 25px;
+}
+.sgp-ten-chu-ho {
+  border-bottom: 2px solid #dc2626;
+  padding-bottom: 0;
+  line-height: 1.15;
+}
+@media print {
+  .sgp-trang:not(.sgp-bia):not(.sgp-mat-sau-trang) {
+    background-image:
+      linear-gradient(to right, transparent 40px, rgba(220, 38, 38, 0.35) 40px, rgba(220, 38, 38, 0.35) 41.5px, transparent 41.5px),
+      linear-gradient(rgba(180, 150, 110, 0.22) 1px, transparent 1px);
+    background-size: auto, 100% 25px;
+  }
+  .sgp-ten-chu-ho { border-bottom: 2px solid #dc2626; padding-bottom: 0; }
+}

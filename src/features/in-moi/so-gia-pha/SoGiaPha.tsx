@@ -174,7 +174,7 @@ export function SoGiaPha({ members, onClose, onSuaNguoi }: Props) {
               onClick={() => lat(1)} aria-label="Trang sau">
               <ChevronRight className="w-4 h-4" />
             </button>
-            <button type="button" className="sgp-nut" disabled={dangIn} onClick={() => setDangIn(true)}>
+            <button type="button" className="sgp-nut sgp-nut-chinh" disabled={dangIn} onClick={() => setDangIn(true)}>
               <Printer className="w-4 h-4" /> {dangIn ? 'Đang dựng…' : 'In sổ'}
             </button>
             {onSuaNguoi && (
