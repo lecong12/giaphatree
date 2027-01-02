@@ -659,7 +659,7 @@ export function MemberDetailDrawer({
             {family.siblings.length > 0 && (
               <div className="mt-2">
                 <p className="text-stone-600">
-                  {isMotherLink ? 'Anh chị em cùng mẹ' : 'Anh chị em cùng Cha'} ({family.siblings.length}):
+                  Anh chị em:
                 </p>
                 <div className={`mt-1 grid gap-1.5 justify-items-start ${family.siblings.length >= 5 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   {family.siblings.map((s) => (
